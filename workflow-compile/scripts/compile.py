@@ -39,7 +39,7 @@ FORMAT_SKILL = {"pdf": "report-pdf", "html": "html", "docx": "docx", "md": None}
 ALLOWED_FORMATS = set(FORMAT_SKILL)
 
 PLAYBOOK_EXITS = ("done", "failed")
-KINDS = ("agent", "playbook", "component")
+KINDS = ("agent", "playbook", "component", "output")
 
 
 def _split_endpoint(ep):
@@ -52,6 +52,14 @@ def _split_endpoint(ep):
 
 def _kind(a) -> str:
     return (a.get("kind") or "agent") if isinstance(a, dict) else "agent"
+
+
+def _playbook_input_field(a) -> str | None:
+    """The input field a playbook node reads its playbook from ({"from_input": "<field>"}), else None."""
+    pb = a.get("playbook") if isinstance(a, dict) else None
+    if isinstance(pb, dict) and _is_nonempty_str(pb.get("from_input")):
+        return pb["from_input"].strip()
+    return None
 
 
 def validate_output(simple: dict) -> list[str]:
@@ -88,6 +96,13 @@ def validate_output(simple: dict) -> list[str]:
 # to only pick real functions instead of inventing plausible-looking names.
 MCP_CATALOG_PATH = Path(__file__).resolve().parent.parent / "references" / "mcp-catalog.md"
 _MCP_FUNC_RE = re.compile(r"`(mcp_[A-Za-z0-9_]+)`")
+
+# Path to the components catalog the app refreshes at startup: the user's code components (with their exits),
+# the Start options among them, and the saved playbook keys. Names in a workflow are checked against it, because
+# the app resolves them by exact name and refuses the whole workflow when one is unknown. Missing file = no check.
+COMPONENTS_CATALOG_PATH = Path(__file__).resolve().parent.parent / "references" / "components-catalog.md"
+_CAT_ITEM_RE = re.compile(r'^- `([^`]+)`(?: \(shown as "([^"]*)"\))?(.*)$')
+_CAT_EXITS_RE = re.compile(r"exits: ((?:`[^`]+`(?:, )?)+)")
 
 DEFAULT_MAX_TOKENS = 4096
 DEFAULT_TEMPERATURE = 0.7
@@ -128,6 +143,96 @@ def load_mcp_catalog() -> set[str]:
         )
     text = MCP_CATALOG_PATH.read_text()
     return set(_MCP_FUNC_RE.findall(text))
+
+
+def load_components_catalog(path: Path | None = None) -> dict | None:
+    """Parse references/components-catalog.md. None when the file is missing (names are then not checked).
+
+    Returns {"components": {name: [exits]}, "start_options": {name: {"label", "exits"}}, "playbooks": set}.
+    """
+    path = path or COMPONENTS_CATALOG_PATH
+    if not path.exists():
+        return None
+    cat = {"components": {}, "start_options": {}, "playbooks": set()}
+    section = None
+    for line in path.read_text().splitlines():
+        if line.startswith("## "):
+            section = {"## Start options": "start_options", "## Components": "components",
+                       "## Playbooks": "playbooks"}.get(line.strip())
+            continue
+        m = _CAT_ITEM_RE.match(line)
+        if not m or section is None:
+            continue
+        name, label, rest = m.group(1), m.group(2), m.group(3)
+        if section == "playbooks":
+            cat["playbooks"].add(name)
+            continue
+        em = _CAT_EXITS_RE.search(rest)
+        exits = re.findall(r"`([^`]+)`", em.group(1)) if em else []
+        if section == "start_options":
+            cat["start_options"][name] = {"label": label or "", "exits": exits}
+        else:
+            cat["components"][name] = exits
+    return cat
+
+
+def _suggest(name: str, choices) -> str:
+    near = difflib.get_close_matches(name, sorted(choices), n=3, cutoff=0.4)
+    return f" Did you mean: {', '.join(repr(n) for n in near)}?" if near else ""
+
+
+def resolve_start_option(simple: dict, cat: dict | None) -> str | None:
+    """The Start option's component name: start.option may be the name or the label the editor shows."""
+    opt = (simple.get("start") or {}).get("option") if isinstance(simple.get("start"), dict) else None
+    if not _is_nonempty_str(opt) or cat is None:
+        return opt
+    if opt in cat["start_options"] or opt in cat["components"]:
+        return opt
+    for name, o in cat["start_options"].items():
+        if o["label"] and o["label"].strip().lower() == opt.strip().lower():
+            return name
+    return opt
+
+
+def validate_refs(simple: dict, agents: list[dict], flow: list, cat: dict | None,
+                  warnings: list[str] | None = None) -> list[str]:
+    """Component / Start option names and their exits against the catalog; unknown playbook keys only warn
+    (a skill may save the playbook right after compiling)."""
+    if cat is None:
+        return []
+    errors: list[str] = []
+    exits_of: dict[str, list[str]] = {}
+    opt = resolve_start_option(simple, cat)
+    if _is_nonempty_str(opt):
+        known = {**{n: o["exits"] for n, o in cat["start_options"].items()}, **cat["components"]}
+        if opt not in known:
+            labels = [o["label"] for o in cat["start_options"].values() if o["label"]]
+            errors.append(f"start.option {opt!r} is not a Start option in references/components-catalog.md."
+                          + _suggest(opt, list(cat["start_options"]) + labels))
+        else:
+            exits_of["start"] = (cat["start_options"].get(opt) or {}).get("exits") or known[opt]
+    for i, a in enumerate(agents):
+        if not isinstance(a, dict):
+            continue
+        aid = a.get("id")
+        if _kind(a) == "component" and _is_nonempty_str(a.get("component")):
+            name = a["component"]
+            if name in cat["components"]:
+                exits_of[aid] = cat["components"][name]
+            else:
+                errors.append(f"agents[{i}] {aid!r}: component {name!r} is not in references/components-catalog.md."
+                              + _suggest(name, cat["components"]))
+        if _kind(a) == "playbook" and _is_nonempty_str(a.get("playbook")) and a["playbook"] not in cat["playbooks"]:
+            if warnings is not None:
+                warnings.append(f"agents[{i}] {aid!r}: playbook {a['playbook']!r} is not saved yet; the app refuses "
+                                f"the workflow until it is." + _suggest(a["playbook"], cat["playbooks"]))
+    for i, edge in enumerate(flow):
+        if not (isinstance(edge, list) and len(edge) == 2 and isinstance(edge[0], str)):
+            continue
+        base, exit_name = _split_endpoint(edge[0])
+        if exit_name is not None and base in exits_of and exits_of[base] and exit_name not in exits_of[base]:
+            errors.append(f"flow[{i}]: {base!r} has no exit {exit_name!r}; use one of: " + ", ".join(exits_of[base]))
+    return errors
 
 
 def validate_mcp_tools(agents: list[dict], catalog: set[str]) -> list[str]:
@@ -236,9 +341,15 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                 f"agents[{i}] {aid!r}: kind {kind!r} is not one of: " + ", ".join(KINDS)
             )
             continue
+        if kind == "output":
+            for bad in ("tools", "provider", "instructions", "playbook", "component"):
+                if a.get(bad):
+                    errors.append(f'agents[{i}] {aid!r}: output node cannot have "{bad}"')
+            continue
         if kind == "playbook":
-            if not _is_nonempty_str(a.get("playbook")):
-                errors.append(f'agents[{i}] {aid!r}: playbook node needs "playbook" (non-empty string)')
+            if not _is_nonempty_str(a.get("playbook")) and _playbook_input_field(a) is None:
+                errors.append(f'agents[{i}] {aid!r}: playbook node needs "playbook": a key, '
+                              f'or {{"from_input": "<field>"}} to take it from the input')
             for bad in ("tools", "provider", "instructions"):
                 if a.get(bad):
                     errors.append(
@@ -294,9 +405,10 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                         f"flow[{i}]: playbook {f!r} has no exit {exit_name!r}; "
                         f"use one of: " + ", ".join(PLAYBOOK_EXITS)
                     )
-            elif k != "component":
+            elif k != "component" and not (f == "start" and isinstance(start, dict) and start.get("option")):
                 errors.append(
-                    f"flow[{i}]: {f_full!r}: only playbook and component nodes have named exits"
+                    f"flow[{i}]: {f_full!r}: only playbook and component nodes, "
+                    f"and a Start with an option, have named exits"
                 )
         if f == t:
             errors.append(f"flow[{i}]: self-loop {f!r} -> {t!r} not allowed")
@@ -306,17 +418,21 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
         if t not in valid_targets:
             known = ", ".join(sorted(valid_targets))
             errors.append(f"flow[{i}]: unknown target id {t!r} — known ids: {known}")
-        if f == "output":
-            errors.append(f"flow[{i}]: 'output' cannot be a source")
+        if f == "output" or kinds.get(f) == "output":
+            errors.append(f"flow[{i}]: output {f!r} cannot be a source")
         if t == "start":
             errors.append(f"flow[{i}]: 'start' cannot be a target")
 
     return errors, agents, flow
 
 
-def validate_graph(agent_ids: list[str], flow: list[list[str]]) -> list[str]:
-    """Structural graph checks. Returns aggregated errors; never raises."""
+def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[str] | None = None) -> list[str]:
+    """Structural graph checks. Returns aggregated errors; never raises.
+
+    output_ids: the declared output nodes (kind "output"); they and the implicit "output" are the termini.
+    """
     errors: list[str] = []
+    terminals = {"output"} | set(output_ids or ())
 
     valid_nodes = set(agent_ids) | {"start", "output"}
     out_edges: dict[str, list[str]] = defaultdict(list)
@@ -335,8 +451,8 @@ def validate_graph(agent_ids: list[str], flow: list[list[str]]) -> list[str]:
         out_edges[f].append(t)
         in_edges[t].append(f)
 
-    if not any(t == "output" for _, t in clean_flow):
-        errors.append('graph: no edge ends at "output" — workflow must have a terminus')
+    if not any(t in terminals for _, t in clean_flow):
+        errors.append('graph: no edge ends at "output" (or an output node) — workflow must have a terminus')
 
     # Cycle detection via Kahn topological sort
     nodes = set(agent_ids) | {"start", "output"}
@@ -377,7 +493,7 @@ def validate_graph(agent_ids: list[str], flow: list[list[str]]) -> list[str]:
 
     # Path to output (reverse reachability)
     reaches_output: set[str] = set()
-    stack = ["output"]
+    stack = list(terminals)
     while stack:
         n = stack.pop()
         if n in reaches_output:
@@ -385,7 +501,7 @@ def validate_graph(agent_ids: list[str], flow: list[list[str]]) -> list[str]:
         reaches_output.add(n)
         stack.extend(in_edges[n])
     for aid in agent_ids:
-        if aid not in reaches_output:
+        if aid not in reaches_output and aid not in terminals:
             errors.append(
                 f'graph: agent {aid!r} has no path to "output" — '
                 f'add an edge from {aid!r} (directly or via other agents) to "output"'
@@ -541,7 +657,10 @@ def build_agent_node(node_id: str, agent: dict, position: dict) -> dict:
 
 
 def build_playbook_node(node_id: str, agent: dict, position: dict) -> dict:
-    name = agent.get("name") or agent["playbook"]
+    field = _playbook_input_field(agent)
+    name = agent.get("name") or (f"Playbook from {field}" if field else agent["playbook"])
+    source = ({"playbook_id": None, "playbook_source": "input", "playbook_input_field": field}
+              if field else {"playbook_ref": agent["playbook"]})
     return {
         "id": node_id,
         "node_type": "playbook",
@@ -552,7 +671,7 @@ def build_playbook_node(node_id: str, agent: dict, position: dict) -> dict:
             "type": "playbook",
             "node_type": "playbook",
             "name": name,
-            "playbook_ref": agent["playbook"],
+            **source,
             "exits": list(PLAYBOOK_EXITS),
             "writes_enabled": True,
             "agent_provider": "claude",
@@ -584,7 +703,8 @@ def build_component_node(node_id: str, agent: dict, position: dict) -> dict:
     }
 
 
-def compile_workflow(simple: dict) -> dict:
+def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
+    """warnings: when a list, receives the problems the app may still refuse (an unsaved playbook key)."""
     schema_errors, agents, flow = validate_schema(simple)
 
     # Graph validation runs on whatever made it through schema, ignoring malformed
@@ -602,7 +722,8 @@ def compile_workflow(simple: dict) -> dict:
             seen.add(aid)
             agent_ids.append(aid)
 
-    graph_errors = validate_graph(agent_ids, flow)
+    output_ids = {a["id"] for a in agents if isinstance(a, dict) and _kind(a) == "output" and a.get("id") in seen}
+    graph_errors = validate_graph(agent_ids, flow, output_ids)
 
     # Strict MCP function-name validation. Catalog missing → hard fail
     # (the app refreshes it at startup; if it's gone, something upstream
@@ -615,11 +736,15 @@ def compile_workflow(simple: dict) -> dict:
         mcp_errors = [f"catalog: {e}"]
 
     output_errors = validate_output(simple)
-    all_errors = schema_errors + graph_errors + mcp_errors + output_errors
+    components_catalog = load_components_catalog()
+    ref_errors = validate_refs(simple, agents, flow, components_catalog, warnings)
+    all_errors = schema_errors + graph_errors + mcp_errors + output_errors + ref_errors
     if all_errors:
         raise ValidationError(all_errors)
 
-    declaration_order = ["start", *agent_ids, "output"]
+    # The implicit "output" exists when an edge reaches it, or when no output node is declared.
+    uses_output = any(t == "output" for _, t in flow) or not output_ids
+    declaration_order = ["start", *agent_ids] + (["output"] if uses_output else [])
     node_ids = list(declaration_order)
     base_flow = [[_split_endpoint(f)[0], t] for f, t in flow]
     levels = compute_levels(node_ids, base_flow)
@@ -629,7 +754,8 @@ def compile_workflow(simple: dict) -> dict:
     dsl_id = {"start": "1"}
     for i, aid in enumerate(agent_ids, start=2):
         dsl_id[aid] = str(i)
-    dsl_id["output"] = str(len(agent_ids) + 2)
+    if uses_output:
+        dsl_id["output"] = str(len(agent_ids) + 2)
 
     # Optional output block: auto-bind a formatter skill on terminal agents (edge -> "output").
     out_cfg = simple.get("output") or {}
@@ -640,18 +766,24 @@ def compile_workflow(simple: dict) -> dict:
             if isinstance(a, dict) and _kind(a) == "agent" and a.get("id") in terminal_ids and not a.get("skill_binding"):
                 a["skill_binding"] = formatter
 
-    nodes = [build_start_node(dsl_id["start"], simple, positions["start"])]
+    start_option = resolve_start_option(simple, components_catalog)
+    nodes = [build_start_node(dsl_id["start"], {**simple, "start": {**simple["start"], **(
+        {"option": start_option} if start_option else {})}}, positions["start"])]
     for a in agents:
-        builder = {"playbook": build_playbook_node,
-                   "component": build_component_node}.get(_kind(a), build_agent_node)
+        builder = {"playbook": build_playbook_node, "component": build_component_node,
+                   "output": lambda nid, _a, pos: build_output_node(nid, pos)}.get(_kind(a), build_agent_node)
         nodes.append(builder(dsl_id[a["id"]], a, positions[a["id"]]))
-    nodes.append(build_output_node(dsl_id["output"], positions["output"]))
+    if uses_output:
+        nodes.append(build_output_node(dsl_id["output"], positions["output"]))
+    kind_of = {a["id"]: _kind(a) for a in agents if isinstance(a, dict)}
 
     edges = []
     for f, t in flow:
         base, exit_name = _split_endpoint(f)
         e = {"from": dsl_id[base], "to": dsl_id[t]}
-        if exit_name is not None:
+        if exit_name is not None and kind_of.get(base) == "playbook":
+            e["from_port"] = f"output_{PLAYBOOK_EXITS.index(exit_name) + 1}"   # fixed exits: no lookup needed
+        elif exit_name is not None:
             e["from_port_name"] = exit_name
         else:
             e["from_port"] = "output_1"
@@ -688,8 +820,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: input is not valid JSON: {e}", file=sys.stderr)
         return 2
 
+    warnings: list[str] = []
     try:
-        dsl = compile_workflow(simple)
+        dsl = compile_workflow(simple, warnings)
     except ValidationError as e:
         print(
             f"compile error: {len(e.errors)} problem(s) found\n\n  - "
@@ -702,6 +835,8 @@ def main(argv: list[str] | None = None) -> int:
     n_nodes = len(dsl["definition"]["nodes"])
     n_edges = len(dsl["definition"]["edges"])
     print(f"wrote {args.output} ({n_nodes} nodes, {n_edges} edges)")
+    for w in warnings:
+        print(f"warning: {w}")
     return 0
 
 

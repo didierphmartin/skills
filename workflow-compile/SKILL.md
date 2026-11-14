@@ -7,7 +7,7 @@ metadata:
   version: 0.1.0
   origin: synergyAI custom
 allowed-tools: run_skill_script
-context-references: references/mcp-catalog.md
+context-references: references/mcp-catalog.md, references/components-catalog.md
 inject-default-provider: true
 ---
 
@@ -84,17 +84,35 @@ The user then imports the DSL into the workflow editor (or, later, the skill wil
 
 - `"start"` is the implicit entry node (carries the user prompt + documents). It can only be a **source** in `flow`.
 - `"output"` is the implicit terminus node. It can only be a **target** in `flow`.
-- Exactly one start, exactly one output — both always emitted.
+- Exactly one start. One output by default; when paths must end separately, declare more (see below).
 - Every workflow must be a **DAG** (no cycles).
 - Every agent must be **reachable from `"start"`** AND have a **path to `"output"`** — no orphans, no dead branches.
-- At least one edge must end at `"output"`.
+- At least one edge must end at `"output"` or at a declared output node.
 
-### Playbook and component nodes, Start option, named exits
+### Playbook and component nodes, Start option, named exits, several outputs
 
-- `{"id","kind":"playbook","playbook":"<key>","name"?}` runs a playbook; it needs no provider, instructions or tools (`tools` is an error). Its exits are `done` and `failed`.
-- `{"id","kind":"component","component":"<name>","args"?:{}}` runs a code component. Its exits are not checked here.
-- `start` may carry `"option":"<component name>"` and `"args":{}` instead of a prompt (arg JSON types are kept).
-- A flow source may be `"<id>.<exit>"`, e.g. `["pb.failed","back"]`; plain `"<id>"` uses the default port.
+**Names come from `references/components-catalog.md`** (Start options, components with their exits, saved playbook
+keys). Copy them verbatim: the app looks them up by exact name and refuses the whole workflow if one is unknown.
+The compiler checks them and suggests the closest real name.
+
+- `{"id","kind":"playbook","playbook":"<key>","name"?}` runs a saved playbook; it needs no provider, instructions or tools (`tools` is an error). Its exits are `done` and `failed`.
+- `{"id","kind":"playbook","playbook":{"from_input":"playbook"},"name"?}` runs the playbook **named in the input** (e.g. the job a Start option claimed) instead of a fixed one. Use it for "run the playbook named in the job/ticket/task".
+- `{"id","kind":"component","component":"<name>","args"?:{}}` runs a code component; its exits are the ones the catalog lists.
+- `start` may carry `"option":"<Start option>"` (its name, or the label shown in quotes) and `"args":{}` instead of a prompt (arg JSON types are kept).
+- A flow source may be `"<id>.<exit>"`, e.g. `["pb.failed","back"]` or `["start.job","pb"]`; plain `"<id>"` uses the default port. Exits you don't connect simply end the run there.
+- `{"id","kind":"output"}` declares an extra output node, for "each path ends at its own Output". It can only be a target. The implicit `"output"` is emitted only when an edge reaches it.
+
+Example — a Start option, the playbook named in the job, separate ends:
+```jsonc
+{ "name": "ServiceNow jobs", "start": {"option": "ServiceNow: On New Job"},
+  "agents": [
+    {"id": "pb", "kind": "playbook", "playbook": {"from_input": "playbook"}, "name": "Playbook from the job"},
+    {"id": "close", "kind": "component", "component": "ServiceNow: complete job"},
+    {"id": "back", "kind": "component", "component": "ServiceNow: hand back"},
+    {"id": "end_done", "kind": "output"}, {"id": "end_back", "kind": "output"}, {"id": "end_error", "kind": "output"}],
+  "flow": [["start.job", "pb"], ["start.error", "end_error"], ["pb.done", "close"], ["pb.failed", "back"],
+           ["close.closed", "end_done"], ["back.handed_back", "end_back"]] }
+```
 
 ### Fan-out and fan-in
 
@@ -151,6 +169,9 @@ If `compile.py` exits non-zero, stderr contains a numbered list of all problems 
 | `agents[i] 'x': tool 'foo' is not in the MCP catalog. Did you mean: ...` | Hallucinated name (with or without `mcp_` prefix) | Use a name verbatim from `references/mcp-catalog.md`, or leave `tools: []` empty |
 | `agents[i] 'x': tool 'foo' is not a valid function — no MCP servers are configured...` | No functions available for this user | Leave `tools: []` empty |
 | `catalog: MCP catalog not found at ...` | Catalog file missing | The app should auto-generate it at startup; ask the user to reload |
+| `component 'x' is not in references/components-catalog.md. Did you mean: ...` | Guessed component / Start option name | Copy the name verbatim from the catalog |
+| `'x' has no exit 'y'; use one of: ...` | Exit name not on that component | Use an exit the error lists |
+| `warning: playbook 'x' is not saved yet` (exit 0) | Playbook key unknown | Use a key from the catalog, `{"from_input": ...}`, or save the playbook first |
 
 All errors come at once — fix them all, then recompile. Do not iterate one-at-a-time.
 
@@ -169,6 +190,7 @@ Read these directly when authoring a workflow:
 | `references/providers-and-defaults.md` | Allowed providers, default settings, hard-coded DSL fields |
 | `references/mcp-catalog.md` | **MCP functions — strict allowlist for `tools: ["mcp_*"]`.** Auto-refreshed at app startup. Every name must be copied verbatim. |
 | `references/skills-catalog.md` | Installed skills (dir_name + description) — for `skill_binding` choices. Auto-refreshed at app startup. |
+| `references/components-catalog.md` | Start options, code components (with exits) and saved playbook keys — for `start.option`, `component`, `playbook`. Auto-refreshed at app startup. |
 
 ## scripts/compile.py — the compiler
 

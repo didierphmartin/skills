@@ -11,6 +11,7 @@ node_modules/
 # Auto-generated at app startup (user/runtime-specific) — would go stale
 **/references/mcp-catalog.md
 **/references/skills-catalog.md
+**/references/components-catalog.md
 # Runtime scratch/output
 scratch/
 outputs/

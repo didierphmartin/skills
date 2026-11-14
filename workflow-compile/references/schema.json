@@ -170,7 +170,14 @@
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "playbook" },
-            "playbook": { "type": "string", "minLength": 1, "description": "Playbook key. Exits: done, failed." },
+            "playbook": {
+              "description": "Playbook key from references/components-catalog.md, or {from_input} to run the playbook named in that input field. Exits: done, failed.",
+              "oneOf": [
+                { "type": "string", "minLength": 1 },
+                { "type": "object", "required": ["from_input"], "additionalProperties": false,
+                  "properties": { "from_input": { "type": "string", "minLength": 1 } } }
+              ]
+            },
             "name": { "type": "string" }
           }
         },
@@ -181,8 +188,18 @@
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "component" },
-            "component": { "type": "string", "minLength": 1, "description": "Code component name." },
+            "component": { "type": "string", "minLength": 1, "description": "Code component name, verbatim from references/components-catalog.md." },
             "args": { "type": "object" },
+            "name": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "kind"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "kind": { "const": "output", "description": "An extra output node (a flow target only)." },
             "name": { "type": "string" }
           }
         }
