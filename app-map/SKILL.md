@@ -5,7 +5,7 @@ license: MIT
 requires-skills: []
 uses-mcp: true
 metadata:
-  version: 0.5.0
+  version: 0.5.1
   origin: synergyAI custom
 allowed-tools: run_skill_script
 ---
@@ -23,7 +23,7 @@ allowed-tools: run_skill_script
    writing anything. Never rebuild a report, an id, a letter or a diagram from earlier prose or from memory.
 1. **The tools come from the attached codemap MCP server** (`projects`, `index`, `graph`, `outline`, `read`,
    `evidence`, `find`, `render_mermaid`, `entry_points`, `unreached`, `impact`, `crud_matrix`, `names`, `guides`,
-   `export_model`, `model`; SynergyAI may show them with an `mcp_` prefix). This skill's one script, `scripts/check_report.py`, runs
+   `export_model`; SynergyAI may show them with an `mcp_` prefix). This skill's one script, `scripts/check_report.py`, runs
    through `run_skill_script` and checks the report's citations before you show it (step 7).
 2. **Never draw a diagram by hand.** Every diagram is the Mermaid text returned by `render_mermaid`, pasted
    as is. Mandatory: one `render_mermaid` call for the system view AND one call per component (with `focus` or
@@ -81,17 +81,17 @@ allowed-tools: run_skill_script
    the converter's LLM may receive, in estimated tokens; codemap's default is 30000). If it fails, quote its error
    and stop; a folder that is not empty and holds no previous export is refused: ask for another folder (attended)
    or stop and say so (unattended).
-3. `model(index_id)` (with the same `budget_tokens`) for the facts of the handoff note.
-4. End with this note, every value copied from those results (never retyped from memory):
+3. End with this note, every value copied from the `export_model` result (never retyped from memory; `model`
+   is not needed):
 
 ```
 ## Model exported for conversion
-Folder: <out>  ·  schema <schema_version>  ·  index <index_id> version <index_version>
+Folder: <out>  ·  schema <schema_version>  ·  index <index_id> version <index_version or version>
 Source: <source_root>  ·  languages: <languages>
 Counts: <counts: units, types, items, routines, tests, steps, blockers>
 Coverage: <per language: mapped / total, then each unmapped `what` with its count>
 Runs from: <entry_points: unit, runnable, each start kind (and method + route for http)>; "a library: no entry point" when empty
-Blockers: <order.json blockers: unit and reason>; "none" when empty
+Blockers: <blockers: unit and reason>; "none" when empty
 Next: convert-to-<language> with model folder <out>
 ```
 
