@@ -5,7 +5,7 @@ license: MIT
 requires-skills: []
 uses-mcp: true
 metadata:
-  version: 0.5.1
+  version: 0.6.0
   origin: synergyAI custom
 allowed-tools: run_skill_script
 ---
@@ -95,7 +95,9 @@ Blockers: <blockers: unit and reason>; "none" when empty
 Next: convert-to-<language> with model folder <out>
 ```
 
-In a workflow, this note is what the next agent receives: keep the folder path exact.
+In a workflow the exported files themselves are the node's output: `export_model` declares them, and SynergyAI
+passes them to the next node (its scripts read them at `/scratch/input/<this node's name>/`) and shows them in the
+Output tab. This note is your reply: it is shown with them but not forwarded, so keep it short and exact.
 
 ## Procedure
 
