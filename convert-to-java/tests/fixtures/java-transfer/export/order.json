@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.1",
+  "steps": [
+    {
+      "n": 1,
+      "items": [
+        "item:java-transfer:1",
+        "item:java-transfer:2"
+      ],
+      "cycle": false
+    },
+    {
+      "n": 2,
+      "items": [
+        "item:java-transfer:3",
+        "item:java-transfer:4"
+      ],
+      "cycle": false
+    }
+  ],
+  "blockers": []
+}

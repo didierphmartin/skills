@@ -1,0 +1,72 @@
+{
+  "schema_version": "0.1",
+  "generated_by": {
+    "codemap": "hand-mapped example",
+    "plugins": {
+      "java": "paper test"
+    }
+  },
+  "index_id": "example-java-transfer",
+  "index_version": "example",
+  "source_root": "../source",
+  "languages": [
+    "java"
+  ],
+  "budget_tokens": 30000,
+  "token_estimate": "ceil(characters / 4)",
+  "counts": {
+    "units": 5,
+    "types": 0,
+    "items": 4,
+    "routines": 13
+  },
+  "coverage": {
+    "java": {
+      "mapped": 21,
+      "total": 21,
+      "unmapped": []
+    }
+  },
+  "plugin_kinds": [
+    {
+      "lang_kind": "java.class",
+      "maps_to": "type",
+      "guide": "guides/java.md#java-class"
+    },
+    {
+      "lang_kind": "java.constructor",
+      "maps_to": "routine",
+      "guide": "guides/java.md#java-constructor"
+    },
+    {
+      "lang_kind": "java.interface",
+      "maps_to": "type",
+      "guide": "guides/java.md#java-interface"
+    },
+    {
+      "lang_kind": "java.method",
+      "maps_to": "routine",
+      "guide": "guides/java.md#java-method"
+    }
+  ],
+  "files": {
+    "units": {
+      "cls:com.example.bank.Account": "units/cls_com.example.bank.Account.json",
+      "cls:com.example.bank.AccountRepository": "units/cls_com.example.bank.AccountRepository.json",
+      "cls:com.example.bank.InsufficientFundsException": "units/cls_com.example.bank.InsufficientFundsException.json",
+      "cls:com.example.bank.JdbcAccountRepository": "units/cls_com.example.bank.JdbcAccountRepository.json",
+      "cls:com.example.bank.TransferService": "units/cls_com.example.bank.TransferService.json"
+    },
+    "types": {},
+    "items": {
+      "item:java-transfer:1": "items/item_java-transfer_1.json",
+      "item:java-transfer:2": "items/item_java-transfer_2.json",
+      "item:java-transfer:3": "items/item_java-transfer_3.json",
+      "item:java-transfer:4": "items/item_java-transfer_4.json"
+    },
+    "order": "order.json"
+  },
+  "guides": {
+    "java": "guides/java.md"
+  }
+}

@@ -1,0 +1,433 @@
+{
+  "schema_version": "0.1",
+  "id": "item:java-transfer:4",
+  "unit": "cls:com.example.bank.TransferService",
+  "covers": "whole",
+  "group": [],
+  "language": "java",
+  "tokens": 300,
+  "source": [
+    {
+      "file": "src/main/java/com/example/bank/TransferService.java",
+      "lines": [
+        1,
+        32
+      ],
+      "text": "package com.example.bank;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.List;\nimport java.util.function.Predicate;\n\npublic class TransferService {\n    private final AccountRepository accounts;\n\n    public TransferService(AccountRepository accounts) {\n        this.accounts = accounts;\n    }\n\n    /** Moves amount from one account to another; amounts are rounded half-up to the cent. */\n    public synchronized void transfer(String fromId, String toId, BigDecimal amount) {\n        BigDecimal cents = amount.setScale(2, RoundingMode.HALF_UP);\n        Account from = accounts.find(fromId).orElseThrow(() -> new IllegalArgumentException(fromId));\n        Account to = accounts.find(toId).orElseThrow(() -> new IllegalArgumentException(toId));\n        if (from.getBalance().compareTo(cents) < 0) {\n            throw new InsufficientFundsException(fromId);\n        }\n        from.setBalance(from.getBalance().subtract(cents));\n        to.setBalance(to.getBalance().add(cents));\n        accounts.save(from);\n        accounts.save(to);\n    }\n\n    public static <T> long count(List<T> items, Predicate<T> test) {\n        return items.stream().filter(test).count();\n    }\n}\n"
+    }
+  ],
+  "context": {
+    "unit": {
+      "id": "cls:com.example.bank.TransferService",
+      "kind": "type",
+      "lang_kind": "java.class",
+      "name": "TransferService",
+      "qualified_name": "com.example.bank.TransferService",
+      "module": "pkg:com.example.bank",
+      "type_info": {
+        "category": "class",
+        "abstract": false,
+        "final": false,
+        "extends": [],
+        "implements": [],
+        "enclosing": null,
+        "annotations": []
+      },
+      "visibility": "public",
+      "interface": {
+        "routines": [
+          "cls:com.example.bank.TransferService#TransferService(AccountRepository)",
+          "cls:com.example.bank.TransferService#transfer(String,String,BigDecimal)",
+          "cls:com.example.bank.TransferService#count(List,Predicate)"
+        ],
+        "fields": []
+      },
+      "fields": [
+        {
+          "id": "cls:com.example.bank.TransferService#accounts",
+          "name": "accounts",
+          "type": {
+            "t": "named",
+            "ref": "cls:com.example.bank.AccountRepository",
+            "by": "reference",
+            "nullable": false,
+            "source_type": "AccountRepository"
+          },
+          "visibility": "private",
+          "static": false,
+          "final": true,
+          "lines": [
+            9,
+            9
+          ],
+          "evidence": [
+            "ev:00000000001d"
+          ]
+        }
+      ]
+    },
+    "types": [
+      {
+        "id": "cls:com.example.bank.Account",
+        "kind": "type",
+        "lang_kind": "java.class",
+        "name": "Account",
+        "qualified_name": "com.example.bank.Account",
+        "module": "pkg:com.example.bank",
+        "type_info": {
+          "category": "class",
+          "abstract": false,
+          "final": false,
+          "extends": [],
+          "implements": [],
+          "enclosing": null,
+          "annotations": []
+        },
+        "visibility": "public",
+        "interface": {
+          "routines": [
+            "cls:com.example.bank.Account#Account(String,BigDecimal)",
+            "cls:com.example.bank.Account#getId()",
+            "cls:com.example.bank.Account#getBalance()"
+          ],
+          "fields": []
+        },
+        "fields": [
+          {
+            "id": "cls:com.example.bank.Account#id",
+            "name": "id",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "visibility": "private",
+            "static": false,
+            "final": true,
+            "lines": [
+              7,
+              7
+            ],
+            "evidence": [
+              "ev:000000000001"
+            ]
+          },
+          {
+            "id": "cls:com.example.bank.Account#balance",
+            "name": "balance",
+            "type": {
+              "t": "decimal",
+              "precision": null,
+              "scale": null,
+              "signed": true,
+              "storage": "object",
+              "nullable": true,
+              "source_type": "BigDecimal"
+            },
+            "visibility": "private",
+            "static": false,
+            "final": false,
+            "lines": [
+              8,
+              8
+            ],
+            "evidence": [
+              "ev:000000000002"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cls:com.example.bank.AccountRepository",
+        "kind": "type",
+        "lang_kind": "java.interface",
+        "name": "AccountRepository",
+        "qualified_name": "com.example.bank.AccountRepository",
+        "module": "pkg:com.example.bank",
+        "type_info": {
+          "category": "interface",
+          "abstract": true,
+          "final": false,
+          "extends": [],
+          "implements": [],
+          "enclosing": null,
+          "annotations": []
+        },
+        "visibility": "public",
+        "interface": {
+          "routines": [
+            "cls:com.example.bank.AccountRepository#find(String)",
+            "cls:com.example.bank.AccountRepository#save(Account)"
+          ],
+          "fields": []
+        },
+        "fields": []
+      },
+      {
+        "id": "cls:com.example.bank.InsufficientFundsException",
+        "kind": "type",
+        "lang_kind": "java.class",
+        "name": "InsufficientFundsException",
+        "qualified_name": "com.example.bank.InsufficientFundsException",
+        "module": "pkg:com.example.bank",
+        "type_info": {
+          "category": "class",
+          "abstract": false,
+          "final": false,
+          "extends": [
+            "library:java.lang.RuntimeException"
+          ],
+          "implements": [],
+          "enclosing": null,
+          "annotations": []
+        },
+        "visibility": "public",
+        "interface": {
+          "routines": [
+            "cls:com.example.bank.InsufficientFundsException#InsufficientFundsException(String)"
+          ],
+          "fields": []
+        },
+        "fields": []
+      }
+    ],
+    "callees": [
+      {
+        "id": "cls:com.example.bank.AccountRepository#find(String)",
+        "unit": "cls:com.example.bank.AccountRepository",
+        "signature": {
+          "params": [
+            {
+              "name": "id",
+              "type": {
+                "t": "text",
+                "fixed": false,
+                "encoding": "utf-16",
+                "nullable": true,
+                "source_type": "String"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "ref",
+            "to": {
+              "t": "named",
+              "ref": "cls:com.example.bank.Account",
+              "by": "reference",
+              "nullable": false,
+              "source_type": "Account"
+            },
+            "ownership": "shared",
+            "nullable": true,
+            "source_type": "Optional<Account>"
+          },
+          "text": "Optional<Account> find(String id)"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.JdbcAccountRepository#find(String)",
+        "unit": "cls:com.example.bank.JdbcAccountRepository",
+        "signature": {
+          "params": [
+            {
+              "name": "id",
+              "type": {
+                "t": "text",
+                "fixed": false,
+                "encoding": "utf-16",
+                "nullable": true,
+                "source_type": "String"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "ref",
+            "to": {
+              "t": "named",
+              "ref": "cls:com.example.bank.Account",
+              "by": "reference",
+              "nullable": false,
+              "source_type": "Account"
+            },
+            "ownership": "shared",
+            "nullable": true,
+            "source_type": "Optional<Account>"
+          },
+          "text": "public Optional<Account> find(String id)"
+        },
+        "item": "item:java-transfer:3"
+      },
+      {
+        "id": "cls:com.example.bank.Account#getBalance()",
+        "unit": "cls:com.example.bank.Account",
+        "signature": {
+          "params": [],
+          "returns": {
+            "t": "decimal",
+            "precision": null,
+            "scale": null,
+            "signed": true,
+            "storage": "object",
+            "nullable": true,
+            "source_type": "BigDecimal"
+          },
+          "text": "public BigDecimal getBalance()"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.InsufficientFundsException#InsufficientFundsException(String)",
+        "unit": "cls:com.example.bank.InsufficientFundsException",
+        "signature": {
+          "params": [
+            {
+              "name": "accountId",
+              "type": {
+                "t": "text",
+                "fixed": false,
+                "encoding": "utf-16",
+                "nullable": true,
+                "source_type": "String"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "void",
+            "source_type": "void"
+          },
+          "text": "public InsufficientFundsException(String accountId)"
+        },
+        "item": "item:java-transfer:2"
+      },
+      {
+        "id": "cls:com.example.bank.Account#setBalance(BigDecimal)",
+        "unit": "cls:com.example.bank.Account",
+        "signature": {
+          "params": [
+            {
+              "name": "balance",
+              "type": {
+                "t": "decimal",
+                "precision": null,
+                "scale": null,
+                "signed": true,
+                "storage": "object",
+                "nullable": true,
+                "source_type": "BigDecimal"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "void",
+            "source_type": "void"
+          },
+          "text": "void setBalance(BigDecimal balance)"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.AccountRepository#save(Account)",
+        "unit": "cls:com.example.bank.AccountRepository",
+        "signature": {
+          "params": [
+            {
+              "name": "account",
+              "type": {
+                "t": "named",
+                "ref": "cls:com.example.bank.Account",
+                "by": "reference",
+                "nullable": true,
+                "source_type": "Account"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "void",
+            "source_type": "void"
+          },
+          "text": "void save(Account account)"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.JdbcAccountRepository#save(Account)",
+        "unit": "cls:com.example.bank.JdbcAccountRepository",
+        "signature": {
+          "params": [
+            {
+              "name": "account",
+              "type": {
+                "t": "named",
+                "ref": "cls:com.example.bank.Account",
+                "by": "reference",
+                "nullable": true,
+                "source_type": "Account"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "void",
+            "source_type": "void"
+          },
+          "text": "public void save(Account account)"
+        },
+        "item": "item:java-transfer:3"
+      }
+    ],
+    "stores": [],
+    "plugin_kinds": [
+      "java.class",
+      "java.constructor",
+      "java.method"
+    ]
+  },
+  "observable": {
+    "inputs": [
+      "transfer: fromId, toId, amount"
+    ],
+    "outputs": [],
+    "effects": [
+      {
+        "store": "table:ACCOUNT",
+        "ops": "RU",
+        "detail": "through AccountRepository (JdbcAccountRepository)",
+        "evidence": [
+          "ev:00000000002d"
+        ]
+      }
+    ],
+    "raises": [
+      {
+        "kind": "exception",
+        "name": "cls:com.example.bank.InsufficientFundsException",
+        "evidence": [
+          "ev:00000000002e"
+        ]
+      },
+      {
+        "kind": "exception",
+        "name": "library:java.lang.IllegalArgumentException",
+        "evidence": [
+          "ev:00000000002f"
+        ]
+      }
+    ]
+  },
+  "depends_on": [
+    "item:java-transfer:1",
+    "item:java-transfer:2"
+  ],
+  "unresolved": [],
+  "evidence": [
+    "ev:000000000030"
+  ]
+}

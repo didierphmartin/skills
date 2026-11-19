@@ -1,0 +1,148 @@
+{
+  "schema_version": "0.1",
+  "id": "cls:com.example.bank.AccountRepository",
+  "kind": "type",
+  "lang_kind": "java.interface",
+  "language": "java",
+  "name": "AccountRepository",
+  "qualified_name": "com.example.bank.AccountRepository",
+  "file": "src/main/java/com/example/bank/AccountRepository.java",
+  "lines": [
+    5,
+    9
+  ],
+  "module": "pkg:com.example.bank",
+  "type_info": {
+    "category": "interface",
+    "abstract": true,
+    "final": false,
+    "extends": [],
+    "implements": [],
+    "enclosing": null,
+    "annotations": []
+  },
+  "visibility": "public",
+  "interface": {
+    "routines": [
+      "cls:com.example.bank.AccountRepository#find(String)",
+      "cls:com.example.bank.AccountRepository#save(Account)"
+    ],
+    "fields": []
+  },
+  "uses_types": [
+    "cls:com.example.bank.Account"
+  ],
+  "fields": [],
+  "routines": [
+    {
+      "id": "cls:com.example.bank.AccountRepository#find(String)",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "find",
+      "lines": [
+        6,
+        6
+      ],
+      "tokens": 10,
+      "calls": [],
+      "reads": [],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000008"
+      ],
+      "visibility": "public",
+      "abstract": true,
+      "signature": {
+        "params": [
+          {
+            "name": "id",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "ref",
+          "to": {
+            "t": "named",
+            "ref": "cls:com.example.bank.Account",
+            "by": "reference",
+            "nullable": false,
+            "source_type": "Account"
+          },
+          "ownership": "shared",
+          "nullable": true,
+          "source_type": "Optional<Account>"
+        },
+        "text": "Optional<Account> find(String id)"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.AccountRepository#save(Account)",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "save",
+      "lines": [
+        8,
+        8
+      ],
+      "tokens": 8,
+      "calls": [],
+      "reads": [],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000009"
+      ],
+      "visibility": "public",
+      "abstract": true,
+      "signature": {
+        "params": [
+          {
+            "name": "account",
+            "type": {
+              "t": "named",
+              "ref": "cls:com.example.bank.Account",
+              "by": "reference",
+              "nullable": true,
+              "source_type": "Account"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "void save(Account account)"
+      }
+    }
+  ],
+  "stores": [],
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "variants": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000000a"
+  ],
+  "items": [
+    "item:java-transfer:1"
+  ]
+}

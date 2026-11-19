@@ -1,0 +1,276 @@
+{
+  "schema_version": "0.1",
+  "id": "cls:com.example.bank.Account",
+  "kind": "type",
+  "lang_kind": "java.class",
+  "language": "java",
+  "name": "Account",
+  "qualified_name": "com.example.bank.Account",
+  "file": "src/main/java/com/example/bank/Account.java",
+  "lines": [
+    6,
+    20
+  ],
+  "module": "pkg:com.example.bank",
+  "type_info": {
+    "category": "class",
+    "abstract": false,
+    "final": false,
+    "extends": [],
+    "implements": [],
+    "enclosing": null,
+    "annotations": []
+  },
+  "visibility": "public",
+  "interface": {
+    "routines": [
+      "cls:com.example.bank.Account#Account(String,BigDecimal)",
+      "cls:com.example.bank.Account#getId()",
+      "cls:com.example.bank.Account#getBalance()"
+    ],
+    "fields": []
+  },
+  "uses_types": [],
+  "fields": [
+    {
+      "id": "cls:com.example.bank.Account#id",
+      "name": "id",
+      "type": {
+        "t": "text",
+        "fixed": false,
+        "encoding": "utf-16",
+        "nullable": true,
+        "source_type": "String"
+      },
+      "visibility": "private",
+      "static": false,
+      "final": true,
+      "lines": [
+        7,
+        7
+      ],
+      "evidence": [
+        "ev:000000000001"
+      ]
+    },
+    {
+      "id": "cls:com.example.bank.Account#balance",
+      "name": "balance",
+      "type": {
+        "t": "decimal",
+        "precision": null,
+        "scale": null,
+        "signed": true,
+        "storage": "object",
+        "nullable": true,
+        "source_type": "BigDecimal"
+      },
+      "visibility": "private",
+      "static": false,
+      "final": false,
+      "lines": [
+        8,
+        8
+      ],
+      "evidence": [
+        "ev:000000000002"
+      ]
+    }
+  ],
+  "routines": [
+    {
+      "id": "cls:com.example.bank.Account#Account(String,BigDecimal)",
+      "kind": "constructor",
+      "lang_kind": "java.constructor",
+      "name": "Account",
+      "lines": [
+        10,
+        13
+      ],
+      "tokens": 28,
+      "calls": [],
+      "reads": [],
+      "writes": [
+        "cls:com.example.bank.Account#id",
+        "cls:com.example.bank.Account#balance"
+      ],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000003"
+      ],
+      "visibility": "public",
+      "signature": {
+        "params": [
+          {
+            "name": "id",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "balance",
+            "type": {
+              "t": "decimal",
+              "precision": null,
+              "scale": null,
+              "signed": true,
+              "storage": "object",
+              "nullable": true,
+              "source_type": "BigDecimal"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "public Account(String id, BigDecimal balance)"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.Account#getId()",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "getId",
+      "lines": [
+        15,
+        15
+      ],
+      "tokens": 11,
+      "calls": [],
+      "reads": [
+        "cls:com.example.bank.Account#id"
+      ],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000004"
+      ],
+      "visibility": "public",
+      "static": false,
+      "signature": {
+        "params": [],
+        "returns": {
+          "t": "text",
+          "fixed": false,
+          "encoding": "utf-16",
+          "nullable": true,
+          "source_type": "String"
+        },
+        "text": "public String getId()"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.Account#getBalance()",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "getBalance",
+      "lines": [
+        17,
+        17
+      ],
+      "tokens": 14,
+      "calls": [],
+      "reads": [
+        "cls:com.example.bank.Account#balance"
+      ],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000005"
+      ],
+      "visibility": "public",
+      "static": false,
+      "signature": {
+        "params": [],
+        "returns": {
+          "t": "decimal",
+          "precision": null,
+          "scale": null,
+          "signed": true,
+          "storage": "object",
+          "nullable": true,
+          "source_type": "BigDecimal"
+        },
+        "text": "public BigDecimal getBalance()"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.Account#setBalance(BigDecimal)",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "setBalance",
+      "lines": [
+        19,
+        19
+      ],
+      "tokens": 17,
+      "calls": [],
+      "reads": [],
+      "writes": [
+        "cls:com.example.bank.Account#balance"
+      ],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000006"
+      ],
+      "visibility": "package",
+      "static": false,
+      "signature": {
+        "params": [
+          {
+            "name": "balance",
+            "type": {
+              "t": "decimal",
+              "precision": null,
+              "scale": null,
+              "signed": true,
+              "storage": "object",
+              "nullable": true,
+              "source_type": "BigDecimal"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "void setBalance(BigDecimal balance)"
+      }
+    }
+  ],
+  "stores": [],
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "variants": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:000000000007"
+  ],
+  "items": [
+    "item:java-transfer:1"
+  ]
+}

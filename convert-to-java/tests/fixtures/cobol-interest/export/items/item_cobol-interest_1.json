@@ -1,0 +1,618 @@
+{
+  "schema_version": "0.1",
+  "id": "item:cobol-interest:1",
+  "unit": "prog:INTCALC",
+  "covers": [
+    {
+      "routine": "prog:INTCALC#0000-MAIN",
+      "lines": [
+        20,
+        30
+      ]
+    },
+    {
+      "routine": "prog:INTCALC#1000-READ-ACCOUNT",
+      "lines": [
+        31,
+        38
+      ]
+    }
+  ],
+  "group": [],
+  "language": "cobol",
+  "tokens": 147,
+  "source": [
+    {
+      "file": "cbl/INTCALC.cbl",
+      "lines": [
+        20,
+        30
+      ],
+      "text": "       0000-MAIN.\n           PERFORM 1000-READ-ACCOUNT\n           IF WS-RESP = DFHRESP(NORMAL)\n               PERFORM 2000-ADD-INTEREST\n               IF WS-OK\n                   PERFORM 3000-REWRITE-ACCOUNT\n               END-IF\n           ELSE\n               MOVE 'NF' TO CA-RESULT\n           END-IF\n           EXEC CICS RETURN END-EXEC.\n"
+    },
+    {
+      "file": "cbl/INTCALC.cbl",
+      "lines": [
+        31,
+        38
+      ],
+      "text": "       1000-READ-ACCOUNT.\n           MOVE CA-ACCT-ID TO ACCT-ID\n           EXEC CICS READ FILE('ACCTFILE')\n                INTO(ACCT-RECORD)\n                RIDFLD(ACCT-ID)\n                UPDATE\n                RESP(WS-RESP)\n           END-EXEC.\n"
+    }
+  ],
+  "context": {
+    "unit": {
+      "id": "prog:INTCALC",
+      "kind": "module",
+      "lang_kind": "cobol.program",
+      "name": "INTCALC",
+      "qualified_name": "INTCALC",
+      "module": null,
+      "visibility": "global",
+      "interface": {
+        "routines": [],
+        "fields": [],
+        "params": [
+          {
+            "name": "CA-ACCT-ID",
+            "type": {
+              "t": "text",
+              "length": 10,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(10)"
+            },
+            "direction": "in",
+            "annotations": [
+              "cobol.cics-commarea"
+            ]
+          },
+          {
+            "name": "CA-RESULT",
+            "type": {
+              "t": "text",
+              "length": 2,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(2)"
+            },
+            "direction": "out",
+            "annotations": [
+              "cobol.cics-commarea"
+            ]
+          },
+          {
+            "name": "CA-NEW-BALANCE",
+            "type": {
+              "t": "decimal",
+              "precision": 11,
+              "scale": 2,
+              "signed": true,
+              "storage": "packed",
+              "source_type": "PIC S9(9)V99 COMP-3"
+            },
+            "direction": "out",
+            "annotations": [
+              "cobol.cics-commarea"
+            ]
+          }
+        ],
+        "entry": [
+          "prog:INTCALC#0000-MAIN"
+        ]
+      },
+      "fields": [
+        {
+          "id": "prog:INTCALC#ACCT-RECORD",
+          "name": "ACCT-RECORD",
+          "type": {
+            "t": "named",
+            "ref": "cpy:ACCTREC",
+            "by": "value",
+            "source_type": "COPY ACCTREC"
+          },
+          "lines": [
+            8,
+            8
+          ],
+          "evidence": [
+            "ev:00000000000d"
+          ]
+        },
+        {
+          "id": "prog:INTCALC#WS-INTEREST",
+          "name": "WS-INTEREST",
+          "type": {
+            "t": "decimal",
+            "precision": 11,
+            "scale": 2,
+            "signed": true,
+            "storage": "packed",
+            "source_type": "PIC S9(9)V99 COMP-3"
+          },
+          "lines": [
+            9,
+            9
+          ],
+          "evidence": [
+            "ev:00000000000e"
+          ]
+        },
+        {
+          "id": "prog:INTCALC#WS-RESP",
+          "name": "WS-RESP",
+          "type": {
+            "t": "int",
+            "bits": 32,
+            "signed": true,
+            "source_type": "PIC S9(8) COMP"
+          },
+          "lines": [
+            10,
+            10
+          ],
+          "evidence": [
+            "ev:00000000000f"
+          ]
+        },
+        {
+          "id": "prog:INTCALC#WS-STATUS",
+          "name": "WS-STATUS",
+          "type": {
+            "t": "text",
+            "length": 1,
+            "fixed": true,
+            "encoding": "ascii",
+            "source_type": "PIC X"
+          },
+          "lines": [
+            11,
+            13
+          ],
+          "evidence": [
+            "ev:000000000010"
+          ],
+          "conditions": [
+            {
+              "name": "WS-OK",
+              "values": [
+                "Y"
+              ]
+            },
+            {
+              "name": "WS-OVERFLOW",
+              "values": [
+                "O"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prog:INTCALC#DFHCOMMAREA",
+          "name": "DFHCOMMAREA",
+          "type": {
+            "t": "record",
+            "source_type": "LINKAGE SECTION 01 DFHCOMMAREA",
+            "fields": [
+              {
+                "id": "prog:INTCALC#CA-ACCT-ID",
+                "name": "CA-ACCT-ID",
+                "type": {
+                  "t": "text",
+                  "length": 10,
+                  "fixed": true,
+                  "encoding": "ascii",
+                  "source_type": "PIC X(10)"
+                },
+                "lines": [
+                  16,
+                  16
+                ],
+                "evidence": [
+                  "ev:000000000011"
+                ],
+                "offset": 0,
+                "length": 10
+              },
+              {
+                "id": "prog:INTCALC#CA-RESULT",
+                "name": "CA-RESULT",
+                "type": {
+                  "t": "text",
+                  "length": 2,
+                  "fixed": true,
+                  "encoding": "ascii",
+                  "source_type": "PIC X(2)"
+                },
+                "lines": [
+                  17,
+                  17
+                ],
+                "evidence": [
+                  "ev:000000000012"
+                ],
+                "offset": 10,
+                "length": 2
+              },
+              {
+                "id": "prog:INTCALC#CA-NEW-BALANCE",
+                "name": "CA-NEW-BALANCE",
+                "type": {
+                  "t": "decimal",
+                  "precision": 11,
+                  "scale": 2,
+                  "signed": true,
+                  "storage": "packed",
+                  "source_type": "PIC S9(9)V99 COMP-3"
+                },
+                "lines": [
+                  18,
+                  18
+                ],
+                "evidence": [
+                  "ev:000000000013"
+                ],
+                "offset": 12,
+                "length": 6
+              }
+            ]
+          },
+          "lines": [
+            15,
+            18
+          ],
+          "evidence": [
+            "ev:000000000014"
+          ],
+          "offset": 0,
+          "length": 18,
+          "lang_kind": "cobol.cics-commarea"
+        }
+      ]
+    },
+    "types": [
+      {
+        "id": "cpy:ACCTREC",
+        "kind": "type",
+        "lang_kind": "cobol.record",
+        "name": "ACCT-RECORD",
+        "file": "cpy/ACCTREC.cpy",
+        "lines": [
+          2,
+          14
+        ],
+        "length": 103,
+        "used_by": [
+          "prog:INTCALC"
+        ],
+        "fields": [
+          {
+            "id": "cpy:ACCTREC#ACCT-ID",
+            "name": "ACCT-ID",
+            "type": {
+              "t": "text",
+              "length": 10,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(10)"
+            },
+            "lines": [
+              3,
+              3
+            ],
+            "evidence": [
+              "ev:000000000001"
+            ],
+            "offset": 0,
+            "length": 10,
+            "behavior": {
+              "padding": "space-right",
+              "encoding": "ascii"
+            }
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-BALANCE",
+            "name": "ACCT-BALANCE",
+            "type": {
+              "t": "decimal",
+              "precision": 11,
+              "scale": 2,
+              "signed": true,
+              "storage": "packed",
+              "source_type": "PIC S9(9)V99 COMP-3"
+            },
+            "lines": [
+              4,
+              4
+            ],
+            "evidence": [
+              "ev:000000000002"
+            ],
+            "offset": 10,
+            "length": 6
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-RATE",
+            "name": "ACCT-RATE",
+            "type": {
+              "t": "decimal",
+              "precision": 5,
+              "scale": 4,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9V9(4)"
+            },
+            "lines": [
+              5,
+              5
+            ],
+            "evidence": [
+              "ev:000000000003"
+            ],
+            "offset": 16,
+            "length": 5
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-OPENED",
+            "name": "ACCT-OPENED",
+            "type": {
+              "t": "decimal",
+              "precision": 8,
+              "scale": 0,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9(8)"
+            },
+            "lines": [
+              6,
+              6
+            ],
+            "evidence": [
+              "ev:000000000004"
+            ],
+            "offset": 21,
+            "length": 8
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-OPENED-R",
+            "name": "ACCT-OPENED-R",
+            "type": {
+              "t": "record",
+              "source_type": "REDEFINES ACCT-OPENED",
+              "fields": [
+                {
+                  "id": "cpy:ACCTREC#ACCT-OPENED-YYYY",
+                  "name": "ACCT-OPENED-YYYY",
+                  "type": {
+                    "t": "decimal",
+                    "precision": 4,
+                    "scale": 0,
+                    "signed": false,
+                    "storage": "zoned",
+                    "source_type": "PIC 9(4)"
+                  },
+                  "lines": [
+                    8,
+                    8
+                  ],
+                  "evidence": [
+                    "ev:000000000005"
+                  ],
+                  "offset": 21,
+                  "length": 4
+                },
+                {
+                  "id": "cpy:ACCTREC#ACCT-OPENED-MM",
+                  "name": "ACCT-OPENED-MM",
+                  "type": {
+                    "t": "decimal",
+                    "precision": 2,
+                    "scale": 0,
+                    "signed": false,
+                    "storage": "zoned",
+                    "source_type": "PIC 9(2)"
+                  },
+                  "lines": [
+                    9,
+                    9
+                  ],
+                  "evidence": [
+                    "ev:000000000006"
+                  ],
+                  "offset": 25,
+                  "length": 2
+                },
+                {
+                  "id": "cpy:ACCTREC#ACCT-OPENED-DD",
+                  "name": "ACCT-OPENED-DD",
+                  "type": {
+                    "t": "decimal",
+                    "precision": 2,
+                    "scale": 0,
+                    "signed": false,
+                    "storage": "zoned",
+                    "source_type": "PIC 9(2)"
+                  },
+                  "lines": [
+                    10,
+                    10
+                  ],
+                  "evidence": [
+                    "ev:000000000007"
+                  ],
+                  "offset": 27,
+                  "length": 2
+                }
+              ]
+            },
+            "lines": [
+              7,
+              10
+            ],
+            "evidence": [
+              "ev:000000000008"
+            ],
+            "offset": 21,
+            "length": 8,
+            "overlays": "cpy:ACCTREC#ACCT-OPENED",
+            "lang_kind": "cobol.redefines"
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-HIST-COUNT",
+            "name": "ACCT-HIST-COUNT",
+            "type": {
+              "t": "decimal",
+              "precision": 2,
+              "scale": 0,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9(2)"
+            },
+            "lines": [
+              11,
+              11
+            ],
+            "evidence": [
+              "ev:000000000009"
+            ],
+            "offset": 29,
+            "length": 2
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-HIST",
+            "name": "ACCT-HIST",
+            "type": {
+              "t": "array",
+              "count_from": "cpy:ACCTREC#ACCT-HIST-COUNT",
+              "max": 12,
+              "source_type": "OCCURS 0 TO 12 TIMES DEPENDING ON ACCT-HIST-COUNT",
+              "of": {
+                "t": "record",
+                "fields": [
+                  {
+                    "id": "cpy:ACCTREC#ACCT-HIST-AMOUNT",
+                    "name": "ACCT-HIST-AMOUNT",
+                    "type": {
+                      "t": "decimal",
+                      "precision": 11,
+                      "scale": 2,
+                      "signed": true,
+                      "storage": "packed",
+                      "source_type": "PIC S9(9)V99 COMP-3"
+                    },
+                    "lines": [
+                      14,
+                      14
+                    ],
+                    "evidence": [
+                      "ev:00000000000a"
+                    ],
+                    "length": 6
+                  }
+                ]
+              }
+            },
+            "lines": [
+              12,
+              14
+            ],
+            "evidence": [
+              "ev:00000000000b"
+            ],
+            "offset": 31,
+            "length": 72
+          }
+        ],
+        "evidence": [
+          "ev:00000000000c"
+        ]
+      }
+    ],
+    "callees": [
+      {
+        "id": "prog:INTCALC#2000-ADD-INTEREST",
+        "unit": "prog:INTCALC",
+        "item": "item:cobol-interest:2",
+        "signature": {
+          "params": [],
+          "returns": {
+            "t": "void"
+          },
+          "text": "PERFORM 2000-ADD-INTEREST"
+        }
+      },
+      {
+        "id": "prog:INTCALC#3000-REWRITE-ACCOUNT",
+        "unit": "prog:INTCALC",
+        "item": "item:cobol-interest:2",
+        "signature": {
+          "params": [],
+          "returns": {
+            "t": "void"
+          },
+          "text": "PERFORM 3000-REWRITE-ACCOUNT"
+        }
+      }
+    ],
+    "stores": [
+      {
+        "store": "file:ACCTFILE",
+        "ops": "R",
+        "detail": "EXEC CICS READ FILE('ACCTFILE') INTO(ACCT-RECORD) RIDFLD(ACCT-ID) UPDATE",
+        "evidence": [
+          "ev:000000000015"
+        ]
+      }
+    ],
+    "plugin_kinds": [
+      "cobol.cics-commarea",
+      "cobol.paragraph",
+      "cobol.program",
+      "cobol.record",
+      "cobol.redefines"
+    ]
+  },
+  "observable": {
+    "inputs": [
+      "COMMAREA CA-ACCT-ID"
+    ],
+    "outputs": [
+      "COMMAREA CA-RESULT",
+      "COMMAREA CA-NEW-BALANCE"
+    ],
+    "effects": [
+      {
+        "store": "file:ACCTFILE",
+        "ops": "R",
+        "detail": "EXEC CICS READ FILE('ACCTFILE') INTO(ACCT-RECORD) RIDFLD(ACCT-ID) UPDATE",
+        "evidence": [
+          "ev:000000000015"
+        ]
+      },
+      {
+        "store": "file:ACCTFILE",
+        "ops": "U",
+        "detail": "EXEC CICS REWRITE FILE('ACCTFILE') FROM(ACCT-RECORD)",
+        "evidence": [
+          "ev:000000000016"
+        ]
+      },
+      {
+        "store": "prog:AUDITLOG",
+        "ops": "",
+        "detail": "CALL 'AUDITLOG' USING ACCT-ID WS-INTEREST",
+        "evidence": [
+          "ev:000000000023"
+        ]
+      }
+    ],
+    "raises": []
+  },
+  "depends_on": [
+    "item:cobol-interest:2"
+  ],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000001c",
+    "ev:00000000001e"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "0.1",
+  "steps": [
+    {
+      "n": 1,
+      "items": [
+        "item:cobol-interest:2"
+      ],
+      "cycle": false
+    },
+    {
+      "n": 2,
+      "items": [
+        "item:cobol-interest:1"
+      ],
+      "cycle": false
+    }
+  ],
+  "blockers": [
+    {
+      "unit": "prog:AUDITLOG",
+      "reason": "called by INTCALC (2000-ADD-INTEREST) but its source was not supplied",
+      "evidence": [
+        "ev:00000000001f"
+      ]
+    }
+  ]
+}

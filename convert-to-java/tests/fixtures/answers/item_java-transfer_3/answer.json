@@ -1,0 +1,22 @@
+{
+  "item": "item:java-transfer:3",
+  "code": [{"path": "src/main/java/converted/example_java_transfer/com/example/bank/JdbcAccountRepository.java", "text": {"file": "JdbcAccountRepository.java"}}],
+  "tests": [{"path": "src/test/java/converted/example_java_transfer/com/example/bank/JdbcAccountRepositoryTest.java", "text": {"file": "JdbcAccountRepositoryTest.java"}}],
+  "equivalence": {"path": "src/test/java/converted/example_java_transfer/com/example/bank/JdbcAccountRepositoryEquivalence.java", "text": {"file": "JdbcAccountRepositoryEquivalence.java"}},
+  "obligations": [
+    {"id": "raise:cls:com.example.bank.JdbcAccountRepository#find(String):0", "how": "DataAccessException is rethrown as IllegalStateException(\"account lookup failed\")", "where": "find"},
+    {"id": "handle:cls:com.example.bank.JdbcAccountRepository#find(String):0", "how": "JdbcTemplate translates SQLException to DataAccessException, caught here", "where": "find"},
+    {"id": "resource:cls:com.example.bank.JdbcAccountRepository#find(String):0", "how": "JdbcTemplate closes the PreparedStatement on every path", "where": "find"},
+    {"id": "resource:cls:com.example.bank.JdbcAccountRepository#find(String):1", "how": "JdbcTemplate closes the ResultSet on every path", "where": "find"},
+    {"id": "store:cls:com.example.bank.JdbcAccountRepository#find(String):table:ACCOUNT:R", "how": "the same SELECT through JdbcTemplate.query", "where": "find"},
+    {"id": "raise:cls:com.example.bank.JdbcAccountRepository#save(Account):0", "how": "DataAccessException is rethrown as IllegalStateException(\"account save failed\")", "where": "save"},
+    {"id": "handle:cls:com.example.bank.JdbcAccountRepository#save(Account):0", "how": "JdbcTemplate translates SQLException to DataAccessException, caught here", "where": "save"},
+    {"id": "resource:cls:com.example.bank.JdbcAccountRepository#save(Account):0", "how": "JdbcTemplate closes the PreparedStatement on every path", "where": "save"},
+    {"id": "store:cls:com.example.bank.JdbcAccountRepository#save(Account):table:ACCOUNT:U", "how": "the same UPDATE through JdbcTemplate.update", "where": "save"},
+    {"id": "dispatch:cls:com.example.bank.JdbcAccountRepository#save(Account):35", "how": "account.getBalance(): one candidate, called on the Account type", "where": "save"},
+    {"id": "dispatch:cls:com.example.bank.JdbcAccountRepository#save(Account):36", "how": "account.getId(): one candidate, called on the Account type", "where": "save"}
+  ],
+  "signatures": ["public JdbcAccountRepository(JdbcTemplate jdbc)", "public Optional<Account> find(String id)",
+                 "public void save(Account account)"],
+  "reported": [{"what": "constructor", "why": "takes a Spring JdbcTemplate instead of a java.sql.Connection; callers use AccountRepository only"}]
+}
