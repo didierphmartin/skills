@@ -1,7 +1,7 @@
 import pytest
 
 from helpers import COBOL, JAVA
-import common
+import core_common as common
 import javagen
 
 

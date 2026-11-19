@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from helpers import COBOL, JAVA, SCRIPTS, SKILL, build_answer, copy_export, run, read_json
-import common
+import core_common as common
 import javagen
 
 def _javac():
@@ -155,8 +155,7 @@ def test_bindings_come_from_ledgers(tmp_path):
     repo = setup(tmp_path, COBOL)
     common.write_json_file(common.ledger_path(repo, "a"), {"item": "a", "bindings": {"file:A": {"record": "r", "key": "String"}}})
     common.write_json_file(common.ledger_path(repo, "b"), {"item": "b", "bindings": {"file:B": {"record": "s", "key": "long"}}})
-    import target
-    assert set(target.bindings(repo)) == {"file:A", "file:B"}
+    assert set(common.bindings(repo)) == {"file:A", "file:B"}
 
 
 # 2 ------------------------------------------------------------------------

@@ -1,0 +1,16 @@
+{
+  "item": "item:cobol-interest:2",
+  "members": {"file": "members.py"},
+  "imports": ["from decimal import ROUND_DOWN, localcontext",
+              "from converted_example_cobol_interest.types.acct_record import AcctRecord"],
+  "tests": [{"path": "tests/app/test_intcalc_interest.py", "text": {"file": "test_intcalc_interest.py"}}],
+  "obligations": [
+    {"id": "behavior:prog:INTCALC#2000-ADD-INTEREST:rounding", "how": "decimals.rounding('half-up') when WS-INTEREST is set to scale 2", "where": "add_interest"},
+    {"id": "behavior:prog:INTCALC#2000-ADD-INTEREST:overflow", "how": "decimals.fit on the ADD: a size error keeps ACCT-BALANCE, sets WS-OVERFLOW and CA-RESULT 'OV'", "where": "add_interest"},
+    {"id": "blocker-call:prog:INTCALC#2000-ADD-INTEREST:prog:AUDITLOG", "how": "self.auditlog.call(Ref, Ref) through the generated Auditlog protocol; arguments by reference", "where": "add_interest"},
+    {"id": "handle:prog:INTCALC#3000-REWRITE-ACCOUNT:0", "how": "the store response is kept in WS-RESP and tested against NORMAL", "where": "rewrite_account"},
+    {"id": "store:prog:INTCALC#3000-REWRITE-ACCOUNT:file:ACCTFILE:U", "how": "self.acctfile.rewrite(key, record), which also releases the lock taken by read_for_update", "where": "rewrite_account"}
+  ],
+  "signatures": ["def add_interest(self) -> None:", "def rewrite_account(self) -> None:"],
+  "reported": []
+}

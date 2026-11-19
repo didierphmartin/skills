@@ -1,4 +1,4 @@
-"""Shared helpers for the convert-to-java scripts.
+"""Shared helpers of every convert-to-<target> skill (the core: identical in each; core_sync.py copies it).
 
 Standard library only: the scripts run in the browser (Pyodide) in the chat and as plain subprocesses in a
 workflow. Nothing here names a source language; what a source language means comes from the guides in the export.
@@ -13,8 +13,9 @@ import sys
 from pathlib import Path
 
 SUPPORTED_MAJOR = 0
-KNOWN_MINOR = 1
+KNOWN_MINOR = 2
 STATE = ".convert"
+START_VALUES = ("cli", "rest", "both", "none")
 
 EXIT_OK, EXIT_CHECKS, EXIT_UNREADABLE = 0, 1, 2
 
@@ -50,6 +51,88 @@ class Model:
                 if self.items[i]["unit"] == unit_id or unit_id in (self.items[i].get("group") or [])]
         return mine
 
+    def unit_parts(self, unit_id):
+        """The unit's items in assembly order: by `part.n` (schema 0.2: source order), else conversion order."""
+        items = self.unit_items(unit_id)
+        if items and all(self.items[i].get("part") for i in items):
+            return sorted(items, key=lambda i: self.items[i]["part"]["n"])
+        return items
+
+    def part(self, item):
+        """{n, of} of a split unit's item: the model's `part`, else its place in conversion order."""
+        if item.get("part"):
+            return {"n": item["part"]["n"], "of": item["part"]["of"]}
+        order = self.unit_items(item["unit"])
+        return {"n": order.index(item["id"]) + 1, "of": len(order)}
+
+    def store_bindings(self):
+        """{store id: {record, key_field}} the model states on store accesses (schema 0.2)."""
+        out = {}
+        for u in self.units.values():
+            for r in u.get("routines", []):
+                for x in r.get("stores") or []:
+                    if x.get("record"):
+                        b = out.setdefault(x["store"], {"record": x["record"], "key_field": None})
+                        b["key_field"] = b["key_field"] or x.get("key")
+        return out
+
+    def tests_for(self, unit_id):
+        """Test units (never work items) that use this unit."""
+        tests = set(self.model.get("tests") or [])
+        return [t for t in (self.units.get(unit_id, {}).get("tested_by") or []) if t in tests or t in self.units]
+
+    def entry_points(self):
+        return list(self.model.get("entry_points") or [])
+
+    def start_routine(self, unit_id):
+        """The routine a runnable unit starts at: the entry point's `starts`, else `interface.entry`, else its only
+        public routine; None when the model does not say (the unit gets no start point and is reported)."""
+        for e in self.entry_points():
+            if e["unit"] == unit_id:
+                for x in e.get("starts") or []:
+                    if x.get("routine"):
+                        return x["routine"]
+        u = self.units.get(unit_id, {})
+        entry = (u.get("interface") or {}).get("entry") or []
+        if entry:
+            return entry[0]
+        public = [r for r in (u.get("interface") or {}).get("routines") or []
+                  if self.all_routines().get(r, (None, {}))[1].get("kind") not in ("constructor", "destructor")]
+        return public[0] if len(public) == 1 else None
+
+    def start_params(self, unit_id, routine_id):
+        """(inputs, outputs): the names a start point passes in and gets back, as the model writes them."""
+        u = self.units.get(unit_id, {})
+        params = (u.get("interface") or {}).get("params")
+        returns = None
+        if not params:
+            r = self.all_routines().get(routine_id, (None, {}))[1]
+            params = (r.get("signature") or {}).get("params") or []
+            returns = (r.get("signature") or {}).get("returns")
+        ins = [p["name"] for p in params if p.get("direction", "in") in ("in", "inout")]
+        outs = [p["name"] for p in params if p.get("direction") in ("out", "inout")]
+        if returns and returns.get("t") not in (None, "void"):
+            outs.append("result")
+        return ins, outs
+
+    def starts(self):
+        """Runnable units with a known start routine: [{unit, routine, runnable, run_as, kinds, inputs, outputs}];
+        and the ids of runnable units whose start routine is unknown."""
+        out, unknown = [], []
+        for e in self.entry_points():
+            uid = e["unit"]
+            if uid not in self.units:
+                continue
+            r = self.start_routine(uid)
+            if not r:
+                unknown.append(uid)
+                continue
+            ins, outs = self.start_params(uid, r)
+            out.append({"unit": uid, "routine": r, "runnable": e["runnable"], "run_as": e.get("run_as", ""),
+                        "kinds": sorted({x.get("start", "other") for x in e.get("starts") or []}) or ["other"],
+                        "inputs": ins, "outputs": outs})
+        return out, unknown
+
     def blockers(self):
         return {b["unit"]: b for b in self.order.get("blockers", [])}
 
@@ -69,6 +152,19 @@ class Model:
         if text is None:
             return None
         return guide_section(text, anchor) if anchor else text
+
+    def guides_general(self, lang_kinds):
+        """{guide language: its general converter section} for the guides these kinds point to (the facts that hold
+        for every kind: value semantics, subscript base, transactions); a guide without such a section is left out."""
+        out = {}
+        for lang, rel in self.model.get("guides", {}).items():
+            pointed = [k for k in self.model.get("plugin_kinds", []) if (k.get("guide") or "").partition("#")[0] == rel]
+            if not any(k["lang_kind"] in lang_kinds for k in pointed) or lang not in self.guides:
+                continue
+            text = guide_general(self.guides[lang], [k["guide"].partition("#")[2] for k in pointed])
+            if text:
+                out[lang] = text
+        return out
 
     def all_routines(self):
         out = {}
@@ -121,13 +217,53 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9.-]+", "-", s.strip().lower()).strip("-")
 
 
+def _anchor(s: str) -> str:
+    """A heading or name as an anchor: `lang.kind` and lang-kind compare equal."""
+    return re.sub(r"[^a-z0-9]+", "-", s.replace("`", "").strip().lower()).strip("-")
+
+
+def _heading(line):
+    h = re.match(r"^(#+)\s+(.*)$", line)
+    return (len(h.group(1)), h.group(2)) if h else None
+
+
+def guide_general(text: str, kind_anchors):
+    """The guide's general section for converters: the section holding the kind headings (else a heading naming
+    converters), without its per-kind subsections. None when the guide has no such section."""
+    lines = text.splitlines()
+    kinds = {_anchor(a) for a in kind_anchors if a}
+    parent = None
+    for i, line in enumerate(lines):
+        h = _heading(line)
+        if h and _anchor(h[1]) in kinds:
+            parent = next((j for j in range(i - 1, -1, -1)
+                           if _heading(lines[j]) and _heading(lines[j])[0] < h[0]), None)
+            break
+    for i, line in enumerate(lines):
+        h = _heading(line)
+        holds = i == parent if parent is not None else bool(h) and "converter" in h[1].lower()
+        if not h or not holds:
+            continue
+        out, skip = [line], None
+        for nxt in lines[i + 1:]:
+            h2 = _heading(nxt)
+            if h2 and h2[0] <= h[0]:
+                break
+            if h2 and (skip is None or h2[0] <= skip):
+                skip = h2[0] if _anchor(h2[1]) in kinds else None
+            if skip is None:
+                out.append(nxt)
+        return "\n".join(out).strip() or None
+    return None
+
+
 def guide_section(text: str, anchor: str):
     """The guide's section for an anchor: a heading whose slug is the anchor, else the top-level bullet whose
     backticked names include it. None when the guide has neither."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         h = re.match(r"^(#+)\s+(.*)$", line)
-        if h and _slug(h.group(2).replace("`", "")) == anchor:
+        if h and (_slug(h.group(2).replace("`", "")) == anchor or _anchor(h.group(2)) == _anchor(anchor)):
             level = len(h.group(1))
             out = [line]
             for nxt in lines[i + 1:]:
@@ -139,7 +275,7 @@ def guide_section(text: str, anchor: str):
     for i, line in enumerate(lines):
         if line.startswith("- "):
             head = line.split(":", 1)[0]
-            if anchor in re.findall(r"`([^`]+)`", head):
+            if _anchor(anchor) in [_anchor(n) for n in re.findall(r"`([^`]+)`", head)]:
                 out = [line]
                 for nxt in lines[i + 1:]:
                     if nxt.startswith("- ") or nxt.startswith("#") or not nxt.strip():
@@ -156,13 +292,8 @@ def safe(ident: str) -> str:
 
 # --------------------------------------------------------------------------- naming
 
-JAVA_KEYWORDS = set("""abstract assert boolean break byte case catch char class const continue default do double
-else enum extends final finally float for goto if implements import instanceof int interface long native new
-package private protected public return short static strictfp super switch synchronized this throw throws
-transient try void volatile while var record yield true false null""".split())
 
-
-def _words(name: str):
+def words(name: str):
     name = name.split("#")[-1].split("(")[0]
     parts = re.split(r"[^A-Za-z0-9]+", name)
     out = []
@@ -175,44 +306,6 @@ def _words(name: str):
             out.extend(w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+|[0-9]+", p))
     return out or ["x"]
 
-
-def java_ident(name: str) -> str:
-    w = _words(name)
-    s = w[0] + "".join(x[:1].upper() + x[1:] for x in w[1:])
-    if s[0].isdigit():
-        s = "p" + s
-    if s in JAVA_KEYWORDS:
-        s += "_"
-    return s
-
-
-def java_class(name: str) -> str:
-    s = "".join(x[:1].upper() + x[1:] for x in _words(name))
-    if s[0].isdigit():
-        s = "P" + s
-    return s
-
-
-def default_package(index_id: str) -> str:
-    return "converted." + re.sub(r"[^a-z0-9]+", "_", index_id.lower()).strip("_")
-
-
-def _pkg_segments(name: str):
-    segs = []
-    for seg in name.split("."):
-        seg = re.sub(r"[^a-z0-9_]+", "_", seg.lower()).strip("_") or "x"
-        if seg[0].isdigit() or seg in JAVA_KEYWORDS:
-            seg = "p" + seg
-        segs.append(seg)
-    return segs
-
-
-def unit_package(base: str, unit: dict) -> str:
-    mod = unit.get("module")
-    if not mod:
-        return base + ".app"
-    name = mod.split(":", 1)[-1]
-    return ".".join([base] + _pkg_segments(name))
 
 
 def all_evidence(obj) -> list:
@@ -384,3 +477,78 @@ def which(cmd: str):
         return shutil.which(cmd)
     except Exception:
         return None
+
+
+# --------------------------------------------------------------------------- targets of an item
+
+
+def members_mode(model, unit) -> bool:
+    """A unit converted as members the script assembles: a module, or a unit spread over several items."""
+    return unit.get("kind") == "module" or len(model.unit_items(unit["id"])) > 1
+
+
+def bindings(repo, model=None, T=None):
+    """Store bindings {store: {record, key}}: what the model states (key typed by the target), else what placed
+    items stated (kept in their ledgers, so parallel items never lose one)."""
+    out = {}
+    for led in done_items(repo).values():
+        out.update(led.get("bindings") or {})
+    if model is not None and T is not None:
+        for sid, b in model.store_bindings().items():
+            key = T.key_type(model, b["record"], b["key_field"]) if b["key_field"] else None
+            if key:
+                out[sid] = {"record": b["record"], "key": key}
+    return out
+
+
+def unit_of(model, ident):
+    """The unit id an id belongs to (a unit, or a member `unit#name`)."""
+    if ident in model.units:
+        return ident
+    base = ident.split("#", 1)[0]
+    return base if base in model.units else None
+
+
+def method_name(name: str) -> str:
+    """A routine's name for a method: leading number-only parts dropped (`2000-ADD-INTEREST` → `ADD-INTEREST`)."""
+    parts = re.split(r"([^A-Za-z0-9]+)", name)
+    while len(parts) > 2 and parts[0].isdigit():
+        parts = parts[2:]
+    return "".join(parts)
+
+
+def method_names(model, units, routines, T):
+    """{routine id: method name}: the routine's name without its leading number when that stays unique in its
+    unit (`2000-ADD-INTEREST` → add_interest), else with it (`2000-EXIT`, `3000-EXIT` stay apart)."""
+    out = {}
+    for uid in units:
+        rs = model.units[uid].get("routines", [])
+        short = [T.ident(method_name(r["name"])) for r in rs]
+        for r, sname in zip(rs, short):
+            if r["id"] in routines:
+                out[r["id"]] = sname if short.count(sname) == 1 else T.ident(r["name"])
+    return out
+
+
+def target(model, item, st, repo, T):
+    """Where an item's code goes and what it may use: the same answer for next, place and finish."""
+    ctx = T.make_ctx(st["package"], model)
+    unit = model.units[item["unit"]]
+    units = [item["unit"]] + [u for u in (item.get("group") or []) if u != item["unit"]]
+    out = {"units": [], "part": None, "skeleton": None, "test_dir": None}
+    for uid in units:
+        fq = ctx.fqn(uid)
+        out["units"].append({"id": uid, "class_fqn": fq, "path": T.unit_file(fq), "name": fq.rsplit(".", 1)[1],
+                             "package": fq.rsplit(".", 1)[0]})
+    out["test_dir"] = T.test_dir(out["units"][0]["package"])
+    if members_mode(model, unit):
+        routines = ([r["id"] for r in unit.get("routines", [])] if item.get("covers") == "whole"
+                    else [c["routine"] for c in item["covers"]])
+        if item.get("covers") == "whole":
+            for g in units[1:]:
+                routines += [r["id"] for r in model.units[g].get("routines", [])]
+        out["part"] = dict(model.part(item), routines=routines, methods=method_names(model, units, routines, T))
+        b = bindings(repo, model, T)
+        out["skeleton"] = T.skeleton(model, unit, ctx, b)
+        out["skeletons"] = {uid: T.skeleton(model, model.units[uid], ctx, b) for uid in units}
+    return out, ctx

@@ -1,6 +1,6 @@
 from helpers import COBOL, JAVA
-import common
-from obligations import obligations
+import core_common as common
+from core_obligations import obligations
 
 
 def obl(model_dir, item_id, bindings=None):

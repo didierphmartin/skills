@@ -3,7 +3,7 @@ import subprocess
 import sys
 
 from helpers import COBOL, JAVA, SCRIPTS, build_answer, run, read_json
-import common
+import core_common as common
 
 
 def setup(tmp_path, model):

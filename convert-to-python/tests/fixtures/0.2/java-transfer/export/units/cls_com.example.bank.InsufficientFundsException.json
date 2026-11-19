@@ -1,0 +1,109 @@
+{
+  "schema_version": "0.2",
+  "id": "cls:com.example.bank.InsufficientFundsException",
+  "kind": "type",
+  "lang_kind": "java.class",
+  "language": "java",
+  "name": "InsufficientFundsException",
+  "qualified_name": "com.example.bank.InsufficientFundsException",
+  "file": "src/main/java/com/example/bank/InsufficientFundsException.java",
+  "lines": [
+    3,
+    7
+  ],
+  "module": "pkg:com.example.bank",
+  "type_info": {
+    "category": "class",
+    "abstract": false,
+    "final": false,
+    "extends": [
+      "library:java.lang.RuntimeException"
+    ],
+    "implements": [],
+    "enclosing": null,
+    "annotations": []
+  },
+  "visibility": "public",
+  "interface": {
+    "routines": [
+      "cls:com.example.bank.InsufficientFundsException#InsufficientFundsException(String)"
+    ],
+    "fields": []
+  },
+  "uses_types": [],
+  "fields": [],
+  "routines": [
+    {
+      "id": "cls:com.example.bank.InsufficientFundsException#InsufficientFundsException(String)",
+      "kind": "constructor",
+      "lang_kind": "java.constructor",
+      "name": "InsufficientFundsException",
+      "lines": [
+        4,
+        6
+      ],
+      "tokens": 30,
+      "calls": [
+        {
+          "target": "library:java.lang.RuntimeException#RuntimeException(String)",
+          "dispatch": "static",
+          "candidates": [
+            "library:java.lang.RuntimeException#RuntimeException(String)"
+          ],
+          "how": "parsed",
+          "line": 5,
+          "evidence": [
+            "ev:00000000000b"
+          ]
+        }
+      ],
+      "reads": [],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:00000000000c"
+      ],
+      "visibility": "public",
+      "signature": {
+        "params": [
+          {
+            "name": "accountId",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "public InsufficientFundsException(String accountId)"
+      }
+    }
+  ],
+  "stores": [],
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "variants": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000000d"
+  ],
+  "items": [
+    "item:java-transfer:2"
+  ],
+  "runnable": "no",
+  "run_as": "used by other units of the sample"
+}

@@ -4,7 +4,7 @@ Each obligation has a stable id `<category>:<element id>[:<key>]`. An answer mus
 `obligations`) or report it (in `reported`); those with test_required need a test whose text contains
 `// covers: <id>`.
 """
-import javagen
+from core_common import members_mode
 
 TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency"}
 
@@ -36,8 +36,29 @@ def covers_first_routine(model, item, unit):
     return bool(rs) and any(c.get("routine") == rs[0]["id"] for c in item.get("covers", []))
 
 
-def obligations(model, item, bindings):
+def covers_entry(model, item, unit):
+    """True for a whole item, or the part that covers the unit's entry routine (else its first routine)."""
+    if item.get("covers") == "whole":
+        return True
+    entry = set((unit.get("interface") or {}).get("entry") or [])
+    if not entry and unit.get("routines"):
+        entry = {unit["routines"][0]["id"]}
+    return any(c.get("routine") in entry for c in item.get("covers", []))
+
+
+def obligations(model, item, bindings, start=None, T=None):
     out = []
+    if start and start != "none" and T is not None:
+        covered = {r["id"] for _, r in routines_in_scope(model, item)}
+        for st in model.starts()[0]:
+            if st["routine"] in covered and st["unit"] in [item["unit"]] + list(item.get("group") or []):
+                _ob(out, "entry", st["unit"], None,
+                    f"{model.units[st['unit']]['name']} is started from outside ({', '.join(st['kinds'])}; "
+                    f"{st['run_as']}): write `{T.ENTRY_SIGNATURE}` in it and list it in `signatures`. `inputs` "
+                    f"holds {', '.join(st['inputs']) or 'nothing'} (text: decimals as exact strings); it calls "
+                    f"{st['routine']} and returns {', '.join(st['outputs']) or 'nothing'} by those names. An empty or "
+                    f"missing input means that field's initial value (spaces, zero): accept it. The generated start "
+                    f"points ({start}) call it", [], test_required=False)
     blockers = model.blockers()
     for unit, r in routines_in_scope(model, item):
         rid = r["id"]
@@ -46,7 +67,7 @@ def obligations(model, item, bindings):
         for k, v in beh.items():
             if k == "evidence":
                 continue
-            _ob(out, "behavior", rid, k, f"{r['name']}: {k} = {v} (stated by the model; never the Java default)",
+            _ob(out, "behavior", rid, k, f"{r['name']}: {k} = {v} (stated by the model; never the target language's default)",
                 beh.get("evidence", ev))
         for n, x in enumerate(r.get("raises") or []):
             _ob(out, "raise", rid, n, f"{r['name']} raises {x.get('kind')} {x.get('name')}", x.get("evidence", ev))
@@ -68,11 +89,16 @@ def obligations(model, item, bindings):
             _ob(out, "store", rid, f"{x['store']}:{x['ops']}",
                 f"{r['name']}: {x['ops']} on {x['store']}" + (f" ({x['detail']})" if x.get("detail") else ""),
                 x.get("evidence", ev))
-            if x["store"].split(":", 1)[0] != "table" and javagen.members_mode(model, unit) \
+            if x["store"].split(":", 1)[0] != "table" and members_mode(model, unit) \
                     and x["store"] not in bindings:
                 _ob(out, "binding", x["store"], None,
-                    f"state the record type (a type id) and the Java key type the code reads and writes "
+                    f"state the record type (a type id) and the key type the code reads and writes "
                     f"through {x['store']}, from the source text", x.get("evidence", ev))
+        if r.get("falls_into"):
+            nxt = r["falls_into"]
+            _ob(out, "fallthrough", rid, None,
+                f"{r['name']}: when it ends without a jump, control passes to {nxt.split('#')[-1]} ({nxt}): write "
+                f"that as an explicit call at its end", ev, test_required=False)
         for c in r.get("calls") or []:
             line = c.get("line", "?")
             tgt = c.get("target")
@@ -97,6 +123,12 @@ def obligations(model, item, bindings):
                 if k != "evidence":
                     _ob(out, "behavior", f.get("id", f["name"]), k, f"field {f['name']}: {k} = {v}",
                         f.get("evidence", []))
+    if covers_entry(model, item, unit):
+        for uid in [item["unit"]] + list(item.get("group") or []):
+            for t in model.tests_for(uid):
+                _ob(out, "test", t, None,
+                    f"test unit {t} checks {uid}: keep what it checks in this item's tests (see `tests` in the "
+                    f"bundle), or report it", model.units.get(t, {}).get("evidence", []), test_required=False)
     for lk in item.get("context", {}).get("plugin_kinds", []):
         if model.guide_for(lk) is None:
             _ob(out, "unknown-kind", lk, None,

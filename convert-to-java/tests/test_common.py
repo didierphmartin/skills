@@ -3,7 +3,8 @@ import json
 import pytest
 
 from helpers import COBOL, JAVA, copy_export
-import common
+import core_common as common
+import javanames
 
 
 def test_load_cobol_counts():
@@ -32,8 +33,9 @@ def test_version_refuses_major_1():
         common.check_version("1.0")
 
 
-def test_version_warns_minor_2():
-    assert common.check_version("0.2")
+def test_version_warns_minor_3():
+    assert common.check_version("0.3")
+    assert common.check_version("0.2") == []
     assert common.check_version("0.1") == []
 
 
@@ -57,17 +59,17 @@ def test_guide_section_shared_bullet():
 
 
 def test_naming():
-    assert common.java_ident("ACCT-BALANCE") == "acctBalance"
-    assert common.java_ident("conn") == "conn"
-    assert common.java_ident("0000-MAIN") == "p0000Main"
-    assert common.java_ident("class") == "class_"
-    assert common.java_class("ACCT-RECORD") == "AcctRecord"
-    assert common.java_class("INTCALC") == "Intcalc"
-    assert common.java_class("Account") == "Account"
-    assert common.java_class("JdbcAccountRepository") == "JdbcAccountRepository"
-    assert common.default_package("example-cobol-interest") == "converted.example_cobol_interest"
-    assert common.unit_package("b", {"module": "pkg:com.example.bank"}) == "b.com.example.bank"
-    assert common.unit_package("b", {"module": None}) == "b.app"
+    assert javanames.java_ident("ACCT-BALANCE") == "acctBalance"
+    assert javanames.java_ident("conn") == "conn"
+    assert javanames.java_ident("0000-MAIN") == "p0000Main"
+    assert javanames.java_ident("class") == "class_"
+    assert javanames.java_class("ACCT-RECORD") == "AcctRecord"
+    assert javanames.java_class("INTCALC") == "Intcalc"
+    assert javanames.java_class("Account") == "Account"
+    assert javanames.java_class("JdbcAccountRepository") == "JdbcAccountRepository"
+    assert javanames.default_package("example-cobol-interest") == "converted.example_cobol_interest"
+    assert javanames.unit_package("b", {"module": "pkg:com.example.bank"}) == "b.com.example.bank"
+    assert javanames.unit_package("b", {"module": None}) == "b.app"
 
 
 def test_repo_inside_export_refused(tmp_path):
@@ -99,3 +101,70 @@ def test_log_chat_prints(tmp_path, capsys):
     log = common.Log(tmp_path, "run1", "chat")
     log.say("Hello")
     assert "Hello" in capsys.readouterr().out
+
+
+# The guide layout codemap serves: kinds as `### \`lang.kind\`` headings under a general converter section.
+REAL_GUIDE = """# LANG (codemap plug-in `lang`)
+
+## Kinds
+
+Explaining text, not for converters.
+
+## For converters: the transformation model
+
+Data semantics that hold everywhere:
+
+- Subscripts start at 1.
+
+### `lang.program`
+
+A module.
+
+### `lang.paragraph`
+
+A routine; control falls into the next one.
+
+### Transactions (routine facts)
+
+- RETURN commits.
+
+## Coverage for reports
+
+Not for converters.
+"""
+
+
+def test_guide_section_heading_with_dot_matches_dashed_anchor():
+    s = common.guide_section(REAL_GUIDE, "lang-paragraph")
+    assert s.startswith("### `lang.paragraph`") and "falls into" in s and "lang.program" not in s
+
+
+def test_guide_general_is_the_converter_section_without_kind_sections():
+    s = common.guide_general(REAL_GUIDE, ["lang-program", "lang-paragraph"])
+    assert "Subscripts start at 1." in s and "RETURN commits." in s
+    assert "A module." not in s and "falls into" not in s
+    assert "Not for converters" not in s and "Explaining text" not in s
+
+
+def test_guide_general_none_without_converter_section():
+    assert common.guide_general("# T\n\n## Kinds\nx\n", []) is None
+
+
+def test_guides_general_for_item_kinds(tmp_path):
+    d = copy_export(COBOL, tmp_path)
+    m = common.load_model(d)
+    lang, rel = next(iter(m.model["guides"].items()))
+    (d / rel).write_text(REAL_GUIDE.replace("lang.", lang + "."), encoding="utf-8")
+    for k in m.model["plugin_kinds"]:
+        k["guide"] = k["guide"].split("#")[0] + "#" + k["lang_kind"].replace(".", "-")
+    (d / "model.json").write_text(json.dumps(m.model), encoding="utf-8")
+    m = common.load_model(d)
+    kinds = [k["lang_kind"] for k in m.model["plugin_kinds"]]
+    assert m.guide_for(lang + ".paragraph").startswith(f"### `{lang}.paragraph`")
+    assert "Subscripts start at 1." in m.guides_general(kinds)[lang]
+
+
+def test_guide_general_is_the_section_holding_the_kinds_whatever_its_title():
+    text = REAL_GUIDE.replace("## For converters: the transformation model", "## The transformation model (plug-in kinds)")
+    s = common.guide_general(text, ["lang-program", "lang-paragraph"])
+    assert s.startswith("## The transformation model") and "Subscripts start at 1." in s and "A module." not in s

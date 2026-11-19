@@ -12,7 +12,7 @@ SCANNED = [SKILL / "SKILL.md", *(SKILL / "references").rglob("*"), *(SKILL / "sc
 def test_no_source_language_names():
     hits = []
     for f in SCANNED:
-        if f.is_file():
+        if f.is_file() and f.suffix != ".pyc" and "__pycache__" not in f.parts:
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                 for w in WORDS:
                     if re.search(rf"(?<![\w-]){w}(?![\w-])", line, re.I):
@@ -39,7 +39,7 @@ def test_frontmatter():
 
 def test_scripts_stdlib_only():
     allowed = {"argparse", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess", "decimal",
-               "common", "javagen", "obligations", "target", "place"}
+               "javagen", "javanames", "target_lang"}
     for f in (SKILL / "scripts").glob("*.py"):
-        for m in re.finditer(r"^(?:from|import)\s+([\w.]+)", f.read_text(), re.M):
-            assert m.group(1).split(".")[0] in allowed, f"{f.name}: {m.group(1)}"
+        for m in re.finditer(r"^(?:from|import)\s+([\w.]+)[^;\n]*$", f.read_text(), re.M):
+            assert m.group(1).split(".")[0] in allowed or m.group(1).startswith("core_"), f"{f.name}: {m.group(1)}"

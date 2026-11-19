@@ -12,6 +12,8 @@ FIXTURES = HERE / "fixtures"
 COBOL = FIXTURES / "cobol-interest" / "export"
 JAVA = FIXTURES / "java-transfer" / "export"
 ANSWERS = FIXTURES / "answers"
+COBOL2 = FIXTURES / "0.2" / "cobol-interest" / "export"
+JAVA2 = FIXTURES / "0.2" / "java-transfer" / "export"
 
 sys.path.insert(0, str(SCRIPTS))
 

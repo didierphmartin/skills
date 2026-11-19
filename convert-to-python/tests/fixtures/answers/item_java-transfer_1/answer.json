@@ -1,0 +1,9 @@
+{
+  "item": "item:java-transfer:1",
+  "code": [{"path": "src/converted_example_java_transfer/com/example/bank/account.py", "text": {"file": "account.py"}},
+           {"path": "src/converted_example_java_transfer/com/example/bank/account_repository.py", "text": {"file": "account_repository.py"}}],
+  "tests": [], "obligations": [],
+  "signatures": ["def __init__(self, id: str, balance: Decimal) -> None:", "def id(self) -> str:",
+                 "def find(self, id: str) -> Account | None:", "def save(self, account: Account) -> None:"],
+  "reported": []
+}

@@ -1,0 +1,538 @@
+{
+  "schema_version": "0.2",
+  "id": "prog:INTCALC",
+  "kind": "module",
+  "lang_kind": "cobol.program",
+  "language": "cobol",
+  "name": "INTCALC",
+  "qualified_name": "INTCALC",
+  "file": "cbl/INTCALC.cbl",
+  "lines": [
+    1,
+    65
+  ],
+  "module": null,
+  "visibility": "global",
+  "interface": {
+    "routines": [],
+    "fields": [],
+    "params": [
+      {
+        "name": "CA-ACCT-ID",
+        "type": {
+          "t": "text",
+          "length": 10,
+          "fixed": true,
+          "encoding": "ascii",
+          "source_type": "PIC X(10)"
+        },
+        "direction": "in",
+        "annotations": [
+          "cobol.cics-commarea"
+        ]
+      },
+      {
+        "name": "CA-RESULT",
+        "type": {
+          "t": "text",
+          "length": 2,
+          "fixed": true,
+          "encoding": "ascii",
+          "source_type": "PIC X(2)"
+        },
+        "direction": "out",
+        "annotations": [
+          "cobol.cics-commarea"
+        ]
+      },
+      {
+        "name": "CA-NEW-BALANCE",
+        "type": {
+          "t": "decimal",
+          "precision": 11,
+          "scale": 2,
+          "signed": true,
+          "storage": "packed",
+          "source_type": "PIC S9(9)V99 COMP-3"
+        },
+        "direction": "out",
+        "annotations": [
+          "cobol.cics-commarea"
+        ]
+      }
+    ],
+    "entry": [
+      "prog:INTCALC#0000-MAIN"
+    ]
+  },
+  "uses_types": [
+    "cpy:ACCTREC"
+  ],
+  "fields": [
+    {
+      "id": "prog:INTCALC#ACCT-RECORD",
+      "name": "ACCT-RECORD",
+      "type": {
+        "t": "named",
+        "ref": "cpy:ACCTREC",
+        "by": "value",
+        "source_type": "COPY ACCTREC"
+      },
+      "lines": [
+        8,
+        8
+      ],
+      "evidence": [
+        "ev:00000000000d"
+      ]
+    },
+    {
+      "id": "prog:INTCALC#WS-INTEREST",
+      "name": "WS-INTEREST",
+      "type": {
+        "t": "decimal",
+        "precision": 11,
+        "scale": 2,
+        "signed": true,
+        "storage": "packed",
+        "source_type": "PIC S9(9)V99 COMP-3"
+      },
+      "lines": [
+        9,
+        9
+      ],
+      "evidence": [
+        "ev:00000000000e"
+      ]
+    },
+    {
+      "id": "prog:INTCALC#WS-RESP",
+      "name": "WS-RESP",
+      "type": {
+        "t": "int",
+        "bits": 32,
+        "signed": true,
+        "source_type": "PIC S9(8) COMP"
+      },
+      "lines": [
+        10,
+        10
+      ],
+      "evidence": [
+        "ev:00000000000f"
+      ]
+    },
+    {
+      "id": "prog:INTCALC#WS-STATUS",
+      "name": "WS-STATUS",
+      "type": {
+        "t": "text",
+        "length": 1,
+        "fixed": true,
+        "encoding": "ascii",
+        "source_type": "PIC X"
+      },
+      "lines": [
+        11,
+        13
+      ],
+      "evidence": [
+        "ev:000000000010"
+      ],
+      "conditions": [
+        {
+          "name": "WS-OK",
+          "values": [
+            "Y"
+          ]
+        },
+        {
+          "name": "WS-OVERFLOW",
+          "values": [
+            "O"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prog:INTCALC#DFHCOMMAREA",
+      "name": "DFHCOMMAREA",
+      "type": {
+        "t": "record",
+        "source_type": "LINKAGE SECTION 01 DFHCOMMAREA",
+        "fields": [
+          {
+            "id": "prog:INTCALC#CA-ACCT-ID",
+            "name": "CA-ACCT-ID",
+            "type": {
+              "t": "text",
+              "length": 10,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(10)"
+            },
+            "lines": [
+              16,
+              16
+            ],
+            "evidence": [
+              "ev:000000000011"
+            ],
+            "offset": 0,
+            "length": 10
+          },
+          {
+            "id": "prog:INTCALC#CA-RESULT",
+            "name": "CA-RESULT",
+            "type": {
+              "t": "text",
+              "length": 2,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(2)"
+            },
+            "lines": [
+              17,
+              17
+            ],
+            "evidence": [
+              "ev:000000000012"
+            ],
+            "offset": 10,
+            "length": 2
+          },
+          {
+            "id": "prog:INTCALC#CA-NEW-BALANCE",
+            "name": "CA-NEW-BALANCE",
+            "type": {
+              "t": "decimal",
+              "precision": 11,
+              "scale": 2,
+              "signed": true,
+              "storage": "packed",
+              "source_type": "PIC S9(9)V99 COMP-3"
+            },
+            "lines": [
+              18,
+              18
+            ],
+            "evidence": [
+              "ev:000000000013"
+            ],
+            "offset": 12,
+            "length": 6
+          }
+        ]
+      },
+      "lines": [
+        15,
+        18
+      ],
+      "evidence": [
+        "ev:000000000014"
+      ],
+      "offset": 0,
+      "length": 18,
+      "lang_kind": "cobol.cics-commarea"
+    }
+  ],
+  "routines": [
+    {
+      "id": "prog:INTCALC#0000-MAIN",
+      "kind": "block",
+      "lang_kind": "cobol.paragraph",
+      "name": "0000-MAIN",
+      "lines": [
+        20,
+        30
+      ],
+      "tokens": 85,
+      "calls": [
+        {
+          "target": "prog:INTCALC#1000-READ-ACCOUNT",
+          "dispatch": "static",
+          "candidates": [
+            "prog:INTCALC#1000-READ-ACCOUNT"
+          ],
+          "how": "parsed",
+          "line": 21,
+          "evidence": [
+            "ev:000000000018"
+          ]
+        },
+        {
+          "target": "prog:INTCALC#2000-ADD-INTEREST",
+          "dispatch": "static",
+          "candidates": [
+            "prog:INTCALC#2000-ADD-INTEREST"
+          ],
+          "how": "parsed",
+          "line": 23,
+          "evidence": [
+            "ev:000000000019"
+          ]
+        },
+        {
+          "target": "prog:INTCALC#3000-REWRITE-ACCOUNT",
+          "dispatch": "static",
+          "candidates": [
+            "prog:INTCALC#3000-REWRITE-ACCOUNT"
+          ],
+          "how": "parsed",
+          "line": 25,
+          "evidence": [
+            "ev:00000000001a"
+          ]
+        }
+      ],
+      "reads": [
+        "prog:INTCALC#WS-RESP",
+        "prog:INTCALC#WS-STATUS"
+      ],
+      "writes": [
+        "prog:INTCALC#CA-RESULT"
+      ],
+      "stores": [],
+      "raises": [],
+      "handles": [
+        {
+          "kind": "condition",
+          "name": "CICS RESP (DFHRESP)",
+          "evidence": [
+            "ev:000000000017"
+          ]
+        }
+      ],
+      "resources": [],
+      "evidence": [
+        "ev:00000000001c"
+      ],
+      "transactions": [
+        {
+          "point": "EXEC CICS RETURN",
+          "effect": "ends the task: changes are committed (syncpoint)",
+          "evidence": [
+            "ev:00000000001b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prog:INTCALC#1000-READ-ACCOUNT",
+      "kind": "block",
+      "lang_kind": "cobol.paragraph",
+      "name": "1000-READ-ACCOUNT",
+      "lines": [
+        31,
+        38
+      ],
+      "tokens": 62,
+      "calls": [],
+      "reads": [
+        "prog:INTCALC#CA-ACCT-ID"
+      ],
+      "writes": [
+        "cpy:ACCTREC#ACCT-ID",
+        "prog:INTCALC#ACCT-RECORD",
+        "prog:INTCALC#WS-RESP"
+      ],
+      "stores": [
+        {
+          "store": "file:ACCTFILE",
+          "ops": "R",
+          "record": "cpy:ACCTREC",
+          "key": "cpy:ACCTREC#ACCT-ID",
+          "detail": "EXEC CICS READ FILE('ACCTFILE') INTO(ACCT-RECORD) RIDFLD(ACCT-ID) UPDATE",
+          "evidence": [
+            "ev:000000000015"
+          ]
+        }
+      ],
+      "raises": [],
+      "handles": [],
+      "resources": [
+        {
+          "resource": "ACCTFILE record lock",
+          "acquire": "READ ... UPDATE (1000-READ-ACCOUNT)",
+          "release": "REWRITE (3000-REWRITE-ACCOUNT) or the end of the task",
+          "scope": "manual",
+          "evidence": [
+            "ev:00000000001d"
+          ]
+        }
+      ],
+      "evidence": [
+        "ev:00000000001e"
+      ]
+    },
+    {
+      "id": "prog:INTCALC#2000-ADD-INTEREST",
+      "kind": "block",
+      "lang_kind": "cobol.paragraph",
+      "name": "2000-ADD-INTEREST",
+      "lines": [
+        39,
+        53
+      ],
+      "tokens": 141,
+      "calls": [
+        {
+          "target": "prog:AUDITLOG",
+          "dispatch": "static",
+          "candidates": [
+            "prog:AUDITLOG"
+          ],
+          "how": "resolved-literal",
+          "expr": "CALL 'AUDITLOG' USING ACCT-ID WS-INTEREST",
+          "line": 53,
+          "evidence": [
+            "ev:00000000001f"
+          ]
+        }
+      ],
+      "reads": [
+        "cpy:ACCTREC#ACCT-BALANCE",
+        "cpy:ACCTREC#ACCT-RATE",
+        "cpy:ACCTREC#ACCT-HIST-COUNT",
+        "prog:INTCALC#WS-INTEREST",
+        "cpy:ACCTREC#ACCT-ID"
+      ],
+      "writes": [
+        "prog:INTCALC#WS-STATUS",
+        "prog:INTCALC#WS-INTEREST",
+        "cpy:ACCTREC#ACCT-BALANCE",
+        "cpy:ACCTREC#ACCT-HIST-COUNT",
+        "cpy:ACCTREC#ACCT-HIST-AMOUNT",
+        "prog:INTCALC#CA-RESULT"
+      ],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000021"
+      ],
+      "behavior": {
+        "rounding": "half-up",
+        "overflow": "error-branch",
+        "evidence": [
+          "ev:000000000020"
+        ]
+      }
+    },
+    {
+      "id": "prog:INTCALC#3000-REWRITE-ACCOUNT",
+      "kind": "block",
+      "lang_kind": "cobol.paragraph",
+      "name": "3000-REWRITE-ACCOUNT",
+      "lines": [
+        54,
+        65
+      ],
+      "tokens": 91,
+      "calls": [],
+      "reads": [
+        "prog:INTCALC#ACCT-RECORD",
+        "prog:INTCALC#WS-RESP",
+        "cpy:ACCTREC#ACCT-BALANCE"
+      ],
+      "writes": [
+        "prog:INTCALC#WS-RESP",
+        "prog:INTCALC#CA-RESULT",
+        "prog:INTCALC#CA-NEW-BALANCE"
+      ],
+      "stores": [
+        {
+          "store": "file:ACCTFILE",
+          "ops": "U",
+          "record": "cpy:ACCTREC",
+          "detail": "EXEC CICS REWRITE FILE('ACCTFILE') FROM(ACCT-RECORD)",
+          "evidence": [
+            "ev:000000000016"
+          ]
+        }
+      ],
+      "raises": [],
+      "handles": [
+        {
+          "kind": "condition",
+          "name": "CICS RESP (DFHRESP)",
+          "evidence": [
+            "ev:000000000017"
+          ]
+        }
+      ],
+      "resources": [],
+      "evidence": [
+        "ev:000000000022"
+      ]
+    }
+  ],
+  "stores": [
+    {
+      "store": "file:ACCTFILE",
+      "ops": "RU",
+      "evidence": [
+        "ev:000000000015",
+        "ev:000000000016"
+      ]
+    }
+  ],
+  "observable": {
+    "inputs": [
+      "COMMAREA CA-ACCT-ID"
+    ],
+    "outputs": [
+      "COMMAREA CA-RESULT",
+      "COMMAREA CA-NEW-BALANCE"
+    ],
+    "effects": [
+      {
+        "store": "file:ACCTFILE",
+        "ops": "R",
+        "record": "cpy:ACCTREC",
+        "key": "cpy:ACCTREC#ACCT-ID",
+        "detail": "EXEC CICS READ FILE('ACCTFILE') INTO(ACCT-RECORD) RIDFLD(ACCT-ID) UPDATE",
+        "evidence": [
+          "ev:000000000015"
+        ]
+      },
+      {
+        "store": "file:ACCTFILE",
+        "ops": "U",
+        "record": "cpy:ACCTREC",
+        "detail": "EXEC CICS REWRITE FILE('ACCTFILE') FROM(ACCT-RECORD)",
+        "evidence": [
+          "ev:000000000016"
+        ]
+      },
+      {
+        "store": "prog:AUDITLOG",
+        "ops": "",
+        "detail": "CALL 'AUDITLOG' USING ACCT-ID WS-INTEREST",
+        "evidence": [
+          "ev:000000000023"
+        ]
+      }
+    ],
+    "raises": []
+  },
+  "variants": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:000000000024"
+  ],
+  "items": [
+    "item:cobol-interest:1",
+    "item:cobol-interest:2"
+  ],
+  "runnable": "yes",
+  "run_as": "CICS program: started by its transaction, its COMMAREA is its input",
+  "starts": [
+    {
+      "routine": "prog:INTCALC#0000-MAIN",
+      "start": "transaction",
+      "note": "CICS transaction (pseudo-conversational: RETURN ends the task)"
+    }
+  ]
+}

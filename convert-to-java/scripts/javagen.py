@@ -7,7 +7,8 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 
-from common import JAVA_KEYWORDS, java_class, java_ident, unit_package
+from core_common import members_mode  # noqa: F401  (used by skeleton)
+from javanames import JAVA_KEYWORDS, java_class, java_ident, unit_package
 
 
 class Unmapped(Exception):
@@ -495,11 +496,6 @@ def blocker_files(model, blocker_id, ctx, header):
 # --------------------------------------------------------------------------- skeletons
 
 
-def members_mode(model, unit):
-    """True when the unit's items write members into a class the script assembles."""
-    return unit.get("kind") == "module" or len(model.unit_items(unit["id"])) > 1
-
-
 def skeleton(model, unit, ctx, bindings=None):
     """What the script owns for a unit assembled from parts: class header, storage class, collaborators.
     None for a unit written whole by one item."""
@@ -508,12 +504,18 @@ def skeleton(model, unit, ctx, bindings=None):
     bindings = bindings or {}
     fq = ctx.fqn(unit["id"])
     name = fq.rsplit(".", 1)[1]
-    collab, seen, notes = [], set(), []
+    collab, seen, keys, notes = [], {"ws"}, set(), []
 
     def add(cname, jtype, **kw):
-        if cname not in seen:
-            seen.add(cname)
-            collab.append({"name": cname, "type": jtype, **kw})
+        key = next(iter(kw.items()))          # what it is: store, blocker, unit or transactions
+        if key in keys:
+            return
+        keys.add(key)
+        n, k = cname, 2
+        while n in seen:
+            n, k = f"{cname}{k}", k + 1
+        seen.add(n)
+        collab.append({"name": n, "type": jtype, **kw})
 
     for s in unit.get("stores", []):
         sid = s["store"]

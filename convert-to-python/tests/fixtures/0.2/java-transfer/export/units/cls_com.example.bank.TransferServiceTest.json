@@ -1,0 +1,97 @@
+{
+  "schema_version": "0.2",
+  "id": "cls:com.example.bank.TransferServiceTest",
+  "kind": "type",
+  "lang_kind": "java.class",
+  "language": "java",
+  "name": "TransferServiceTest",
+  "qualified_name": "com.example.bank.TransferServiceTest",
+  "file": "src/test/java/com/example/bank/TransferServiceTest.java",
+  "lines": [
+    8,
+    17
+  ],
+  "module": "pkg:com.example.bank",
+  "type_info": {
+    "category": "class",
+    "abstract": false,
+    "final": false,
+    "extends": [],
+    "implements": [],
+    "enclosing": null,
+    "annotations": []
+  },
+  "visibility": "package",
+  "interface": {
+    "routines": [],
+    "fields": []
+  },
+  "uses_types": [
+    "cls:com.example.bank.AccountRepository",
+    "cls:com.example.bank.InsufficientFundsException",
+    "cls:com.example.bank.JdbcAccountRepository",
+    "cls:com.example.bank.TransferService"
+  ],
+  "fields": [],
+  "routines": [
+    {
+      "id": "cls:com.example.bank.TransferServiceTest#refusesATransferAboveTheBalance()",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "refusesATransferAboveTheBalance",
+      "annotations": [
+        "@Test"
+      ],
+      "lines": [
+        10,
+        16
+      ],
+      "tokens": 70,
+      "signature": {
+        "params": [],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "void refusesATransferAboveTheBalance()"
+      },
+      "calls": [
+        {
+          "target": "cls:com.example.bank.TransferService#transfer(String,String,BigDecimal)",
+          "dispatch": "virtual",
+          "candidates": [],
+          "how": "parsed",
+          "line": 15,
+          "evidence": [
+            "ev:000000000031"
+          ]
+        }
+      ],
+      "reads": [],
+      "writes": [],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000032"
+      ]
+    }
+  ],
+  "stores": [],
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "variants": [],
+  "unresolved": [],
+  "items": [],
+  "evidence": [
+    "ev:000000000033"
+  ],
+  "test": "test sources (src/test)",
+  "runnable": "no",
+  "run_as": "test code: run by the test runner"
+}

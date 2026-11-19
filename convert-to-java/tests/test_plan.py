@@ -77,7 +77,7 @@ def test_scaffold_files(tmp_path):
     plan(COBOL, repo)
     base = repo / "src/main/java/converted/example_cobol_interest"
     assert (repo / "pom.xml").read_text().count("<java.version>21</java.version>") == 1
-    assert (base / "Application.java").is_file()
+    assert not (base / "Application.java").exists()          # 0.1 model: no entry points, a library
     for c in ["Decimals", "FixedText", "BlockerException", "KeyedStore", "InMemoryKeyedStore", "Commit", "Ref"]:
         src = (base / "support" / f"{c}.java").read_text()
         assert "package converted.example_cobol_interest.support;" in src and "@PKG@" not in src

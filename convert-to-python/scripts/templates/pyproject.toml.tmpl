@@ -1,0 +1,23 @@
+# convert-to-python: generated scaffold; model @INDEX_ID@@@INDEX_VERSION@ (rewritten by plan.py from its settings)
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "@NAME@"
+version = "0.1.0"
+description = "Converted from codemap model @INDEX_ID@ by convert-to-python"
+requires-python = ">=3.12"
+dependencies = [@DEPS@
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+@SCRIPTS@
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

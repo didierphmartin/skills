@@ -33,11 +33,8 @@
       <artifactId>h2</artifactId>
       <scope>test</scope>
     </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <scope>test</scope>
-    </dependency>
+    <!-- convert-to-java:start-deps (rewritten by plan.py from its start setting) -->
+    <!-- /convert-to-java:start-deps -->
   </dependencies>
   <build>
     <plugins>

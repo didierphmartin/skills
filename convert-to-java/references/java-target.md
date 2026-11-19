@@ -1,7 +1,8 @@
 # Java 21 + Spring Boot 3: mapping rules by shared kind
 
 The model is the same for every source language. These rules map its shared kinds to Java. For a plug-in kind
-(`lang_kind`), read the guide section the bundle gives in `guides`; it says what the kind means. If a kind has
+(`lang_kind`), read the guide section the bundle gives in `guides`; it says what the kind means. `guide_general` gives
+what holds for every kind (value semantics, subscript base, transactions). If a kind has
 neither a rule here nor a guide section, report it.
 
 `<base>` is the package from `target`. The support package `<base>.support` (generated) gives you
@@ -53,7 +54,7 @@ the declaration.
 |---|---|
 | `module` with routines and no types | a class assembled by the script from your **members**: its data is the generated `<Unit>Storage` (field `ws`), its collaborators are constructor parameters (see `target.skeleton`) |
 | a unit assembled from parts | **one instance per run** (its storage starts fresh each time, as the source's data does per run): callers create it with `new`, or obtain it from an `ObjectProvider`; never keep one as a singleton |
-| `block` routines | package-private methods; control that falls from one block into the next (the guide says when) is written as explicit calls |
+| `block` routines | package-private methods; control that falls from one block into the next (a `fallthrough` obligation, from the routine's `falls_into`) is written as an explicit call at its end |
 | `type` (`type_info.category` class / interface / enum / record / struct / union) | class / interface / enum / record / class / class with the overlay views |
 | `extends`, `implements`, `overrides` | kept; `@Override` on overrides |
 | `function`, `method`, `constructor` | method / constructor; `destructor` → `close()` (implement `AutoCloseable`) |
@@ -86,5 +87,5 @@ the declaration.
 | store kind | Java |
 |---|---|
 | `table` | Spring `JdbcTemplate` with the same SQL; tests on H2 (`jdbc:h2:mem:`) |
-| `file`, `queue` (keyed records) | the `KeyedStore<K, R>` collaborator: `read`, `readForUpdate` (locks), `rewrite` (needs the lock, releases it), `write`, `delete`, `unlock`; give its record type and key type in `bindings` the first time an item uses it |
+| `file`, `queue` (keyed records) | the `KeyedStore<K, R>` collaborator: `read`, `readForUpdate` (locks), `rewrite` (needs the lock, releases it), `write`, `delete`, `unlock`; its record and key types come from the model when it states them (the skeleton shows them); otherwise a `binding` obligation asks for them the first time an item uses it |
 | `screen`, `endpoint` | an interface in the unit's package for what the unit sends and receives; report that its implementation is left to the project |

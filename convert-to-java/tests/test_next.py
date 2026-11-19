@@ -1,7 +1,7 @@
 import json
 
 from helpers import COBOL, JAVA, run, read_json
-import common
+import core_common as common
 
 
 def setup(tmp_path, model=COBOL, *extra):
@@ -28,7 +28,9 @@ def test_next_first_cobol(tmp_path):
     assert b["item"]["id"] == "item:cobol-interest:2"
     t = b["target"]
     assert t["part"] == {"n": 1, "of": 2, "routines": ["prog:INTCALC#2000-ADD-INTEREST",
-                                                       "prog:INTCALC#3000-REWRITE-ACCOUNT"]}
+                                                       "prog:INTCALC#3000-REWRITE-ACCOUNT"],
+                         "methods": {"prog:INTCALC#2000-ADD-INTEREST": "addInterest",
+                                     "prog:INTCALC#3000-REWRITE-ACCOUNT": "rewriteAccount"}}
     assert t["units"][0]["class_fqn"] == "converted.example_cobol_interest.app.Intcalc"
     assert t["skeleton"]["storage_fqn"].endswith("IntcalcStorage")
     assert b["guides"]["cobol.paragraph"].startswith("- `cobol-paragraph`")

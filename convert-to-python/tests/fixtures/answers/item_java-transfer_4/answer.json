@@ -1,0 +1,26 @@
+{
+  "item": "item:java-transfer:4",
+  "code": [{"path": "src/converted_example_java_transfer/com/example/bank/transfer_service.py", "text": {"file": "transfer_service.py"}}],
+  "tests": [{"path": "tests/com/example/bank/test_transfer_service.py", "text": {"file": "test_transfer_service.py"}}],
+  "support": [{"path": "tests/com/example/bank/in_memory_accounts.py", "text": {"file": "in_memory_accounts.py"}}],
+  "equivalence": {"path": "tests/com/example/bank/transfer_service_equivalence.py", "text": {"file": "transfer_service_equivalence.py"}},
+  "obligations": [
+    {"id": "behavior:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):rounding", "how": "amount.quantize(Decimal('0.01'), ROUND_HALF_UP), as stated", "where": "transfer"},
+    {"id": "raise:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):0", "how": "raises InsufficientFundsException(from_id) when the balance is below the amount", "where": "transfer"},
+    {"id": "raise:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):1", "how": "raises ValueError(id) when an account is not found (IllegalArgumentException)", "where": "transfer"},
+    {"id": "transaction:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):0", "how": "no transaction added: the model says none is declared and the two saves are separate", "where": "transfer"},
+    {"id": "concurrency:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal)", "how": "one transfer at a time per instance: a threading.Lock held for the whole method", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):18", "how": "self.accounts.find(from_id) through the AccountRepository protocol", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):19", "how": "self.accounts.find(to_id) through the AccountRepository protocol", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):20", "how": "source.balance on Account", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):23", "how": "source.balance set on Account", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):24", "how": "target.balance set on Account", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):25", "how": "self.accounts.save(source) through the protocol", "where": "transfer"},
+    {"id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):26", "how": "self.accounts.save(target) through the protocol", "where": "transfer"},
+    {"id": "test:cls:com.example.bank.TransferServiceTest", "how": "refusesATransferAboveTheBalance is test_failures (InsufficientFundsException)", "where": "test_transfer_service.py"}
+  ],
+  "signatures": ["def __init__(self, accounts: AccountRepository) -> None:",
+                 "def transfer(self, from_id: str, to_id: str, amount: Decimal) -> None:",
+                 "def count(items: list[T], test: Callable[[T], bool]) -> int:"],
+  "reported": []
+}

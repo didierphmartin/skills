@@ -1,0 +1,15 @@
+{
+  "item": "item:cobol-interest:1",
+  "members": {"file": "members.py"},
+  "imports": ["from converted_example_cobol_interest.types.acct_record import AcctRecord"],
+  "tests": [{"path": "tests/app/test_intcalc_run.py", "text": {"file": "test_intcalc_run.py"}}],
+  "equivalence": {"path": "tests/app/intcalc_equivalence.py", "text": {"file": "intcalc_equivalence.py"}},
+  "obligations": [
+    {"id": "handle:prog:INTCALC#0000-MAIN:0", "how": "WS-RESP compared with NORMAL after the read; otherwise CA-RESULT 'NF'", "where": "run"},
+    {"id": "transaction:prog:INTCALC#0000-MAIN:0", "how": "self.commit.commit() at the end of run (EXEC CICS RETURN)", "where": "run"},
+    {"id": "resource:prog:INTCALC#1000-READ-ACCOUNT:0", "how": "read_for_update locks; rewrite releases; run unlocks before commit when no rewrite happened (end of task)", "where": "read_account, run"},
+    {"id": "store:prog:INTCALC#1000-READ-ACCOUNT:file:ACCTFILE:R", "how": "self.acctfile.read_for_update(ACCT-ID); the record is copied into ACCT-RECORD only on NORMAL", "where": "read_account"}
+  ],
+  "signatures": ["def run(self, commarea: IntcalcStorage.Dfhcommarea) -> None:", "def read_account(self) -> None:"],
+  "reported": []
+}

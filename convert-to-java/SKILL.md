@@ -20,7 +20,7 @@ context-references: references/java-target.md, references/answer.md
    bundle from `next.py` in this turn; never claim an item is converted until `place.py` printed `✓` (chat) or
    `PLACED` (workflow) for it.
 2. **One item, one bundle.** Translate only from the bundle: the item's `source` text, its `context`, the `guides`
-   sections, the `signatures` and `generated` classes it lists. Do not read other items, the source folder, or
+   sections (per kind) and `guide_general` (what holds for every kind of that language), the `signatures` and `generated` classes it lists. Do not read other items, the source folder, or
    earlier answers; do not re-derive what an earlier item did: its converted signatures are in the bundle.
 3. **Report, never guess.** An obligation you cannot honor, a kind the guide does not explain, an unresolved call,
    a construct you do not understand: put it in `reported` with `why`. A blocker is called only through its
@@ -44,6 +44,7 @@ context-references: references/java-target.md, references/answer.md
 | the output repository (a Git working copy, never the source) | `--repo <dir>` | chat: `/outputs/convert/<index_id>-java`; workflow: `NEED_SETTINGS` |
 | Java base package | `--package com.acme.x` | `converted.<index_id>` |
 | a token budget for this conversion | `--budget <n>` | none |
+| how the converted application is started, when the model lists entry points: `cli` (a command per unit), `rest` (`POST /<unit>`), `both`, `none` (a library) | `--start <value>` | chat: `NEED_SETTINGS start`: ask the user, offering the four values; workflow: `both` |
 | unattended (a workflow node, a scheduled run, "run unattended") | `--mode workflow` | `--mode chat` |
 | only one step or one item (a workflow fanning out) | `--step <n>` / `--item <id>` | all |
 
@@ -60,10 +61,12 @@ Every call: `run_skill_script` with `dir_name: "convert-to-java"`, the script, a
 `"--mode", "workflow"` when unattended).
 
 1. **Plan.** `{"script": "scripts/plan.py", "argv": ["--model", "<dir>", "--repo", "<dir>"]}`
-   - Exit 0: show the report (chat): steps, blockers (they will be stubbed), unmapped kinds, plug-in kinds without
-     a guide, lines `Not generated`. Ask the user to go on, unless the run is unattended.
+   - Exit 0: show the report (chat): steps, blockers (they will be stubbed), entry points and the start setting,
+     unmapped kinds, plug-in kinds without a guide, lines `Not generated`. Ask the user to go on, unless the run is
+     unattended.
    - `REFUSED`, `NEED_SETTINGS`, `MODEL_CHANGED` (exit 1): say the line to the user and stop (`NEED_SETTINGS` in the
-     chat: ask for the setting, then run again). Exit 2: a file could not be read; say which and stop.
+     chat: ask for the setting, then run again; for `NEED_SETTINGS start` ask "how should the converted code be
+     started: cli, rest, both or none?", never pick for the user). Exit 2: a file could not be read; say which and stop.
 2. **Loop** until `next.py` says `ALL_DONE` (or `STEP_DONE` with `--step`):
    1. `{"script": "scripts/next.py", "argv": ["--repo", "<dir>"]}` → a bundle (`status: ITEM`), or `WAITING`
       (another node is converting what this item needs: stop this node), or `BUDGET_REACHED` (go to step 3 and

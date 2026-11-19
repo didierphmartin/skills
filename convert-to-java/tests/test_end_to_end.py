@@ -14,9 +14,27 @@ JAVA_HOME = os.environ.get("JAVA_HOME") or ("/usr/local/opt/openjdk@21" if os.pa
                                             else None)
 
 
+def answer_02(repo, item_id):
+    """The fixture answers were written for 0.1: answer the obligations 0.2 adds (test units, fall-through) the way
+    an LLM would, from the bundle."""
+    b = json.loads((repo / ".convert" / "bundles" / (item_id.replace(":", "_") + ".json")).read_text()) \
+        if (repo / ".convert" / "bundles" / (item_id.replace(":", "_") + ".json")).exists() else None
+
+    def mutate(a):
+        if not b:
+            return
+        ids = {o["id"] for o in b["obligations"]}
+        a["obligations"] = [o for o in a["obligations"] if o["id"] in ids]     # the template lists only these
+        have = {o["id"] for o in a["obligations"]} | {r.get("id") for r in a.get("reported", [])}
+        for o in b["obligations"]:
+            if o["id"] not in have and o["category"] in ("test", "fallthrough"):
+                a["obligations"].append({"id": o["id"], "how": "ported into this item's tests", "where": "tests"})
+    return mutate
+
+
 def convert(tmp_path, model):
     repo = tmp_path / "repo"
-    run("plan.py", "--model", model, "--repo", repo, "--mode", "workflow", check=0)
+    run("plan.py", "--model", model, "--repo", repo, "--mode", "workflow", "--start", "none", check=0)
     order = []
     while True:
         b = json.loads(run("next.py", "--repo", repo, "--mode", "workflow", check=0).stdout)
@@ -25,7 +43,8 @@ def convert(tmp_path, model):
         assert b["status"] == "ITEM", b
         name = b["item"]["id"].replace(":", "_")
         order.append(b["item"]["id"])
-        run("place.py", "--repo", repo, "-i", build_answer(name, tmp_path), "--mode", "workflow", check=0)
+        run("place.py", "--repo", repo, "-i", build_answer(name, tmp_path, answer_02(repo, b["item"]["id"])),
+            "--mode", "workflow", check=0)
     run("finish.py", "--repo", repo, "--no-git", "--no-build", "--mode", "workflow", check=0)
     return repo, order
 

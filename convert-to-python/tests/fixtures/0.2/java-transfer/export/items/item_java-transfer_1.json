@@ -1,0 +1,124 @@
+{
+  "schema_version": "0.2",
+  "id": "item:java-transfer:1",
+  "unit": "cls:com.example.bank.Account",
+  "covers": "whole",
+  "group": [
+    "cls:com.example.bank.AccountRepository"
+  ],
+  "language": "java",
+  "tokens": 162,
+  "source": [
+    {
+      "file": "src/main/java/com/example/bank/Account.java",
+      "lines": [
+        1,
+        20
+      ],
+      "text": "package com.example.bank;\n\nimport java.math.BigDecimal;\n\n/** A customer account. Balance is kept to the cent. */\npublic class Account {\n    private final String id;\n    private BigDecimal balance;\n\n    public Account(String id, BigDecimal balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    public String getId() { return id; }\n\n    public BigDecimal getBalance() { return balance; }\n\n    void setBalance(BigDecimal balance) { this.balance = balance; }\n}\n"
+    },
+    {
+      "file": "src/main/java/com/example/bank/AccountRepository.java",
+      "lines": [
+        1,
+        9
+      ],
+      "text": "package com.example.bank;\n\nimport java.util.Optional;\n\npublic interface AccountRepository {\n    Optional<Account> find(String id);\n\n    void save(Account account);\n}\n"
+    }
+  ],
+  "context": {
+    "unit": {
+      "id": "cls:com.example.bank.Account",
+      "kind": "type",
+      "lang_kind": "java.class",
+      "name": "Account",
+      "qualified_name": "com.example.bank.Account",
+      "module": "pkg:com.example.bank",
+      "type_info": {
+        "category": "class",
+        "abstract": false,
+        "final": false,
+        "extends": [],
+        "implements": [],
+        "enclosing": null,
+        "annotations": []
+      },
+      "visibility": "public",
+      "interface": {
+        "routines": [
+          "cls:com.example.bank.Account#Account(String,BigDecimal)",
+          "cls:com.example.bank.Account#getId()",
+          "cls:com.example.bank.Account#getBalance()"
+        ],
+        "fields": []
+      },
+      "fields": [
+        {
+          "id": "cls:com.example.bank.Account#id",
+          "name": "id",
+          "type": {
+            "t": "text",
+            "fixed": false,
+            "encoding": "utf-16",
+            "nullable": true,
+            "source_type": "String"
+          },
+          "visibility": "private",
+          "static": false,
+          "final": true,
+          "lines": [
+            7,
+            7
+          ],
+          "evidence": [
+            "ev:000000000001"
+          ]
+        },
+        {
+          "id": "cls:com.example.bank.Account#balance",
+          "name": "balance",
+          "type": {
+            "t": "decimal",
+            "precision": null,
+            "scale": null,
+            "signed": true,
+            "storage": "object",
+            "nullable": true,
+            "source_type": "BigDecimal"
+          },
+          "visibility": "private",
+          "static": false,
+          "final": false,
+          "lines": [
+            8,
+            8
+          ],
+          "evidence": [
+            "ev:000000000002"
+          ]
+        }
+      ]
+    },
+    "types": [],
+    "callees": [],
+    "stores": [],
+    "plugin_kinds": [
+      "java.class",
+      "java.constructor",
+      "java.interface",
+      "java.method"
+    ]
+  },
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "depends_on": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:000000000007",
+    "ev:00000000000a"
+  ]
+}
