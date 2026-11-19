@@ -105,7 +105,7 @@ def main(T, argv=None):
     ap.add_argument("--step", type=int)
     a = common.parse(ap, argv)
     try:
-        st, model = common.load_state(a.repo)
+        st, model = common.load_state(a.repo, T)
     except Unreadable as e:
         fail(EXIT_UNREADABLE, f"UNREADABLE: {e}")
     except Refused as e:

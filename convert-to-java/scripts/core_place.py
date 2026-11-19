@@ -245,7 +245,7 @@ def main(T, argv=None):
     ap.add_argument("-i", "--input", required=True)
     a = common.parse(ap, argv)
     try:
-        st, model = common.load_state(a.repo)
+        st, model = common.load_state(a.repo, T)
         raw = Path(a.input).read_text(encoding="utf-8")
         ans = json.loads(raw)
     except Unreadable as e:

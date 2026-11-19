@@ -63,6 +63,10 @@ def main(T, argv=None):
                                "Then run plan.py again with --start <value>."])
         else:
             start = "both"
+    try:
+        common.check_target(st, repo, T)
+    except Refused as e:
+        fail(EXIT_CHECKS, f"REFUSED: {e}")
     if st and (st["index_id"], st["index_version"]) != (mm["index_id"], mm["index_version"]):
         fail(EXIT_CHECKS, [f"MODEL_CHANGED: {repo} was converted from {st['index_id']}@{st['index_version']}, "
                            f"this model is {mm['index_id']}@{mm['index_version']}.",
@@ -75,6 +79,7 @@ def main(T, argv=None):
     elif a.budget is not None:
         st["budget"] = a.budget
     st["start"] = start
+    st.setdefault("target", T.NAME)
     repo.mkdir(parents=True, exist_ok=True)
     if not (sd / "model" / "model.json").exists():
         shutil.copytree(m.dir, sd / "model", dirs_exist_ok=True)

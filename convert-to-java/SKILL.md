@@ -57,6 +57,8 @@ repository once; later calls read that copy.
 In a workflow, a model sent by the previous node (app-map, codemap) is at `/scratch/input/<that node's name>/`
 (its input text names the folder): pass that folder as `--model`. `--repo` is never under `/scratch` or
 `/node-output` (they exist only while a script runs; `plan.py` refuses them): use `/outputs/...`.
+Two converters (e.g. Java and Python from the same model, in parallel nodes) each get their own `--repo`:
+the scripts refuse a repository another `convert-to-*` skill planned.
 
 ## Procedure
 

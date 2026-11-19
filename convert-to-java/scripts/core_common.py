@@ -399,11 +399,20 @@ def read_jsonl(p: Path):
         return []
 
 
-def load_state(repo: Path):
-    """The state written by plan.py, and the model copy it made. Refused when plan.py has not run."""
+def check_target(st, repo, T):
+    """Refused when another convert-to-* skill planned this repository (two converters never share one)."""
+    if T is not None and st and st.get("target") and st["target"] != T.NAME:
+        raise Refused(f"{repo} holds a {st['target']} conversion (convert-to-{st['target']}): give this converter "
+                      f"its own --repo")
+
+
+def load_state(repo: Path, T=None):
+    """The state written by plan.py, and the model copy it made. Refused when plan.py has not run, or when another
+    converter planned this repository."""
     st = read_json_file(state_dir(repo) / "state.json")
     if not st:
         raise Refused(f"no conversion state in {repo}: run plan.py first")
+    check_target(st, repo, T)
     return st, load_model(state_dir(repo) / "model")
 
 

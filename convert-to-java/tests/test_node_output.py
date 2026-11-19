@@ -71,3 +71,29 @@ def test_finish_node_output_leaves_out_build_output_and_git(tmp_path, monkeypatc
     finish(repo, "--mode", "workflow")
     assert (out / "project/pom.xml").is_file()
     assert not (out / "project/target").exists() and not (out / "project/.git").exists()
+
+
+def _other_target(repo):
+    st = repo / ".convert/state.json"
+    import json
+    d = json.loads(st.read_text())
+    d["target"] = "cobol2"                     # what another convert-to-* skill would have written
+    st.write_text(json.dumps(d))
+
+
+def test_plan_records_its_target(tmp_path):
+    repo = tmp_path / "repo"
+    run("plan.py", "--model", COBOL, "--repo", repo, "--start", "none", check=0)
+    import json
+    assert json.loads((repo / ".convert/state.json").read_text())["target"] == "java"
+
+
+@pytest.mark.parametrize("script", ["plan.py", "next.py", "finish.py"])
+def test_repo_of_another_converter_is_refused(tmp_path, script):
+    repo = tmp_path / "repo"
+    run("plan.py", "--model", COBOL, "--repo", repo, "--start", "none", check=0)
+    _other_target(repo)
+    args = ["--model", COBOL, "--repo", repo] if script == "plan.py" else ["--repo", repo]
+    p = run(script, *args, "--mode", "workflow", check=1)
+    out = p.stdout + p.stderr
+    assert "REFUSED" in out and "cobol2" in out and "its own --repo" in out
