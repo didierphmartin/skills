@@ -38,7 +38,7 @@ def test_frontmatter():
 
 
 def test_scripts_stdlib_only():
-    allowed = {"argparse", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess", "decimal",
+    allowed = {"argparse", "os", "posixpath", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess", "decimal",
                "javagen", "javanames", "target_lang"}
     for f in (SKILL / "scripts").glob("*.py"):
         for m in re.finditer(r"^(?:from|import)\s+([\w.]+)[^;\n]*$", f.read_text(), re.M):

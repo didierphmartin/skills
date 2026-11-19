@@ -11,6 +11,7 @@
 Exit 0 · 1 refused or build failed · 2 unreadable.
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -206,6 +207,51 @@ def write_script(T, repo, plan, final_paths):
     return p
 
 
+NODE_OUTPUT_MAX = 20 * 1024 * 1024
+SKIP_DIRS = {".git", common.STATE}
+
+
+def project_files(T, repo: Path):
+    """The project's files (relative paths), as Git sees them when it can (its .gitignore applies), without the
+    conversion state."""
+    skip = SKIP_DIRS | set(T.BUILD_DIRS)
+    if common.which("git") and (repo / ".git").exists():
+        p = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repo,
+                           capture_output=True)
+        if p.returncode == 0:
+            rels = [r for r in p.stdout.decode("utf-8", "replace").split("\0") if r]
+            return sorted(r for r in rels if not set(Path(r).parts) & skip and (repo / r).is_file())
+    out = []
+    for f in repo.rglob("*"):
+        rel = f.relative_to(repo)
+        if f.is_file() and not set(rel.parts) & skip:
+            out.append(rel.as_posix())
+    return sorted(out)
+
+
+def node_output(T, repo: Path, summary_line: str, report):
+    """Declare the workflow node's output in /node-output/ (when it exists): _summary.txt, index.md (the report the
+    Output tab shows) and the project's files under project/, unless they are too big to pass on."""
+    out = Path(os.environ.get("CONVERT_NODE_OUTPUT", "/node-output"))
+    if not out.is_dir():
+        return
+    limit = int(os.environ.get("CONVERT_NODE_OUTPUT_MAX", NODE_OUTPUT_MAX))
+    files = project_files(T, repo)
+    size = sum((repo / r).stat().st_size for r in files)
+    view = ["# Conversion", "", f"Repository: `{repo}`", ""] + [f"- {x}" for x in report] + [""]
+    if size <= limit:
+        for r in files:
+            dst = out / "project" / r
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes((repo / r).read_bytes())
+        view.append(f"The project's {len(files)} files are in `project/`.")
+    else:
+        view.append(f"The project's {len(files)} files ({size // 1024} KB) are not copied here (over "
+                    f"{limit // 1024} KB): open the repository above.")
+    (out / "index.md").write_text("\n".join(view) + "\n", encoding="utf-8")
+    (out / "_summary.txt").write_text(summary_line + "\n", encoding="utf-8")
+
+
 def main(T, argv=None):
     ap = common.base_args("Equivalence tests, Git branches and build")
     ap.add_argument("--repo", required=True)
@@ -275,6 +321,9 @@ def main(T, argv=None):
     for s in summary:
         log.event("finish", line=s)
     log.say("\n".join(summary))
+    if a.mode == "workflow":          # the chat ignores /node-output/ (the app creates it for every script run)
+        node_output(T, repo, f"{T.SKILL}: {len(done)}/{len(model.items)} items converted, build {build_state}, in {repo}",
+                    summary)
     if a.mode == "workflow":
         log.terse(f"FINISH items={len(done)}/{len(model.items)} pending={','.join(pending) or 'none'} "
                   f"blockers={len(blockers)} reported={len(reported)} git={git_state} "

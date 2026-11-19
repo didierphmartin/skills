@@ -82,3 +82,17 @@ def test_equivalence_passes_and_fails(tmp_path):
     cases.write_text(json.dumps(c))
     p = pytest_project(repo, "-k", "equivalence")
     assert p.returncode != 0 and "9999.99" in p.stdout, p.stdout
+
+
+def test_finish_node_output_is_the_python_project(tmp_path):
+    repo, _ = convert(tmp_path, COBOL2)
+    (repo / "src/__pycache__").mkdir(exist_ok=True)
+    (repo / "src/__pycache__/x.pyc").write_bytes(b"\0")
+    out = tmp_path / "node-output"
+    out.mkdir()
+    run("finish.py", "--repo", repo, "--no-git", "--no-build", "--mode", "workflow", check=0,
+        env=dict(os.environ, CONVERT_NODE_OUTPUT=str(out)))
+    assert (out / "project/pyproject.toml").is_file()
+    assert (out / "project/src/converted_example_cobol_interest/app/intcalc.py").is_file()
+    assert not list((out / "project").rglob("__pycache__")) and not (out / "project/.convert").exists()
+    assert "convert-to-python: 2/2 items converted" in (out / "_summary.txt").read_text()

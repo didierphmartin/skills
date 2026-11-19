@@ -54,6 +54,9 @@ reachable through codemap's tools (`model`, `model_unit`, `model_item`, `model_t
 in `model.json → files` plus `order.json` and the `guides`, pass them in `input_files` at
 `/scratch/model/<same relative path>`, and use `--model /scratch/model`. `plan.py` copies the model into the
 repository once; later calls read that copy.
+In a workflow, a model sent by the previous node (app-map, codemap) is at `/scratch/input/<that node's name>/`
+(its input text names the folder): pass that folder as `--model`. `--repo` is never under `/scratch` or
+`/node-output` (they exist only while a script runs; `plan.py` refuses them): use `/outputs/...`.
 
 ## Procedure
 
@@ -86,7 +89,9 @@ Every call: `run_skill_script` with `dir_name: "convert-to-java"`, the script, a
   scripts print it: step, item, unit, part, obligations, tests); after `finish.py`, the summary and what the user
   does next (record equivalence cases, run `git-steps.sh` if printed, `mvn test`). Keep earlier bundles out of your
   replies.
-- **Workflow:** never ask. Reply with the `PLAN`, `PLACED` and `FINISH` lines and one line per problem. The detail is
+- **Workflow:** never ask. Reply with the `PLAN`, `PLACED` and `FINISH` lines and one line per problem. `finish.py`
+  declares the node's output: the report (`index.md`) and the project's files under `project/` (only the
+  repository path when the project is over 20 MB); the next node gets them at `/scratch/input/<node>/`. The detail is
   in `<repo>/.convert/log/<run>.md` and `.jsonl` for developers.
 
 ## Quick reference

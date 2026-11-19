@@ -7,6 +7,7 @@ import argparse
 import datetime as _dt
 import json
 import math
+import posixpath
 import re
 import shutil
 import sys
@@ -341,7 +342,20 @@ def _inside(child: Path, parent: Path) -> bool:
         return False
 
 
+LOST_ROOTS = ("/scratch", "/node-output")   # the script's own folders in the browser: gone when the run ends
+
+
+def lost_when_run_ends(path) -> bool:
+    """True for a path under /scratch or /node-output: they exist only while a script runs."""
+    p = posixpath.normpath(str(path).replace("\\", "/"))
+    return any(p == r or p.startswith(r + "/") for r in LOST_ROOTS)
+
+
 def resolve_repo(repo, model: Model) -> Path:
+    if lost_when_run_ends(repo):
+        raise Refused(f"the output repository {repo} is under {'/'.join(str(repo).split('/')[:2])}, which exists only "
+                      f"while a script runs: a finished conversion there is lost. Use a folder under /outputs/ "
+                      f"(e.g. /outputs/convert/<name>)")
     r = Path(repo).expanduser().resolve()
     export = model.dir.resolve()
     if _inside(r, export) or _inside(export, r):

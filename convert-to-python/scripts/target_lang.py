@@ -21,6 +21,7 @@ TEST_ROOT = "tests"
 TEST_SUFFIX = ".py"
 CASES_DIR = "tests/equivalence"
 STORES_FILE = "stores.py"
+BUILD_DIRS = {"__pycache__", ".pytest_cache", ".venv", "build", "dist"}   # never passed on as the node output
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 ENTRY_SIGNATURE = "def start(self, inputs: dict[str, str]) -> dict[str, object]:"
 
