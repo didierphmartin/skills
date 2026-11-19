@@ -41,6 +41,13 @@ def default_package(index_id: str) -> str:
     return "converted_" + re.sub(r"[^a-z0-9]+", "_", index_id.lower()).strip("_")
 
 
+def check_package(name: str):
+    """Why a --package is not a Python package name (one identifier: the folder under src/), or None."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or name in RESERVED:
+        return f"--package {name} is not a Python package name (one identifier, not a keyword, no digit first)"
+    return None
+
+
 def _segments(name: str):
     out = []
     for seg in name.split("."):
@@ -359,10 +366,17 @@ class _Gen:
                           f"{p2}def set_{cid}(self) -> None:", f"{p2}    self.{ident} = {first}"]
                 api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
         api.append("copy() -> a deep copy (records are values)")
+        fields_ = [m.group(1) for x in init for m in [re.match(r"\s*self\._?(\w+):", x)] if m]
+        api.append(f"{name}(field=value, ...) -> sets those fields as an assignment does; any other name is a TypeError")
         lines = [f"{pad}class {name}:", f"{p2}\"\"\"Record layout {name} (generated: assignment rules are the model's).\"\"\""]
         lines += consts
+        lines.append(f"{p2}_FIELDS = {tuple(fields_)!r}")
         lines += nested
-        lines += [f"{p2}def __init__(self) -> None:"] + (init or [f"{p2}    pass"])
+        lines += [f"{p2}def __init__(self, **values: object) -> None:"] + init + [
+            f"{p2}    for k, v in values.items():",
+            f"{p2}        if k not in self._FIELDS:",
+            f"{p2}            raise TypeError(f\"{name}() has no field {{k!r}}; fields: {{', '.join(self._FIELDS)}}\")",
+            f"{p2}        setattr(self, k, v)"]
         lines += props + conds
         lines += [f"{p2}def copy(self) -> {name}:", f"{p2}    return _copy.deepcopy(self)",
                   f"{p2}def __eq__(self, other: object) -> bool:",

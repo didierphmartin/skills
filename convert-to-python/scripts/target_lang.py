@@ -41,6 +41,7 @@ CONTRACT = (
 ident = pygen.py_ident
 type_name = pygen.py_class
 default_package = pygen.default_package
+check_package = pygen.check_package
 skeleton = pygen.skeleton
 
 

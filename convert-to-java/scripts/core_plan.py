@@ -40,6 +40,9 @@ def main(T, argv=None):
     except Refused as e:
         fail(EXIT_CHECKS, f"REFUSED: {e}")
     mm = m.model
+    bad = a.package and T.check_package(a.package)
+    if bad:
+        fail(EXIT_CHECKS, f"REFUSED: {bad}")
     if not a.repo:
         if a.mode == "workflow":
             fail(EXIT_CHECKS, "NEED_SETTINGS: --repo <output Git working copy> is missing")

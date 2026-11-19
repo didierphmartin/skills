@@ -27,7 +27,17 @@ def java_class(name: str) -> str:
 
 
 def default_package(index_id: str) -> str:
-    return "converted." + re.sub(r"[^a-z0-9]+", "_", index_id.lower()).strip("_")
+    """`converted.<id>`; an id starting with a digit (codemap's hash ids) gets a `p`: a package name cannot."""
+    return ".".join(["converted"] + _pkg_segments(index_id.replace(".", "_")))
+
+
+def check_package(name: str):
+    """Why a --package is not a Java package name, or None."""
+    segs = name.split(".")
+    if not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", x or "") for x in segs) or any(x in JAVA_KEYWORDS for x in segs):
+        return (f"--package {name} is not a Java package name (dot-separated identifiers, none a keyword, none "
+                f"starting with a digit)")
+    return None
 
 
 def _pkg_segments(name: str):

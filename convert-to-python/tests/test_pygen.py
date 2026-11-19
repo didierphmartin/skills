@@ -136,3 +136,17 @@ def test_decimals_fit(tmp_path):
     assert "1234.57" in lines[0] and "False" in lines[0]
     assert lines[1] == "True"
     assert lines[2] == "23456.78"
+
+
+def test_record_takes_its_fields_as_keywords(tmp_path):
+    # What an LLM writes in a test: AcctRecord(acct_id=..., acct_balance=...); each value is assigned by its rule.
+    m, c = ctx()
+    src, api, _ = pygen.record_class("AcctRecord", m.types["cpy:ACCTREC"]["fields"], "b.types.acct_record", "# h", c)
+    assert any("AcctRecord(field=value" in a for a in api)
+    load(tmp_path, {"b.types.acct_record": src})
+    out = py(tmp_path, "from decimal import Decimal\nfrom b.types.acct_record import AcctRecord\n"
+                       "r = AcctRecord(acct_id='12', acct_balance=Decimal('5.00'))\n"
+                       "print(repr(r.acct_id), r.acct_balance, r == AcctRecord(acct_balance=Decimal('5.00'), acct_id='12'))\n"
+                       "try:\n    AcctRecord(nope=1)\nexcept TypeError as e:\n    print('TypeError', e)")
+    assert "'12        ' 5.00 True" in out
+    assert "TypeError" in out and "nope" in out and "acct_id" in out

@@ -97,3 +97,16 @@ def test_repo_of_another_converter_is_refused(tmp_path, script):
     p = run(script, *args, "--mode", "workflow", check=1)
     out = p.stdout + p.stderr
     assert "REFUSED" in out and "cobol2" in out and "its own --repo" in out
+
+
+def test_default_package_valid_for_an_id_starting_with_a_digit():
+    import javanames
+    assert javanames.default_package("379427eccae7") == "converted.p379427eccae7"
+    assert javanames.default_package("example-cobol-interest") == "converted.example_cobol_interest"
+
+
+@pytest.mark.parametrize("pkg", ["converted.379abc", "class.x", "a..b", "a-b"])
+def test_plan_refuses_an_invalid_package(tmp_path, pkg):
+    p = run("plan.py", "--model", COBOL, "--repo", tmp_path / "r", "--package", pkg, "--start", "none",
+            "--mode", "workflow", check=1)
+    assert "REFUSED" in p.stdout + p.stderr and pkg in p.stdout + p.stderr

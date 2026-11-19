@@ -19,6 +19,7 @@ TEST_ROOT = "src/test/java"
 TEST_SUFFIX = ".java"
 CASES_DIR = "src/test/resources/equivalence"
 STORES_FILE = "Stores.java"
+check_package = javanames.check_package
 BUILD_DIRS = {"target"}   # build output, never passed on as the node output
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
