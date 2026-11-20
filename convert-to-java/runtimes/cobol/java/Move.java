@@ -37,17 +37,28 @@ public final class Move {
         return "0".repeat(Math.max(0, sp.digits - d.length())) + d;
     }
 
+    /** An alphanumeric item read as a number, as GnuCOBOL moves it: a '+' or '-' first (after spaces) is the
+     *  sign, every digit counts wherever it stands, the first '.' starts the fraction, anything else is skipped. */
+    static BigDecimal textNumber(String s) {
+        StringBuilder digits = new StringBuilder();
+        int scale = 0;
+        boolean neg = false, frac = false, first = true;
+        for (char c : s.toCharArray()) {
+            if (first && c == ' ') continue;
+            if (first && (c == '-' || c == '+')) { neg = c == '-'; first = false; continue; }
+            first = false;
+            if (c >= '0' && c <= '9') { digits.append(c); if (frac) scale++; }
+            else if (c == '.' && !frac) frac = true;
+        }
+        BigInteger u = digits.length() == 0 ? BigInteger.ZERO : new BigInteger(digits.toString());
+        return new BigDecimal(neg ? u.negate() : u, scale);
+    }
+
     static BigDecimal asNumber(Area src, Pic sp) {
         return switch (sp.category) {
             case NUMERIC -> Num.get(src, sp);
             case EDITED -> Edited.value(sp, src.string());
-            case ALPHANUMERIC -> {
-                BigInteger u = BigInteger.ZERO;
-                for (int i = 0; i < src.length(); i++) {
-                    u = u.multiply(BigInteger.TEN).add(BigInteger.valueOf(src.get(i) & 0x0F));
-                }
-                yield new BigDecimal(u);
-            }
+            case ALPHANUMERIC -> textNumber(src.string());
         };
     }
 }

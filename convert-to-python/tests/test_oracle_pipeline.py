@@ -44,6 +44,8 @@ def finished(tmp_path_factory):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "compile=ok" in p.stdout
     f = run("finish.py", "--repo", repo, "--mode", "workflow", "--no-git")
+    c = run("finish.py", "--repo", repo, "--mode", "chat", "--no-git", "--no-build")
+    assert "CBACT04C: its oracle cases are not run" in c.stdout
     return repo, f
 
 
@@ -56,8 +58,12 @@ def test_the_converted_program_matches_the_recorded_run(finished):
     repo, f = finished
     assert " build=ok " in f.stdout, f.stdout[-3000:]
     p = oracle_tests(repo, CASES)
-    n = len([c for c in (CASES / "CBACT03C").iterdir() if (c / "case.json").exists()])
-    assert p.returncode == 0 and f"{n} passed" in p.stdout, p.stdout[-3000:]
+    total = len(list(CASES.glob("*/*/case.json")))
+    own = len(list((CASES / "CBACT03C").glob("*/case.json")))
+    assert p.returncode == 0 and f"{own} passed, {total - own} skipped" in p.stdout, p.stdout[-3000:]
+    p = subprocess.run([PY, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "tests/test_oracle_cases.py"], cwd=repo,
+                       capture_output=True, text=True, env=dict(os.environ, ORACLE_CASES=str(CASES)))
+    assert "CBACT04C: no batch entry in the model" in p.stdout
 
 
 def test_a_changed_expected_byte_fails_that_case(finished, tmp_path):

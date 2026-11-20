@@ -32,11 +32,36 @@ def _literal(text: str):
         return "fill", 0xFF
     if u in ("QUOTE", "QUOTES"):
         return "fill", 0x22
+    if u.startswith("X'") and s.endswith("'") and len(s) > 3:
+        try:
+            return "hex", bytes.fromhex(s[2:-1])
+        except ValueError:
+            return None
     if u.startswith("ALL ") and len(s) > 5 and s[4] in "'\"" and s[-1] == s[4]:
         return "all", s[5:-1]
     if _is_number(s):
         return "number", s
     return None
+
+
+def _value_bytes(value, length: int):
+    """The bytes an item of `length` holds for a condition value (None when the value is not a known literal)."""
+    lit = _literal(value)
+    if lit is None:
+        return None
+    kind, v = lit
+    if kind == "text":
+        return v.encode("latin-1")[:length].ljust(length, b" ")
+    if kind == "fill":
+        return bytes([v]) * length
+    if kind == "zero":
+        return b"0" * length
+    if kind == "all":
+        p = v.encode("latin-1")
+        return (p * (length // max(1, len(p)) + 1))[:length]
+    if kind == "hex":
+        return v[:length].ljust(length, b" ")
+    return str(v).encode("latin-1")[:length].ljust(length, b" ")
 
 
 class _Class:
@@ -124,6 +149,7 @@ class _Class:
                 self.init.append(f"        {c}.set({base}, new BigDecimal({_jstr(lit[1])}));")
             elif lit and lit[0] == "zero" and k != "text":
                 self.init.append(f"        {c}.set({base}, BigDecimal.ZERO);")
+        self.cond_const = c
         self.conditions(n, cap, k, jt)
 
     def conditions(self, n, cap, k, jt):
@@ -131,6 +157,19 @@ class _Class:
             vals = cnd.get("values") or []
             if not vals:
                 self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+                continue
+            plain = all((_literal(v) or ("?",))[0] in ("text", "number") for v in vals)
+            if not plain and all(_value_bytes(v, n.length) is not None for v in vals):
+                c = self.cond_const
+                hexes = [_value_bytes(v, n.length).hex().upper() for v in vals]
+                test = " || ".join(f"java.util.Arrays.equals({c}.in({self.var}).bytes(), "
+                                   f"java.util.HexFormat.of().parseHex({_jstr(h)}))" for h in hexes)
+                cid = _cap(self.scope.take(java_ident(cnd["name"])))
+                self.body += [f"    /** condition {cnd['name']}: {', '.join(map(str, vals))} (compared as bytes) */",
+                              f"    public boolean is{cid}() {{ return {test}; }}",
+                              f"    public void set{cid}() {{ {c}.in({self.var}).bytes(java.util.HexFormat.of()"
+                              f".parseHex({_jstr(hexes[0])})); }}"]
+                self.api += [f"boolean is{cid}()", f"void set{cid}()"]
                 continue
             if k == "text":
                 ln = n.length

@@ -104,3 +104,18 @@ def test_the_prefix_is_the_same_bytes_for_every_item_and_run(tmp_path):
     text = out[0].decode()
     assert "## CRITICAL: rules" in text and "answer" in text.lower()
     assert "---\nname:" not in text
+
+
+def test_replanning_keeps_both_parts_of_a_split_unit(tmp_path):
+    from helpers import COBOL
+    repo = tmp_path / "repo"
+    plan(COBOL, repo)
+    for item, ans in (("item:cobol-interest:2", "item_cobol-interest_2"), ("item:cobol-interest:1", "item_cobol-interest_1")):
+        nxt(repo, "--item", item)
+        run("place.py", "--repo", repo, "-i", build_answer(ans, tmp_path), "--mode", "workflow", check=0)
+    d = copy_export(COBOL, tmp_path / "v2")
+    m = read_json(d / "model.json")
+    m["index_version"] = "v2"
+    (d / "model.json").write_text(json.dumps(m))
+    p = plan(d, repo)
+    assert "resumed=kept:2,redo:0" in p.stdout

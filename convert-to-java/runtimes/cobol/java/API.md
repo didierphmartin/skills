@@ -119,7 +119,7 @@ Numeric items: read and write a value in its storage (display with an EBCDIC ove
 - `static BigDecimal get(Area a, Pic p)`
 - `static void set(Area a, Pic p, BigDecimal v)`
 - `static void set(Area a, Pic p, long v)`
-- `static String display(Area a, Pic p)` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading '-' when negative; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
+- `static String display(Area a, Pic p)` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading sign when signed; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
 
 ### public final class OracleCase
 Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.

@@ -114,3 +114,33 @@ def test_the_provided_routine_works_on_the_generated_record(planned):
     p = subprocess.run([sys.executable, "-c", VIA_PROVIDED.format(pkg=pkg)], cwd=repo, capture_output=True, text=True,
                        env={"PYTHONPATH": str(repo / "src"), "PATH": "/usr/bin:/bin"})
     assert "provided ok" in p.stdout, p.stderr[-2000:]
+
+
+CONDITIONS = """
+import inspect
+from {pkg}.app import cbstm03a_storage as mod
+
+def classes(c):
+    yield c
+    for v in vars(c).values():
+        if inspect.isclass(v):
+            yield from classes(v)
+
+owner = next(c for c in classes(mod.Cbstm03aStorage) if "is_null_ucb" in vars(c))
+from {pkg}.runtime.cobol import Area
+x = owner(Area.of(owner.LENGTH))
+x.ucb_addr = "ABC"
+assert not x.is_null_ucb()
+x.set_null_ucb()
+assert x.is_null_ucb() and x.ucb_addr == "\\x00\\x00\\x00", repr(x.ucb_addr)
+print("conditions ok")
+"""
+
+
+def test_a_condition_on_a_figurative_value_compares_bytes(planned):
+    import subprocess
+    repo, _ = planned
+    pkg = common.load_state(repo)[0]["package"]
+    p = subprocess.run([sys.executable, "-c", CONDITIONS.format(pkg=pkg)], cwd=repo, capture_output=True, text=True,
+                       env={"PYTHONPATH": str(repo / "src"), "PATH": "/usr/bin:/bin"})
+    assert "conditions ok" in p.stdout, p.stderr[-2000:]

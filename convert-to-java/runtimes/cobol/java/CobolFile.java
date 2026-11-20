@@ -53,8 +53,13 @@ public final class CobolFile {
         byte[] rec;
         long seq;
         long slot;
+        long[] alt;            // per alternate key: its place among duplicates (renewed when that key changes)
         Entry(byte[] rec, long seq, long slot) { this.rec = rec; this.seq = seq; this.slot = slot; }
     }
+
+    private long order(Entry e, int k) { return k == 0 || e.alt == null ? e.seq : e.alt[k]; }
+
+    private Path altPath() { return Paths.get(path.toString() + ".alt"); }
 
     private CobolFile(String assign, Org org, int recordLength, boolean variable, List<Key> keys) {
         this.assign = assign;
@@ -176,8 +181,12 @@ public final class CobolFile {
             }
             case INDEXED -> {
                 for (int i = 0; i + recordLength <= b.length; i += recordLength + 1) {
-                    entries.add(new Entry(Arrays.copyOfRange(b, i, i + recordLength), seq++, 0));
+                    Entry e = new Entry(Arrays.copyOfRange(b, i, i + recordLength), seq++, 0);
+                    e.alt = new long[keys.size()];
+                    Arrays.fill(e.alt, e.seq);
+                    entries.add(e);
                 }
+                loadAlt();
             }
             case RELATIVE -> {
                 ByteBuffer bb = ByteBuffer.wrap(b);
@@ -220,6 +229,7 @@ public final class CobolFile {
                 s.sort(Comparator.comparingLong(e -> e.seq));
                 out = ByteBuffer.allocate(s.size() * (recordLength + 1));
                 for (Entry e : s) out.put(e.rec).put((byte) '\n');
+                saveAlt(s);
             }
             default -> {
                 List<Entry> s = new ArrayList<>(entries);
@@ -229,6 +239,42 @@ public final class CobolFile {
             }
         }
         return out.array();
+    }
+
+    /** The duplicate order of each alternate key, kept beside the file (one line per record, in file order). */
+    private void loadAlt() {
+        if (keys.size() < 2) return;
+        try {
+            Path f = altPath();
+            if (!Files.exists(f)) return;
+            List<String> lines = Files.readAllLines(f);
+            if (lines.size() != entries.size()) return;
+            long max = seq;
+            for (int i = 0; i < lines.size(); i++) {
+                String[] v = lines.get(i).split(",");
+                for (int k = 1; k < keys.size() && k <= v.length; k++) {
+                    entries.get(i).alt[k] = Long.parseLong(v[k - 1].trim());
+                    max = Math.max(max, entries.get(i).alt[k] + 1);
+                }
+            }
+            seq = max;
+        } catch (IOException | NumberFormatException e) {
+            // the order falls back to the file order
+        }
+    }
+
+    private void saveAlt(List<Entry> inFileOrder) {
+        if (keys.size() < 2) return;
+        StringBuilder b = new StringBuilder();
+        for (Entry e : inFileOrder) {
+            for (int k = 1; k < keys.size(); k++) b.append(k > 1 ? "," : "").append(e.alt == null ? e.seq : e.alt[k]);
+            b.append('\n');
+        }
+        try {
+            Files.writeString(altPath(), b.toString());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     // ------------------------------------------------------------------ sequential and line
@@ -284,7 +330,10 @@ public final class CobolFile {
                 for (int k = 0; k < keys.size(); k++) {
                     if ((k == 0 || !keys.get(k).duplicates()) && find(k, key(full, k), true) != null) return st("22");
                 }
-                entries.add(new Entry(full, seq++, 0));
+                Entry e = new Entry(full, seq++, 0);
+                e.alt = new long[keys.size()];
+                Arrays.fill(e.alt, e.seq);
+                entries.add(e);
                 return st("00");
             }
             default -> throw new IllegalStateException("relative files write with writeAt");
@@ -306,6 +355,11 @@ public final class CobolFile {
         for (int k = 1; k < keys.size(); k++) {
             Entry o = find(k, key(full, k), true);
             if (!keys.get(k).duplicates() && o != null && o != e) return st("22");
+        }
+        if (org == Org.INDEXED && e.alt != null) {
+            for (int k = 1; k < keys.size(); k++) {
+                if (!Arrays.equals(key(e.rec, k), key(full, k))) e.alt[k] = seq++;   // to the end of its new group
+            }
         }
         e.rec = full;
         return st("00");
@@ -330,7 +384,7 @@ public final class CobolFile {
 
     private int cmp(Entry a, int k, byte[] kv, long s) {
         int c = Arrays.compareUnsigned(org == Org.RELATIVE ? slotKey(a.slot) : key(a.rec, k), kv);
-        return c != 0 ? c : Long.compare(a.seq, s);
+        return c != 0 ? c : Long.compare(order(a, k), s);
     }
 
     private static byte[] slotKey(long slot) { return ByteBuffer.allocate(8).putLong(slot).array(); }
@@ -341,7 +395,7 @@ public final class CobolFile {
         List<Entry> s = new ArrayList<>(entries);
         s.sort((a, b) -> {
             int c = Arrays.compareUnsigned(keyOf(a, k), keyOf(b, k));
-            return c != 0 ? c : Long.compare(a.seq, b.seq);
+            return c != 0 ? c : Long.compare(order(a, k), order(b, k));
         });
         return s;
     }
@@ -380,7 +434,7 @@ public final class CobolFile {
     private void position(Entry e, boolean incl) {
         cur = e;
         curKv = keyOf(e, curKey);
-        curSeq = e.seq;
+        curSeq = order(e, curKey);
         inclusive = incl;
     }
 

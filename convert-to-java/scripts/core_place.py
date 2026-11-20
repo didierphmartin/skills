@@ -271,22 +271,44 @@ def pending_parts(model, repo) -> list:
     return out
 
 
-def snapshot(repo: Path, T) -> Path:
-    """A copy of the repository (without Git and build output) to restore when the placed answer does not compile."""
-    skip = {".git"} | set(T.BUILD_DIRS)
+def touched_paths(ans, tgt) -> list:
+    """What placing this answer can write: its files and the assembled class of its units (.convert is kept whole)."""
+    paths = [str(c.get("path", "")) for c in list(ans.get("code") or []) + list(ans.get("tests") or [])
+             + list(ans.get("support") or []) + ([ans["equivalence"]] if isinstance(ans.get("equivalence"), dict) else [])]
+    paths += [u["path"] for u in tgt["units"] if u.get("path")]
+    return [x for x in paths if x]
+
+
+def snapshot(repo: Path, paths) -> Path:
+    """A copy of what this placement can change (.convert and `paths`), to restore when it is rejected."""
     dst = Path(tempfile.mkdtemp(prefix="convert-place-")) / "repo"
-    shutil.copytree(repo, dst, ignore=lambda d, names: [n for n in names if Path(d) == repo and n in skip])
+    dst.mkdir(parents=True)
+    if (repo / common.STATE).is_dir():
+        shutil.copytree(repo / common.STATE, dst / common.STATE, symlinks=True)
+    for rel in paths:
+        src = repo / rel
+        if src.is_file() and not src.is_symlink():
+            (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst / rel)
     return dst
 
 
-def restore(repo: Path, snap: Path, T):
-    skip = {".git"} | set(T.BUILD_DIRS)
-    for p in repo.iterdir():
-        if p.name not in skip:
-            shutil.rmtree(p) if p.is_dir() else p.unlink()
-    for p in snap.iterdir():
-        (shutil.copytree if p.is_dir() else shutil.copy2)(p, repo / p.name)
-
+def restore(repo: Path, snap: Path, paths):
+    """Puts back exactly what snapshot() kept: .convert as it was, each path as it was (or absent)."""
+    state = repo / common.STATE
+    if state.is_symlink() or state.is_file():
+        state.unlink()
+    elif state.is_dir():
+        shutil.rmtree(state)
+    if (snap / common.STATE).is_dir():
+        shutil.copytree(snap / common.STATE, state, symlinks=True)
+    for rel in paths:
+        cur, old = repo / rel, snap / rel
+        if old.is_file():
+            cur.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(old, cur)
+        elif cur.is_file() or cur.is_symlink():
+            cur.unlink()
 
 def report_item(T, a):
     """place.py --report <item> --why <text>: the item is given up on; next.py goes on without it, finish lists it."""
@@ -349,7 +371,23 @@ def main(T, argv=None):
         fail(EXIT_CHECKS, [f"INVALID {iid}: {len(errs)} problem(s) — fix all of them, then run place.py again"]
              + [f"- {e}" for e in errs])
 
-    snap = snapshot(repo, T)
+    paths = touched_paths(ans, tgt)
+    snap = snapshot(repo, paths)
+    try:
+        return _place(T, a, repo, st, model, log, item, iid, ans, tgt, ctx, obls, snap, paths)
+    except SystemExit:
+        raise                  # a rejection: _place restored the repository already
+    except BaseException:
+        try:
+            restore(repo, snap, paths)
+            shutil.rmtree(snap.parent, ignore_errors=True)
+        except Exception as e:
+            print(f"place.py stopped and could not restore {repo}: {e}; the copy taken before is in {snap}",
+                  file=sys.stderr)
+        raise
+
+
+def _place(T, a, repo, st, model, log, item, iid, ans, tgt, ctx, obls, snap, paths):
     unit = model.units[item["unit"]]
     evidence = set(item.get("evidence", []))
     for _, r in routines_in_scope(model, item):
@@ -404,12 +442,18 @@ def main(T, argv=None):
             led = common.read_json_file(common.ledger_path(repo, iid))
             led["files"] += assembled
             common.write_json_file(common.ledger_path(repo, iid), led)
-    if pending_parts(model, repo):
-        compiled, cerrs = "skipped", []
+    own = set(files) | set(assembled)
+    if any(u["id"] in pending_parts(model, repo) for u in tgt["units"]):
+        compiled, cerrs = "skipped", []        # this item's own unit is still being assembled: no class to compile yet
     else:
         compiled, cerrs = T.compile_check(repo)
+    elsewhere = []
+    if compiled == "failed" and cerrs and not any(e.split(":", 1)[0] in own for e in cerrs) \
+            and all(":" in e for e in cerrs):
+        # only files other items placed fail (a unit still being assembled, an earlier mistake): not this item's to fix
+        compiled, elsewhere = "others", cerrs
     if compiled == "failed":
-        restore(repo, snap, T)
+        restore(repo, snap, paths)
         shutil.rmtree(snap.parent, ignore_errors=True)
         log.event("place", item=iid, status="INVALID", errors=cerrs)
         fail(EXIT_CHECKS, [f"INVALID {iid}: {len(cerrs)} compile error(s) — fix all of them, then run place.py again"]
@@ -424,6 +468,8 @@ def main(T, argv=None):
         msg += f"\n  assembled {a_path}"
     for r in ans.get("reported") or []:
         msg += f"\n  reported: {r.get('id') or r.get('what')} — {r.get('why')}"
+    for e in elsewhere:
+        msg += f"\n  compile error in a file of another item (not this item's to fix): {e}"
     log.event("place", item=iid, status="PLACED", files=files, assembled=assembled, tokens=cost)
     log.say(msg)
     if a.mode == "workflow":

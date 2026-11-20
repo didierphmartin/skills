@@ -126,10 +126,14 @@ def bundle_hash(bundle) -> str:
 def make_bundle(T, model, st, repo, item, steps=None) -> dict:
     """The bundle of one item, with its hash."""
     steps = steps or model.item_step()
-    done = {k: v for k, v in common.done_items(repo).items() if k != item["id"]}   # as before the item was placed
-    tgt, ctx = common.target(model, item, st, repo, T)
+    # only the items before it in the conversion order: the same set when the bundle is first built and when it is
+    # rebuilt at resume (a later part of the same unit, placed since, does not change it)
+    order = model.ordered_items()
+    before = set(order[:order.index(item["id"])]) if item["id"] in order else set()
+    done = {k: v for k, v in common.done_items(repo).items() if k in before}
+    tgt, ctx = common.target(model, item, st, repo, T, before)
     gen = common.read_json_file(common.state_dir(repo) / "generated.json", {})
-    obls = obligations(model, item, common.bindings(repo, model, T), st.get("start"), T)
+    obls = obligations(model, item, common.bindings(repo, model, T, before), st.get("start"), T)
     kinds = item.get("context", {}).get("plugin_kinds", [])
     guides = {lk: model.guide_for(lk) for lk in kinds}
     bundle = {"status": "ITEM", "step": steps[item["id"]], "steps": len(model.order["steps"]),

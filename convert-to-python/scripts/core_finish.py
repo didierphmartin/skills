@@ -101,6 +101,13 @@ def wire(T, model, st, repo, done, start):
         wired = wired + made
         notes += more
         if root:
+            names = {u["name"]: uid for uid, u in model.units.items()}
+            entries = {x["unit"] for x in model.starts()[0] if "batch" in x["kinds"]}
+            for d in sorted(Path(root).iterdir()) if Path(root).is_dir() else []:
+                uid = names.get(d.name)
+                if d.is_dir() and uid and uid not in entries:
+                    notes.append(f"{d.name}: its oracle cases are not run: the model gives it no batch entry point "
+                                 f"(a model request)")
             for x in batch:
                 name = model.units[x["unit"]]["name"]
                 if not (Path(root) / name).is_dir():

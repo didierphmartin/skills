@@ -29,6 +29,11 @@ def _literal(text: str):
         return "fill", 0xFF
     if u in ("QUOTE", "QUOTES"):
         return "fill", 0x22
+    if u.startswith("X'") and s.endswith("'") and len(s) > 3:
+        try:
+            return "hex", bytes.fromhex(s[2:-1])
+        except ValueError:
+            return None
     if u.startswith("ALL ") and len(s) > 5 and s[4] in "'\"" and s[-1] == s[4]:
         return "all", s[5:-1]
     if _is_number(s):
@@ -39,6 +44,26 @@ def _literal(text: str):
 def _kind(t) -> str:
     k = t.get("t")
     return "number" if k == "decimal" else "int" if k == "int" else "text"
+
+
+def _value_bytes(value, length: int):
+    """The bytes an item of `length` holds for a condition value (None when the value is not a known literal)."""
+    lit = _literal(value)
+    if lit is None:
+        return None
+    kind, v = lit
+    if kind == "text":
+        return v.encode("latin-1")[:length].ljust(length, b" ")
+    if kind == "fill":
+        return bytes([v]) * length
+    if kind == "zero":
+        return b"0" * length
+    if kind == "all":
+        p = v.encode("latin-1")
+        return (p * (length // max(1, len(p)) + 1))[:length]
+    if kind == "hex":
+        return v[:length].ljust(length, b" ")
+    return str(v).encode("latin-1")[:length].ljust(length, b" ")
 
 
 class _Class:
@@ -109,6 +134,7 @@ class _Class:
         self.fields.append(ident)
         if n.source.get("initial") is not None:
             self.initial(n, f"self.{c}.area({v})", n.source["initial"], c, k)
+        self.cond_const = c
         self.conditions(n, ident, k)
 
     def conditions(self, n, ident, k):
@@ -116,6 +142,18 @@ class _Class:
             vals = cnd.get("values") or []
             if not vals:
                 self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+                continue
+            plain = all((_literal(v) or ("?",))[0] in ("text", "number") for v in vals)
+            if not plain and all(_value_bytes(v, n.length) is not None for v in vals):
+                bs = [_value_bytes(v, n.length) for v in vals]
+                cid = self.scope.take(py_ident(cnd["name"]))
+                c = self.cond_const
+                self.props += [f"    # condition {cnd['name']}: {', '.join(map(str, vals))} (compared as bytes)",
+                               f"    def is_{cid}(self) -> bool:",
+                               f"        return self.{c}.area({self.var}).bytes() in ({', '.join(repr(b) for b in bs)},)",
+                               f"    def set_{cid}(self) -> None:",
+                               f"        self.{c}.area({self.var}).set_bytes({bs[0]!r})"]
+                self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
                 continue
             if k == "text":
                 lits = [_pstr(str(v)[:n.length].ljust(n.length)) for v in vals]

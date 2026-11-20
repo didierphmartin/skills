@@ -686,6 +686,12 @@ class StartSmokeTest {{
     return written, notes
 
 
+def _no_batch_entry(model) -> list:
+    """Names of the model's units that are not batch entry points (their oracle cases are skipped with that reason)."""
+    batch = {x["unit"] for x in model.starts()[0] if "batch" in x["kinds"]}
+    return sorted(u["name"] for uid, u in model.units.items() if uid not in batch)
+
+
 def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
     """start/Batch.java (the batch programs: run(program, parm) as a run unit, and main), and, with oracle cases,
     OracleCasesTest.java (one test per recorded case of each program). Returns (written paths, notes)."""
@@ -729,6 +735,7 @@ public final class Batch {{
     rel = f"{sp.replace('.', '/')}/Batch.java"
     write(repo, rel, src)
     paths = ["src/main/java/" + rel]
+    no_entry = ", ".join(_jstr(n) for n in _no_batch_entry(model))
     if with_cases:
         test = f"""{header}
 package {sp};
@@ -748,19 +755,28 @@ import org.junit.jupiter.api.TestFactory;
 /** Every recorded case of the original programs (ORACLE_CASES: one folder per program, one per case): rc, stdout,
  *  stderr and each output file must be identical. Skipped when ORACLE_CASES is not set. */
 class OracleCasesTest {{
+    /** Programs of the model with no batch entry point: their cases cannot run until the model gives one. */
+    static final List<String> NO_ENTRY = List.of({no_entry});
+
     @TestFactory
     List<DynamicTest> oracleCases() throws Exception {{
         String root = System.getenv("ORACLE_CASES");
         Assumptions.assumeTrue(root != null && !root.isEmpty(), "ORACLE_CASES is not set: no oracle case runs");
         List<DynamicTest> out = new ArrayList<>();
-        for (String program : Batch.PROGRAMS) {{
-            Path dir = Paths.get(root, program);
-            if (!Files.isDirectory(dir)) continue;
+        List<Path> programs;
+        try (var s = Files.list(Paths.get(root))) {{
+            programs = s.filter(Files::isDirectory).sorted().toList();
+        }}
+        for (Path dir : programs) {{
+            String program = dir.getFileName().toString();
             try (var s = Files.list(dir)) {{
                 for (Path c : s.sorted().toList()) {{
                     if (!Files.exists(c.resolve("case.json"))) continue;
-                    out.add(DynamicTest.dynamicTest(program + "/" + c.getFileName(), () ->
-                            assertEquals(List.of(), OracleCase.compare(c, OracleCase.run(c, parm -> Batch.run(program, parm))))));
+                    out.add(DynamicTest.dynamicTest(program + "/" + c.getFileName(), () -> {{
+                        Assumptions.assumeTrue(Batch.PROGRAMS.contains(program), program + ": " + (NO_ENTRY.contains(program)
+                                ? "no batch entry in the model" : "not converted yet"));
+                        assertEquals(List.of(), OracleCase.compare(c, OracleCase.run(c, parm -> Batch.run(program, parm))));
+                    }}));
                 }}
             }}
         }}

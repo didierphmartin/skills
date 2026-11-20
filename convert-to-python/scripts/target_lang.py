@@ -480,15 +480,18 @@ from @PKG@ import batch
 from @RT@ import oracle_case
 
 ROOT = os.environ.get("ORACLE_CASES")
-CASES = sorted((p, c) for p in batch.PROGRAMS if ROOT and (Path(ROOT) / p).is_dir()
-               for c in sorted((Path(ROOT) / p).iterdir()) if (c / "case.json").exists())
+NO_ENTRY = @NO_ENTRY@   # programs with no batch entry point in the model: their cases cannot run yet
+CASES = sorted((d.name, c) for d in (sorted(Path(ROOT).iterdir()) if ROOT else []) if d.is_dir()
+               for c in sorted(d.iterdir()) if (c / "case.json").exists())
 
 
 @pytest.mark.skipif(not ROOT, reason="ORACLE_CASES is not set: no oracle case runs")
 @pytest.mark.parametrize("program,case", CASES or [("", Path("."))], ids=[f"{p}/{c.name}" for p, c in CASES] or ["none"])
 def test_oracle_case(program, case):
     if not program:
-        pytest.skip("no recorded case for the converted programs")
+        pytest.skip("no recorded case")
+    if program not in batch.PROGRAMS:
+        pytest.skip(f"{program}: " + ("no batch entry in the model" if program in NO_ENTRY else "not converted yet"))
     assert oracle_case.compare(case, oracle_case.run(case, lambda parm: batch.run(program, parm))) == []
 '''
 
@@ -513,7 +516,10 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
     if with_cases:
         t = repo / TEST_ROOT / "test_oracle_cases.py"
         t.parent.mkdir(parents=True, exist_ok=True)
-        t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt), encoding="utf-8")
+        batch_units = {x["unit"] for x in model.starts()[0] if "batch" in x["kinds"]}
+        no_entry = sorted(u["name"] for uid, u in model.units.items() if uid not in batch_units)
+        t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt)
+                     .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
     return paths, list(w.problems)
 
@@ -585,13 +591,17 @@ def compile_check(repo) -> tuple:
     """("ok" | "failed" | "skipped", errors): every file of src/ and tests/ compiles and reads no undefined name;
     every module of src/ imports (when a subprocess can run; the browser has none)."""
     repo = Path(repo)
-    errs, modules = [], []
+    errs, modules, paths = [], [], {}
     for d in ("src", TEST_ROOT):
         for p in sorted((repo / d).rglob("*.py")):
             if set(p.relative_to(repo).parts) & BUILD_DIRS:
                 continue
             rel = str(p.relative_to(repo))
-            text = p.read_text(encoding="utf-8")
+            try:
+                text = p.read_text(encoding="utf-8")
+            except UnicodeDecodeError as e:
+                errs.append(f"{rel}:0: not UTF-8 text ({e.reason})")
+                continue
             shift = _header_lines(text)
             try:
                 tree = ast.parse(text, rel)
@@ -603,6 +613,7 @@ def compile_check(repo) -> tuple:
             if d == "src":
                 parts = p.relative_to(repo / "src").with_suffix("").parts
                 modules.append(".".join(parts[:-1] if parts[-1] == "__init__" else parts))
+                paths[modules[-1]] = rel
     if errs:
         return "failed", errs
     if not modules:
@@ -613,9 +624,15 @@ def compile_check(repo) -> tuple:
     try:
         p = subprocess.run([project_python(), "-c", probe, *sorted(set(modules))], cwd=repo, env=env,
                            capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return "skipped", ["the import check timed out"]
     except (OSError, subprocess.SubprocessError):
         return "ok", []
-    bad = [f"import {x}" for x in p.stdout.splitlines() if x.strip()]
+    bad = []
+    for x in p.stdout.splitlines():
+        if x.strip():
+            mod, _, why = x.partition(": ")
+            bad.append(f"{paths.get(mod, mod)}:0: import failed: {why}")
     if p.returncode != 0 and not bad:
         bad = [f"import check: {x}" for x in p.stderr.strip().splitlines()[-5:]]
     return ("failed", bad) if bad else ("ok", [])

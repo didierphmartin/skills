@@ -33,10 +33,27 @@ def _as_number(src: Area, sp: Pic) -> Decimal:
         return num.get(src, sp)
     if sp.category == EDITED:
         return edited_value(sp, src.string())
-    u = 0
-    for i in range(len(src)):
-        u = u * 10 + (src.get(i) & 0x0F)
-    return Decimal(u)
+    return text_number(src.string())
+
+
+def text_number(s: str) -> Decimal:
+    """An alphanumeric item read as a number, as GnuCOBOL moves it: a '+' or '-' first (after spaces) is the sign,
+    every digit counts wherever it stands, the first '.' starts the fraction, anything else is skipped."""
+    digits, scale, neg, frac, first = "", 0, False, False, True
+    for c in s:
+        if first and c == " ":
+            continue
+        if first and c in "+-":
+            neg, first = c == "-", False
+            continue
+        first = False
+        if "0" <= c <= "9":
+            digits += c
+            scale += frac
+        elif c == "." and not frac:
+            frac = True
+    u = int(digits) if digits else 0
+    return num._value(-u if neg else u, scale)
 
 
 def move(src: Area, sp: Pic, dst: Area, dp: Pic) -> None:

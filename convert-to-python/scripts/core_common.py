@@ -568,12 +568,13 @@ def members_mode(model, unit) -> bool:
     return unit.get("kind") == "module" or len(model.unit_items(unit["id"])) > 1
 
 
-def bindings(repo, model=None, T=None):
+def bindings(repo, model=None, T=None, only=None):
     """Store bindings {store: {record, key}}: what the model states (key typed by the target), else what placed
-    items stated (kept in their ledgers, so parallel items never lose one)."""
+    items stated (kept in their ledgers, so parallel items never lose one); `only`: just those items' ledgers."""
     out = {}
-    for led in done_items(repo).values():
-        out.update(led.get("bindings") or {})
+    for iid, led in done_items(repo).items():
+        if only is None or iid in only:
+            out.update(led.get("bindings") or {})
     if model is not None and T is not None:
         for sid, b in model.store_bindings().items():
             key = T.key_type(model, b["record"], b["key_field"]) if b["key_field"] else None
@@ -611,7 +612,7 @@ def method_names(model, units, routines, T):
     return out
 
 
-def target(model, item, st, repo, T):
+def target(model, item, st, repo, T, only=None):
     """Where an item's code goes and what it may use: the same answer for next, place and finish."""
     ctx = T.make_ctx(st["package"], model)
     unit = model.units[item["unit"]]
@@ -629,7 +630,7 @@ def target(model, item, st, repo, T):
             for g in units[1:]:
                 routines += [r["id"] for r in model.units[g].get("routines", [])]
         out["part"] = dict(model.part(item), routines=routines, methods=method_names(model, units, routines, T))
-        b = bindings(repo, model, T)
+        b = bindings(repo, model, T, only)
         out["skeleton"] = T.skeleton(model, unit, ctx, b)
         out["skeletons"] = {uid: T.skeleton(model, model.units[uid], ctx, b) for uid in units}
     return out, ctx

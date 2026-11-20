@@ -25,10 +25,11 @@ class Key(NamedTuple):
 
 
 class _Entry:
-    __slots__ = ("rec", "seq", "slot")
+    __slots__ = ("rec", "seq", "slot", "alt")
 
-    def __init__(self, rec: bytes, seq: int, slot: int = 0):
+    def __init__(self, rec: bytes, seq: int, slot: int = 0, nkeys: int = 1):
         self.rec, self.seq, self.slot = rec, seq, slot
+        self.alt = [seq] * nkeys     # per alternate key: its place among duplicates (renewed when that key changes)
 
 
 def path(assign: str) -> Path:
@@ -141,8 +142,9 @@ class CobolFile:
             self.records = [x[:-1] if x.endswith(b"\r") else x for x in lines]
         elif self.org == INDEXED:
             for i in range(0, len(b) - n + 1, n + 1):
-                self.entries.append(_Entry(b[i:i + n], self.seq))
+                self.entries.append(_Entry(b[i:i + n], self.seq, 0, len(self.keys)))
                 self.seq += 1
+            self._load_alt()
         else:
             for i in range(0, len(b) - (8 + n) + 1, 8 + n):
                 self.entries.append(_Entry(b[i + 8:i + 8 + n], self.seq, int.from_bytes(b[i:i + 8], "big")))
@@ -156,8 +158,35 @@ class CobolFile:
         if self.org == LINE:
             return b"".join(r.rstrip(b" ") + b"\n" for r in self.records)
         if self.org == INDEXED:
-            return b"".join(e.rec + b"\n" for e in sorted(self.entries, key=lambda e: e.seq))
+            ordered = sorted(self.entries, key=lambda e: e.seq)
+            self._save_alt(ordered)
+            return b"".join(e.rec + b"\n" for e in ordered)
         return b"".join(_slot_key(e.slot) + e.rec for e in sorted(self.entries, key=lambda e: e.slot))
+
+    def _alt_path(self) -> Path:
+        return Path(str(self.path) + ".alt")
+
+    def _load_alt(self) -> None:
+        """The duplicate order of each alternate key, kept beside the file (one line per record, in file order)."""
+        if len(self.keys) < 2 or not self._alt_path().exists():
+            return
+        lines = self._alt_path().read_text().splitlines()
+        if len(lines) != len(self.entries):
+            return
+        try:
+            for e, line in zip(self.entries, lines):
+                for k, v in enumerate(line.split(","), start=1):
+                    if k < len(self.keys):
+                        e.alt[k] = int(v)
+                        self.seq = max(self.seq, e.alt[k] + 1)
+        except ValueError:
+            pass
+
+    def _save_alt(self, in_file_order) -> None:
+        if len(self.keys) < 2:
+            return
+        self._alt_path().write_text("".join(",".join(str(e.alt[k]) for k in range(1, len(self.keys))) + "\n"
+                                            for e in in_file_order))
 
     # ---------------------------------------------------------------- sequential and line
 
@@ -215,7 +244,7 @@ class CobolFile:
             for k, key in enumerate(self.keys):
                 if (k == 0 or not key.duplicates) and self._find(k, self._key(full, k)) is not None:
                     return self._st("22")
-            self.entries.append(_Entry(full, self.seq))
+            self.entries.append(_Entry(full, self.seq, 0, len(self.keys)))
             self.seq += 1
             return self._st("00")
         raise RuntimeError("relative files write with write_at")
@@ -239,6 +268,11 @@ class CobolFile:
             o = self._find(k, self._key(full, k))
             if not self.keys[k].duplicates and o is not None and o is not e:
                 return self._st("22")
+        if self.org == INDEXED:
+            for k in range(1, len(self.keys)):
+                if self._key(e.rec, k) != self._key(full, k):
+                    e.alt[k] = self.seq        # to the end of its new group of duplicates
+                    self.seq += 1
         e.rec = full
         return self._st("00")
 
@@ -262,14 +296,18 @@ class CobolFile:
     def _key_of(self, e: _Entry, k: int) -> bytes:
         return _slot_key(e.slot) if self.org == RELATIVE else self._key(e.rec, k)
 
+    def _order(self, e: _Entry, k: int) -> int:
+        return e.alt[k] if k and k < len(e.alt) else e.seq
+
     def _ordered(self, k: int) -> list:
-        return sorted(self.entries, key=lambda e: (self._key_of(e, k), e.seq))
+        return sorted(self.entries, key=lambda e: (self._key_of(e, k), self._order(e, k)))
 
     def _find(self, k: int, kv: bytes):
         return next((e for e in self._ordered(k) if self._key_of(e, k) == kv), None)
 
     def _position(self, e: _Entry, inclusive: bool) -> None:
-        self.cur, self.cur_kv, self.cur_seq, self.inclusive = e, self._key_of(e, self.cur_key), e.seq, inclusive
+        self.cur, self.cur_kv, self.inclusive = e, self._key_of(e, self.cur_key), inclusive
+        self.cur_seq = self._order(e, self.cur_key)
 
     def _step(self, rec: Area, forward: bool) -> str:
         s = self._ordered(self.cur_key)
@@ -279,11 +317,11 @@ class CobolFile:
         else:
             here = (self.cur_kv, self.cur_seq)
             if forward:
-                hit = next((e for e in s if (self._key_of(e, self.cur_key), e.seq) > here
-                            or (self.inclusive and (self._key_of(e, self.cur_key), e.seq) == here)), None)
+                hit = next((e for e in s if (self._key_of(e, self.cur_key), self._order(e, self.cur_key)) > here
+                            or (self.inclusive and (self._key_of(e, self.cur_key), self._order(e, self.cur_key)) == here)), None)
             else:
-                hit = next((e for e in reversed(s) if (self._key_of(e, self.cur_key), e.seq) < here
-                            or (self.inclusive and (self._key_of(e, self.cur_key), e.seq) == here)), None)
+                hit = next((e for e in reversed(s) if (self._key_of(e, self.cur_key), self._order(e, self.cur_key)) < here
+                            or (self.inclusive and (self._key_of(e, self.cur_key), self._order(e, self.cur_key)) == here)), None)
         if hit is None:
             return self._st("10")
         self._position(hit, False)

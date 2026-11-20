@@ -104,7 +104,7 @@ def _packed_set(a: Area, p: Pic, u: int) -> None:
 
 def display(a: Area, p: Pic) -> str:
     """What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing
-    sign when signed; packed shows a leading '-' when negative; binary shows the digits a value of its byte size
+    sign when signed; packed shows a leading sign when signed; binary shows the digits a value of its byte size
     can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown."""
     u = _unscaled(get(a, p), p.scale)
     d = str(abs(u))
@@ -113,6 +113,6 @@ def display(a: Area, p: Pic) -> str:
         return d + ("-" if u < 0 else "+") if p.signed else d
     if p.storage == PACKED:
         d = d.zfill(p.digits)
-        return "-" + d if u < 0 else d
+        return (("-" if u < 0 else "+") + d) if p.signed else d
     d = d.zfill({2: 5, 4: 10}.get(p.length, 20))
     return (("-" if u < 0 else "+") + d) if p.signed else d

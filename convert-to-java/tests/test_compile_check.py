@@ -84,3 +84,22 @@ def test_no_compiler_is_skipped_not_failed(tmp_path):
     p = place(repo, item1(tmp_path), env=env)
     assert p.returncode == 0, p.stdout + p.stderr
     assert "compile=skipped" in p.stdout
+
+
+@needs_javac
+def test_a_rejected_answer_restores_only_what_it_wrote(tmp_path):
+    repo = setup(tmp_path)
+    outside = tmp_path / "shared"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("not the converter's")
+    (repo / "shared").symlink_to(outside, target_is_directory=True)
+    (repo / "NOTES.md").write_text("the user's notes")
+
+    def bad(a):
+        a["tests"] = [{"path": TEST, "text": "package converted.example_java_transfer.com.example.bank;\n\n"
+                       "class AccountTest { void m() { Map<String, Object> m = null; } }\n"}]
+    p = place(repo, item1(tmp_path, bad))
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert (repo / "shared").is_symlink() and (outside / "keep.txt").read_text() == "not the converter's"
+    assert (repo / "NOTES.md").read_text() == "the user's notes"
+    assert not (repo / TEST).exists() and common.done_items(repo) == {}
