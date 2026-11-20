@@ -338,6 +338,8 @@ def main(T, argv=None):
             summary.append(f"Blocker stubbed: {b['unit']} — {b.get('reason', '')}")
     for i, what, why in reported:
         summary.append(f"Reported ({i}): {what} — {why}")
+    for i, r in common.reported_items(repo).items():
+        summary.append(f"Item given up ({i}): {r.get('why')}")
     summary.append(f"Tests: {n_covers} obligation test(s); equivalence files: "
                    f"{', '.join(x for x in eq if x.endswith('.json')) or 'none yet'} (fill `cases` with recordings "
                    f"from the old system)")

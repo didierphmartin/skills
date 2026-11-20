@@ -68,6 +68,10 @@ def test_plan_rerun_keeps_state(tmp_path):
     m = read_json(d / "model.json")
     m["index_version"] = "other"
     (d / "model.json").write_text(json.dumps(m))
+    p = plan(d, repo, check=0)               # a new export of the same system: re-planned, unknown items dropped
+    assert "Resumed from" in p.stdout and not led.exists()
+    m["index_id"] = "another-system"
+    (d / "model.json").write_text(json.dumps(m))
     p = plan(d, repo, check=1)
     assert "MODEL_CHANGED" in p.stdout
 

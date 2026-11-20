@@ -473,6 +473,11 @@ def ledger_path(repo: Path, item_id: str) -> Path:
     return state_dir(repo) / "items" / (safe(item_id) + ".json")
 
 
+def reported_items(repo) -> dict:
+    """Items given up on (place.py --report): {item: {why, at}}."""
+    return read_json_file(state_dir(Path(repo)) / "reported.json", {}) or {}
+
+
 def done_items(repo: Path):
     d = state_dir(repo) / "items"
     out = {}

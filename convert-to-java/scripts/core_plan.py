@@ -22,6 +22,34 @@ def header(T, ids, evidence, st):
             f"model {st['index_id']}@{st['index_version']}")
 
 
+def resume(T, m, st, repo, old_version) -> list:
+    """After re-planning with a new export of the same system: a placed item stays placed when its bundle has the
+    same hash as when it was placed; any other is dropped (its ledger, parts and files) and is converted again.
+    Items are checked in conversion order, so an item whose dependency was dropped gets a new bundle too."""
+    from core_next import make_bundle
+    sd = common.state_dir(repo)
+    kept, redo = [], []
+    order = {iid: n for n, iid in enumerate(m.ordered_items())}
+    for iid, led in sorted(common.done_items(repo).items(), key=lambda kv: order.get(kv[0], -1)):
+        same = iid in m.items and led.get("bundle_hash") and \
+            make_bundle(T, m, st, repo, m.items[iid])["hash"] == led["bundle_hash"]
+        if same:
+            kept.append(iid)
+            continue
+        redo.append(iid)
+        for f in led.get("files") or []:
+            if (repo / f).is_file():
+                (repo / f).unlink()
+        unit = led.get("unit")
+        part = sd / "parts" / common.safe(unit or "") / (common.safe(iid) + ".json")
+        if unit and part.exists():
+            part.unlink()
+        common.ledger_path(repo, iid).unlink()
+    return [f"Resumed from {st['index_id']}@{old_version}: kept {len(kept)} placed item(s) whose bundle is unchanged; "
+            f"{len(redo)} to convert again" + (f": {', '.join(redo)}" if redo else ""),
+            {"kept": len(kept), "redo": len(redo)}]
+
+
 def main(T, argv=None):
     ap = common.base_args("Check a model and prepare the output repository")
     ap.add_argument("--model")
@@ -75,10 +103,17 @@ def main(T, argv=None):
         common.check_target(st, repo, T)
     except Refused as e:
         fail(EXIT_CHECKS, f"REFUSED: {e}")
-    if st and (st["index_id"], st["index_version"]) != (mm["index_id"], mm["index_version"]):
+    resumed_from = None
+    if st and st["index_id"] != mm["index_id"]:
         fail(EXIT_CHECKS, [f"MODEL_CHANGED: {repo} was converted from {st['index_id']}@{st['index_version']}, "
-                           f"this model is {mm['index_id']}@{mm['index_version']}.",
+                           f"this model is {mm['index_id']}@{mm['index_version']} (another system).",
                            "Use a new output repository, or remove its .convert folder to start over."])
+    if st and st["index_version"] != mm["index_version"]:
+        # the same system, exported again: re-plan, keeping the items whose bundle did not change
+        resumed_from = st["index_version"]
+        shutil.rmtree(sd / "model", ignore_errors=True)
+        st["index_version"] = mm["index_version"]
+        st["schema_version"] = mm["schema_version"]
     if not st:
         st = {"index_id": mm["index_id"], "index_version": mm["index_version"],
               "schema_version": mm["schema_version"], "package": a.package or T.default_package(mm["index_id"]),
@@ -105,6 +140,8 @@ def main(T, argv=None):
             if g.get("kind") == "start" and f not in keep and (repo / f).is_file():
                 (repo / f).unlink()
     common.write_json_file(sd / "generated.json", gen)
+    resume_lines = resume(T, m, st, repo, resumed_from) if resumed_from else []
+    resumed = resume_lines.pop() if resume_lines else None
 
     steps = m.order["steps"]
     blockers = m.order.get("blockers", [])
@@ -117,7 +154,7 @@ def main(T, argv=None):
     lines = [f"Model {mm['index_id']}@{mm['index_version']}, schema {mm['schema_version']}",
              f"Repository: {repo}  (package {st['package']})",
              f"Steps: {len(steps)} (" + ", ".join(f"step {s['n']}: {len(s['items'])} item(s)" for s in steps) + ")"]
-    lines += warnings
+    lines += warnings + resume_lines
     if blockers:
         for b in blockers:
             lines.append(f"Blockers: {b['unit']} — {b.get('reason', '')} ({', '.join(b.get('evidence', []))}); "
@@ -149,6 +186,6 @@ def main(T, argv=None):
     if a.mode == "workflow":
         log.terse(f"PLAN ok steps={len(steps)} items={len(m.items)} blockers={len(blockers)} "
                   f"unmapped={len(unmapped)} kinds_without_guide={sum(1 for k in kinds if not k[2])} start={start} "
-                  f"log={log.md}")
+                  + (f"resumed=kept:{resumed['kept']},redo:{resumed['redo']} " if resumed else "") + f"log={log.md}")
     return 0
 

@@ -288,11 +288,41 @@ def restore(repo: Path, snap: Path, T):
         (shutil.copytree if p.is_dir() else shutil.copy2)(p, repo / p.name)
 
 
+def report_item(T, a):
+    """place.py --report <item> --why <text>: the item is given up on; next.py goes on without it, finish lists it."""
+    try:
+        st, model = common.load_state(a.repo, T)
+    except (Unreadable, Refused) as e:
+        fail(EXIT_UNREADABLE, f"UNREADABLE: {e}")
+    if a.report not in model.items:
+        fail(EXIT_CHECKS, f"INVALID: {a.report!r} is not an item of this model")
+    if not (a.why or "").strip():
+        fail(EXIT_CHECKS, "INVALID: --report needs --why <why the item is given up on>")
+    repo = Path(a.repo)
+    if a.report in common.done_items(repo):
+        fail(EXIT_CHECKS, f"INVALID: {a.report} is placed already")
+    rep = common.reported_items(repo)
+    rep[a.report] = {"why": a.why.strip(), "at": common.now()}
+    common.write_json_file(common.state_dir(repo) / "reported.json", rep)
+    log = common.Log(repo, st["run_id"], a.mode)
+    log.event("place", item=a.report, status="REPORTED", why=a.why.strip())
+    log.say(f"Reported {a.report}: {a.why.strip()} — next.py goes on without it")
+    if a.mode == "workflow":
+        log.terse(f"REPORTED {a.report}")
+    return 0
+
+
 def main(T, argv=None):
     ap = common.base_args("Check and place one item's answer")
     ap.add_argument("--repo", required=True)
-    ap.add_argument("-i", "--input", required=True)
+    ap.add_argument("-i", "--input")
+    ap.add_argument("--report", metavar="ITEM", help="give up on this item: record it as reported (with --why)")
+    ap.add_argument("--why")
     a = common.parse(ap, argv)
+    if a.report:
+        return report_item(T, a)
+    if not a.input:
+        fail(EXIT_UNREADABLE, "UNREADABLE: -i <answer.json> is missing (or --report <item> --why <text>)")
     try:
         st, model = common.load_state(a.repo, T)
         raw = Path(a.input).read_text(encoding="utf-8")
@@ -358,7 +388,13 @@ def main(T, argv=None):
     common.write_json_file(common.ledger_path(repo, iid), {
         "item": iid, "unit": item["unit"], "units": units, "step": model.item_step()[iid], "files": files,
         "signatures": sigs, "obligations": ans.get("obligations", []), "reported": ans.get("reported", []),
-        "bindings": ans.get("bindings", {}), "tokens": cost, "placed": common.now()})
+        "bindings": ans.get("bindings", {}), "tokens": cost, "placed": common.now(),
+        "bundle_hash": (common.read_json_file(common.state_dir(repo) / "bundles" / (common.safe(iid) + ".json"), {})
+                        or {}).get("hash")})
+    rep = common.reported_items(repo)
+    if iid in rep:
+        rep.pop(iid)
+        common.write_json_file(common.state_dir(repo) / "reported.json", rep)
     if tgt["part"]:
         for u in tgt["units"]:
             a_path = assemble(T, model, st, repo, model.units[u["id"]], ctx)

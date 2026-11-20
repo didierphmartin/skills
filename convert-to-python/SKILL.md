@@ -59,6 +59,9 @@ context-references: references/python-target.md, references/answer.md
 | the recorded runs of the original programs (the oracle's cases of this system: one folder per program, one per case), so finish checks the converted batch programs against them | `--cases <dir>` (`none` to stop) | no oracle tests (the generated ones still run) |
 | unattended (a workflow node, a scheduled run, "run unattended") | `--mode workflow` | `--mode chat` |
 | only one step or one item (a workflow fanning out) | `--step <n>` / `--item <id>` | all |
+| every ready item of the current step at once (a driver sending a batch) | `next.py --all-in-step` | one item |
+| the fixed part of every prompt, to cache (a driver) | `next.py --prefix <file>` | not written |
+| give up on an item after the last revision (unattended) | `place.py --report <item> --why <text>` | the item stays pending |
 
 Paths: in the chat the scripts see `/outputs/...` (the user's `~/Documents/synergyAI/outputs/...`) and `/scratch`.
 A folder the user names under `~/Documents/synergyAI/outputs/` is `/outputs/<rest>`. When the model is only
