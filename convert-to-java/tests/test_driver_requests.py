@@ -119,3 +119,51 @@ def test_replanning_keeps_both_parts_of_a_split_unit(tmp_path):
     (d / "model.json").write_text(json.dumps(m))
     p = plan(d, repo)
     assert "resumed=kept:2,redo:0" in p.stdout
+
+
+def _placed(tmp_path, repo):
+    plan(JAVA, repo)
+    nxt(repo, "--item", "item:java-transfer:1")
+    run("place.py", "--repo", repo, "-i", build_answer("item_java-transfer_1", tmp_path), "--mode", "workflow", check=0)
+    return common.ledger_path(repo, "item:java-transfer:1")
+
+
+def test_replanning_the_same_export_converts_again_an_item_placed_without_a_bundle_hash(tmp_path):
+    repo = tmp_path / "repo"
+    led = _placed(tmp_path, repo)
+    doc = read_json(led)
+    del doc["bundle_hash"]                      # placed by a converter older than the bundle hash
+    led.write_text(json.dumps(doc))
+    p = plan(JAVA, repo)
+    assert "resumed=kept:0,redo:1" in p.stdout and not led.exists()
+    assert nxt(repo, "--item", "item:java-transfer:1")["status"] == "ITEM"
+
+
+def test_replanning_with_a_new_schema_version_checks_every_placed_item(tmp_path):
+    repo = tmp_path / "repo"
+    led = _placed(tmp_path, repo)
+    d = copy_export(JAVA, tmp_path / "s")
+    m = read_json(d / "model.json")
+    m["schema_version"] = "0.3" if m["schema_version"] != "0.3" else "0.4"
+    (d / "model.json").write_text(json.dumps(m))
+    p = plan(d, repo)
+    assert "resumed=kept:1,redo:0" in p.stdout and led.exists()
+    assert common.load_state(repo)[0]["schema_version"] == m["schema_version"]
+
+
+def test_replanning_the_same_export_keeps_placed_items_quietly(tmp_path):
+    repo = tmp_path / "repo"
+    led = _placed(tmp_path, repo)
+    p = plan(JAVA, repo)
+    assert "resumed=" not in p.stdout and led.exists()
+
+
+def test_a_repository_planned_with_an_invalid_package_is_refused(tmp_path):
+    repo = tmp_path / "repo"
+    plan(JAVA, repo)
+    sp = common.state_dir(repo) / "state.json"
+    st = read_json(sp)
+    st["package"] = "converted.379427eccae7"    # what an older converter wrote for a hash id
+    sp.write_text(json.dumps(st))
+    p = plan(JAVA, repo, check=1)
+    assert "REFUSED" in p.stdout and "converted.379427eccae7" in p.stdout and ".convert" in p.stdout
