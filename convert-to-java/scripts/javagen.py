@@ -4,6 +4,7 @@ Works only on the model's shared vocabulary (type `t`, behavior, field attribute
 src/main/java, or prefixed "test:" for src/test/java.
 """
 import json
+from pathlib import Path
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -496,6 +497,16 @@ def blocker_files(model, blocker_id, ctx, header):
 # --------------------------------------------------------------------------- skeletons
 
 
+RUNTIMES = Path(__file__).resolve().parent.parent / "runtimes"
+
+
+def runtime_stores(model) -> set:
+    """The kinds of store the runtime packs of the model's languages handle themselves (no collaborator) in a batch
+    run (online programs reach their stores through collaborators)."""
+    import core_common
+    return core_common.runtime_platform_at(RUNTIMES, model.model.get("languages"))["stores"]
+
+
 def skeleton(model, unit, ctx, bindings=None):
     """What the script owns for a unit assembled from parts: class header, storage class, collaborators.
     None for a unit written whole by one item."""
@@ -517,8 +528,11 @@ def skeleton(model, unit, ctx, bindings=None):
         seen.add(n)
         collab.append({"name": n, "type": jtype, **kw})
 
+    handled = runtime_stores(model) if unit.get("id") in model.batch_units() else set()
     for s in unit.get("stores", []):
         sid = s["store"]
+        if sid.split(":", 1)[0] in handled:
+            continue        # the runtime's file API: the program declares it from the source
         if sid.split(":", 1)[0] == "table":
             add("jdbc", "org.springframework.jdbc.core.JdbcTemplate", store=sid)
             continue

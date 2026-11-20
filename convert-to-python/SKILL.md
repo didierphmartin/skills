@@ -56,6 +56,7 @@ context-references: references/python-target.md, references/answer.md
 | Python base package | `--package acme_x` | `converted_<index_id>` |
 | a token budget for this conversion | `--budget <n>` | none |
 | how the converted application is started, when the model lists entry points: `cli` (`python -m <package> <unit> --<input> <value>`), `rest` (a FastAPI endpoint `POST /<unit>`), `both`, `none` (a library) | `--start <value>` | chat: `NEED_SETTINGS start`: ask the user, offering the four values; workflow: `both` |
+| the recorded runs of the original programs (the oracle's cases of this system: one folder per program, one per case), so finish checks the converted batch programs against them | `--cases <dir>` (`none` to stop) | no oracle tests (the generated ones still run) |
 | unattended (a workflow node, a scheduled run, "run unattended") | `--mode workflow` | `--mode chat` |
 | only one step or one item (a workflow fanning out) | `--step <n>` / `--item <id>` | all |
 

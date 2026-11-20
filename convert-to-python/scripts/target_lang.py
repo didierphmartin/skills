@@ -27,6 +27,7 @@ STORES_FILE = "stores.py"
 BUILD_DIRS = {"__pycache__", ".pytest_cache", ".venv", "build", "dist"}   # never passed on as the node output
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 ENTRY_SIGNATURE = "def start(self, inputs: dict[str, str]) -> dict[str, object]:"
+BATCH_SIGNATURE = "def run(self, parm: str) -> int:"
 
 CONTRACT = (
     "Fill answer_template and write it to /scratch/answer.json, then run place.py. Rules: use only this bundle; "
@@ -437,7 +438,85 @@ def project_python():
     return os.environ.get("CONVERT_PYTHON") or sys.executable
 
 
-def build(repo, skip=False) -> tuple:
+BATCH = '''"""The batch programs: each runs as a run unit (RETURN-CODE from 0, STOP RUN ends it, files closed at the
+end). `python -m @PKG@.batch <program> [parm]`: the exit status is RETURN-CODE modulo 256."""
+from __future__ import annotations
+
+import sys
+
+from @RT@ import program as _program
+@IMPORTS@
+
+PROGRAMS = @PROGRAMS@
+
+
+def run(name: str, parm: str = "") -> int:
+    """Runs program `name` with the run's parameter text; returns RETURN-CODE."""
+    def body() -> None:
+@BRANCHES@
+        raise ValueError(f"unknown program {name}; known: {PROGRAMS}")
+    return _program.run(body)
+
+
+def main(argv=None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    return _program.exit_status(run(args[0] if args else "", args[1] if len(args) > 1 else ""))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+ORACLE_TEST = '''"""Every recorded case of the original programs (ORACLE_CASES: one folder per program, one per case): rc, stdout,
+stderr and each output file must be identical. Skipped when ORACLE_CASES is not set."""
+import os
+from pathlib import Path
+
+import pytest
+
+from @PKG@ import batch
+from @RT@ import oracle_case
+
+ROOT = os.environ.get("ORACLE_CASES")
+CASES = sorted((p, c) for p in batch.PROGRAMS if ROOT and (Path(ROOT) / p).is_dir()
+               for c in sorted((Path(ROOT) / p).iterdir()) if (c / "case.json").exists())
+
+
+@pytest.mark.skipif(not ROOT, reason="ORACLE_CASES is not set: no oracle case runs")
+@pytest.mark.parametrize("program,case", CASES or [("", Path("."))], ids=[f"{p}/{c.name}" for p, c in CASES] or ["none"])
+def test_oracle_case(program, case):
+    if not program:
+        pytest.skip("no recorded case for the converted programs")
+    assert oracle_case.compare(case, oracle_case.run(case, lambda parm: batch.run(program, parm))) == []
+'''
+
+
+def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
+    """<package>/batch.py (the batch programs: run(program, parm) as a run unit, and main), and, with oracle cases,
+    tests/test_oracle_cases.py (one test per recorded case of each program). Returns (written paths, notes)."""
+    langs = runtime_languages(model)
+    if not langs:
+        return [], [f"{', '.join(x['unit'] for x in starts)}: no runtime pack for {model.model.get('languages')}: "
+                    f"no batch launcher"]
+    pkg = st["package"]
+    rt = runtime_package(pkg, langs[0])
+    w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    names = [model.units[x["unit"]]["name"] for x in starts]
+    branches = [f"        if name == {n!r}:\n            _program.set_return_code({w.build(x['unit'])}.run(parm))\n"
+                f"            return" for n, x in zip(names, starts)]
+    src = (BATCH.replace("@PKG@", pkg).replace("@RT@", rt).replace("@IMPORTS@", "\n".join(sorted(w.imports)))
+           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches)))
+    write(repo, f"{pkg}/batch.py", header + "\n" + src)
+    paths = [f"src/{pkg}/batch.py"]
+    if with_cases:
+        t = repo / TEST_ROOT / "test_oracle_cases.py"
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt), encoding="utf-8")
+        paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
+    return paths, list(w.problems)
+
+
+def build(repo, skip=False, env=None) -> tuple:
     if skip:
         return "skipped", "build: skipped (--no-build); run `python -m pytest` in the repository", []
     py = project_python()
@@ -452,7 +531,8 @@ def build(repo, skip=False) -> tuple:
         missing = (p.stderr.strip().splitlines() or ["?"])[-1]
         return "skipped", (f"build: not run ({missing} in {py}); install the project's dependencies and run "
                            f"`python -m pytest` in the repository"), [missing]
-    p = subprocess.run([py, "-m", "pytest", "-q"], cwd=repo, capture_output=True, text=True)
+    p = subprocess.run([py, "-m", "pytest", "-q"], cwd=repo, capture_output=True, text=True,
+                       env=dict(os.environ, **(env or {})))
     tail = (p.stdout + p.stderr).strip().splitlines()[-40:]
     if p.returncode == 0:
         return "ok", "build: pytest passed", tail

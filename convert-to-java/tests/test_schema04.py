@@ -146,7 +146,8 @@ def _platform_obls(call=None, reads=None, T=target_lang):
 def test_runtime_lists_what_it_implements():
     rp = common.runtime_platform(target_lang, ["cobol"])
     assert "CEE3ABD" in rp["routines"] and "DFHENTER" in rp["constants"]["DFHAID"]
-    assert common.runtime_platform(target_lang, ["fortran"]) == {"routines": set(), "constants": {}}
+    assert common.runtime_platform(target_lang, ["fortran"]) == {"routines": set(), "constants": {}, "stores": set()}
+    assert "file" in rp["stores"]
 
 
 def test_implemented_platform_call_is_called_not_reported():

@@ -114,6 +114,17 @@ Numeric items: read and write a value in its storage (display with an EBCDIC ove
 - `fits(p: Pic, u: int) -> bool`
 - `display(a: Area, p: Pic) -> str` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading '-' when negative; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
 
+### module `oracle_case`
+Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.
+- class `Result(NamedTuple)`
+  - `rc: int`
+  - `stdout: bytes`
+  - `stderr: bytes`
+  - `files: dict`
+- `records(data: bytes, length: int, form: str='lines') -> list` — Text cut into records: "lines" (a CR before LF dropped, short lines padded with spaces) or "unloaded" (each record exactly `length` bytes then a LF).
+- `run(case_dir, entry) -> Result` — Runs entry(parm) -> RETURN-CODE on the case in case_dir, in a fresh work folder.
+- `compare(case_dir, r: Result) -> list` — The differences from the recorded run (empty when identical).
+
 ### module `pic`
 A COBOL elementary item's description, parsed from its source text ("PIC S9(9)V99 COMP-3").
 - `expand(body: str) -> str`

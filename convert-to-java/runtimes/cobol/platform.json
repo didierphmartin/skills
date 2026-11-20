@@ -1,9 +1,73 @@
 {
- "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants.",
- "routines": ["CEE3ABD", "CEEDAYS", "CEELOCT", "CBL_TOUPPER", "CBL_TOLOWER", "CBL_DELETE_FILE", "DSNTIAC"],
+ "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants. stores: the kinds of store the runtime handles itself (a program declares those files from its source; they are not collaborators).",
+ "routines": [
+  "CEE3ABD",
+  "CEEDAYS",
+  "CEELOCT",
+  "CBL_TOUPPER",
+  "CBL_TOLOWER",
+  "CBL_DELETE_FILE",
+  "DSNTIAC"
+ ],
  "constants": {
-  "DFHAID": ["DFHENTER", "DFHCLEAR", "DFHPA1", "DFHPA2", "DFHPA3", "DFHPF1", "DFHPF2", "DFHPF3", "DFHPF4", "DFHPF5", "DFHPF6", "DFHPF7", "DFHPF8", "DFHPF9", "DFHPF10", "DFHPF11", "DFHPF12", "DFHPF13", "DFHPF14", "DFHPF15", "DFHPF16", "DFHPF17", "DFHPF18", "DFHPF19", "DFHPF20", "DFHPF21", "DFHPF23", "DFHPF24"],
-  "DFHBMSCA": ["DFHBMASK", "DFHBMUNP", "DFHBMUNN", "DFHBMPRO", "DFHBMBRY", "DFHBMDAR", "DFHBMFSE", "DFHBMPRF", "DFHBMASF", "DFHBMASB", "DFHBMPSO", "DFHBMPSI", "DFHDFCOL", "DFHBLUE", "DFHRED", "DFHPINK", "DFHGREEN", "DFHTURQ", "DFHYELLO", "DFHNEUTR"]
+  "DFHAID": [
+   "DFHENTER",
+   "DFHCLEAR",
+   "DFHPA1",
+   "DFHPA2",
+   "DFHPA3",
+   "DFHPF1",
+   "DFHPF2",
+   "DFHPF3",
+   "DFHPF4",
+   "DFHPF5",
+   "DFHPF6",
+   "DFHPF7",
+   "DFHPF8",
+   "DFHPF9",
+   "DFHPF10",
+   "DFHPF11",
+   "DFHPF12",
+   "DFHPF13",
+   "DFHPF14",
+   "DFHPF15",
+   "DFHPF16",
+   "DFHPF17",
+   "DFHPF18",
+   "DFHPF19",
+   "DFHPF20",
+   "DFHPF21",
+   "DFHPF23",
+   "DFHPF24"
+  ],
+  "DFHBMSCA": [
+   "DFHBMASK",
+   "DFHBMUNP",
+   "DFHBMUNN",
+   "DFHBMPRO",
+   "DFHBMBRY",
+   "DFHBMDAR",
+   "DFHBMFSE",
+   "DFHBMPRF",
+   "DFHBMASF",
+   "DFHBMASB",
+   "DFHBMPSO",
+   "DFHBMPSI",
+   "DFHDFCOL",
+   "DFHBLUE",
+   "DFHRED",
+   "DFHPINK",
+   "DFHGREEN",
+   "DFHTURQ",
+   "DFHYELLO",
+   "DFHNEUTR"
+  ]
  },
- "areas": ["DFHEIBLK", "SQLCA"]
+ "areas": [
+  "DFHEIBLK",
+  "SQLCA"
+ ],
+ "stores": [
+  "file"
+ ]
 }

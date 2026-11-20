@@ -121,6 +121,13 @@ Numeric items: read and write a value in its storage (display with an EBCDIC ove
 - `static void set(Area a, Pic p, long v)`
 - `static String display(Area a, Pic p)` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading '-' when negative; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
 
+### public final class OracleCase
+Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.
+
+### public record Result(int rc, byte[] stdout, byte[] stderr, Map<String, byte[]> files)
+- `static Result run(Path caseDir, Function<String, Integer> entry) throws IOException` — Runs `entry` (parm -> RETURN-CODE) on the case in `caseDir`, in a fresh work folder.
+- `static List<String> compare(Path caseDir, Result r) throws IOException` — The differences from the recorded run (empty when identical).
+
 ### public final class Pic
 A COBOL elementary item's description, parsed from its source text ("PIC S9(9)V99 COMP-3").
 

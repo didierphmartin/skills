@@ -345,6 +345,7 @@ START_DEPS = {
     "both": [("org.springframework.boot", "spring-boot-starter-web", None)],
 }
 ENTRY_SIGNATURE = "public Map<String, Object> start(Map<String, String> inputs)"
+BATCH_SIGNATURE = "public int run(String parm)"
 
 
 def unit_key(name: str) -> str:
@@ -682,13 +683,103 @@ class StartSmokeTest {{
     return written, notes
 
 
-def build(repo, skip=False) -> tuple:
+def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
+    """start/Batch.java (the batch programs: run(program, parm) as a run unit, and main), and, with oracle cases,
+    OracleCasesTest.java (one test per recorded case of each program). Returns (written paths, notes)."""
+    langs = runtime_languages(model)
+    if not langs:
+        return [], [f"{', '.join(x['unit'] for x in starts)}: no runtime pack for {model.model.get('languages')}: "
+                    f"no batch launcher"]
+    pkg = st["package"]
+    sp = f"{pkg}.start"
+    rt = runtime_package(pkg, langs[0])
+    w = _Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    names = [model.units[x["unit"]]["name"] for x in starts]
+    cases = "\n".join(f'            case {_jstr(n)} -> {w.build(x["unit"])}.run(parm);' for n, x in zip(names, starts))
+    src = f"""{header}
+package {sp};
+
+import {rt}.Program;
+import {rt}.ReturnCode;
+import java.util.List;
+
+/** The batch programs: each runs as a run unit (RETURN-CODE from 0, STOP RUN ends it, files closed at the end). */
+public final class Batch {{
+    public static final List<String> PROGRAMS = List.of({", ".join(_jstr(n) for n in names)});
+
+    private Batch() {{ }}
+
+    /** Runs `program` with the run's parameter text; returns RETURN-CODE (the exit status is its low byte). */
+    public static int run(String program, String parm) {{
+        return Program.run(() -> ReturnCode.set(switch (program) {{
+{cases}
+            default -> throw new IllegalArgumentException("unknown program " + program + "; known: " + PROGRAMS);
+        }}));
+    }}
+
+    /** `java ... Batch <program> [parm]`: the exit status is RETURN-CODE modulo 256. */
+    public static void main(String[] args) {{
+        System.exit(Program.exitStatus(run(args.length > 0 ? args[0] : "", args.length > 1 ? args[1] : "")));
+    }}
+}}
+"""
+    rel = f"{sp.replace('.', '/')}/Batch.java"
+    write(repo, rel, src)
+    paths = ["src/main/java/" + rel]
+    if with_cases:
+        test = f"""{header}
+package {sp};
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import {rt}.OracleCase;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+
+/** Every recorded case of the original programs (ORACLE_CASES: one folder per program, one per case): rc, stdout,
+ *  stderr and each output file must be identical. Skipped when ORACLE_CASES is not set. */
+class OracleCasesTest {{
+    @TestFactory
+    List<DynamicTest> oracleCases() throws Exception {{
+        String root = System.getenv("ORACLE_CASES");
+        Assumptions.assumeTrue(root != null && !root.isEmpty(), "ORACLE_CASES is not set: no oracle case runs");
+        List<DynamicTest> out = new ArrayList<>();
+        for (String program : Batch.PROGRAMS) {{
+            Path dir = Paths.get(root, program);
+            if (!Files.isDirectory(dir)) continue;
+            try (var s = Files.list(dir)) {{
+                for (Path c : s.sorted().toList()) {{
+                    if (!Files.exists(c.resolve("case.json"))) continue;
+                    out.add(DynamicTest.dynamicTest(program + "/" + c.getFileName(), () ->
+                            assertEquals(List.of(), OracleCase.compare(c, OracleCase.run(c, parm -> Batch.run(program, parm))))));
+                }}
+            }}
+        }}
+        return out;
+    }}
+}}
+"""
+        trel = f"{TEST_ROOT}/{sp.replace('.', '/')}/OracleCasesTest.java"
+        (repo / trel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / trel).write_text(test, encoding="utf-8")
+        paths.append(trel)
+    return paths, list(w.problems)
+
+
+def build(repo, skip=False, env=None) -> tuple:
     """(state ok|failed|skipped, report line, output tail)."""
     if skip:
         return "skipped", "build: skipped (--no-build); run `mvn test` in the repository", []
     if not common.which("mvn"):
         return "skipped", "build: not run (no Maven here); run `mvn test` in the repository", []
-    p = subprocess.run(["mvn", "-q", "-B", "test"], cwd=repo, capture_output=True, text=True)
+    p = subprocess.run(["mvn", "-q", "-B", "test"], cwd=repo, capture_output=True, text=True,
+                       env=dict(os.environ, **(env or {})))
     tail = (p.stdout + p.stderr).strip().splitlines()[-40:]
     if p.returncode == 0:
         return "ok", "build: mvn test passed", tail

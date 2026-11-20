@@ -36,7 +36,19 @@ def provenance_header(T, items, units, evidence, st):
             f"model {st['index_id']}@{st['index_version']}")
 
 
-def needs_equivalence(model, item, unit):
+def oracle_replaces_equivalence(model, unit, T) -> bool:
+    """A batch main program converted onto a runtime is checked against the oracle's recorded runs (the oracle
+    cases test), not through the generic equivalence adapter."""
+    if T is None or not getattr(T, "BATCH_SIGNATURE", None):
+        return False
+    if not common.runtime_platform(T, model.model.get("languages"))["stores"]:
+        return False
+    return any(st["unit"] == unit.get("id") and "batch" in st["kinds"] for st in model.starts()[0])
+
+
+def needs_equivalence(model, item, unit, T=None):
+    if oracle_replaces_equivalence(model, unit, T):
+        return False
     obs = unit.get("observable") or {}
     if not (obs.get("inputs") or obs.get("outputs") or obs.get("effects")):
         return False
@@ -110,7 +122,7 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
             errs.append(rule)
         texts.append((p, t.get("text", ""), False))
     eq = ans.get("equivalence")
-    if needs_equivalence(model, item, unit):
+    if needs_equivalence(model, item, unit, T):
         spec = T.equivalence_answer(tgt["units"][0]["name"], tgt["test_dir"], st["package"])
         want_p = spec["path"]
         if not eq:
@@ -169,6 +181,9 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         reported = any((r.get("id") or r.get("what")) == o["id"] for r in ans.get("reported") or [])
         if o["category"] == "entry" and not reported and not any(norm(x) == norm(T.ENTRY_SIGNATURE) for x in sigs):
             errs.append(f"{o['id']}: write `{T.ENTRY_SIGNATURE}` and list it in `signatures`")
+        if o["category"] == "batch-entry" and not reported \
+                and not any(norm(x) == norm(T.BATCH_SIGNATURE) for x in sigs):
+            errs.append(f"{o['id']}: write `{T.BATCH_SIGNATURE}` and list it in `signatures`")
     binds = common.bindings(repo, model, T)
     for o in obls:
         if o["category"] == "binding":

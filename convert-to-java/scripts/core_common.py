@@ -137,6 +137,20 @@ class Model:
     def blockers(self):
         return {b["unit"]: b for b in self.order.get("blockers", [])}
 
+    def batch_units(self) -> set:
+        """Units of a batch run: the batch main programs and every unit they call, directly or not."""
+        out = set()
+        todo = [st["unit"] for st in self.starts()[0] if "batch" in st["kinds"]]
+        while todo:
+            u = todo.pop()
+            if u in out or u not in self.units:
+                continue
+            out.add(u)
+            for r in self.units[u].get("routines") or []:
+                for c in r.get("calls") or []:
+                    todo += [t for t in [c.get("target"), *(c.get("candidates") or [])] if t in self.units]
+        return out
+
     def lang_kinds(self):
         return {k["lang_kind"]: k for k in self.model.get("plugin_kinds", [])}
 
@@ -203,20 +217,40 @@ def load_model(d) -> Model:
 
 def runtime_platform(T, languages) -> dict:
     """What the target's runtime packs implement of the platform catalog: {"routines": {names},
-    "constants": {group: {names}}}, from <skill>/runtimes/<language>/platform.json for each model language."""
-    out = {"routines": set(), "constants": {}}
+    "constants": {group: {names}}, "stores": {store kinds}}, from <skill>/runtimes/<language>/platform.json for each
+    model language."""
     if T is None:
-        return out
-    root = Path(T.TEMPLATES).resolve().parent.parent / "runtimes"
+        return {"routines": set(), "constants": {}, "stores": set()}
+    return runtime_platform_at(Path(T.TEMPLATES).resolve().parent.parent / "runtimes", languages)
+
+
+def runtime_platform_at(root, languages) -> dict:
+    out = {"routines": set(), "constants": {}, "stores": set()}
     for lang in languages or []:
-        f = root / str(lang) / "platform.json"
+        f = Path(root) / str(lang) / "platform.json"
         if not f.is_file():
             continue
         d = json.loads(f.read_text(encoding="utf-8"))
         out["routines"] |= set(d.get("routines") or [])
+        out["stores"] |= set(d.get("stores") or [])
         for book, names in (d.get("constants") or {}).items():
             out["constants"].setdefault(book, set()).update(names)
     return out
+
+
+def set_cases(repo, folder) -> None:
+    """The oracle cases folder (a path of this machine: kept out of the committed state, in .convert/cache)."""
+    f = state_dir(repo) / "cache" / "cases"
+    if folder is None:
+        f.unlink(missing_ok=True)
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(folder)
+
+
+def cases(repo):
+    f = state_dir(repo) / "cache" / "cases"
+    return f.read_text().strip() if f.exists() else None
 
 
 def check_version(v: str):

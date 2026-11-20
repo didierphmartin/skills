@@ -47,7 +47,10 @@ def scratch(lang: str, root: Path) -> Path:
 @pytest.mark.parametrize("lang", sorted(p.name for p in RUNTIMES.iterdir() if p.is_dir()))
 def test_runtime_replays_its_vectors(lang, tmp_path):
     root = scratch(lang, tmp_path / "rt")
-    p = subprocess.run(["mvn", "-o", "-q", "-B", "test"], cwd=root, capture_output=True, text=True)
+    oracle = os.environ.get("ORACLE_ROOT", "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle")
+    p = subprocess.run(["mvn", "-o", "-q", "-B", "test", f"-Doracle.root={oracle}"], cwd=root, capture_output=True,
+                       env=dict(os.environ, ORACLE_ROOT=oracle),
+                       text=True)
     out = p.stdout + p.stderr
     assert p.returncode == 0, "\n".join(x for x in out.splitlines() if "FAIL" in x or "expected" in x or "Exception" in x or ".java:" in x)[:8000]
 

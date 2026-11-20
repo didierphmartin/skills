@@ -5,6 +5,7 @@ with `from __future__ import annotations`, so annotations are never evaluated (f
 Paths returned are relative to src/.
 """
 import json
+from pathlib import Path
 import keyword
 import re
 from decimal import Decimal, InvalidOperation
@@ -505,6 +506,16 @@ def blocker_files(model, blocker_id, ctx, header):
 # --------------------------------------------------------------------------- skeletons
 
 
+RUNTIMES = Path(__file__).resolve().parent.parent / "runtimes"
+
+
+def runtime_stores(model) -> set:
+    """The kinds of store the runtime packs of the model's languages handle themselves (no collaborator) in a batch
+    run (online programs reach their stores through collaborators)."""
+    import core_common
+    return core_common.runtime_platform_at(RUNTIMES, model.model.get("languages"))["stores"]
+
+
 def skeleton(model, unit, ctx, bindings=None):
     """What the script owns for a unit assembled from parts: class header, storage, collaborators.
     None for a unit written whole by one item."""
@@ -528,8 +539,11 @@ def skeleton(model, unit, ctx, bindings=None):
         if imp:
             imports.append(imp)
 
+    handled = runtime_stores(model) if unit.get("id") in model.batch_units() else set()
     for s in unit.get("stores", []):
         sid = s["store"]
+        if sid.split(":", 1)[0] in handled:
+            continue        # the runtime's file API: the program declares it from the source
         if sid.split(":", 1)[0] == "table":
             add("db", "Connection", "from sqlalchemy import Connection", store=sid)
             continue

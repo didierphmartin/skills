@@ -29,6 +29,7 @@ def main(T, argv=None):
     ap.add_argument("--package")
     ap.add_argument("--budget", type=int)
     ap.add_argument("--start", choices=common.START_VALUES)
+    ap.add_argument("--cases", help="the oracle's cases of this system (one folder per program); none: no oracle tests")
     a = common.parse(ap, argv)
     if not a.model:
         fail(EXIT_CHECKS, "NEED_SETTINGS: --model <export folder> is missing (where codemap exported the model)")
@@ -53,6 +54,10 @@ def main(T, argv=None):
         fail(EXIT_CHECKS, f"REFUSED: {e}")
     sd = common.state_dir(repo)
     st = common.read_json_file(sd / "state.json")
+    if a.cases:
+        if a.cases != "none" and not Path(a.cases).is_dir():
+            fail(EXIT_UNREADABLE, f"UNREADABLE: --cases {a.cases} is not a folder")
+        common.set_cases(repo, None if a.cases == "none" else str(Path(a.cases).resolve()))
     starts, unknown_starts = m.starts()
     start = a.start or (st or {}).get("start")
     if not start:

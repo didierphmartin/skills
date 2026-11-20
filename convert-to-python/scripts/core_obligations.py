@@ -61,9 +61,22 @@ def obligations(model, item, bindings, start=None, T=None):
                     f"{st['routine']} and returns {', '.join(st['outputs']) or 'nothing'} by those names. An empty or "
                     f"missing input means that field's initial value (spaces, zero): accept it. The generated start "
                     f"points ({start}) call it", [], test_required=False)
+    if T is not None and getattr(T, "BATCH_SIGNATURE", None):
+        covered = {r["id"] for _, r in routines_in_scope(model, item)}
+        for st in model.starts()[0]:
+            if "batch" in st["kinds"] and st["routine"] in covered \
+                    and st["unit"] in [item["unit"]] + list(item.get("group") or []):
+                _ob(out, "batch-entry", st["unit"], None,
+                    f"{model.units[st['unit']]['name']} is a batch main program ({st['run_as']}): write "
+                    f"`{T.BATCH_SIGNATURE}` in it and list it in `signatures`. parm is the text of the run's parameter "
+                    f"(empty when none; a procedure that takes the parameter receives it as the platform passes it); "
+                    f"it runs {st['routine']} and returns the return code the program sets; ending the run (stop) goes "
+                    f"through the runtime. The generated batch launcher and the oracle tests call it",
+                    [], test_required=False)
     blockers = model.blockers()
     platform = {p.get("name"): p.get("behaviour") or p.get("behavior") for p in model.model.get("platform") or []}
     runtime = common.runtime_platform(T, model.model.get("languages"))
+    batch_run = model.batch_units()
     rp = item.get("routine_part")
     if rp:
         _ob(out, "routine-part", rp["routine"], rp["n"],
@@ -124,10 +137,15 @@ def obligations(model, item, bindings, start=None, T=None):
             _ob(out, "concurrency", rid, None, f"{r['name']}: concurrency {c}",
                 c.get("evidence", ev) if isinstance(c, dict) else ev)
         for x in r.get("stores") or []:
+            kind = x["store"].split(":", 1)[0]
+            by_runtime = kind in runtime["stores"] and unit["id"] in batch_run
             _ob(out, "store", rid, f"{x['store']}:{x['ops']}",
-                f"{r['name']}: {x['ops']} on {x['store']}" + (f" ({x['detail']})" if x.get("detail") else ""),
+                f"{r['name']}: {x['ops']} on {x['store']}" + (f" ({x['detail']})" if x.get("detail") else "")
+                + (f": through the runtime's file API, declared from the file's declaration in the source (its "
+                   f"organization, keys and record length; its assign name is the name the run maps to a path); the "
+                   f"status every verb returns goes where the source keeps it" if by_runtime else ""),
                 x.get("evidence", ev))
-            if x["store"].split(":", 1)[0] != "table" and members_mode(model, unit) \
+            if kind != "table" and not by_runtime and members_mode(model, unit) \
                     and x["store"] not in bindings:
                 _ob(out, "binding", x["store"], None,
                     f"state the record type (a type id) and the key type the code reads and writes "
@@ -135,8 +153,9 @@ def obligations(model, item, bindings, start=None, T=None):
         if r.get("falls_into"):
             nxt = r["falls_into"]
             _ob(out, "fallthrough", rid, None,
-                f"{r['name']}: when it ends without a jump, control passes to {nxt.split('#')[-1]} ({nxt}): write "
-                f"that as an explicit call at its end", ev, test_required=False)
+                f"{r['name']}: when control reaches its end in sequence (not as a performed or called routine, whose "
+                f"end returns), it continues with {nxt.split('#')[-1]} ({nxt}): where the source reaches it in "
+                f"sequence, write that continuation explicitly; say in `how` which case holds", ev, test_required=False)
         for c in r.get("calls") or []:
             line = c.get("line", "?")
             tgt = c.get("target")

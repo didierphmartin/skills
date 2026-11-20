@@ -1,4 +1,5 @@
 """The runtime pack (runtimes/<language>/python) replays its vectors, imported as a package of a scratch project."""
+import os
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,9 @@ def scratch(lang: str, root: Path) -> Path:
 def test_runtime_replays_its_vectors(lang, tmp_path):
     root = scratch(lang, tmp_path / "rt")
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], cwd=root,
-                       env={"PYTHONPATH": str(root / "src"), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+                       env={"PYTHONPATH": str(root / "src"), "PATH": "/usr/bin:/bin",
+                            "ORACLE_ROOT": os.environ.get("ORACLE_ROOT", "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle")},
+                       capture_output=True, text=True)
     assert p.returncode == 0, (p.stdout + p.stderr)[-6000:]
     assert " passed" in p.stdout
 

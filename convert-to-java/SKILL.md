@@ -56,6 +56,7 @@ context-references: references/java-target.md, references/answer.md
 | Java base package | `--package com.acme.x` | `converted.<index_id>` |
 | a token budget for this conversion | `--budget <n>` | none |
 | how the converted application is started, when the model lists entry points: `cli` (a command per unit), `rest` (`POST /<unit>`), `both`, `none` (a library) | `--start <value>` | chat: `NEED_SETTINGS start`: ask the user, offering the four values; workflow: `both` |
+| the recorded runs of the original programs (the oracle's cases of this system: one folder per program, one per case), so finish checks the converted batch programs against them | `--cases <dir>` (`none` to stop) | no oracle tests (the generated ones still run) |
 | unattended (a workflow node, a scheduled run, "run unattended") | `--mode workflow` | `--mode chat` |
 | only one step or one item (a workflow fanning out) | `--step <n>` / `--item <id>` | all |
 

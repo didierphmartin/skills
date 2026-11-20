@@ -35,7 +35,7 @@ def equivalence(T, model, st, repo, done):
         items = model.unit_items(uid)
         if not items or any(i not in done for i in items):
             continue
-        if not any(needs_equivalence(model, model.items[i], unit) for i in items):
+        if not any(needs_equivalence(model, model.items[i], unit, T) for i in items):
             continue
         obs = unit.get("observable") or {}
         tgt, ctx = common.target(model, model.items[items[0]], st, repo, T)
@@ -84,6 +84,28 @@ def wire(T, model, st, repo, done, start):
             hdr = f"{T.COMMENT} {T.SKILL}: generated start wiring; model {st['index_id']}@{st['index_version']}"
             wired, more = T.wiring(repo, st, model, done, T.make_ctx(st["package"], model), ready, hdr)
             notes += more
+    batch = []
+    for x in model.starts()[0] if getattr(T, "BATCH_SIGNATURE", None) else []:
+        items = model.unit_items(x["unit"])
+        if "batch" not in x["kinds"] or not items or any(i not in done for i in items):
+            continue
+        sigs = [norm(s) for led in done.values() for s in (led.get("signatures") or {}).get(x["unit"], [])]
+        if norm(T.BATCH_SIGNATURE) in sigs:
+            batch.append(x)
+        else:
+            notes.append(f"{x['unit']}: placed without `{T.BATCH_SIGNATURE}`: not in the batch launcher")
+    if batch:
+        hdr = f"{T.COMMENT} {T.SKILL}: generated batch launcher; model {st['index_id']}@{st['index_version']}"
+        root = common.cases(repo)
+        made, more = T.batch(repo, st, model, done, T.make_ctx(st["package"], model), batch, hdr, root is not None)
+        wired = wired + made
+        notes += more
+        if root:
+            for x in batch:
+                name = model.units[x["unit"]]["name"]
+                if not (Path(root) / name).is_dir():
+                    notes.append(f"{name}: no oracle case (no folder {name} in the cases): checked by compiling and "
+                                 f"its generated tests only")
     kept = [p for p in prev if p.endswith(T.STORES_FILE) and (repo / p).exists()]
     for p in prev:
         if p not in wired and p not in kept and (repo / p).is_file():
@@ -291,7 +313,8 @@ def main(T, argv=None):
             git_state = "script"
             git_line = (f"git: not run here; run `sh {p.relative_to(repo)}` in the repository to create "
                         f"{', '.join(b for b, _ in plan)}")
-    build_state, build_line, tail = T.build(repo, skip=a.no_build)
+    root = common.cases(repo)
+    build_state, build_line, tail = T.build(repo, skip=a.no_build, env={"ORACLE_CASES": root} if root else None)
     build_ok = build_state != "failed"
     if build_state != "skipped":
         log.event("build", ok=build_ok, tail=tail)

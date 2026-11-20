@@ -31,7 +31,7 @@ def answer_template(T, model, st, item, tgt, obls):
         a["code"] = [{"path": u["path"], "text": T.code_template(u)} for u in tgt["units"]]
     a["tests"] = [{"path": T.test_file(tgt), "text": "..."}]
     a["support"] = []
-    if needs_equivalence(model, item, model.units[item["unit"]]):
+    if needs_equivalence(model, item, model.units[item["unit"]], T):
         eq = T.equivalence_answer(tgt["units"][0]["name"], tgt["test_dir"], st["package"])
         a["equivalence"] = {"path": eq["path"], "text": eq["template"]}
     a["obligations"] = [{"id": o["id"], "how": "", "where": ""} for o in obls]
