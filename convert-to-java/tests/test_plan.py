@@ -61,7 +61,7 @@ def test_plan_rerun_keeps_state(tmp_path):
     plan(COBOL, repo)
     led = repo / ".convert" / "items" / "x.json"
     led.parent.mkdir(parents=True, exist_ok=True)
-    led.write_text('{"item": "x"}')
+    led.write_text('{"item": "x", "bundle_hash": "h"}')     # placed by this converter: it has a bundle hash
     plan(COBOL, repo)
     assert led.exists()
     d = copy_export(COBOL, tmp_path)

@@ -108,9 +108,17 @@ def main(T, argv=None):
         fail(EXIT_CHECKS, [f"MODEL_CHANGED: {repo} was converted from {st['index_id']}@{st['index_version']}, "
                            f"this model is {mm['index_id']}@{mm['index_version']} (another system).",
                            "Use a new output repository, or remove its .convert folder to start over."])
-    if st and st["index_version"] != mm["index_version"]:
-        # the same system, exported again: re-plan, keeping the items whose bundle did not change
-        resumed_from = st["index_version"]
+    if st and T.check_package(st["package"]):
+        fail(EXIT_CHECKS, [f"REFUSED: {repo} was planned by an older converter with the package {st['package']}, "
+                           f"which is not a valid {T.NAME} package, so its code cannot build.",
+                           "Use a new output repository, or remove its .convert folder (and the code it generated) "
+                           "to start over."])
+    if st and (st["index_version"] != mm["index_version"] or st.get("schema_version") != mm["schema_version"]
+               or any(not led.get("bundle_hash") for led in common.done_items(repo).values())):
+        # the same system exported again, a new schema, or items placed by an older converter: re-plan, keeping
+        # the items whose bundle did not change
+        resumed_from = st["index_version"] + ("" if st.get("schema_version") == mm["schema_version"]
+                                              else f" (schema {st.get('schema_version')})")
         shutil.rmtree(sd / "model", ignore_errors=True)
         st["index_version"] = mm["index_version"]
         st["schema_version"] = mm["schema_version"]
