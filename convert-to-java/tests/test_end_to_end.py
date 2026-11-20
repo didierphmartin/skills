@@ -52,7 +52,7 @@ def convert(tmp_path, model):
 def provenance_everywhere(repo):
     for f in (repo / "src").rglob("*.java"):
         first = f.read_text().splitlines()[0]
-        if f.name == "Application.java" or "/support/" in str(f):
+        if f.name == "Application.java" or "/support/" in str(f) or "/runtime/" in str(f):
             continue  # scaffold: same for every model
         assert first.startswith("// convert-to-java: "), f
         assert "ev:" in first or "evidence none" in first, f

@@ -89,3 +89,15 @@ the declaration.
 | `table` | Spring `JdbcTemplate` with the same SQL; tests on H2 (`jdbc:h2:mem:`) |
 | `file`, `queue` (keyed records) | the `KeyedStore<K, R>` collaborator: `read`, `readForUpdate` (locks), `rewrite` (needs the lock, releases it), `write`, `delete`, `unlock`; its record and key types come from the model when it states them (the skeleton shows them); otherwise a `binding` obligation asks for them the first time an item uses it |
 | `screen`, `endpoint` | an interface in the unit's package for what the unit sends and receives; report that its implementation is left to the project |
+
+## Records over bytes and the runtime (when the bundle has `runtime`)
+
+- Generated records and unit storage are views over bytes (`Area`): each accessor reads and writes its own bytes
+  through a `Field`, as the source stores them (signs, packing, padding, truncation on assignment). An item that
+  overlays another reads the same bytes. `area()` gives the bytes, `toBytes()`/`fromBytes(byte[])` copy them,
+  `copy()` gives a record with its own bytes; a group setter copies bytes (a group move). New storage starts as
+  X'00' bytes, then the initial values the model states.
+- Arithmetic results go through the runtime (`Arith.store` / `Arith.storeOnSizeError` with the target item's description from the runtime),
+  output through `Console.display` (numbers as `Num.display` prints them), files through `CobolFile` (the status
+  every verb returns), text operations through `Strings`, the clock through `Clock`, the end of the run through
+  `StopRun`/`ReturnCode`. The `api` file named in `runtime` lists every signature.

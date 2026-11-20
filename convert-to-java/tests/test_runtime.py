@@ -2,6 +2,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -49,3 +50,8 @@ def test_runtime_replays_its_vectors(lang, tmp_path):
     p = subprocess.run(["mvn", "-o", "-q", "-B", "test"], cwd=root, capture_output=True, text=True)
     out = p.stdout + p.stderr
     assert p.returncode == 0, "\n".join(x for x in out.splitlines() if "FAIL" in x or "expected" in x or "Exception" in x or ".java:" in x)[:8000]
+
+
+def test_runtime_api_reference_is_current():
+    p = subprocess.run([sys.executable, str(SKILL / "tools" / "runtime_api.py"), "--check"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + " — run tools/runtime_api.py"

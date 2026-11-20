@@ -34,3 +34,8 @@ def test_runtime_replays_its_vectors(lang, tmp_path):
                        env={"PYTHONPATH": str(root / "src"), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
     assert p.returncode == 0, (p.stdout + p.stderr)[-6000:]
     assert " passed" in p.stdout
+
+
+def test_runtime_api_reference_is_current():
+    p = subprocess.run([sys.executable, str(SKILL / "tools" / "runtime_api.py"), "--check"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + " — run tools/runtime_api.py"

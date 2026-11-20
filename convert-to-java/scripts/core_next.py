@@ -164,6 +164,9 @@ def main(T, argv=None):
               "support": T.support_api(st["package"]), "tests": test_units(model, item),
               "obligations": obls, "contract": T.CONTRACT,
               "answer_template": answer_template(T, model, st, item, tgt, obls), **item_notes(model, item)}
+    runtime = T.runtime_info(st["package"], model)
+    if runtime:
+        bundle["runtime"] = runtime
     text = json.dumps(bundle, ensure_ascii=False, indent=1)
     cost = common.tokens(text)
     budget = st.get("budget")

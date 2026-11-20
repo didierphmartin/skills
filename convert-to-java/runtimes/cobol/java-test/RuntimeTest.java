@@ -151,4 +151,26 @@ class RuntimeTest {
             assertEquals(true, code < 0);
         }
     }
+
+    @Test
+    void fieldsReadAndWriteTheirBytesAsMoveDoes() {
+        Area rec = Area.of(20);
+        Field id = Field.of("PIC 9(5)", 0, 5), bal = Field.of("PIC S9(3)V99 USAGE IS COMP-3", 5, 3),
+                name = Field.of("PIC X(6)", 8, 6), bin = Field.of("PIC S9(4) COMP", 14, 2), ed = Field.of("PIC ZZ9.99", 14, 6);
+        id.set(rec, 123456);
+        assertEquals("23456", id.text(rec));
+        bal.set(rec, new BigDecimal("-1.5"));
+        assertEquals("00150D", HEX.formatHex(bal.in(rec).bytes()));
+        assertEquals(new BigDecimal("-1.50"), bal.number(rec));
+        name.set(rec, "AB");
+        assertEquals("AB    ", name.text(rec));
+        bin.set(rec, -2);
+        assertEquals(-2, bin.intValue(rec));
+        assertEquals("-00002", bin.display(rec));
+        ed.set(rec, new BigDecimal("12.5"));
+        assertEquals(" 12.50", ed.text(rec));
+        assertEquals(new BigDecimal("12.50"), ed.number(rec));
+        Field second = Field.of("PIC X(2)", 0, 2).at(2);
+        assertEquals("45", second.text(rec));
+    }
 }

@@ -41,8 +41,8 @@ def test_frontmatter():
 def test_scripts_stdlib_only():
     """The scripts run in Pyodide: the standard library and the skill's own modules only (code they generate is
     text, so only real import statements are checked)."""
-    allowed = {"argparse", "ast", "builtins", "symtable", "hashlib", "tempfile", "os", "posixpath", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess",
-               "decimal", "keyword", "textwrap", "os", "pygen", "pystart", "target_lang"}
+    allowed = {"argparse", "ast", "builtins", "symtable", "hashlib", "tempfile", "dataclasses", "typing", "os", "posixpath", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess",
+               "decimal", "keyword", "textwrap", "os", "pygen", "pybytes", "pystart", "target_lang"}
     for f in (SKILL / "scripts").glob("*.py"):
         for node in ast.walk(ast.parse(f.read_text())):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \

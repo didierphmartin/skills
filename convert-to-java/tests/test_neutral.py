@@ -38,8 +38,8 @@ def test_frontmatter():
 
 
 def test_scripts_stdlib_only():
-    allowed = {"argparse", "ast", "builtins", "symtable", "hashlib", "tempfile", "os", "posixpath", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess", "decimal",
-               "javagen", "javanames", "target_lang"}
+    allowed = {"argparse", "ast", "builtins", "symtable", "hashlib", "tempfile", "dataclasses", "typing", "os", "posixpath", "datetime", "json", "math", "re", "shutil", "sys", "pathlib", "uuid", "subprocess", "decimal",
+               "javagen", "javanames", "javabytes", "target_lang"}
     for f in (SKILL / "scripts").glob("*.py"):
         for m in re.finditer(r"^(?:from|import)\s+([\w.]+)[^;\n]*$", f.read_text(), re.M):
             assert m.group(1).split(".")[0] in allowed or m.group(1).startswith("core_"), f"{f.name}: {m.group(1)}"

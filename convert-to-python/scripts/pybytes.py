@@ -1,0 +1,336 @@
+"""Record classes and unit storage as views over bytes (an Area of the source language's runtime pack): every
+item, whatever overlays it, reads and writes its own bytes through a Field of the runtime, so overlaid views, group
+moves and the bytes of a file record are exact. Used when the model gives a byte layout and the skill has a runtime
+pack for the source language; pygen's value classes otherwise. Same property names and Python types as pygen,
+plus area(), to_bytes(), from_bytes(b) and copy(); tables are sequences (rec.table[i])."""
+import json
+
+import core_layout as L
+from pygen import _Scope, _is_number, py_class, py_ident, py_type, Imports, Unmapped
+
+
+def _pstr(v) -> str:
+    return json.dumps(str(v), ensure_ascii=False)
+
+
+def _literal(text: str):
+    """('text', s) | ('number', s) | ('fill', byte) | ('zero', None) | ('all', s) | None, from an initial value."""
+    s = str(text).strip()
+    u = s.upper()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
+        return "text", s[1:-1].replace(s[0] * 2, s[0])
+    if u in ("SPACE", "SPACES"):
+        return "fill", 0x20
+    if u in ("ZERO", "ZEROS", "ZEROES"):
+        return "zero", None
+    if u in ("LOW-VALUE", "LOW-VALUES"):
+        return "fill", 0x00
+    if u in ("HIGH-VALUE", "HIGH-VALUES"):
+        return "fill", 0xFF
+    if u in ("QUOTE", "QUOTES"):
+        return "fill", 0x22
+    if u.startswith("ALL ") and len(s) > 5 and s[4] in "'\"" and s[-1] == s[4]:
+        return "all", s[5:-1]
+    if _is_number(s):
+        return "number", s
+    return None
+
+
+def _kind(t) -> str:
+    k = t.get("t")
+    return "number" if k == "decimal" else "int" if k == "int" else "text"
+
+
+class _Class:
+    """One generated class body; `var` is the expression holding its bytes (self._area, or a storage slot)."""
+
+    def __init__(self, name, ctx, notes, imp, var="self._area", scope=None, enclosing=()):
+        self.name, self.ctx, self.notes, self.imp, self.var = name, ctx, notes, imp, var
+        self.enclosing = set(enclosing) | {name}
+        self.scope = scope or _Scope(name)
+        self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH"}
+        self.consts, self.props, self.nested, self.init, self.api, self.fields = [], [], [], [], [], []
+
+    def field_const(self, n):
+        c = self.scope.take("_F_" + py_ident(n.name).upper())
+        self.consts.append(f"    {c} = Field({_pstr(n.type.get('source_type') or '')}, {n.offset}, {n.length})")
+        return c
+
+    def initial(self, n, target, value, const=None, k=None):
+        lit = _literal(value)
+        if lit is None:
+            self.notes.append(f"initial {value!r} of {n.id}: not a literal this generator knows; set it by hand")
+            return
+        kind, v = lit
+        if kind == "fill":
+            self.init.append(f"        {target}.fill(0x{v:02X})")
+        elif kind == "all":
+            self.init.append(f"        _t = {target}; _p = {_pstr(v)}.encode('latin-1')")
+            self.init.append(f"        _t.set_bytes((_p * (len(_t) // len(_p) + 1))[:len(_t)])")
+        elif kind == "zero":
+            if const and k != "text":
+                self.init.append(f"        self.{const}.set({self.var}, 0)")
+            else:
+                self.init.append(f"        {target}.fill(0x30)")
+        elif kind == "text" and const:
+            self.init.append(f"        self.{const}.set({self.var}, {_pstr(v)})")
+        elif kind == "number" and const:
+            self.imp.need("decimal", "Decimal")
+            self.init.append(f"        self.{const}.set({self.var}, Decimal({_pstr(v)}))")
+
+    def elementary(self, n):
+        t, k = n.type, n.type.get("t")
+        ident = self.scope.take(py_ident(n.name))
+        if not t.get("source_type") or n.length is None or k not in ("decimal", "int", "text"):
+            self.raw(n, ident)
+            return
+        c = self.field_const(n)
+        up = ident.upper()
+        if k == "decimal" and t.get("precision") is not None:
+            self.consts += [f"    {up}_PRECISION = {t['precision']}", f"    {up}_SCALE = {t.get('scale') or 0}"]
+            self.api += [f"{up}_PRECISION = {t['precision']}", f"{up}_SCALE = {t.get('scale') or 0}"]
+        if k == "text" and t.get("length"):
+            self.consts.append(f"    {up}_LENGTH = {t['length']}")
+            self.api.append(f"{up}_LENGTH = {t['length']}")
+        if k == "decimal":
+            self.imp.need("decimal", "Decimal")
+            ann, get = "Decimal", "number"
+        elif k == "int":
+            ann, get = "int", "int_value"
+        else:
+            ann, get = "str", "text"
+        v = self.var
+        self.props += [f"    # {n.name}: {t.get('source_type')} (offset {n.offset}, {n.length} bytes)",
+                       "    @property", f"    def {ident}(self) -> {ann}:", f"        return self.{c}.{get}({v})",
+                       f"    @{ident}.setter", f"    def {ident}(self, v) -> None:", f"        self.{c}.set({v}, v)",
+                       f"    def display_{ident}(self) -> str:", f"        return self.{c}.display({v})"]
+        self.api += [f"{ident}: {ann}" + (" (a number assigned to it moves its digits, or edits them)" if k == "text" else ""),
+                     f"display_{ident}() -> str"]
+        self.fields.append(ident)
+        if n.source.get("initial") is not None:
+            self.initial(n, f"self.{c}.area({v})", n.source["initial"], c, k)
+        self.conditions(n, ident, k)
+
+    def conditions(self, n, ident, k):
+        for cnd in n.source.get("conditions") or []:
+            vals = cnd.get("values") or []
+            if not vals:
+                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+                continue
+            if k == "text":
+                lits = [_pstr(str(v)[:n.length].ljust(n.length)) for v in vals]
+                first = _pstr(vals[0])
+            elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
+                self.imp.need("decimal", "Decimal")
+                lits = [f"Decimal({_pstr(v)})" for v in vals]
+                first = lits[0]
+            else:
+                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
+                                  f"type (a range?): write it by hand")
+                continue
+            cid = self.scope.take(py_ident(cnd["name"]))
+            self.props += [f"    # condition {cnd['name']}: {', '.join(map(str, vals))}",
+                           f"    def is_{cid}(self) -> bool:", f"        return self.{ident} in ({', '.join(lits)},)",
+                           f"    def set_{cid}(self) -> None:", f"        self.{ident} = {first}"]
+            self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
+
+    def raw(self, n, ident):
+        if n.length is None:
+            if n.kind == "ref":
+                self.init.append(f"        self.{ident}: object = None")
+                self.api.append(f"{ident}: object (a reference; no bytes in this storage)")
+                self.fields.append(ident)
+                return
+            self.notes.append(f"field {n.id}: no byte length in the model: not generated")
+            return
+        self.props += [f"    # {n.name}: {n.type.get('source_type') or n.type.get('t')} — raw bytes",
+                       f"    def {ident}_area(self) -> Area:", f"        return {self.var}.slice({n.offset}, {n.length})"]
+        self.api.append(f"{ident}_area() -> Area (offset {n.offset}, {n.length} bytes)")
+
+    def group(self, n):
+        cname = self.scope.take(py_class(n.name))
+        sub = _Class(cname, self.ctx, self.notes, self.imp, enclosing=self.enclosing)
+        sub.members(n.children)
+        if n.source.get("initial") is not None:
+            sub.initial(n, "self._area", n.source["initial"])
+        self.nested.append(sub.render(n.length))
+        self.api += [f"{cname}: {x}" for x in sub.api]
+        return cname, sub
+
+    def owner(self) -> str:
+        return f"type(self)"
+
+    def member(self, n):
+        if n.kind == "elementary":
+            self.elementary(n)
+        elif n.kind == "group":
+            cname, sub = self.group(n)
+            ident = self.scope.take(py_ident(n.name))
+            v = self.var
+            self.props += [f"    # {n.name} (offset {n.offset}, {n.length} bytes)", "    @property",
+                           f"    def {ident}(self) -> {self.name}.{cname}:",
+                           f"        return {self.owner()}.{cname}({v}.slice({n.offset}, {n.length}))",
+                           f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
+                           f"        {v}.slice({n.offset}, {n.length}).move_from(x.area())"]
+            self.api.append(f"{ident}: {cname} (a view of its bytes; assignment copies the bytes)")
+            self.fields.append(ident)
+            if sub.init:
+                self.init.append(f"        {self.owner()}.{cname}({v}.slice({n.offset}, {n.length}))._init()")
+        elif n.kind == "array":
+            self.array(n)
+        elif n.kind == "named":
+            self.named(n)
+        else:
+            self.raw(n, self.scope.take(py_ident(n.name)))
+
+    def array(self, n):
+        el, cnt = n.element, n.count
+        ident = self.scope.take(py_ident(n.name))
+        if el is None or el.length is None or not cnt:
+            self.notes.append(f"field {n.id}: a table without a count or element length: not generated")
+            return
+        v = self.var
+        if el.kind == "group":
+            cname, sub = self.group(el)
+            self.props += [f"    # {n.name}: {cnt} occurrences of {el.length} bytes", "    @property",
+                           f"    def {ident}(self) -> Table:",
+                           f"        return Table({v}, {n.offset}, {cnt}, {el.length}, view={self.owner()}.{cname})"]
+            self.api.append(f"{ident}: Table of {cname} ({cnt}, 0-based; [i] is a view, [i] = x copies)")
+            if sub.init:
+                self.init.append(f"        for _e in self.{ident}:")
+                self.init.append(f"            _e._init()")
+        else:
+            if not el.type.get("source_type"):
+                self.notes.append(f"field {n.id}: a table of items with no source text: not generated")
+                return
+            el.offset = n.offset
+            c = self.field_const(el)
+            kind = _kind(el.type)
+            self.props += [f"    # {n.name}: {cnt} occurrences of {el.length} bytes", "    @property",
+                           f"    def {ident}(self) -> Table:",
+                           f"        return Table({v}, {n.offset}, {cnt}, {el.length}, field=self.{c}, kind={kind!r})"]
+            self.api.append(f"{ident}: Table of {kind} ({cnt}, 0-based)")
+            init = el.source.get("initial") or n.source.get("initial")
+            if init is not None:
+                lit = _literal(init)
+                if lit and lit[0] in ("text", "number", "zero"):
+                    if lit[0] == "number":
+                        self.imp.need("decimal", "Decimal")
+                    val = (_pstr(lit[1]) if lit[0] == "text" else f"Decimal({_pstr(lit[1])})" if lit[0] == "number"
+                           else ("0" if kind != "text" else _pstr("0" * el.length)))
+                    self.init.append(f"        for _i in range({cnt}):")
+                    self.init.append(f"            self.{c}.at(_i * {el.length}).set({v}, {val})")
+                elif lit and lit[0] == "fill":
+                    self.init.append(f"        {v}.slice({n.offset}, {n.length}).fill(0x{lit[1]:02X})")
+        self.fields.append(ident)
+
+    def named(self, n):
+        try:
+            ann = py_type(n.type, self.ctx, self.imp)
+        except Unmapped as e:
+            self.notes.append(f"field {n.id}: {e}")
+            return None
+        ident = self.scope.take(py_ident(n.name))
+        v = self.var
+        if n.source.get("offset") is not None:
+            self.props += [f"    # {n.name}: {n.type.get('source_type', '')} (offset {n.offset})", "    @property",
+                           f"    def {ident}(self) -> {ann}:", f"        return {ann}({v}.slice({n.offset}, {ann}.LENGTH))",
+                           f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
+                           f"        {v}.slice({n.offset}, {ann}.LENGTH).move_from(x.area())"]
+        else:
+            self.init.append(f"        self._{ident} = {ann}()")
+            self.props += [f"    # {n.name}: {n.type.get('source_type', '')}", "    @property",
+                           f"    def {ident}(self) -> {ann}:", f"        return self._{ident}",
+                           f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
+                           f"        self._{ident}.area().move_from(x.area())"]
+        self.api.append(f"{ident}: {ann} (assignment copies the bytes)")
+        self.fields.append(ident)
+        return ident
+
+    def members(self, nodes):
+        for n in nodes:
+            self.member(n)
+
+    def render(self, length):
+        name = self.name
+        out = [f"class {name}:", f'    """{name}: a view over its bytes (generated from the model\'s layout)."""']
+        if length is not None:
+            out.append(f"    LENGTH = {length}")
+        out += self.consts + [f"    _FIELDS = {tuple(self.fields)!r}", ""]
+        for s in self.nested:
+            out += ["    " + x if x else x for x in s.splitlines()] + [""]
+        new = (f"Area.of(self.LENGTH)" if length is not None else "Area.of(0)")
+        out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:",
+                f"        self._area = {new} if area is None else area",
+                "        if area is None:", "            self._init()",
+                "        for k, v in values.items():", "            if k not in self._FIELDS:",
+                f"                raise TypeError(f\"{name}() has no field {{k!r}}; fields: {{', '.join(self._FIELDS)}}\")",
+                "            setattr(self, k, v)", "",
+                "    def _init(self) -> None:", '        """The initial values, as the model states them."""'] + \
+            (self.init or ["        pass"]) + [
+                "", "    def area(self) -> Area:", "        return self._area",
+                "    def to_bytes(self) -> bytes:", "        return self._area.bytes()",
+                "    def from_bytes(self, b: bytes) -> None:",
+                "        self._area.set_bytes(bytes(b[:len(self._area)]).ljust(len(self._area), b'\\0'))",
+                f"    def copy(self) -> {name}:", "        return type(self)(Area.wrap(self._area.bytes()))",
+                "    def __eq__(self, other: object) -> bool:",
+                "        return type(other) is type(self) and other.to_bytes() == self.to_bytes()",
+                "    def __repr__(self) -> str:", f"        return f\"{name}({{self._area.bytes()!r}})\"", ""] + self.props
+        self.api += [f"{name}(field=value, ...) -> new bytes (X'00', then initial values), then those fields set",
+                     f"{name}(area) -> a view over existing bytes", "area() -> Area", "to_bytes() -> bytes",
+                     "from_bytes(b) -> None", f"copy() -> {name} (its own bytes)"]
+        return "\n".join(out)
+
+
+def _module(header, imp, runtime, code):
+    lines = [header, "from __future__ import annotations", ""] + imp.render() + \
+        [f"from {runtime} import Area, Field, Table"]
+    return "\n".join(lines) + "\n\n\n" + code + "\n"
+
+
+def record_class(name, t, module, header, ctx, runtime):
+    """A record type as a byte view. Returns (source, api, notes)."""
+    notes, imp = [], Imports()
+    c = _Class(name, ctx, notes, imp)
+    nodes = [L.node(f) for f in t.get("fields") or []]
+    c.members(nodes)
+    code = c.render(t.get("length") or L._extent(nodes))
+    imp.lines.discard(f"from {module} import {name}")
+    return _module(header, imp, runtime, code), c.api, notes
+
+
+def storage_class(name, fields, module, header, ctx, runtime):
+    """A unit's storage: one Area per top-level item; the items that overlay it are views over the same bytes."""
+    notes, imp = [], Imports()
+    scope = _Scope(name)
+    scope.used |= {name}
+    consts, props, nested, init, api, slots = [], [], [], [], [], []
+    for s in L.storage(fields):
+        var = None
+        if s.length is not None and s.base.kind not in ("named", "ref"):
+            var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
+            slots.append(f"        {var} = Area.of({s.length})")
+        for n in [s.base] + s.overlays:
+            c = _Class(name, ctx, notes, imp, var=var or "self._area", scope=scope)
+            c.owner = lambda: name
+            if n is s.base and n.kind == "named":
+                ident = c.named(n)
+                var = f"self._{ident}.area()" if ident and n.source.get("offset") is None else None
+            elif var is None:
+                c.raw(n, scope.take(py_ident(n.name)))
+            else:
+                c.member(n)
+            consts += c.consts
+            props += c.props
+            nested += c.nested
+            api += c.api
+            if n is s.base:
+                init += c.init
+    out = [f"class {name}:", f'    """{name}: the unit\'s storage, as views over its bytes (generated)."""'] + consts + [""]
+    for s in nested:
+        out += ["    " + x if x else x for x in s.splitlines()] + [""]
+    out += ["    def __init__(self) -> None:", '        """New storage: X\'00\' bytes, then the initial values."""'] + \
+        slots + init + ["        pass", ""] + props
+    api.append(f"{name}() -> new storage")
+    imp.lines.discard(f"from {module} import {name}")
+    return _module(header, imp, runtime, "\n".join(out)), api, notes

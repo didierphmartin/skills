@@ -11,6 +11,8 @@ import textwrap
 from pathlib import Path
 
 import core_common as common
+import core_layout
+import pybytes
 import pygen
 import pystart
 
@@ -235,8 +237,47 @@ def _pyproject(repo, st, model):
     (repo / "pyproject.toml").write_text(txt)
 
 
+RUNTIMES = Path(__file__).resolve().parent.parent / "runtimes"
+
+
+def runtime_languages(model) -> list:
+    """Source languages of the model that have a runtime pack in this skill."""
+    return [x for x in (model.model.get("languages") or []) if (RUNTIMES / str(x) / "python").is_dir()]
+
+
+def runtime_package(base: str, lang: str) -> str:
+    return f"{base}.runtime.{lang}"
+
+
+CI_FILES = {"Dockerfile": "Dockerfile", ".dockerignore": "dockerignore", ".github/workflows/build.yml": "build.yml"}
+
+
+def scaffold_ci(repo: Path):
+    """A Dockerfile that builds and tests the project from a clean checkout, and a CI workflow; written once (the
+    user may edit them), with no host path and no key."""
+    for rel, name in CI_FILES.items():
+        f = repo / rel
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text((TEMPLATES / "ci" / name).read_text())
+
+
+def runtime_info(base: str, model) -> list:
+    """The runtime packs the converted code calls: their package and the API reference to read (relative to the
+    skill folder)."""
+    return [{"package": runtime_package(base, lang), "api": f"runtimes/{lang}/python/API.md"}
+            for lang in runtime_languages(model)]
+
+
 def scaffold(repo: Path, st, model):
+    scaffold_ci(Path(repo))
     pkg = st["package"]
+    langs = runtime_languages(model)
+    if langs:
+        write(repo, f"{pkg}/runtime/__init__.py", '"""Runtime packs of the source languages (copied by the converter)."""\n')
+    for lang in langs:
+        for f in sorted((RUNTIMES / lang / "python").glob("*.py")):
+            write(repo, f"{pkg}/runtime/{lang}/{f.name}", f.read_text())
     _pyproject(repo, st, model)
     gi = repo / ".gitignore"
     have = gi.read_text().splitlines() if gi.exists() else []
@@ -251,17 +292,30 @@ def scaffold(repo: Path, st, model):
 
 
 def scaffold_paths(repo, st) -> list:
+    return list(CI_FILES) + _scaffold_paths(repo, st)
+
+
+def _scaffold_paths(repo, st) -> list:
     return ["pyproject.toml", f"src/{st['package']}/__init__.py", f"src/{st['package']}/support",
-            f"{TEST_ROOT}/conftest.py"]
+            f"src/{st['package']}/runtime", f"{TEST_ROOT}/conftest.py"]
 
 
 def generate(repo: Path, m, st, header) -> tuple:
     ctx = make_ctx(st["package"], m)
     gen, notes = {}, []
+    langs = set(runtime_languages(m))
+
+    def bytes_for(owner, fields):
+        lang = core_layout.language_of(owner)
+        return runtime_package(st["package"], lang) if lang in langs and core_layout.has_layout(fields) else None
     for tid, t in m.types.items():
         fq = ctx.fqn(tid)
         mod, name = fq.rsplit(".", 1)
-        src, api, n = pygen.record_class(name, t["fields"], mod, header([tid], common.all_evidence(t)), ctx)
+        rt = bytes_for(t, t["fields"])
+        if rt:
+            src, api, n = pybytes.record_class(name, t, mod, header([tid], common.all_evidence(t)), ctx, rt)
+        else:
+            src, api, n = pygen.record_class(name, t["fields"], mod, header([tid], common.all_evidence(t)), ctx)
         rel = mod.replace(".", "/") + ".py"
         write(repo, rel, src)
         gen[fq] = {"kind": "type", "source_ids": [tid], "api": api, "files": ["src/" + rel]}
@@ -270,8 +324,13 @@ def generate(repo: Path, m, st, header) -> tuple:
         if u.get("kind") == "module" and u.get("fields"):
             fq = storage_fqn(ctx, uid)
             mod, name = fq.rsplit(".", 1)
-            src, api, n = pygen.record_class(name, u["fields"], mod, header([uid], common.all_evidence(u["fields"])),
-                                             ctx)
+            rt = bytes_for(u, u["fields"])
+            if rt:
+                src, api, n = pybytes.storage_class(name, u["fields"], mod,
+                                                    header([uid], common.all_evidence(u["fields"])), ctx, rt)
+            else:
+                src, api, n = pygen.record_class(name, u["fields"], mod,
+                                                 header([uid], common.all_evidence(u["fields"])), ctx)
             rel = mod.replace(".", "/") + ".py"
             write(repo, rel, src)
             gen[fq] = {"kind": "storage", "source_ids": [uid], "api": api, "files": ["src/" + rel]}

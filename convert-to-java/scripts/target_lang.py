@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 
 import core_common as common
+import core_layout
+import javabytes
 import javagen
 import javanames
 
@@ -179,9 +181,47 @@ def write(repo: Path, rel: str, text: str):
     return p
 
 
+RUNTIMES = Path(__file__).resolve().parent.parent / "runtimes"
+
+
+def runtime_languages(model) -> list:
+    """Source languages of the model that have a runtime pack in this skill."""
+    langs = list(model.model.get("languages") or [])
+    return [x for x in langs if (RUNTIMES / str(x) / "java").is_dir()]
+
+
+def runtime_package(base: str, lang: str) -> str:
+    return f"{base}.runtime.{lang}"
+
+
+CI_FILES = {"Dockerfile": "Dockerfile", ".dockerignore": "dockerignore", ".github/workflows/build.yml": "build.yml"}
+
+
+def scaffold_ci(repo: Path):
+    """A Dockerfile that builds and tests the project from a clean checkout, and a CI workflow; written once (the
+    user may edit them), with no host path and no key."""
+    for rel, name in CI_FILES.items():
+        f = repo / rel
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text((TEMPLATES / "ci" / name).read_text())
+
+
+def runtime_info(base: str, model) -> list:
+    """The runtime packs the converted code calls: their package and the API reference to read (relative to the
+    skill folder)."""
+    return [{"package": runtime_package(base, lang), "api": f"runtimes/{lang}/java/API.md"}
+            for lang in runtime_languages(model)]
+
+
 def scaffold(repo: Path, st, model):
+    scaffold_ci(Path(repo))
     pkg = st["package"]
     pkg_path = pkg.replace(".", "/")
+    for lang in runtime_languages(model):
+        rp = runtime_package(pkg, lang)
+        for f in sorted((RUNTIMES / lang / "java").glob("*.java")):
+            write(repo, f"{rp.replace('.', '/')}/{f.name}", f.read_text().replace("@PKG@", pkg))
     pom = repo / "pom.xml"
     if not pom.exists():
         txt = (TEMPLATES / "pom.xml").read_text()
@@ -198,18 +238,31 @@ def scaffold(repo: Path, st, model):
 
 
 def scaffold_paths(repo, st) -> list:
+    return list(CI_FILES) + _scaffold_paths(repo, st)
+
+
+def _scaffold_paths(repo, st) -> list:
     pkg = "src/main/java/" + st["package"].replace(".", "/")
-    return ["pom.xml", f"{pkg}/support"]
+    return ["pom.xml", f"{pkg}/support", f"{pkg}/runtime"]
 
 
 def generate(repo: Path, m, st, header) -> tuple:
     """Shared record types, unit storage classes, blocker stubs. Returns (generated entries, notes)."""
     ctx = javagen.TypeCtx(st["package"], m)
     gen, notes = {}, []
+    langs = set(runtime_languages(m))
+
+    def bytes_for(owner, fields):
+        lang = core_layout.language_of(owner)
+        return runtime_package(st["package"], lang) if lang in langs and core_layout.has_layout(fields) else None
     for tid, t in m.types.items():
         fq = ctx.fqn(tid)
         pkg, name = fq.rsplit(".", 1)
-        src, api, n = javagen.record_class(name, t["fields"], pkg, header([tid], common.all_evidence(t)), ctx)
+        rt = bytes_for(t, t["fields"])
+        if rt:
+            src, api, n = javabytes.record_class(name, t, pkg, header([tid], common.all_evidence(t)), ctx, rt)
+        else:
+            src, api, n = javagen.record_class(name, t["fields"], pkg, header([tid], common.all_evidence(t)), ctx)
         rel = fq.replace(".", "/") + ".java"
         write(repo, rel, src)
         gen[fq] = {"kind": "type", "source_ids": [tid], "api": api, "files": ["src/main/java/" + rel]}
@@ -218,8 +271,13 @@ def generate(repo: Path, m, st, header) -> tuple:
         if u.get("kind") == "module" and u.get("fields"):
             fq = storage_fqn(ctx, uid)
             pkg, name = fq.rsplit(".", 1)
-            src, api, n = javagen.record_class(name, u["fields"], pkg, header([uid], common.all_evidence(u["fields"])),
-                                               ctx)
+            rt = bytes_for(u, u["fields"])
+            if rt:
+                src, api, n = javabytes.storage_class(name, u["fields"], pkg,
+                                                      header([uid], common.all_evidence(u["fields"])), ctx, rt)
+            else:
+                src, api, n = javagen.record_class(name, u["fields"], pkg,
+                                                   header([uid], common.all_evidence(u["fields"])), ctx)
             rel = fq.replace(".", "/") + ".java"
             write(repo, rel, src)
             gen[fq] = {"kind": "storage", "source_ids": [uid], "api": api, "files": ["src/main/java/" + rel]}

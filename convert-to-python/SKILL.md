@@ -27,6 +27,10 @@ context-references: references/python-target.md, references/answer.md
    program; never apply the copy's substitutions again and never compare it with the copied file.
    `directives` (when the bundle has them) are the source compiler's options and dialect: they change
    arithmetic and moves, so follow them. `output_room` means the item is large: keep the answer compact.
+   `runtime` (when the bundle has it) names the runtime the generated project already holds for the source
+   language: read its `api` file once (in this skill's folder) and call it for storage, arithmetic, moves,
+   files, strings, platform routines and the clock; never re-implement what it provides. Generated records
+   are views over bytes: their accessors already store as the source does.
 3. **Report, never guess.** An obligation you cannot honor, a kind the guide does not explain, an unresolved call,
    a construct you do not understand: put it in `reported` with `why`. A blocker is called only through its
    generated interface; never write what it does. A platform routine (a call with `platform: true`) is not a

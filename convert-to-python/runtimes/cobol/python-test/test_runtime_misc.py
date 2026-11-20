@@ -109,3 +109,21 @@ def test_sql_host_variables_indicators_and_cursors():
     assert cur.open(ca) == 0 and cur.fetch(ca, sql.Out(oid, pid)) == 0 and oid.string() == "001"
     assert cur.fetch(ca, sql.Out(oid, pid)) == 100 and cur.close(ca) == 0
     assert sql.execute(ca, "INSERT INTO NOPE VALUES (1)") < 0
+
+
+def test_fields_read_and_write_their_bytes_as_move_does():
+    from rt.runtime.cobol import Field
+    rec = Area.of(20)
+    fid, bal, name = Field("PIC 9(5)", 0, 5), Field("PIC S9(3)V99 USAGE IS COMP-3", 5, 3), Field("PIC X(6)", 8, 6)
+    binf, ed = Field("PIC S9(4) COMP", 14, 2), Field("PIC ZZ9.99", 14, 6)
+    fid.set(rec, 123456)
+    assert fid.text(rec) == "23456"
+    bal.set(rec, Decimal("-1.5"))
+    assert bal.area(rec).bytes().hex().upper() == "00150D" and bal.number(rec) == Decimal("-1.50")
+    name.set(rec, "AB")
+    assert name.text(rec) == "AB    "
+    binf.set(rec, -2)
+    assert binf.int_value(rec) == -2 and binf.display(rec) == "-00002"
+    ed.set(rec, Decimal("12.5"))
+    assert ed.text(rec) == " 12.50" and ed.number(rec) == Decimal("12.50")
+    assert Field("PIC X(2)", 0, 2).at(2).text(rec) == "45"

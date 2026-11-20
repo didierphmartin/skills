@@ -27,7 +27,7 @@ def convert(tmp_path, model, start="none", mutate_for=None):
 
 def provenance_everywhere(repo):
     for f in list((repo / "src").rglob("*.py")) + list((repo / "tests").rglob("*.py")):
-        if f.name in ("__init__.py", "conftest.py") or "/support/" in str(f):
+        if f.name in ("__init__.py", "conftest.py") or "/support/" in str(f) or "/runtime/" in str(f):
             continue
         first = f.read_text().splitlines()[0]
         assert first.startswith("# convert-to-python: "), f

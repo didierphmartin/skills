@@ -90,3 +90,15 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
 | `table` | SQLAlchemy Core with the same SQL (`text()`, named parameters), in `with engine.connect()` / `engine.begin()` blocks; tests on SQLite in memory (`create_engine("sqlite://", poolclass=StaticPool)`) |
 | `file`, `queue` (keyed records) | the `KeyedStore[K, R]` collaborator: `read`, `read_for_update` (locks), `rewrite` (needs the lock, releases it), `write`, `delete`, `unlock`; its record and key types come from the model when it states them (the skeleton shows them), otherwise a `binding` obligation asks for them |
 | `screen`, `endpoint` | a `Protocol` for what the unit sends and receives; report that its implementation is left to the project |
+
+## Records over bytes and the runtime (when the bundle has `runtime`)
+
+- Generated records and unit storage are views over bytes (`Area`): each property reads and writes its own bytes
+  through a `Field`, as the source stores them (signs, packing, padding, truncation on assignment). An item that
+  overlays another reads the same bytes. `area()` gives the bytes, `to_bytes()`/`from_bytes(b)` copy them, `copy()`
+  gives a record with its own bytes; assigning a group copies bytes (a group move); a table is a sequence
+  (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states.
+- Arithmetic results go through the runtime (`store` / `store_on_size_error` with the target item's description from the runtime), output
+  through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
+  verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
+  `program.StopRun` / `program.set_return_code`. The `api` file named in `runtime` lists every signature.
