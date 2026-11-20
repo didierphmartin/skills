@@ -36,7 +36,7 @@ def main(argv=None):
                 differ.append(extra)
                 if not a.check:
                     extra.unlink()
-        for vec in sorted(HERE.parent.glob("runtimes/*/vectors/*.json")):
+        for vec in sorted([*HERE.parent.glob("runtimes/*/vectors/*.json"), *HERE.parent.glob("runtimes/*/platform.json")]):
             target = dst.parent / vec.relative_to(HERE.parent)
             if not target.exists() or target.read_bytes() != vec.read_bytes():
                 differ.append(target)

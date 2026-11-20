@@ -201,6 +201,24 @@ def load_model(d) -> Model:
     return m
 
 
+def runtime_platform(T, languages) -> dict:
+    """What the target's runtime packs implement of the platform catalog: {"routines": {names},
+    "constants": {group: {names}}}, from <skill>/runtimes/<language>/platform.json for each model language."""
+    out = {"routines": set(), "constants": {}}
+    if T is None:
+        return out
+    root = Path(T.TEMPLATES).resolve().parent.parent / "runtimes"
+    for lang in languages or []:
+        f = root / str(lang) / "platform.json"
+        if not f.is_file():
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        out["routines"] |= set(d.get("routines") or [])
+        for book, names in (d.get("constants") or {}).items():
+            out["constants"].setdefault(book, set()).update(names)
+    return out
+
+
 def check_version(v: str):
     """Refuse an unknown major version; return warnings for a newer minor."""
     try:

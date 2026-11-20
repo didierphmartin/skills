@@ -5,6 +5,7 @@ Each obligation has a stable id `<category>:<element id>[:<key>]`. An answer mus
 `// covers: <id>`.
 """
 import json
+import core_common as common
 from core_common import members_mode
 
 TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency", "alter"}
@@ -62,6 +63,7 @@ def obligations(model, item, bindings, start=None, T=None):
                     f"points ({start}) call it", [], test_required=False)
     blockers = model.blockers()
     platform = {p.get("name"): p.get("behaviour") or p.get("behavior") for p in model.model.get("platform") or []}
+    runtime = common.runtime_platform(T, model.model.get("languages"))
     rp = item.get("routine_part")
     if rp:
         _ob(out, "routine-part", rp["routine"], rp["n"],
@@ -71,6 +73,16 @@ def obligations(model, item, bindings, start=None, T=None):
     for unit, r in routines_in_scope(model, item):
         rid = r["id"]
         ev = r.get("evidence", [])
+        consts = sorted({x for x in r.get("reads") or [] if isinstance(x, str) and x.startswith("platform:")})
+        if consts:
+            have = [x for x in consts if x[len("platform:"):].partition("#")[2]
+                    in runtime["constants"].get(x[len("platform:"):].partition("#")[0], set())]
+            miss = [x for x in consts if x not in have]
+            _ob(out, "platform-read", rid, None,
+                f"{r['name']} reads constants of the source platform"
+                + (f": {', '.join(have)} come from the runtime's platform constants" if have else "")
+                + (f"; {', '.join(miss)} have no value in the runtime: report them, never guess a value"
+                   if miss else ""), ev, test_required=False)
         if r.get("origin"):
             o = r["origin"]
             _ob(out, "origin", rid, None,
@@ -133,12 +145,15 @@ def obligations(model, item, bindings, start=None, T=None):
             if c.get("platform"):
                 names = [x.split(":", 1)[1] for x in c.get("candidates") or [] if x.startswith("platform:")]
                 what = "; ".join(f"{n}: {platform[n]}" for n in names if platform.get(n))
+                done = bool(names) and all(n in runtime["routines"] for n in names)
+                tail = (f". The runtime implements it: call the runtime's {' or '.join(names)}, never a stub, and "
+                        f"never write its behavior again" if done else
+                        f". The converted runtime does not provide it yet: put this obligation in `reported`, leave "
+                        f"a call that fails loudly, and never write its behavior")
                 _ob(out, "platform-call", rid, line,
                     f"{r['name']} line {line}: calls the platform routine {' or '.join(names) or tgt}{as_written}, "
                     f"a run-time routine of the source platform, not a blocker"
-                    f"{' (' + what + ')' if what else ''}. The converted runtime does not provide it yet: put this "
-                    f"obligation in `reported`, leave a call that fails loudly, and never write its behavior",
-                    c.get("evidence", ev), test_required=False)
+                    f"{' (' + what + ')' if what else ''}{tail}", c.get("evidence", ev), test_required=False)
                 continue
             if tgt in blockers:
                 _ob(out, "blocker-call", rid, tgt,

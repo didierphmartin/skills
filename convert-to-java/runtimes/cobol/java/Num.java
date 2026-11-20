@@ -36,6 +36,29 @@ public final class Num {
 
     public static void set(Area a, Pic p, long v) { set(a, p, BigDecimal.valueOf(v)); }
 
+    /** What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing
+     *  sign when signed; packed shows a leading '-' when negative; binary shows the digits a value of its byte size
+     *  can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown. */
+    public static String display(Area a, Pic p) {
+        BigInteger u = get(a, p).unscaledValue();
+        String d = u.abs().toString();
+        switch (p.storage) {
+            case DISPLAY -> {
+                d = "0".repeat(Math.max(0, p.digits - d.length())) + d;
+                return p.signed ? d + (u.signum() < 0 ? "-" : "+") : d;
+            }
+            case PACKED -> {
+                d = "0".repeat(Math.max(0, p.digits - d.length())) + d;
+                return u.signum() < 0 ? "-" + d : d;
+            }
+            default -> {
+                int w = p.length == 2 ? 5 : p.length == 4 ? 10 : 20;
+                d = "0".repeat(Math.max(0, w - d.length())) + d;
+                return p.signed ? (u.signum() < 0 ? "-" : "+") + d : d;
+            }
+        }
+    }
+
     static BigInteger zonedGet(Area a, Pic p) {
         BigInteger u = BigInteger.ZERO;
         boolean neg = false;

@@ -22,6 +22,7 @@ POM = """<?xml version="1.0" encoding="UTF-8"?>
       <scope>test</scope></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId>
       <scope>test</scope></dependency>
+    <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
   </dependencies>
 </project>
 """

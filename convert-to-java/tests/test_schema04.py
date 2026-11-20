@@ -123,3 +123,45 @@ def test_notes_give_output_room_for_a_size_flag():
 def test_notes_carry_the_routine_part():
     m, it = _model_with(item_edit=lambda i: i.update(routine_part={"routine": R, "n": 1, "of": 2}))
     assert item_notes(m, it)["routine_part"] == {"routine": R, "n": 1, "of": 2}
+
+
+# ---- Task 5: platform calls and constants the runtime implements are called, not reported
+
+import target_lang
+
+
+def _platform_obls(call=None, reads=None, T=target_lang):
+    m = common.load_model(COBOL)
+    m.units = copy.deepcopy(m.units)
+    m.model = dict(m.model, languages=["cobol"])
+    for r in m.units["prog:INTCALC"]["routines"]:
+        if r["id"] == R:
+            if call:
+                r["calls"] = list(r.get("calls") or []) + [call]
+            if reads:
+                r["reads"] = list(r.get("reads") or []) + reads
+    return {o["id"]: o for o in obligations(m, m.items["item:cobol-interest:2"], {}, None, T)}
+
+
+def test_runtime_lists_what_it_implements():
+    rp = common.runtime_platform(target_lang, ["cobol"])
+    assert "CEE3ABD" in rp["routines"] and "DFHENTER" in rp["constants"]["DFHAID"]
+    assert common.runtime_platform(target_lang, ["fortran"]) == {"routines": set(), "constants": {}}
+
+
+def test_implemented_platform_call_is_called_not_reported():
+    t = _platform_obls(CEE)[f"platform-call:{R}:158"]["text"]
+    assert "call the runtime's CEE3ABD" in t and "reported" not in t
+
+
+def test_unimplemented_platform_call_is_still_reported():
+    call = dict(CEE, target="platform:CEEGMT", candidates=["platform:CEEGMT"], expr="CALL 'CEEGMT'",
+                signature={"text": "CALL 'CEEGMT'"})
+    assert "reported" in _platform_obls(call)[f"platform-call:{R}:158"]["text"]
+
+
+def test_platform_constants_read_by_a_routine():
+    o = _platform_obls(reads=["platform:DFHAID#DFHENTER", "platform:DFHBMSCA#DFHBMDET"])
+    t = o[f"platform-read:{R}"]["text"]
+    assert "DFHAID#DFHENTER" in t and "runtime" in t
+    assert "DFHBMSCA#DFHBMDET" in t and "report" in t

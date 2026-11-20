@@ -1,0 +1,17 @@
+[
+ {"op": "display", "pic": "PIC S9(3)", "hex": "31324C", "text": "123-"},
+ {"op": "display", "pic": "PIC S9(3)", "hex": "313243", "text": "123+"},
+ {"op": "display", "pic": "PIC 9(3)", "hex": "303132", "text": "012"},
+ {"op": "display", "pic": "PIC S9(3)V99", "hex": "303031357D", "text": "00150-"},
+ {"op": "display", "pic": "PIC S9(3) COMP-3", "hex": "123D", "text": "-123"},
+ {"op": "display", "pic": "PIC 9(4) COMP-3", "hex": "01234F", "text": "1234"},
+ {"op": "display", "pic": "PIC S9(4) COMP", "hex": "FFFE", "text": "-00002"},
+ {"op": "display", "pic": "PIC 9(4) COMP", "hex": "04D2", "text": "01234"},
+ {"op": "display", "pic": "PIC S9(9) COMP", "hex": "000003E7", "text": "+0000000999"},
+ {"op": "display", "pic": "PIC X(3)", "hex": "414220", "text": "AB "},
+ {"op": "display", "pic": "PIC -Z9.99", "hex": "2D20312E3530", "text": "- 1.50"},
+ {"op": "display", "pic": "PIC S9(18) COMP", "hex": "FFFFFFFFFFFFFFFE", "text": "-00000000000000000002"},
+ {"op": "display", "pic": "PIC 9(18) COMP", "hex": "0000000000000007", "text": "00000000000000000007"},
+ {"op": "display", "pic": "PIC S9(4) COMP-5", "hex": "0700", "text": "+00007"},
+ {"op": "display", "pic": "PIC 9(3)V9", "hex": "31323334", "text": "1234"}
+]

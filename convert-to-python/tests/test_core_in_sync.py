@@ -25,7 +25,8 @@ def test_core_identical_in_every_converter():
 
 
 def vectors(skill_dir):
-    return {str(p.relative_to(skill_dir)): p.read_bytes() for p in skill_dir.glob("runtimes/*/vectors/*.json")}
+    return {str(p.relative_to(skill_dir)): p.read_bytes()
+            for p in [*skill_dir.glob("runtimes/*/vectors/*.json"), *skill_dir.glob("runtimes/*/platform.json")]}
 
 
 def test_runtime_vectors_identical_in_every_converter():

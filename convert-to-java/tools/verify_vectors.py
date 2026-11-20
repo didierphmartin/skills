@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_files as vf  # noqa: E402
+import verify_strings as vs  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 VECTORS = HERE.parent / "runtimes" / "cobol" / "vectors"
@@ -63,6 +64,10 @@ def program(vectors) -> tuple:
             ws += [f"01 S{n}X PIC X({k}) VALUE X'{v['hex']}'.", f"01 S{n} REDEFINES S{n}X {v['pic']}.",
                    f"01 D{n} PIC -(19)9.9(9)."]
             proc += [f"MOVE S{n} TO D{n}", f"DISPLAY X'01' D{n} X'01'"]
+        elif v["op"] == "display":
+            k = len(v["hex"]) // 2
+            ws += [f"01 S{n}X PIC X({k}) VALUE X'{v['hex']}'.", f"01 S{n} REDEFINES S{n}X {v['pic']}."]
+            proc += [f"DISPLAY X'01' S{n} X'01'"]
         elif v["op"] == "move":
             k = len(v["from_hex"]) // 2
             ws += [f"01 S{n}X PIC X({k}) VALUE X'{v['from_hex']}'.", f"01 S{n} REDEFINES S{n}X {v['from_pic']}.",
@@ -81,7 +86,11 @@ def actual(vectors, out: bytes) -> list:
     for v in vectors:
         assert out[pos:pos + 1] == MARK, f"output out of step at {pos}: {out[pos:pos + 40]!r}"
         pos += 1
-        if v["op"] == "get":
+        if v["op"] == "display":
+            end = out.index(MARK, pos)
+            res.append({"text": out[pos:end].decode("latin-1")})
+            pos = end + 1
+        elif v["op"] == "get":
             end = out.index(MARK, pos)
             txt = out[pos:end].decode("ascii").strip()
             pos = end + 1
@@ -115,7 +124,7 @@ def compare(v, a) -> list:
     if v["op"] == "store":
         diffs = [] if v["size_error"] == a["size_error"] else [("size_error", a["size_error"])]
         return diffs + ([] if v["result"] != "?" and Decimal(v["result"]) == Decimal(a["result"]) else [("result", a["result"])])
-    key = "text" if v["op"] == "format" else "hex"
+    key = "text" if v["op"] in ("format", "display") else "hex"
     return [] if v[key] == a[key] else [(key, a[key])]
 
 
@@ -131,11 +140,13 @@ def main(argv=None) -> int:
     bad = 0
     for f in [Path(x) for x in a.files] or sorted(VECTORS.glob("*.json")):
         vectors = json.loads(f.read_text())
-        kind = "files" if "org" in vectors[0] else "sort" if "keys" in vectors[0] else "items"
+        kind = ("files" if "org" in vectors[0] else "sort" if "keys" in vectors[0] else "clock" if "clock" in vectors[0]
+                else "strings" if vectors[0].get("op") in vs.OPS else "items")
         with tempfile.TemporaryDirectory() as d:
             wd = Path(d)
             src = wd / "v.cbl"
-            src.write_text({"files": vf.files_program, "sort": vf.sort_program, "items": program}[kind](vectors))
+            src.write_text({"files": vf.files_program, "sort": vf.sort_program, "items": program,
+                            "strings": vs.program, "clock": lambda _: vs.clock_program()}[kind](vectors))
             c = subprocess.run([cobc, "-x", "-free", "-std=ibm", "-fsign=EBCDIC", "-o", str(wd / "v"), str(src)],
                                capture_output=True, text=True)
             if c.returncode:
@@ -144,9 +155,15 @@ def main(argv=None) -> int:
             if kind == "sort":
                 vf.sort_inputs(vectors, wd)
             env = {k: v for k, v in os.environ.items() if not k.startswith(("COB_", "DD_"))}
-            out = subprocess.run([str(wd / "v")], capture_output=True, cwd=wd, env=env).stdout
-            got_all = (vf.files_actual(vectors, out, wd) if kind == "files" else
-                       vf.sort_actual(vectors, wd) if kind == "sort" else actual(vectors, out))
+            if kind == "clock":
+                got_all = [vs.clock_actual(subprocess.run([str(wd / "v")], capture_output=True, cwd=wd,
+                                                          env=dict(env, COB_CURRENT_DATE=v["clock"] + ".00+0000")).stdout)
+                           for v in vectors]
+            else:
+                out = subprocess.run([str(wd / "v")], capture_output=True, cwd=wd, env=env).stdout
+                got_all = (vf.files_actual(vectors, out, wd) if kind == "files" else
+                           vf.sort_actual(vectors, wd) if kind == "sort" else
+                           vs.actual(vectors, out) if kind == "strings" else actual(vectors, out))
         changed = False
         for v, got in zip(vectors, got_all):
             diffs = compare(v, got) if kind == "items" else [(k, val) for k, val in got.items() if v.get(k) != val]
