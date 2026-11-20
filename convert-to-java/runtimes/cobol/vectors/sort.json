@@ -1,0 +1,5 @@
+[
+ {"name": "ascending text key, ties kept in input order", "record": 5, "keys": [[0, 2, "asc"]], "input": ["Bb001", "Aa002", "Bb003", "Aa004"], "output": ["Aa002", "Aa004", "Bb001", "Bb003"]},
+ {"name": "descending then ascending", "record": 4, "keys": [[0, 1, "desc"], [1, 3, "asc"]], "input": ["A300", "B100", "A100", "B200"], "output": ["B100", "B200", "A100", "A300"]},
+ {"name": "signed zoned key sorts by value", "record": 4, "keys": [[0, 3, "asc", "PIC S9(3)"]], "input": ["12Ja", "12Ab", "00{c", "00}d"], "output": ["12Ja", "00{c", "00}d", "12Ab"]}
+]

@@ -1,0 +1,66 @@
+{
+  "schema_version": "0.2",
+  "id": "item:java-transfer:2",
+  "unit": "cls:com.example.bank.InsufficientFundsException",
+  "covers": "whole",
+  "group": [],
+  "language": "java",
+  "tokens": 54,
+  "source": [
+    {
+      "file": "src/main/java/com/example/bank/InsufficientFundsException.java",
+      "lines": [
+        1,
+        7
+      ],
+      "text": "package com.example.bank;\n\npublic class InsufficientFundsException extends RuntimeException {\n    public InsufficientFundsException(String accountId) {\n        super(\"insufficient funds in \" + accountId);\n    }\n}\n"
+    }
+  ],
+  "context": {
+    "unit": {
+      "id": "cls:com.example.bank.InsufficientFundsException",
+      "kind": "type",
+      "lang_kind": "java.class",
+      "name": "InsufficientFundsException",
+      "qualified_name": "com.example.bank.InsufficientFundsException",
+      "module": "pkg:com.example.bank",
+      "type_info": {
+        "category": "class",
+        "abstract": false,
+        "final": false,
+        "extends": [
+          "library:java.lang.RuntimeException"
+        ],
+        "implements": [],
+        "enclosing": null,
+        "annotations": []
+      },
+      "visibility": "public",
+      "interface": {
+        "routines": [
+          "cls:com.example.bank.InsufficientFundsException#InsufficientFundsException(String)"
+        ],
+        "fields": []
+      },
+      "fields": []
+    },
+    "types": [],
+    "callees": [],
+    "stores": [],
+    "plugin_kinds": [
+      "java.class",
+      "java.constructor"
+    ]
+  },
+  "observable": {
+    "inputs": [],
+    "outputs": [],
+    "effects": [],
+    "raises": []
+  },
+  "depends_on": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000000d"
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "schema_version": "0.1",
+  "generated_by": {
+    "codemap": "hand-mapped example",
+    "plugins": {
+      "cobol": "paper test"
+    }
+  },
+  "index_id": "example-cobol-interest",
+  "index_version": "example",
+  "source_root": "../source",
+  "languages": [
+    "cobol"
+  ],
+  "budget_tokens": 400,
+  "token_estimate": "ceil(characters / 4)",
+  "counts": {
+    "units": 1,
+    "types": 1,
+    "items": 2,
+    "routines": 4
+  },
+  "coverage": {
+    "cobol": {
+      "mapped": 31,
+      "total": 31,
+      "unmapped": []
+    }
+  },
+  "plugin_kinds": [
+    {
+      "lang_kind": "cobol.cics-commarea",
+      "maps_to": "field",
+      "guide": "guides/cobol.md#cobol-cics-commarea"
+    },
+    {
+      "lang_kind": "cobol.paragraph",
+      "maps_to": "routine",
+      "guide": "guides/cobol.md#cobol-paragraph"
+    },
+    {
+      "lang_kind": "cobol.program",
+      "maps_to": "module",
+      "guide": "guides/cobol.md#cobol-program"
+    },
+    {
+      "lang_kind": "cobol.record",
+      "maps_to": "type",
+      "guide": "guides/cobol.md#cobol-record"
+    },
+    {
+      "lang_kind": "cobol.redefines",
+      "maps_to": "field",
+      "guide": "guides/cobol.md#cobol-redefines"
+    }
+  ],
+  "files": {
+    "units": {
+      "prog:INTCALC": "units/prog_INTCALC.json"
+    },
+    "types": {
+      "cpy:ACCTREC": "types/cpy_ACCTREC.json"
+    },
+    "items": {
+      "item:cobol-interest:1": "items/item_cobol-interest_1.json",
+      "item:cobol-interest:2": "items/item_cobol-interest_2.json"
+    },
+    "order": "order.json"
+  },
+  "guides": {
+    "cobol": "guides/cobol.md"
+  }
+}

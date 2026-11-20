@@ -1,0 +1,37 @@
+"""Replays the shared vectors (vectors/*.json, checked against GnuCOBOL by tools/verify_vectors.py)."""
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from rt.runtime.cobol import Area, Pic, fit, get, move, set_value
+from rt.runtime.cobol import edited
+
+VECTORS = Path(__file__).resolve().parent / "vectors"
+ITEMS = ("zoned", "packed", "binary", "edited", "arith", "move")
+CASES = [(f, i, v) for f in ITEMS for i, v in enumerate(json.loads((VECTORS / f"{f}.json").read_text()))]
+
+
+@pytest.mark.parametrize("name,i,v", CASES, ids=[f"{n}#{i}" for n, i, _ in CASES])
+def test_vector(name, i, v):
+    op = v["op"]
+    if op == "set":
+        p = Pic.of(v["pic"])
+        a = Area.of(p.length)
+        set_value(a, p, Decimal(v["value"]))
+        assert a.bytes().hex().upper() == v["hex"]
+    elif op == "get":
+        assert get(Area.wrap(bytes.fromhex(v["hex"])), Pic.of(v["pic"])) == Decimal(v["value"])
+    elif op == "format":
+        assert edited.format_edited(Pic.of(v["pic"]), Decimal(v["value"])) == v["text"]
+    elif op == "store":
+        r = fit(Decimal(v["value"]), Pic.of(v["pic"]), v["rounded"])
+        assert (r.value, r.size_error) == (Decimal(v["result"]), v["size_error"])
+    elif op == "move":
+        sp, dp = Pic.of(v["from_pic"]), Pic.of(v["to_pic"])
+        dst = Area.of(dp.length)
+        move(Area.wrap(bytes.fromhex(v["from_hex"])), sp, dst, dp)
+        assert dst.bytes().hex().upper() == v["hex"]
+    else:
+        raise AssertionError(op)

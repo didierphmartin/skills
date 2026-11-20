@@ -1,0 +1,64 @@
+package @PKG@;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import @BASE@.support.EquivalenceCase;
+import @BASE@.support.EquivalenceResult;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.InputStream;
+import java.util.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+
+/** Equivalence of @UNIT_ID@ with the old system: replays every case recorded in
+ *  src/test/resources@CASES@ through @NAME@Equivalence and compares outputs, stores after, and what was raised. */
+@SuppressWarnings({"unchecked", "rawtypes"})
+class @NAME@EquivalenceTest {
+    static final String CASES = "@CASES@";
+
+    @TestFactory
+    Collection<DynamicTest> recordedCases() throws Exception {
+        Map<String, Object> doc;
+        try (InputStream in = getClass().getResourceAsStream(CASES)) {
+            assertNotNull(in, "missing src/test/resources" + CASES);
+            doc = new ObjectMapper().readValue(in, Map.class);
+        }
+        List<Map<String, Object>> cases = (List<Map<String, Object>>) doc.getOrDefault("cases", List.of());
+        Assumptions.assumeFalse(cases.isEmpty(),
+                "no recorded cases yet: record them on the old system in src/test/resources" + CASES);
+        List<DynamicTest> out = new ArrayList<>();
+        for (Map<String, Object> c : cases) {
+            EquivalenceCase ec = new EquivalenceCase(String.valueOf(c.get("name")),
+                    (Map) c.getOrDefault("inputs", Map.of()), (Map) c.getOrDefault("outputs", Map.of()),
+                    (Map) c.get("stores"), (String) c.get("raises"));
+            out.add(DynamicTest.dynamicTest(ec.name(), () -> {
+                EquivalenceResult r = @NAME@Equivalence.run(ec);
+                assertEquals(ec.raises(), r.raised(), "raised");
+                for (Map.Entry<String, Object> e : ec.outputs().entrySet()) {
+                    assertEquals(String.valueOf(e.getValue()), String.valueOf(r.outputs().get(e.getKey())), e.getKey());
+                }
+                if (ec.stores() != null) {
+                    for (Map.Entry<String, Map<String, List<Map<String, Object>>>> s : ec.stores().entrySet()) {
+                        List<Map<String, Object>> after = s.getValue().get("after");
+                        if (after != null) {
+                            assertEquals(strings(after), strings(r.storesAfter().get(s.getKey())), s.getKey());
+                        }
+                    }
+                }
+            }));
+        }
+        return out;
+    }
+
+    static List<Map<String, String>> strings(List<Map<String, Object>> rows) {
+        List<Map<String, String>> out = new ArrayList<>();
+        if (rows == null) return out;
+        for (Map<String, Object> r : rows) {
+            Map<String, String> m = new TreeMap<>();
+            r.forEach((k, v) -> m.put(k, String.valueOf(v)));
+            out.add(m);
+        }
+        return out;
+    }
+}

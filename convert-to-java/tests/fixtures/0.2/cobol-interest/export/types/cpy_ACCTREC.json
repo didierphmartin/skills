@@ -1,0 +1,257 @@
+{
+  "schema_version": "0.2",
+  "id": "cpy:ACCTREC",
+  "kind": "type",
+  "lang_kind": "cobol.record",
+  "name": "ACCT-RECORD",
+  "file": "cpy/ACCTREC.cpy",
+  "lines": [
+    2,
+    14
+  ],
+  "length": 103,
+  "used_by": [
+    "prog:INTCALC"
+  ],
+  "fields": [
+    {
+      "id": "cpy:ACCTREC#ACCT-ID",
+      "name": "ACCT-ID",
+      "type": {
+        "t": "text",
+        "length": 10,
+        "fixed": true,
+        "encoding": "ascii",
+        "source_type": "PIC X(10)"
+      },
+      "lines": [
+        3,
+        3
+      ],
+      "evidence": [
+        "ev:000000000001"
+      ],
+      "offset": 0,
+      "length": 10,
+      "behavior": {
+        "padding": "space-right",
+        "encoding": "ascii"
+      }
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-BALANCE",
+      "name": "ACCT-BALANCE",
+      "type": {
+        "t": "decimal",
+        "precision": 11,
+        "scale": 2,
+        "signed": true,
+        "storage": "packed",
+        "source_type": "PIC S9(9)V99 COMP-3"
+      },
+      "lines": [
+        4,
+        4
+      ],
+      "evidence": [
+        "ev:000000000002"
+      ],
+      "offset": 10,
+      "length": 6
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-RATE",
+      "name": "ACCT-RATE",
+      "type": {
+        "t": "decimal",
+        "precision": 5,
+        "scale": 4,
+        "signed": false,
+        "storage": "zoned",
+        "source_type": "PIC 9V9(4)"
+      },
+      "lines": [
+        5,
+        5
+      ],
+      "evidence": [
+        "ev:000000000003"
+      ],
+      "offset": 16,
+      "length": 5
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-OPENED",
+      "name": "ACCT-OPENED",
+      "type": {
+        "t": "decimal",
+        "precision": 8,
+        "scale": 0,
+        "signed": false,
+        "storage": "zoned",
+        "source_type": "PIC 9(8)"
+      },
+      "lines": [
+        6,
+        6
+      ],
+      "evidence": [
+        "ev:000000000004"
+      ],
+      "offset": 21,
+      "length": 8
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-OPENED-R",
+      "name": "ACCT-OPENED-R",
+      "type": {
+        "t": "record",
+        "source_type": "REDEFINES ACCT-OPENED",
+        "fields": [
+          {
+            "id": "cpy:ACCTREC#ACCT-OPENED-YYYY",
+            "name": "ACCT-OPENED-YYYY",
+            "type": {
+              "t": "decimal",
+              "precision": 4,
+              "scale": 0,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9(4)"
+            },
+            "lines": [
+              8,
+              8
+            ],
+            "evidence": [
+              "ev:000000000005"
+            ],
+            "offset": 21,
+            "length": 4
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-OPENED-MM",
+            "name": "ACCT-OPENED-MM",
+            "type": {
+              "t": "decimal",
+              "precision": 2,
+              "scale": 0,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9(2)"
+            },
+            "lines": [
+              9,
+              9
+            ],
+            "evidence": [
+              "ev:000000000006"
+            ],
+            "offset": 25,
+            "length": 2
+          },
+          {
+            "id": "cpy:ACCTREC#ACCT-OPENED-DD",
+            "name": "ACCT-OPENED-DD",
+            "type": {
+              "t": "decimal",
+              "precision": 2,
+              "scale": 0,
+              "signed": false,
+              "storage": "zoned",
+              "source_type": "PIC 9(2)"
+            },
+            "lines": [
+              10,
+              10
+            ],
+            "evidence": [
+              "ev:000000000007"
+            ],
+            "offset": 27,
+            "length": 2
+          }
+        ]
+      },
+      "lines": [
+        7,
+        10
+      ],
+      "evidence": [
+        "ev:000000000008"
+      ],
+      "offset": 21,
+      "length": 8,
+      "overlays": "cpy:ACCTREC#ACCT-OPENED",
+      "lang_kind": "cobol.redefines"
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-HIST-COUNT",
+      "name": "ACCT-HIST-COUNT",
+      "type": {
+        "t": "decimal",
+        "precision": 2,
+        "scale": 0,
+        "signed": false,
+        "storage": "zoned",
+        "source_type": "PIC 9(2)"
+      },
+      "lines": [
+        11,
+        11
+      ],
+      "evidence": [
+        "ev:000000000009"
+      ],
+      "offset": 29,
+      "length": 2
+    },
+    {
+      "id": "cpy:ACCTREC#ACCT-HIST",
+      "name": "ACCT-HIST",
+      "type": {
+        "t": "array",
+        "count_from": "cpy:ACCTREC#ACCT-HIST-COUNT",
+        "max": 12,
+        "source_type": "OCCURS 0 TO 12 TIMES DEPENDING ON ACCT-HIST-COUNT",
+        "of": {
+          "t": "record",
+          "fields": [
+            {
+              "id": "cpy:ACCTREC#ACCT-HIST-AMOUNT",
+              "name": "ACCT-HIST-AMOUNT",
+              "type": {
+                "t": "decimal",
+                "precision": 11,
+                "scale": 2,
+                "signed": true,
+                "storage": "packed",
+                "source_type": "PIC S9(9)V99 COMP-3"
+              },
+              "lines": [
+                14,
+                14
+              ],
+              "evidence": [
+                "ev:00000000000a"
+              ],
+              "length": 6
+            }
+          ]
+        }
+      },
+      "lines": [
+        12,
+        14
+      ],
+      "evidence": [
+        "ev:00000000000b"
+      ],
+      "offset": 31,
+      "length": 72
+    }
+  ],
+  "evidence": [
+    "ev:00000000000c"
+  ]
+}

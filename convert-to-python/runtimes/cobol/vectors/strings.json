@@ -1,0 +1,21 @@
+[
+ {"op": "string", "parts": [["ABC", "size"], ["DEF GH", " "]], "into": 8, "init": "........", "pointer": 1, "result": "ABCDEF..", "pointer_after": 7, "overflow": false},
+ {"op": "string", "parts": [["HELLO", "size"], ["WORLD", "size"]], "into": 7, "init": "       ", "pointer": 1, "result": "HELLOWO", "pointer_after": 8, "overflow": true},
+ {"op": "string", "parts": [["XY", "size"]], "into": 5, "init": "ABCDE", "pointer": 3, "result": "ABXYE", "pointer_after": 5, "overflow": false},
+ {"op": "string", "parts": [["XY", "size"]], "into": 5, "init": "ABCDE", "pointer": 6, "result": "ABCDE", "pointer_after": 6, "overflow": true},
+ {"op": "string", "parts": [["2022-07-18", "-"], ["X", "size"]], "into": 6, "init": "      ", "pointer": 1, "result": "2022X ", "pointer_after": 6, "overflow": false},
+ {"op": "unstring", "source": "A,B,,C", "delims": [[",", false]], "targets": [3, 3, 3, 3], "pointer": 1, "results": ["A  ", "B  ", "   ", "C  "], "delimiters": [",  ", ",  ", ",  ", "   "], "counts": [1, 1, 0, 1], "pointer_after": 7, "tally": 4, "overflow": false},
+ {"op": "unstring", "source": "A,,B C", "delims": [[",", true], [" ", false]], "targets": [2, 2, 2], "pointer": 1, "results": ["A ", "B ", "C "], "delimiters": [",  ", "   ", "   "], "counts": [1, 1, 1], "pointer_after": 7, "tally": 3, "overflow": false},
+ {"op": "unstring", "source": "ONE TWO THREE", "delims": [[" ", false]], "targets": [3, 3], "pointer": 1, "results": ["ONE", "TWO"], "delimiters": ["   ", "   "], "counts": [3, 3], "pointer_after": 9, "tally": 2, "overflow": true},
+ {"op": "unstring", "source": "2022-07-18", "delims": [["-", false]], "targets": [4, 2, 2], "pointer": 1, "results": ["2022", "07", "18"], "delimiters": ["-  ", "-  ", "   "], "counts": [4, 2, 2], "pointer_after": 11, "tally": 3, "overflow": false},
+ {"op": "tally", "text": "BANANA", "mode": "ALL", "what": "A", "before": null, "after": null, "count": 3},
+ {"op": "tally", "text": "  ABC  ", "mode": "LEADING", "what": " ", "before": null, "after": null, "count": 2},
+ {"op": "tally", "text": "AB.CD", "mode": "CHARACTERS", "what": null, "before": ".", "after": null, "count": 2},
+ {"op": "tally", "text": "AAXAA", "mode": "ALL", "what": "A", "before": null, "after": "X", "count": 2},
+ {"op": "replace", "text": "BANANA", "mode": "ALL", "what": "A", "by": "O", "before": null, "after": null, "result": "BONONO"},
+ {"op": "replace", "text": "00120", "mode": "LEADING", "what": "0", "by": " ", "before": null, "after": null, "result": "  120"},
+ {"op": "replace", "text": "BANANA", "mode": "FIRST", "what": "AN", "by": "XY", "before": null, "after": null, "result": "BXYANA"},
+ {"op": "replace", "text": "AB CD", "mode": "CHARACTERS", "what": null, "by": "*", "before": " ", "after": null, "result": "** CD"},
+ {"op": "convert", "text": "Hello World", "from": "abcdefghijklmnopqrstuvwxyz", "to": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "before": null, "after": null, "result": "HELLO WORLD"},
+ {"op": "convert", "text": "a-b-c", "from": "-", "to": "/", "before": null, "after": "b", "result": "a-b/c"}
+]

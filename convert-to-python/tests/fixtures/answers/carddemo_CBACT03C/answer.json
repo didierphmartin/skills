@@ -1,0 +1,92 @@
+{
+ "item": "item:prog:CBACT03C",
+ "members": {
+  "file": "members.py"
+ },
+ "imports": [
+  "from @RT@ import CobolFile, Key, console, platform, program",
+  "from @RT@.cobol_file import INPUT",
+  "from @RT@.move import set_text"
+ ],
+ "tests": [
+  {
+   "path": "@TESTDIR@/test_cbact03c.py",
+   "text": {
+    "file": "test_cbact03c.py"
+   }
+  }
+ ],
+ "support": [],
+ "obligations": [
+  {
+   "id": "batch-entry:prog:CBACT03C",
+   "how": "run(parm) calls procedureDivision and returns program.return_code()",
+   "where": "run"
+  },
+  {
+   "id": "store:prog:CBACT03C#1000-XREFFILE-GET-NEXT:file:XREFFILE:R",
+   "how": "xreffileFile is the runtime's indexed CobolFile XREFFILE (50-byte records, key bytes 0-15); its status goes to XREFFILE-STATUS",
+   "where": "xreffile_open, xreffile_get_next"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#1000-XREFFILE-GET-NEXT",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "resource:prog:CBACT03C#0000-XREFFILE-OPEN:0",
+   "how": "opened in xreffileOpen, closed in xreffileClose; program.run closes it if the run stops early",
+   "where": "xreffile_open, xreffile_close"
+  },
+  {
+   "id": "store:prog:CBACT03C#0000-XREFFILE-OPEN:file:XREFFILE:R",
+   "how": "xreffileFile is the runtime's indexed CobolFile XREFFILE (50-byte records, key bytes 0-15); its status goes to XREFFILE-STATUS",
+   "where": "xreffile_open, xreffile_get_next"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#0000-XREFFILE-OPEN",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9000-XREFFILE-CLOSE:rounding",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffile_close, display_io_status"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9000-XREFFILE-CLOSE:overflow",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffile_close, display_io_status"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#9000-XREFFILE-CLOSE",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#9999-ABEND-PROGRAM",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "platform-call:prog:CBACT03C#9999-ABEND-PROGRAM:158",
+   "how": "platform.CEE3ABD(self.ws.abcode, self.ws.timing)",
+   "where": "abend_program"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9910-DISPLAY-IO-STATUS:padding",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffile_close, display_io_status"
+  }
+ ],
+ "signatures": [
+  "def run(self, parm: str) -> int:",
+  "def procedure_division(self) -> None:",
+  "def xreffile_get_next(self) -> None:",
+  "def xreffile_open(self) -> None:",
+  "def xreffile_close(self) -> None:",
+  "def abend_program(self) -> None:",
+  "def display_io_status(self) -> None:"
+ ],
+ "reported": []
+}

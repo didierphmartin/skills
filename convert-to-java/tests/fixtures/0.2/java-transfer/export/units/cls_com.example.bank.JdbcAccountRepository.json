@@ -1,0 +1,390 @@
+{
+  "schema_version": "0.2",
+  "id": "cls:com.example.bank.JdbcAccountRepository",
+  "kind": "type",
+  "lang_kind": "java.class",
+  "language": "java",
+  "name": "JdbcAccountRepository",
+  "qualified_name": "com.example.bank.JdbcAccountRepository",
+  "file": "src/main/java/com/example/bank/JdbcAccountRepository.java",
+  "lines": [
+    10,
+    42
+  ],
+  "module": "pkg:com.example.bank",
+  "type_info": {
+    "category": "class",
+    "abstract": false,
+    "final": false,
+    "extends": [],
+    "implements": [
+      "cls:com.example.bank.AccountRepository"
+    ],
+    "enclosing": null,
+    "annotations": []
+  },
+  "visibility": "public",
+  "interface": {
+    "routines": [
+      "cls:com.example.bank.JdbcAccountRepository#JdbcAccountRepository(Connection)",
+      "cls:com.example.bank.JdbcAccountRepository#find(String)",
+      "cls:com.example.bank.JdbcAccountRepository#save(Account)"
+    ],
+    "fields": []
+  },
+  "uses_types": [
+    "cls:com.example.bank.Account",
+    "cls:com.example.bank.AccountRepository"
+  ],
+  "fields": [
+    {
+      "id": "cls:com.example.bank.JdbcAccountRepository#conn",
+      "name": "conn",
+      "type": {
+        "t": "named",
+        "ref": "library:java.sql.Connection",
+        "by": "reference",
+        "nullable": false,
+        "source_type": "Connection"
+      },
+      "visibility": "private",
+      "static": false,
+      "final": true,
+      "lines": [
+        11,
+        11
+      ],
+      "evidence": [
+        "ev:000000000012"
+      ]
+    }
+  ],
+  "routines": [
+    {
+      "id": "cls:com.example.bank.JdbcAccountRepository#JdbcAccountRepository(Connection)",
+      "kind": "constructor",
+      "lang_kind": "java.constructor",
+      "name": "JdbcAccountRepository",
+      "lines": [
+        13,
+        15
+      ],
+      "tokens": 21,
+      "calls": [],
+      "reads": [],
+      "writes": [
+        "cls:com.example.bank.JdbcAccountRepository#conn"
+      ],
+      "stores": [],
+      "raises": [],
+      "handles": [],
+      "resources": [],
+      "evidence": [
+        "ev:000000000013"
+      ],
+      "visibility": "public",
+      "signature": {
+        "params": [
+          {
+            "name": "conn",
+            "type": {
+              "t": "named",
+              "ref": "library:java.sql.Connection",
+              "by": "reference",
+              "nullable": false,
+              "source_type": "Connection"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "public JdbcAccountRepository(Connection conn)"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.JdbcAccountRepository#find(String)",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "find",
+      "lines": [
+        17,
+        30
+      ],
+      "tokens": 145,
+      "calls": [
+        {
+          "target": "cls:com.example.bank.Account#Account(String,BigDecimal)",
+          "dispatch": "static",
+          "candidates": [
+            "cls:com.example.bank.Account#Account(String,BigDecimal)"
+          ],
+          "how": "parsed",
+          "line": 25,
+          "evidence": [
+            "ev:000000000014"
+          ]
+        }
+      ],
+      "reads": [
+        "cls:com.example.bank.JdbcAccountRepository#conn"
+      ],
+      "writes": [],
+      "stores": [
+        {
+          "store": "table:ACCOUNT",
+          "ops": "R",
+          "detail": "SELECT ID, BALANCE FROM ACCOUNT WHERE ID = ?",
+          "evidence": [
+            "ev:00000000000e"
+          ]
+        }
+      ],
+      "raises": [
+        {
+          "kind": "exception",
+          "name": "library:java.lang.IllegalStateException",
+          "evidence": [
+            "ev:000000000010"
+          ]
+        }
+      ],
+      "handles": [
+        {
+          "kind": "exception",
+          "name": "library:java.sql.SQLException",
+          "evidence": [
+            "ev:000000000011"
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "resource": "PreparedStatement",
+          "acquire": "conn.prepareStatement(...)",
+          "release": "close (try-with-resources)",
+          "scope": "block",
+          "evidence": [
+            "ev:000000000015"
+          ]
+        },
+        {
+          "resource": "ResultSet",
+          "acquire": "ps.executeQuery()",
+          "release": "close (try-with-resources)",
+          "scope": "block",
+          "evidence": [
+            "ev:000000000016"
+          ]
+        }
+      ],
+      "evidence": [
+        "ev:000000000017"
+      ],
+      "visibility": "public",
+      "overrides": [
+        "cls:com.example.bank.AccountRepository#find(String)"
+      ],
+      "annotations": [
+        "@Override"
+      ],
+      "signature": {
+        "params": [
+          {
+            "name": "id",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "ref",
+          "to": {
+            "t": "named",
+            "ref": "cls:com.example.bank.Account",
+            "by": "reference",
+            "nullable": false,
+            "source_type": "Account"
+          },
+          "ownership": "shared",
+          "nullable": true,
+          "source_type": "Optional<Account>"
+        },
+        "text": "public Optional<Account> find(String id)"
+      }
+    },
+    {
+      "id": "cls:com.example.bank.JdbcAccountRepository#save(Account)",
+      "kind": "method",
+      "lang_kind": "java.method",
+      "name": "save",
+      "lines": [
+        32,
+        41
+      ],
+      "tokens": 105,
+      "calls": [
+        {
+          "target": "cls:com.example.bank.Account#getBalance()",
+          "dispatch": "virtual",
+          "candidates": [
+            "cls:com.example.bank.Account#getBalance()"
+          ],
+          "how": "parsed",
+          "line": 35,
+          "evidence": [
+            "ev:000000000018"
+          ]
+        },
+        {
+          "target": "cls:com.example.bank.Account#getId()",
+          "dispatch": "virtual",
+          "candidates": [
+            "cls:com.example.bank.Account#getId()"
+          ],
+          "how": "parsed",
+          "line": 36,
+          "evidence": [
+            "ev:000000000019"
+          ]
+        }
+      ],
+      "reads": [
+        "cls:com.example.bank.JdbcAccountRepository#conn"
+      ],
+      "writes": [],
+      "stores": [
+        {
+          "store": "table:ACCOUNT",
+          "ops": "U",
+          "detail": "UPDATE ACCOUNT SET BALANCE = ? WHERE ID = ?",
+          "evidence": [
+            "ev:00000000000f"
+          ]
+        }
+      ],
+      "raises": [
+        {
+          "kind": "exception",
+          "name": "library:java.lang.IllegalStateException",
+          "evidence": [
+            "ev:000000000010"
+          ]
+        }
+      ],
+      "handles": [
+        {
+          "kind": "exception",
+          "name": "library:java.sql.SQLException",
+          "evidence": [
+            "ev:000000000011"
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "resource": "PreparedStatement",
+          "acquire": "conn.prepareStatement(...)",
+          "release": "close (try-with-resources)",
+          "scope": "block",
+          "evidence": [
+            "ev:00000000001a"
+          ]
+        }
+      ],
+      "evidence": [
+        "ev:00000000001b"
+      ],
+      "visibility": "public",
+      "overrides": [
+        "cls:com.example.bank.AccountRepository#save(Account)"
+      ],
+      "annotations": [
+        "@Override"
+      ],
+      "signature": {
+        "params": [
+          {
+            "name": "account",
+            "type": {
+              "t": "named",
+              "ref": "cls:com.example.bank.Account",
+              "by": "reference",
+              "nullable": true,
+              "source_type": "Account"
+            },
+            "direction": "in"
+          }
+        ],
+        "returns": {
+          "t": "void",
+          "source_type": "void"
+        },
+        "text": "public void save(Account account)"
+      }
+    }
+  ],
+  "stores": [
+    {
+      "store": "table:ACCOUNT",
+      "ops": "RU",
+      "evidence": [
+        "ev:00000000000e",
+        "ev:00000000000f"
+      ]
+    }
+  ],
+  "observable": {
+    "inputs": [
+      "find: id",
+      "save: account"
+    ],
+    "outputs": [
+      "find: Optional<Account>"
+    ],
+    "effects": [
+      {
+        "store": "table:ACCOUNT",
+        "ops": "R",
+        "detail": "SELECT ID, BALANCE FROM ACCOUNT WHERE ID = ?",
+        "evidence": [
+          "ev:00000000000e"
+        ]
+      },
+      {
+        "store": "table:ACCOUNT",
+        "ops": "U",
+        "detail": "UPDATE ACCOUNT SET BALANCE = ? WHERE ID = ?",
+        "evidence": [
+          "ev:00000000000f"
+        ]
+      }
+    ],
+    "raises": [
+      {
+        "kind": "exception",
+        "name": "library:java.lang.IllegalStateException",
+        "evidence": [
+          "ev:000000000010"
+        ]
+      }
+    ]
+  },
+  "variants": [],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000001c"
+  ],
+  "items": [
+    "item:java-transfer:3"
+  ],
+  "runnable": "no",
+  "run_as": "used by other units of the sample"
+}

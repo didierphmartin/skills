@@ -1,0 +1,94 @@
+{
+ "item": "item:prog:CBACT03C",
+ "members": {
+  "file": "members.java"
+ },
+ "imports": [
+  "@RT@.CobolFile",
+  "@RT@.Console",
+  "@RT@.Platform",
+  "@RT@.ReturnCode",
+  "@RT@.Text"
+ ],
+ "tests": [
+  {
+   "path": "@TESTDIR@/Cbact03cTest.java",
+   "text": {
+    "file": "Cbact03cTest.java"
+   }
+  }
+ ],
+ "support": [],
+ "obligations": [
+  {
+   "id": "batch-entry:prog:CBACT03C",
+   "how": "run(String parm) calls procedureDivision and returns ReturnCode.get()",
+   "where": "run"
+  },
+  {
+   "id": "store:prog:CBACT03C#1000-XREFFILE-GET-NEXT:file:XREFFILE:R",
+   "how": "xreffileFile is the runtime's indexed CobolFile XREFFILE (50-byte records, key bytes 0-15); its status goes to XREFFILE-STATUS",
+   "where": "xreffileOpen, xreffileGetNext"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#1000-XREFFILE-GET-NEXT",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "resource:prog:CBACT03C#0000-XREFFILE-OPEN:0",
+   "how": "opened in xreffileOpen, closed in xreffileClose; Program.run closes it if the run stops early",
+   "where": "xreffileOpen, xreffileClose"
+  },
+  {
+   "id": "store:prog:CBACT03C#0000-XREFFILE-OPEN:file:XREFFILE:R",
+   "how": "xreffileFile is the runtime's indexed CobolFile XREFFILE (50-byte records, key bytes 0-15); its status goes to XREFFILE-STATUS",
+   "where": "xreffileOpen, xreffileGetNext"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#0000-XREFFILE-OPEN",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9000-XREFFILE-CLOSE:rounding",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffileClose, displayIoStatus"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9000-XREFFILE-CLOSE:overflow",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffileClose, displayIoStatus"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#9000-XREFFILE-CLOSE",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "fallthrough:prog:CBACT03C#9999-ABEND-PROGRAM",
+   "how": "only performed: its end returns, there is no continuation in sequence",
+   "where": "its method"
+  },
+  {
+   "id": "platform-call:prog:CBACT03C#9999-ABEND-PROGRAM:158",
+   "how": "Platform.CEE3ABD(ws.getAbcode(), ws.getTiming())",
+   "where": "abendProgram"
+  },
+  {
+   "id": "behavior:prog:CBACT03C#9910-DISPLAY-IO-STATUS:padding",
+   "how": "integer results of 8 - 8 and the moves store through the generated accessors, which truncate and pad as the item does",
+   "where": "xreffileClose, displayIoStatus"
+  }
+ ],
+ "signatures": [
+  "public int run(String parm)",
+  "void procedureDivision()",
+  "void xreffileGetNext()",
+  "void xreffileOpen()",
+  "void xreffileClose()",
+  "void abendProgram()",
+  "void displayIoStatus()"
+ ],
+ "reported": []
+}

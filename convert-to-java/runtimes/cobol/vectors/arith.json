@@ -1,0 +1,14 @@
+[
+ {"op": "store", "pic": "PIC S9(3)V99", "value": "1.235", "rounded": true, "result": "1.24", "size_error": false},
+ {"op": "store", "pic": "PIC S9(3)V99", "value": "-1.235", "rounded": true, "result": "-1.24", "size_error": false},
+ {"op": "store", "pic": "PIC S9(3)V99", "value": "1.235", "rounded": false, "result": "1.23", "size_error": false},
+ {"op": "store", "pic": "PIC S9(3)", "value": "1234", "rounded": false, "result": "234", "size_error": true},
+ {"op": "store", "pic": "PIC S9(3)", "value": "999.6", "rounded": true, "result": "0", "size_error": true},
+ {"op": "store", "pic": "PIC 9(3)", "value": "-5", "rounded": false, "result": "5", "size_error": false},
+ {"op": "store", "pic": "PIC S9(4) COMP", "value": "12345", "rounded": false, "result": "12345", "size_error": false},
+ {"op": "store", "pic": "PIC S9(9)V99 COMP-3", "value": "83333.3333", "rounded": true, "result": "83333.33", "size_error": false},
+ {"op": "store", "pic": "PIC S9(10)V99", "value": "-0.004", "rounded": true, "result": "0", "size_error": false},
+ {"op": "store", "pic": "PIC S9(4) COMP", "value": "40000", "rounded": false, "result": "-25536", "size_error": true},
+ {"op": "store", "pic": "PIC 9(4) COMP", "value": "-3", "rounded": false, "result": "3", "size_error": false},
+ {"op": "store", "pic": "PIC S9(4) COMP", "value": "99999", "rounded": false, "result": "-31073", "size_error": true}
+]

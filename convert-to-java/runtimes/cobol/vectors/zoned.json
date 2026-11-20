@@ -1,0 +1,14 @@
+[
+ {"op": "set", "pic": "PIC S9(3)", "value": "123", "hex": "313243"},
+ {"op": "set", "pic": "PIC S9(3)", "value": "-123", "hex": "31324C"},
+ {"op": "set", "pic": "PIC S9(3)", "value": "0", "hex": "30307B"},
+ {"op": "set", "pic": "PIC S9(3)", "value": "1234", "hex": "323344"},
+ {"op": "set", "pic": "PIC 9(3)", "value": "-5", "hex": "303035"},
+ {"op": "set", "pic": "PIC S9(3)V99", "value": "-1.5", "hex": "303031357D"},
+ {"op": "set", "pic": "PIC S9(3)V99", "value": "1.239", "hex": "3030313243"},
+ {"op": "set", "pic": "PIC S9(10)V99", "value": "-1234567.89", "hex": "303030313233343536373852"},
+ {"op": "get", "pic": "PIC S9(3)", "hex": "31324C", "value": "-123"},
+ {"op": "get", "pic": "PIC S9(3)", "hex": "30307D", "value": "0"},
+ {"op": "get", "pic": "PIC S9(3)V99", "hex": "303031357D", "value": "-1.50"},
+ {"op": "get", "pic": "PIC 9(3)", "hex": "313233", "value": "123"}
+]

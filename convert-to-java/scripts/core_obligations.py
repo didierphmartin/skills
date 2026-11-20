@@ -1,0 +1,212 @@
+"""The obligations of one work item: everything the model states that the converted code must handle explicitly.
+
+Each obligation has a stable id `<category>:<element id>[:<key>]`. An answer must cover every one (in
+`obligations`) or report it (in `reported`); those with test_required need a test whose text contains
+`// covers: <id>`.
+"""
+import json
+import core_common as common
+from core_common import members_mode
+
+TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency", "alter"}
+
+
+def _ob(out, category, element, key, text, evidence, test_required=None):
+    oid = f"{category}:{element}" + (f":{key}" if key is not None else "")
+    if any(o["id"] == oid for o in out):
+        return
+    if test_required is None:
+        test_required = category in TEST_REQUIRED
+    out.append({"id": oid, "category": category, "element": element, "text": text,
+                "test_required": bool(test_required), "evidence": list(evidence or [])})
+
+
+def routines_in_scope(model, item):
+    """(unit, routine) pairs the item converts."""
+    units = [item["unit"]] + list(item.get("group") or [])
+    if item.get("covers") == "whole":
+        return [(model.units[u], r) for u in units if u in model.units for r in model.units[u].get("routines", [])]
+    ids = [c["routine"] for c in item.get("covers", [])]
+    allr = model.all_routines()
+    return [allr[i] for i in ids if i in allr]
+
+
+def covers_first_routine(model, item, unit):
+    if item.get("covers") == "whole":
+        return True
+    rs = unit.get("routines", [])
+    return bool(rs) and any(c.get("routine") == rs[0]["id"] for c in item.get("covers", []))
+
+
+def covers_entry(model, item, unit):
+    """True for a whole item, or the part that covers the unit's entry routine (else its first routine)."""
+    if item.get("covers") == "whole":
+        return True
+    entry = set((unit.get("interface") or {}).get("entry") or [])
+    if not entry and unit.get("routines"):
+        entry = {unit["routines"][0]["id"]}
+    return any(c.get("routine") in entry for c in item.get("covers", []))
+
+
+def obligations(model, item, bindings, start=None, T=None):
+    out = []
+    if start and start != "none" and T is not None:
+        covered = {r["id"] for _, r in routines_in_scope(model, item)}
+        for st in model.starts()[0]:
+            if st["routine"] in covered and st["unit"] in [item["unit"]] + list(item.get("group") or []):
+                _ob(out, "entry", st["unit"], None,
+                    f"{model.units[st['unit']]['name']} is started from outside ({', '.join(st['kinds'])}; "
+                    f"{st['run_as']}): write `{T.ENTRY_SIGNATURE}` in it and list it in `signatures`. `inputs` "
+                    f"holds {', '.join(st['inputs']) or 'nothing'} (text: decimals as exact strings); it calls "
+                    f"{st['routine']} and returns {', '.join(st['outputs']) or 'nothing'} by those names. An empty or "
+                    f"missing input means that field's initial value (spaces, zero): accept it. The generated start "
+                    f"points ({start}) call it", [], test_required=False)
+    if T is not None and getattr(T, "BATCH_SIGNATURE", None):
+        covered = {r["id"] for _, r in routines_in_scope(model, item)}
+        for st in model.starts()[0]:
+            if "batch" in st["kinds"] and st["routine"] in covered \
+                    and st["unit"] in [item["unit"]] + list(item.get("group") or []):
+                _ob(out, "batch-entry", st["unit"], None,
+                    f"{model.units[st['unit']]['name']} is a batch main program ({st['run_as']}): write "
+                    f"`{T.BATCH_SIGNATURE}` in it and list it in `signatures`. parm is the text of the run's parameter "
+                    f"(empty when none; a procedure that takes the parameter receives it as the platform passes it); "
+                    f"it runs {st['routine']} and returns the return code the program sets; ending the run (stop) goes "
+                    f"through the runtime. The generated batch launcher and the oracle tests call it",
+                    [], test_required=False)
+    blockers = model.blockers()
+    platform = {p.get("name"): p.get("behaviour") or p.get("behavior") for p in model.model.get("platform") or []}
+    runtime = common.runtime_platform(T, model.model.get("languages"))
+    batch_run = model.batch_units()
+    rp = item.get("routine_part")
+    if rp:
+        _ob(out, "routine-part", rp["routine"], rp["n"],
+            f"this item holds piece {rp['n']} of {rp['of']} of {rp['routine']}: the pieces share the program's state; "
+            f"write one routine across the pieces (piece 1 opens it, the last closes it, in order) or functions that "
+            f"chain into each other", item.get("evidence", []), test_required=False)
+    for unit, r in routines_in_scope(model, item):
+        rid = r["id"]
+        ev = r.get("evidence", [])
+        consts = sorted({x for x in r.get("reads") or [] if isinstance(x, str) and x.startswith("platform:")})
+        if consts:
+            have = [x for x in consts if x[len("platform:"):].partition("#")[2]
+                    in runtime["constants"].get(x[len("platform:"):].partition("#")[0], set())]
+            miss = [x for x in consts if x not in have]
+            _ob(out, "platform-read", rid, None,
+                f"{r['name']} reads constants of the source platform"
+                + (f": {', '.join(have)} come from the runtime's platform constants" if have else "")
+                + (f"; {', '.join(miss)} have no value in the runtime: report them, never guess a value"
+                   if miss else ""), ev, test_required=False)
+        if r.get("origin"):
+            o = r["origin"]
+            _ob(out, "origin", rid, None,
+                f"{r['name']} comes from {o.get('file')} (copied at lines {o.get('lines')}): convert it as code of "
+                f"this program, never as a shared class", ev, test_required=False)
+        if r.get("alterable"):
+            targets = (r["alterable"] or {}).get("targets") or []
+            sets = [x for x in r.get("statement_behavior") or [] if x.get("kind") == "alter"]
+            moves = "; ".join(f"line {x.get('line')}: set it to {x.get('to')}" for x in sets) or "no assignment here"
+            _ob(out, "alter", rid, None,
+                f"{r['name']}'s jump target changes at run time: keep the current target in a variable initialised "
+                f"to {targets[0] if targets else 'none (no initial target)'}, dispatch on it where the jump stands "
+                f"(targets: {', '.join(targets) or 'none'}); each alter assigns it ({moves})", ev)
+        for x in r.get("statement_behavior") or []:
+            if x.get("kind") == "alter" and not r.get("alterable"):
+                _ob(out, "alter", rid, x.get("line"),
+                    f"{r['name']} line {x.get('line')}: re-points a jump to {x.get('to')} "
+                    f"({json.dumps(x, ensure_ascii=False)}): assign the target variable of the routine it names", ev)
+        beh = r.get("behavior") or {}
+        for k, v in beh.items():
+            if k == "evidence":
+                continue
+            _ob(out, "behavior", rid, k, f"{r['name']}: {k} = {v} (stated by the model; never the target language's default)",
+                beh.get("evidence", ev))
+        for n, x in enumerate(r.get("raises") or []):
+            _ob(out, "raise", rid, n, f"{r['name']} raises {x.get('kind')} {x.get('name')}", x.get("evidence", ev))
+        for n, x in enumerate(r.get("handles") or []):
+            _ob(out, "handle", rid, n, f"{r['name']} handles {x.get('kind')} {x.get('name')}", x.get("evidence", ev))
+        for n, x in enumerate(r.get("resources") or []):
+            _ob(out, "resource", rid, n,
+                f"{r['name']}: resource {x.get('resource')} (scope {x.get('scope')}), acquired by {x.get('acquire')},"
+                f" released by {x.get('release')}", x.get("evidence", ev),
+                test_required=x.get("scope") in ("manual", "routine", "object"))
+        for n, x in enumerate(r.get("transactions") or []):
+            desc = "; ".join(f"{k}: {v}" for k, v in x.items() if k != "evidence")
+            _ob(out, "transaction", rid, n, f"{r['name']}: transaction {desc}", x.get("evidence", ev))
+        if r.get("concurrency"):
+            c = r["concurrency"]
+            _ob(out, "concurrency", rid, None, f"{r['name']}: concurrency {c}",
+                c.get("evidence", ev) if isinstance(c, dict) else ev)
+        for x in r.get("stores") or []:
+            kind = x["store"].split(":", 1)[0]
+            by_runtime = kind in runtime["stores"] and unit["id"] in batch_run
+            _ob(out, "store", rid, f"{x['store']}:{x['ops']}",
+                f"{r['name']}: {x['ops']} on {x['store']}" + (f" ({x['detail']})" if x.get("detail") else "")
+                + (f": through the runtime's file API, declared from the file's declaration in the source (its "
+                   f"organization, keys and record length; its assign name is the name the run maps to a path); the "
+                   f"status every verb returns goes where the source keeps it" if by_runtime else ""),
+                x.get("evidence", ev))
+            if kind != "table" and not by_runtime and members_mode(model, unit) \
+                    and x["store"] not in bindings:
+                _ob(out, "binding", x["store"], None,
+                    f"state the record type (a type id) and the key type the code reads and writes "
+                    f"through {x['store']}, from the source text", x.get("evidence", ev))
+        if r.get("falls_into"):
+            nxt = r["falls_into"]
+            _ob(out, "fallthrough", rid, None,
+                f"{r['name']}: when control reaches its end in sequence (not as a performed or called routine, whose "
+                f"end returns), it continues with {nxt.split('#')[-1]} ({nxt}): where the source reaches it in "
+                f"sequence, write that continuation explicitly; say in `how` which case holds", ev, test_required=False)
+        for c in r.get("calls") or []:
+            line = c.get("line", "?")
+            tgt = c.get("target")
+            text = (c.get("signature") or {}).get("text") or c.get("expr")
+            as_written = f" (the whole call: `{text}`; take its arguments from there)" if text else ""
+            if c.get("platform"):
+                names = [x.split(":", 1)[1] for x in c.get("candidates") or [] if x.startswith("platform:")]
+                what = "; ".join(f"{n}: {platform[n]}" for n in names if platform.get(n))
+                done = bool(names) and all(n in runtime["routines"] for n in names)
+                tail = (f". The runtime implements it: call the runtime's {' or '.join(names)}, never a stub, and "
+                        f"never write its behavior again" if done else
+                        f". The converted runtime does not provide it yet: put this obligation in `reported`, leave "
+                        f"a call that fails loudly, and never write its behavior")
+                _ob(out, "platform-call", rid, line,
+                    f"{r['name']} line {line}: calls the platform routine {' or '.join(names) or tgt}{as_written}, "
+                    f"a run-time routine of the source platform, not a blocker"
+                    f"{' (' + what + ')' if what else ''}{tail}", c.get("evidence", ev), test_required=False)
+                continue
+            if tgt in blockers:
+                _ob(out, "blocker-call", rid, tgt,
+                    f"{r['name']} calls blocker {tgt}{as_written}: call it through its generated interface (the stub "
+                    f"fails loudly); never write its behavior", c.get("evidence", ev), test_required=False)
+            elif c.get("dispatch") != "static":
+                cands = ", ".join(c.get("candidates") or []) or "none found (unresolved)"
+                _ob(out, "dispatch", rid, line,
+                    f"{r['name']} line {line}: {c.get('dispatch')} call to {tgt or c.get('expr')}; candidates {cands}",
+                    c.get("evidence", ev))
+            for k, v in (c.get("behavior") or {}).items():
+                if k != "evidence":
+                    _ob(out, "behavior", rid, f"{line}:{k}", f"{r['name']} line {line}: {k} = {v}",
+                        c.get("evidence", ev))
+    unit = model.units.get(item["unit"], {})
+    generated_storage = unit.get("kind") == "module"
+    if not generated_storage and covers_first_routine(model, item, unit):
+        for f in unit.get("fields", []):
+            for k, v in (f.get("behavior") or {}).items():
+                if k != "evidence":
+                    _ob(out, "behavior", f.get("id", f["name"]), k, f"field {f['name']}: {k} = {v}",
+                        f.get("evidence", []))
+    if covers_entry(model, item, unit):
+        for uid in [item["unit"]] + list(item.get("group") or []):
+            for t in model.tests_for(uid):
+                _ob(out, "test", t, None,
+                    f"test unit {t} checks {uid}: keep what it checks in this item's tests (see `tests` in the "
+                    f"bundle), or report it", model.units.get(t, {}).get("evidence", []), test_required=False)
+    for lk in item.get("context", {}).get("plugin_kinds", []):
+        if model.guide_for(lk) is None:
+            _ob(out, "unknown-kind", lk, None,
+                f"kind {lk} has no converter rule and its guide does not explain it: report it, never guess",
+                [], test_required=False)
+    for n, u in enumerate(item.get("unresolved") or []):
+        _ob(out, "unresolved", item["id"], n, f"unresolved {u.get('type')}: {u.get('expr')} — {u.get('reason')}",
+            u.get("evidence", []), test_required=False)
+    return out

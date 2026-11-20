@@ -1,0 +1,238 @@
+# Runtime `runtime.cobol` (Python)
+
+Generated from the sources by tools/runtime_api.py. Converted code calls these; it never re-implements
+them. Package: `<package>.runtime.cobol` (import names from it, e.g. `from <package>.runtime.cobol import Area, Field`).
+
+### module `area`
+Bytes of storage: a whole record or a view of part of one. Views share the bytes (REDEFINES, groups).
+- class `Area`
+  - `__init__(self, buf: bytearray, off: int=0, length: int | None=None)`
+  - `of(cls, length: int) -> 'Area'` — New storage of `length` bytes, every byte X'00' (storage no VALUE sets, as the oracle compiles).
+  - `wrap(cls, data: bytes) -> 'Area'`
+  - `text(cls, s: str) -> 'Area'`
+  - `slice(self, offset: int, length: int) -> 'Area'`
+  - `get(self, i: int) -> int`
+  - `put(self, i: int, b: int) -> None`
+  - `bytes(self) -> bytes`
+  - `set_bytes(self, data: bytes) -> None`
+  - `fill(self, b: int) -> None`
+  - `spaces(self) -> None`
+  - `move_from(self, src: 'Area') -> None` — Group move: the source bytes, cut or padded with spaces on the right.
+  - `string(self) -> str`
+
+### module `arith`
+Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does.
+- class `Result(NamedTuple)` — The value the target holds after the statement, and whether the result did not fit (a size error).
+  - `value: Decimal`
+  - `size_error: bool`
+- `fit(v, p: Pic, rounded: bool) -> Result` — ROUNDED rounds half away from zero; otherwise the excess fraction is dropped.
+- `store(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement without ON SIZE ERROR: the target gets the truncated value; returns the size error.
+- `store_on_size_error(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement with ON SIZE ERROR: on a size error the target keeps its value; returns the size error.
+
+### module `clock`
+The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and CEELOCT read. Frozen by RUNTIME_CLOCK (or COB_CURRENT_DATE, as the oracle sets it) = "YYYY/MM/DD HH:MM:SS": hundredths 00, offset +0000.
+- `now() -> _dt.datetime`
+- `current_date() -> str` — FUNCTION CURRENT-DATE: YYYYMMDDHHMMSShh+hhmm (21 characters).
+- `date() -> str`
+- `date8() -> str`
+- `day() -> str`
+- `day8() -> str`
+- `time() -> str` — ACCEPT FROM TIME: HHMMSShh.
+- `day_of_week() -> str` — ACCEPT FROM DAY-OF-WEEK: 1 = Monday ... 7 = Sunday.
+
+### module `cobol_file`
+A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status). Physical forms: sequential = fixed records with no line ends (variable: a 4-byte header, length big-endian then two zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the primary-key order the oracle compares); relative = 8-byte slot number then the record. The file name comes from DD_<assign> (then dd_<assign>), else the assign name itself.
+- class `Key(NamedTuple)`
+  - `offset: int`
+  - `length: int`
+  - `duplicates: bool`
+- `path(assign: str) -> Path`
+- `close_all() -> None` — Closes every file still open (GnuCOBOL's implicit CLOSE at the end of the run).
+- `unloaded(file, record_length: int, primary: Key) -> bytes` — An indexed file in its unloaded form: records in primary-key order, each record-length bytes then LF.
+- class `CobolFile`
+  - `__init__(self, assign: str, org: str, record_length: int, variable: bool=False, keys=())`
+  - `sequential(cls, assign, record_length)`
+  - `variable_records(cls, assign, max_length)`
+  - `line(cls, assign, record_length)`
+  - `relative(cls, assign, record_length)`
+  - `indexed(cls, assign, record_length, primary: Key, *alternates: Key)`
+  - `open(self, mode: str) -> str`
+  - `close(self) -> str`
+  - `read(self, rec: Area) -> str` — READ [NEXT]: the next record (in the current key order for indexed and relative files).
+  - `read_previous(self, rec: Area) -> str`
+  - `write(self, rec: Area, length: int | None=None) -> str` — WRITE; a variable record writes its first `length` bytes.
+  - `rewrite(self, rec: Area) -> str` — REWRITE: sequential files replace the record last read; indexed files the record with the key in rec.
+  - `delete(self, rec: Area) -> str` — DELETE: indexed files the record with the key in rec; relative files the record last read.
+  - `read_key(self, rec: Area, k: int=0) -> str` — READ ... KEY IS: the record whose key (primary, or alternate k >= 1) equals the key bytes in rec.
+  - `start(self, rec: Area, op: str, k: int=0) -> str` — START KEY IS =, >=, > (primary key, or alternate k): positions before the first matching record.
+  - `write_at(self, slot: int, rec: Area) -> str`
+  - `read_at(self, slot: int, rec: Area) -> str`
+  - `start_at(self, slot: int, op: str) -> str`
+  - `slot(self) -> int` — The slot number of the record last read (RELATIVE KEY after READ NEXT).
+
+### module `console`
+DISPLAY: each item's bytes in order, then a line end, on stdout (or stderr: UPON SYSERR). Items are str (literals, already-formatted text) or Area (their bytes as stored); use num.display for numeric items.
+- `streams(out, err) -> None` — Binary streams to write to (tests capture with io.BytesIO); reset() goes back to stdout/stderr.
+- `reset() -> None`
+- `display(*items) -> None`
+- `display_err(*items) -> None`
+
+### module `edited`
+Numeric-edited pictures: formatting a value (MOVE to an edited item) and reading one back (de-editing).
+- `format_edited(p: Pic, v) -> str`
+- `edited_value(p: Pic, text: str) -> Decimal` — De-editing: the digits of an edited item, negative when it shows -, CR or DB.
+
+### module `env`
+The environment the program sees: the process environment, overridden in-process by tests (DD_<name>, the clock).
+- `get(name: str)`
+- `override(values: dict) -> None`
+- `clear() -> None`
+
+### module `field`
+An elementary item at an offset of a record or storage area, described by its source text: what generated record classes read and write through. Writing follows MOVE (truncation, padding, editing).
+- class `Field`
+  - `__init__(self, source: str, offset: int, length: int, pic: Pic | None=None)`
+  - `at(self, delta: int) -> 'Field'` — The same item `delta` bytes further (an occurrence of a table).
+  - `area(self, a: Area) -> Area`
+  - `number(self, a: Area) -> Decimal`
+  - `int_value(self, a: Area) -> int`
+  - `text(self, a: Area) -> str`
+  - `display(self, a: Area) -> str` — What DISPLAY prints for this item.
+  - `set(self, a: Area, v) -> None`
+
+### module `move`
+MOVE between elementary items, by the categories of source and target (group moves: Area.move_from).
+- `set_text(a: Area, s: str, right: bool=False) -> None` — Alphanumeric: one byte per character, padded with spaces or cut, on the right (left when JUSTIFIED).
+- `text_number(s: str) -> Decimal` — An alphanumeric item read as a number, as GnuCOBOL moves it: a '+' or '-' first (after spaces) is the sign, every digit counts wherever it stands, the first '.' starts the fraction, anything else is skipped.
+- `move(src: Area, sp: Pic, dst: Area, dp: Pic) -> None`
+- `move_number(v, dst: Area, dp: Pic) -> None` — MOVE of a numeric value (a literal or an expression's result) to an item of any category.
+- `move_text(s: str, dst: Area, dp: Pic) -> None` — MOVE of a text literal.
+
+### module `num`
+Numeric items: read and write a value in its storage (display with an EBCDIC overpunch sign, packed, binary big-endian, native little-endian). Writing truncates as MOVE does: the fraction past the scale, the high-order digits past the PICTURE (binary: past its bytes, as GnuCOBOL -std=ibm does).
+- `get(a: Area, p: Pic) -> Decimal`
+- `set_value(a: Area, p: Pic, v) -> None`
+- `fits(p: Pic, u: int) -> bool`
+- `display(a: Area, p: Pic) -> str` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading sign when signed; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
+
+### module `oracle_case`
+Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.
+- class `Result(NamedTuple)`
+  - `rc: int`
+  - `stdout: bytes`
+  - `stderr: bytes`
+  - `files: dict`
+- `records(data: bytes, length: int, form: str='lines') -> list` — Text cut into records: "lines" (a CR before LF dropped, short lines padded with spaces) or "unloaded" (each record exactly `length` bytes then a LF).
+- `run(case_dir, entry) -> Result` — Runs entry(parm) -> RETURN-CODE on the case in case_dir, in a fresh work folder.
+- `compare(case_dir, r: Result) -> list` — The differences from the recorded run (empty when identical).
+
+### module `pic`
+A COBOL elementary item's description, parsed from its source text ("PIC S9(9)V99 COMP-3").
+- `expand(body: str) -> str`
+- class `Pic`
+  - `__init__(self, source: str)`
+  - `of(cls, source: str) -> 'Pic'`
+  - `is_numeric(self) -> bool`
+
+### module `platform`
+The vendor run-time routines and system copybooks of the platform catalog (runtimes/<language>/platform.json lists what is implemented). Each routine follows the catalog entry's behaviour.
+- `CEE3ABD(abcode=None, timing=None) -> None` — CEE3ABD abcode, timing: "CEE3ABD ABCODE=<n> TIMING=<t>" on stderr, RETURN-CODE = abcode, the run stops. Arguments are ints or 4-byte binary Areas; without arguments: "CEE3ABD (no arguments)" and code 999.
+- `feedback(msg_no: int) -> bytes` — The 12-byte feedback code: zeros on success; else severity 3, the message number, X'59', "CEE" in EBCDIC.
+- `vstring(a: Area) -> str` — The text of a halfword-length-prefixed string (VSTRING).
+- class `Days(NamedTuple)`
+  - `lilian: int`
+  - `msg_no: int`
+- `ceedays(date: str, picture: str) -> Days` — CEEDAYS for the text of a date and its picture (YYYY, YY, MM, DD, DDD; other characters are placeholders).
+- `CEEDAYS(date: Area, picture: Area, lilian: Area, fc: Area) -> None`
+- `CEELOCT(lilian: Area, seconds: Area, gregorian: Area, fc: Area) -> None` — output_Lilian (fullword), output_seconds (8-byte float), output_Gregorian (17 chars), fc.
+- `CBL_TOUPPER(s: Area, length: int) -> int`
+- `CBL_TOLOWER(s: Area, length: int) -> int`
+- `CBL_DELETE_FILE(name: Area) -> int` — 0 when deleted; 35 (file not found) otherwise, also put in RETURN-CODE.
+- `DSNTIAC(eib: Area, commarea: Area, sqlca: Area, message: Area, lrecl: Area) -> int` — The SQLCA formatted as text lines of lrecl characters into message (a halfword length, then the text). The wording is this runtime's, not Db2's message catalog: SQLCODE, SQLSTATE and SQLERRM.
+- `constant(copybook: str, name: str) -> str` — A constant of a platform copybook, read as platform:<COPYBOOK>#<NAME>: the character the copybook declares. A name with no known value fails loudly (report it; never guess a byte).
+- `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero).
+
+### module `program`
+RETURN-CODE, STOP RUN, and running a program's entry the way a run unit ends: RETURN-CODE starts at 0, STOP RUN ends it, every file still open is closed (GnuCOBOL's implicit CLOSE).
+- `return_code() -> int`
+- `set_return_code(v: int) -> None`
+- class `StopRun(Exception)` — STOP RUN (and an abend): ends the run with RETURN-CODE as it stands, or with `code` when given.
+  - `__init__(self, code: int | None=None)`
+- `run(entry) -> int` — Runs entry(); returns RETURN-CODE. The process exit status is exit_status(rc).
+- `exit_status(rc: int) -> int` — The exit status a shell sees: RETURN-CODE modulo 256 (999 gives 231).
+
+### module `provided`
+Routines with no source in the application, written by hand from their documented behaviour (the oracle runs the same behaviour as oracle/provided/<NAME>/<NAME>.cbl). platform.json lists them under "provided".
+- `COBDATFT(rec: Area) -> None` — COBDATFT (CardDemo's assembler date routine), on the 80-byte CODATECN-REC: type X(1), input date X(20), output type X(1), output date X(20), error message X(38). Type '1' (YYYYMMDD in), output type not '2': output bytes 1-10 = YYYY-MM-DD, bytes 11-20 unchanged. Type '2' (YYYY-MM-DD in), output type not '1': output bytes 1-8 = YYYYMMDD, bytes 9-20 unchanged. Anything else: the message is 'INVALID INPUT' padded with spaces, nothing else changes. A '-' in input byte 5 is not checked. RETURN-CODE is 0 on every path.
+
+### module `sort`
+SORT and MERGE: stable (ties keep their input order), keys compared as bytes or, with a Pic, by value.
+- class `Key(NamedTuple)`
+  - `offset: int`
+  - `length: int`
+  - `ascending: bool`
+  - `pic: object`
+- `sort_records(records, keys) -> list`
+- class `Work` — The sort work file of an input or output procedure: release, then return_record until it answers False.
+  - `__init__(self, length: int)`
+  - `release(self, rec: Area) -> None`
+  - `sort(self, keys) -> None`
+  - `return_record(self, rec: Area) -> bool`
+- `sort_files(keys, length: int, using, giving) -> str` — SORT ... USING in GIVING out (the files are closed; record areas of `length` bytes).
+
+### module `sql`
+EXEC SQL over DB-API: host variables in (values, with an optional null indicator) and out (an Area and its Pic, with an optional indicator set to -1 for NULL), the result in the program's SQLCA (SQLCODE, SQLSTATE, SQLERRM, SQLERRD(3) = rows). Statements use ? markers in host-variable order (converted to the driver's paramstyle).
+- `connect(connection) -> None`
+- class `In(NamedTuple)` — An input host variable: its value (None when its indicator is negative).
+  - `value: object`
+  - `of(cls, a: Area, p: Pic, indicator: Area | None=None) -> 'In'`
+- class `Out(NamedTuple)` — An output host variable: where the column goes, and its indicator (may be None).
+  - `area: Area`
+  - `pic: Pic`
+  - `indicator: Area | None`
+- class `Sqlca` — The SQLCA (136 bytes): SQLCAID, SQLCABC, SQLCODE, SQLERRM, SQLERRP, SQLERRD(6), SQLWARN, SQLSTATE.
+  - `__init__(self, a: Area)`
+  - `create(cls) -> 'Sqlca'`
+  - `code(self) -> int`
+  - `state(self) -> str`
+  - `message(self) -> str`
+  - `rows(self) -> int`
+  - `set(self, code: int, state: str, msg: str, rows: int) -> None`
+- `select_into(ca: Sqlca, sql: str, ins, *outs: Out) -> int` — SELECT ... INTO: one row gives 0, none +100 (02000), more than one -811 (21000).
+- `execute(ca: Sqlca, sql: str, *ins: In) -> int` — INSERT, UPDATE, DELETE: a searched UPDATE or DELETE of no row gives +100 (02000).
+- class `Cursor` — DECLARE ... CURSOR FOR a SELECT; OPEN, FETCH (+100 at the end), CLOSE.
+  - `__init__(self, sql: str)`
+  - `open(self, ca: Sqlca, *ins: In) -> int`
+  - `fetch(self, ca: Sqlca, *outs: Out) -> int`
+  - `close(self, ca: Sqlca) -> int`
+
+### module `strings`
+STRING, UNSTRING and INSPECT as GnuCOBOL runs them. Pointers are 1-based, as in COBOL. INSPECT takes one TALLYING or REPLACING clause per call: a statement with several clauses is several calls, in order.
+- class `Part(NamedTuple)` — A sending item of STRING: its text, cut before the first `delimited_by` (None = DELIMITED BY SIZE).
+  - `text: str`
+  - `delimited_by: str | None`
+- class `StringResult(NamedTuple)`
+  - `pointer: int`
+  - `overflow: bool`
+- `string(into: Area, pointer: int, *parts: Part) -> StringResult`
+- class `Delim(NamedTuple)`
+  - `text: str`
+  - `all: bool`
+- class `Target(NamedTuple)` — A receiving item of UNSTRING; pic None = alphanumeric.
+  - `area: Area`
+  - `pic: Pic | None`
+- class `UnstringResult(NamedTuple)` — delimiters[i] / counts[i]: what DELIMITER IN and COUNT IN of target i receive (None: target not reached).
+  - `delimiters: list`
+  - `counts: list`
+  - `pointer: int`
+  - `tally: int`
+  - `overflow: bool`
+- `unstring(src: Area, pointer: int, delims, *targets: Target) -> UnstringResult`
+- `tally(a: Area, mode: str, what=None, before=None, after=None) -> int` — INSPECT TALLYING FOR ALL x | LEADING x | CHARACTERS [BEFORE/AFTER INITIAL ...].
+- `replace(a: Area, mode: str, what, by: str, before=None, after=None) -> None` — INSPECT REPLACING ALL | LEADING | FIRST x BY y, or CHARACTERS BY y [BEFORE/AFTER INITIAL ...].
+- `convert(a: Area, frm: str, to: str, before=None, after=None) -> None` — INSPECT CONVERTING frm TO to [BEFORE/AFTER INITIAL ...].
+
+### module `table`
+A table (repeated item) of a record as a sequence over the record's bytes: rec.table[i] reads, rec.table[i] = v writes, len() and iteration work. Elements are values (through a Field) or views (a generated class over bytes).
+- class `Table`
+  - `__init__(self, area: Area, offset: int, count: int, length: int, field=None, view=None, kind='text')`

@@ -1,0 +1,39 @@
+"""Replays the recorded cases of @UNIT_ID@ (tests/equivalence/@CASES@) through its equivalence adapter
+(@ADAPTER@, written with the conversion) and compares outputs, stores after, and what was raised.
+Skipped while no case is recorded: fill `cases` with recordings from the old system."""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from @PKG@.support.equivalence import EquivalenceCase
+
+HERE = Path(__file__).resolve().parent
+ROOT = next(p for p in HERE.parents if (p / "pyproject.toml").exists())
+CASES = json.loads((ROOT / "tests/equivalence/@CASES@").read_text(encoding="utf-8"))
+
+
+def _adapter():
+    spec = importlib.util.spec_from_file_location("equivalence_adapter", HERE / "@ADAPTER@")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _strings(rows):
+    return [{k: str(v) for k, v in r.items()} for r in rows or []]
+
+
+@pytest.mark.parametrize("case", CASES["cases"] or [pytest.param(None, marks=pytest.mark.skip(
+    reason="no recorded case yet"))], ids=lambda c: c["name"] if c else "none")
+def test_recorded_case(case):
+    ec = EquivalenceCase(name=case["name"], inputs=case.get("inputs", {}), outputs=case.get("outputs", {}),
+                         stores=case.get("stores", {}), raises=case.get("raises"))
+    r = _adapter().run(ec)
+    assert r.raised == ec.raises, "raised"
+    for k, v in ec.outputs.items():
+        assert str(r.outputs.get(k)) == str(v), k
+    for sid, s in ec.stores.items():
+        if "after" in s:
+            assert _strings(r.stores_after.get(sid)) == _strings(s["after"]), sid

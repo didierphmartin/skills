@@ -1,0 +1,7 @@
+{
+  "item": "item:java-transfer:2",
+  "code": [{"path": "src/main/java/converted/example_java_transfer/com/example/bank/InsufficientFundsException.java", "text": {"file": "InsufficientFundsException.java"}}],
+  "tests": [], "obligations": [],
+  "signatures": ["public InsufficientFundsException(String accountId)"],
+  "reported": []
+}

@@ -1,0 +1,20 @@
+{
+  "item": "item:cobol-interest:2",
+  "members": {"file": "members.java"},
+  "imports": ["java.math.MathContext", "java.math.RoundingMode",
+              "converted.example_cobol_interest.types.AcctRecord",
+              "converted.example_cobol_interest.blockers.Auditlog"],
+  "tests": [{"path": "src/test/java/converted/example_cobol_interest/app/IntcalcInterestTest.java",
+             "text": {"file": "IntcalcInterestTest.java"}}],
+  "obligations": [
+    {"id": "behavior:prog:INTCALC#2000-ADD-INTEREST:rounding", "how": "Decimals.rounding(\"half-up\") = HALF_UP when WS-INTEREST is set to scale 2", "where": "addInterest"},
+    {"id": "behavior:prog:INTCALC#2000-ADD-INTEREST:overflow", "how": "Decimals.fit on the ADD: a size error keeps ACCT-BALANCE, sets WS-OVERFLOW and CA-RESULT 'OV'", "where": "addInterest"},
+    {"id": "blocker-call:prog:INTCALC#2000-ADD-INTEREST:prog:AUDITLOG", "how": "auditlog.call(Ref, Ref) through the generated Auditlog interface; arguments by reference", "where": "addInterest"},
+    {"id": "handle:prog:INTCALC#3000-REWRITE-ACCOUNT:0", "how": "the store response is kept in WS-RESP and tested against NORMAL", "where": "rewriteAccount"},
+    {"id": "store:prog:INTCALC#3000-REWRITE-ACCOUNT:file:ACCTFILE:U", "how": "acctfile.rewrite(key, record), which also releases the lock taken by readForUpdate", "where": "rewriteAccount"},
+    {"id": "binding:file:ACCTFILE", "how": "REWRITE ... FROM(ACCT-RECORD): records are cpy:ACCTREC, keyed by ACCT-ID (fixed text: String)", "where": "bindings"}
+  ],
+  "bindings": {"file:ACCTFILE": {"record": "cpy:ACCTREC", "key": "String"}},
+  "signatures": ["void addInterest()", "void rewriteAccount()"],
+  "reported": [{"what": "subscript base", "why": "the guide does not say whether table subscripts start at 0 or 1; converted as 1-based (index n - 1) from the source text"}]
+}

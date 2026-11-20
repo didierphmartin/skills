@@ -1,0 +1,638 @@
+"""The Python 3.12 target: everything the core asks of a target language.
+
+The core (core_*.py, identical in every convert-to-<target> skill) calls only the names below.
+"""
+import ast
+import os
+import re
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+import core_common as common
+import core_layout
+import pybytes
+import pygen
+import pystart
+
+NAME = "python"
+COMMENT = "#"
+SKILL = "convert-to-python"
+BUILD_NAME = "pytest"
+TEST_ROOT = "tests"
+TEST_SUFFIX = ".py"
+CASES_DIR = "tests/equivalence"
+STORES_FILE = "stores.py"
+BUILD_DIRS = {"__pycache__", ".pytest_cache", ".venv", "build", "dist"}   # never passed on as the node output
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+ENTRY_SIGNATURE = "def start(self, inputs: dict[str, str]) -> dict[str, object]:"
+BATCH_SIGNATURE = "def run(self, parm: str) -> int:"
+
+CONTRACT = (
+    "Fill answer_template and write it to /scratch/answer.json, then run place.py. Rules: use only this bundle; "
+    "write no provenance comment (the script adds it); for a whole item put one module per target unit in `code` "
+    "(path and class as given; the module defines the class); for a part put only the class's methods in "
+    "`members` (written at any indentation; the script indents them) and the import lines they need in `imports`: "
+    "the script owns the class, its storage (`self.ws`) and its `__init__`, and names the collaborators in "
+    "target.skeleton; every obligation gets `how` and `where`, or goes to `reported` with `why`; every obligation "
+    "with test_required has a pytest test containing `# covers: <id>` (test helpers that are not tests go in "
+    "`support`, under the same test folder); when the unit's observable has inputs and this item covers its entry, "
+    "write `equivalence` (see answer_template); list in `signatures` every method later items may call, its `def` "
+    "line exactly as written in the code (without the body); for each `binding` obligation set "
+    "`bindings[<store>] = {record: <type id>, key: <python type>}`.")
+
+ident = pygen.py_ident
+type_name = pygen.py_class
+default_package = pygen.default_package
+check_package = pygen.check_package
+skeleton = pygen.skeleton
+
+
+def make_ctx(package, model):
+    return pygen.TypeCtx(package, model)
+
+
+def module_of(fq: str) -> str:
+    return fq.rsplit(".", 1)[0]
+
+
+def unit_file(fq: str) -> str:
+    return "src/" + module_of(fq).replace(".", "/") + ".py"
+
+
+def test_dir(module: str) -> str:
+    """tests/<the module's packages under the base package>: `b.app.intcalc` → tests/app."""
+    mid = module.split(".")[1:-1]
+    return "/".join([TEST_ROOT] + mid)
+
+
+def storage_fqn(ctx, uid: str) -> str:
+    mod, name = ctx.fqn(uid).rsplit(".", 1)
+    return f"{mod}_storage.{name}Storage"
+
+
+def key_type(model, record_id: str, key_field: str):
+    fields = (model.types.get(record_id) or model.units.get(record_id) or {}).get("fields", [])
+
+    def find(fs):
+        for f in fs:
+            if f.get("id") == key_field:
+                return f
+            inner = (f.get("type") or {}).get("fields")
+            hit = find(inner) if inner else None
+            if hit:
+                return hit
+        return None
+    f = find(fields)
+    if not f:
+        return None
+    try:
+        return pygen.py_type(f["type"], make_ctx("x", model))
+    except pygen.Unmapped:
+        return None
+
+
+# --------------------------------------------------------------------------- answers
+
+
+def code_template(u) -> str:
+    return f"class {u['name']}:\n    ..."
+
+
+def test_file(tgt) -> str:
+    part = tgt["part"]
+    name = ident(tgt["units"][0]["name"]) + (f"_part{part['n']}" if part and part["of"] > 1 else "")
+    return f"{tgt['test_dir']}/test_{name}.py"
+
+
+def normalize_members(mem: str) -> str:
+    """Members at any indentation, tabs or spaces: dedented, tabs expanded."""
+    return textwrap.dedent(mem.expandtabs(4)).strip("\n")
+
+
+def check_members(mem: str, name: str, sk=None) -> list:
+    errs = []
+    text = normalize_members(mem)
+    if re.search(rf"^class\s+{re.escape(name)}\b", text, re.M):
+        errs.append(f"no `class {name}` line (the script writes the class)")
+    if re.search(r"^(from\s+\S+\s+import|import)\s", text, re.M):
+        errs.append("no import lines in the members: put them in `imports`")
+    reserved = {"__init__"}
+    if sk:
+        reserved |= {c["name"] for c in sk.get("collaborators", [])}
+        if sk.get("storage_field"):
+            reserved.add(sk["storage_field"])
+    for r in sorted(reserved):
+        if re.search(rf"^def\s+{re.escape(r)}\s*\(", text, re.M):
+            errs.append(f"`{r}` is reserved by the skeleton (the script writes it)")
+    try:
+        compile("class _Members:\n" + textwrap.indent(text, "    ") + "\n", "members", "exec")
+    except SyntaxError as e:
+        errs.append(f"not valid Python as class members: line {e.lineno}: {e.msg}")
+    return errs
+
+
+IMPORT_RE = re.compile(r"(from\s+\.?[\w.]+\s+import\s+[\w, ]+|import\s+[\w.]+(\s+as\s+\w+)?)")
+
+
+def check_imports(imports) -> list:
+    return [f"imports: {imp!r} is not an import line (write e.g. `from decimal import Decimal`)"
+            for imp in imports or [] if not IMPORT_RE.fullmatch(str(imp).strip())]
+
+
+def check_code(path: str, text: str, u) -> list:
+    errs = []
+    if not re.search(rf"^class\s+{re.escape(u['name'])}\b", text, re.M):
+        errs.append(f"{path}: must define `class {u['name']}` at the top level")
+    try:
+        compile(text, path, "exec")
+    except SyntaxError as e:
+        errs.append(f"{path}: not valid Python: line {e.lineno}: {e.msg}")
+    return errs
+
+
+def test_path_rule(p: str, tdir: str):
+    base = p.rsplit("/", 1)[-1]
+    if not p.startswith(tdir + "/") or "/" in p[len(tdir) + 1:] or not (base.startswith("test_") and base.endswith(".py")):
+        return f"tests: {p} must be {tdir}/test_<name>.py"
+    return None
+
+
+def support_path_rule(p: str, tdir: str):
+    base = p.rsplit("/", 1)[-1]
+    if not p.startswith(tdir + "/") or not base.endswith(".py") or base.startswith("test_") or base == "conftest.py":
+        return f"support: {p} must be {tdir}/<name>.py, not test_*.py or conftest.py (test helpers only)"
+    return None
+
+
+def equivalence_answer(name: str, tdir: str, base: str) -> dict:
+    mod = f"{ident(name)}_equivalence"
+    return {"path": f"{tdir}/{mod}.py", "required": "def run(case: EquivalenceCase) -> EquivalenceResult:",
+            "template": f"from {base}.support.equivalence import EquivalenceCase, EquivalenceResult\n\n\n"
+                        f"def run(case: EquivalenceCase) -> EquivalenceResult:\n    ...  (inputs and outputs are "
+                        f"keyed by the names in the unit's observable; decimals as exact strings)"}
+
+
+def support_api(base):
+    return {"package": base + ".support", "api": [
+        "decimals.rounding(model_name: str) -> mode  ('half-up', 'half-even', 'truncate', 'none')",
+        "decimals.fit(v: Decimal, precision: int, scale: int, mode) -> Fit (value: Decimal | None, size_error: bool, "
+        "ok: bool)",
+        "decimals.truncate_high(v, precision, scale, mode) -> Decimal",
+        "decimals.exact(v, precision, scale, mode) -> Decimal (raises ArithmeticError)",
+        "decimals.unsigned(v) -> Decimal",
+        "fixed_text.fit(v: str, length: int, padding='space-right') -> str; fixed_text.spaces(length) -> str",
+        "ref.Ref(value): .value, get(), set(value)  (out / inout parameters)",
+        "keyed_store.KeyedStore[K, R] (Protocol): read(key), read_for_update(key) (locks), rewrite(key, record) "
+        "(needs and releases the lock), write(key, record), delete(key) -> StoreResult; unlock(key) (does nothing when the "
+        "key is not locked: safe at the end of a task on every path)",
+        "keyed_store.StoreResult(resp: Resp, record: R | None): .normal",
+        "keyed_store.Resp: NORMAL, NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR (an enum: a numeric response field "
+        "of the source keeps the member's position, list(Resp).index(r.resp); NORMAL is 0)",
+        "commit.Commit (Protocol): commit(), rollback()",
+        "blocker_error.BlockerError(blocker: str, evidence: str)",
+        "equivalence.EquivalenceCase(name, inputs: dict, outputs: dict, stores: {store id: {'before': rows, "
+        "'after': rows}}, raises: str | None)",
+        "equivalence.EquivalenceResult(outputs: dict, stores_after: {store id: rows}, raised: str | None)",
+        "tests and default wiring: keyed_store.InMemoryKeyedStore(copy=None) (copy: how records are copied in and "
+        "out, default deepcopy): put(key, record), get(key), is_locked(key), any_locked(), end_of_task(), .records "
+        "(dict key -> record); commit.InMemoryCommit(): .points (list of 'commit' / 'rollback'), on_end(f)",
+        "per blocker, in its module: Recording<Name> (.calls: list of argument lists)"]}
+
+
+# --------------------------------------------------------------------------- plan: project and generated code
+
+
+def write(repo: Path, rel: str, text: str):
+    """Write src/<rel> and give every package directory under src/ an __init__.py."""
+    p = repo / "src" / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    d = p.parent
+    while d != repo / "src":
+        (d / "__init__.py").touch(exist_ok=True)
+        d = d.parent
+    return p
+
+
+def _deps(st, model):
+    deps = []
+    if any(x["store"].startswith("table:") for u in model.units.values() for x in u.get("stores", [])):
+        deps.append("sqlalchemy>=2.0")
+    if (st.get("start") or "none") in ("rest", "both"):
+        deps += ["fastapi>=0.110", "httpx>=0.27"]
+    return deps
+
+
+def _pyproject(repo, st, model):
+    txt = (TEMPLATES / "pyproject.toml.tmpl").read_text()
+    deps = "".join(f'\n    "{d}",' for d in _deps(st, model))
+    pkg = st["package"]
+    scripts = ""
+    if (st.get("start") or "none") in ("cli", "both") and model.starts()[0]:
+        scripts = f'\n[project.scripts]\n{pkg.replace("_", "-")} = "{pkg}.__main__:main"\n'
+    txt = (txt.replace("@NAME@", pkg.replace("_", "-")).replace("@PKG@", pkg).replace("@DEPS@", deps)
+           .replace("@SCRIPTS@", scripts).replace("@INDEX_ID@", st["index_id"])
+           .replace("@INDEX_VERSION@", st["index_version"]))
+    (repo / "pyproject.toml").write_text(txt)
+
+
+RUNTIMES = Path(__file__).resolve().parent.parent / "runtimes"
+
+
+def runtime_languages(model) -> list:
+    """Source languages of the model that have a runtime pack in this skill."""
+    return [x for x in (model.model.get("languages") or []) if (RUNTIMES / str(x) / "python").is_dir()]
+
+
+def runtime_package(base: str, lang: str) -> str:
+    return f"{base}.runtime.{lang}"
+
+
+CI_FILES = {"Dockerfile": "Dockerfile", ".dockerignore": "dockerignore", ".github/workflows/build.yml": "build.yml"}
+
+
+def scaffold_ci(repo: Path):
+    """A Dockerfile that builds and tests the project from a clean checkout, and a CI workflow; written once (the
+    user may edit them), with no host path and no key."""
+    for rel, name in CI_FILES.items():
+        f = repo / rel
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text((TEMPLATES / "ci" / name).read_text())
+
+
+def runtime_info(base: str, model) -> list:
+    """The runtime packs the converted code calls: their package and the API reference to read (relative to the
+    skill folder)."""
+    return [{"package": runtime_package(base, lang), "api": f"runtimes/{lang}/python/API.md"}
+            for lang in runtime_languages(model)]
+
+
+def scaffold(repo: Path, st, model):
+    scaffold_ci(Path(repo))
+    pkg = st["package"]
+    langs = runtime_languages(model)
+    if langs:
+        write(repo, f"{pkg}/runtime/__init__.py", '"""Runtime packs of the source languages (copied by the converter)."""\n')
+    for lang in langs:
+        for f in sorted((RUNTIMES / lang / "python").glob("*.py")):
+            write(repo, f"{pkg}/runtime/{lang}/{f.name}", f.read_text())
+    _pyproject(repo, st, model)
+    gi = repo / ".gitignore"
+    have = gi.read_text().splitlines() if gi.exists() else []
+    add = [x for x in (TEMPLATES / "gitignore").read_text().splitlines() if x and x not in have]
+    if add:
+        gi.write_text("\n".join(have + add) + "\n")
+    write(repo, f"{pkg}/__init__.py", f'"""Converted from codemap model {st["index_id"]} by convert-to-python."""\n')
+    for f in sorted((TEMPLATES / "support").glob("*.py")):
+        write(repo, f"{pkg}/support/{f.name}", f.read_text())
+    (repo / TEST_ROOT).mkdir(parents=True, exist_ok=True)
+    (repo / TEST_ROOT / "conftest.py").write_text((TEMPLATES / "conftest.py").read_text())
+
+
+def scaffold_paths(repo, st) -> list:
+    return list(CI_FILES) + _scaffold_paths(repo, st)
+
+
+def _scaffold_paths(repo, st) -> list:
+    return ["pyproject.toml", f"src/{st['package']}/__init__.py", f"src/{st['package']}/support",
+            f"src/{st['package']}/runtime", f"{TEST_ROOT}/conftest.py"]
+
+
+def generate(repo: Path, m, st, header) -> tuple:
+    ctx = make_ctx(st["package"], m)
+    gen, notes = {}, []
+    langs = set(runtime_languages(m))
+
+    def bytes_for(owner, fields):
+        lang = core_layout.language_of(owner)
+        return runtime_package(st["package"], lang) if lang in langs and core_layout.has_layout(fields) else None
+    for tid, t in m.types.items():
+        fq = ctx.fqn(tid)
+        mod, name = fq.rsplit(".", 1)
+        rt = bytes_for(t, t["fields"])
+        if rt:
+            src, api, n = pybytes.record_class(name, t, mod, header([tid], common.all_evidence(t)), ctx, rt)
+        else:
+            src, api, n = pygen.record_class(name, t["fields"], mod, header([tid], common.all_evidence(t)), ctx)
+        rel = mod.replace(".", "/") + ".py"
+        write(repo, rel, src)
+        gen[fq] = {"kind": "type", "source_ids": [tid], "api": api, "files": ["src/" + rel]}
+        notes += n
+    for uid, u in m.units.items():
+        if u.get("kind") == "module" and u.get("fields"):
+            fq = storage_fqn(ctx, uid)
+            mod, name = fq.rsplit(".", 1)
+            rt = bytes_for(u, u["fields"])
+            if rt:
+                src, api, n = pybytes.storage_class(name, u["fields"], mod,
+                                                    header([uid], common.all_evidence(u["fields"])), ctx, rt)
+            else:
+                src, api, n = pygen.record_class(name, u["fields"], mod,
+                                                 header([uid], common.all_evidence(u["fields"])), ctx)
+            rel = mod.replace(".", "/") + ".py"
+            write(repo, rel, src)
+            gen[fq] = {"kind": "storage", "source_ids": [uid], "api": api, "files": ["src/" + rel]}
+            notes += n
+    for bid in m.blockers():
+        files, api, n = pygen.blocker_files(m, bid, ctx, header([bid], m.blockers()[bid].get("evidence", [])))
+        notes += n
+        paths = []
+        for rel, src in files.items():
+            write(repo, rel, src)
+            paths.append("src/" + rel)
+        bq = ctx.blocker_fqn(bid)
+        mod, name = bq.rsplit(".", 1)
+        gen[bq] = {"kind": "blocker", "source_ids": [bid], "api": api, "files": paths, "stub": f"{mod}.{name}Stub",
+                   "fake": f"{mod}.Recording{name}"}
+        if pygen.provided_args(m, bid, ctx) is not None:
+            gen[bq]["provided"] = f"{mod}.{name}Provided"
+    return gen, notes
+
+
+# --------------------------------------------------------------------------- place: assembling a split unit
+
+
+def default_imports(base):
+    return ["from decimal import Decimal",
+            f"from {base}.support import decimals, fixed_text",
+            f"from {base}.support.blocker_error import BlockerError",
+            f"from {base}.support.commit import Commit",
+            f"from {base}.support.keyed_store import KeyedStore, Resp, StoreResult",
+            f"from {base}.support.ref import Ref"]
+
+
+def assemble_text(model, st, unit, ctx, parts, sk, order) -> tuple:
+    fq = sk["class_fqn"]
+    mod, name = fq.rsplit(".", 1)
+    imports = default_imports(st["package"]) + list(sk.get("imports", []))
+    if sk.get("storage_fqn"):
+        smod, scls = sk["storage_fqn"].rsplit(".", 1)
+        imports.append(f"from {smod} import {scls}")
+    imports += [i for p in parts for i in p.get("imports", [])]
+    imports = list(dict.fromkeys(i.strip() for i in imports))
+    decl = sk.get("declaration")
+    lines = ["from __future__ import annotations", ""] + imports + ["", ""]
+    lines.append(decl["header"] if decl else f"class {name}:")
+    lines.append(f'    """Converted unit {unit["id"]} ({unit.get("lang_kind") or unit.get("kind")}), assembled from '
+                 f'{", ".join(order)}, part 1 first."""')
+    if sk.get("constructor"):
+        lines += ["", f"    {sk['constructor']}:"]
+        body = []
+        if sk.get("storage_fqn"):
+            body.append(f"        self.{sk['storage_field']} = {sk['storage_fqn'].rsplit('.', 1)[1]}()"
+                        f"  # the unit's data (one instance per run)")
+        body += [f"        self.{c['name']} = {c['name']}" for c in sk["collaborators"]]
+        lines += body or ["        pass"]
+    for n, p in enumerate(parts, 1):
+        lines += ["", f"    # ---- part {n}/{len(parts)}: {p['item']} ({', '.join(p['routines'])})"]
+        lines += [textwrap.indent(normalize_members(p["members"]), "    ")]
+    return unit_file(fq), "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- finish
+
+
+def equivalence_test(st, u, uid, cases_name) -> tuple:
+    adapter = f"{ident(u['name'])}_equivalence.py"
+    src = ((TEMPLATES / "test_equivalence.py.tmpl").read_text().replace("@PKG@", st["package"])
+           .replace("@UNIT_ID@", uid).replace("@CASES@", cases_name).replace("@ADAPTER@", adapter))
+    return f"{test_dir(u['package'])}/test_{ident(u['name'])}_equivalence.py", src
+
+
+def start_points(repo, st, model, ctx, starts, header) -> dict:
+    """__main__.py (cli) and api.py (rest) for --start; the wiring comes in finish."""
+    start = st.get("start") or "none"
+    _pyproject(repo, st, model)
+    if start == "none" or not starts:
+        return {}
+    files = pystart.plan_files(st["package"], start, header([x["unit"] for x in starts], []))
+    for rel, src in files.items():
+        write(repo, rel, src)
+    return {f"{st['package']}.(start)": {"kind": "start", "source_ids": [x["unit"] for x in starts], "api": [],
+                                         "files": ["src/" + rel for rel in files]}}
+
+
+def wiring(repo, st, model, done, ctx, starts, header) -> tuple:
+    """wiring.py (regenerated), stores.py (written once: the place to plug real data in), the smoke test."""
+    if not starts:
+        return [], []
+    pkg = st["package"]
+    w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    sp = repo / "src" / pkg / "stores.py"
+    wsrc, ssrc, tsrc, notes = pystart.finish_files(pkg, st.get("start"), starts, w, header, sp.exists(),
+                                                   sp.read_text() if sp.exists() else "")
+    write(repo, f"{pkg}/wiring.py", wsrc)
+    written = [f"src/{pkg}/wiring.py"]
+    if ssrc is not None:
+        write(repo, f"{pkg}/stores.py", ssrc)
+        written.append(f"src/{pkg}/stores.py")
+    (repo / TEST_ROOT).mkdir(parents=True, exist_ok=True)
+    (repo / TEST_ROOT / "test_start_smoke.py").write_text(tsrc, encoding="utf-8")
+    written.append(f"{TEST_ROOT}/test_start_smoke.py")
+    return written, notes
+
+
+def project_python():
+    """The interpreter that runs the converted project's tests: $CONVERT_PYTHON, else this one."""
+    return os.environ.get("CONVERT_PYTHON") or sys.executable
+
+
+BATCH = '''"""The batch programs: each runs as a run unit (RETURN-CODE from 0, STOP RUN ends it, files closed at the
+end). `python -m @PKG@.batch <program> [parm]`: the exit status is RETURN-CODE modulo 256."""
+from __future__ import annotations
+
+import sys
+
+from @RT@ import program as _program
+@IMPORTS@
+
+PROGRAMS = @PROGRAMS@
+
+
+def run(name: str, parm: str = "") -> int:
+    """Runs program `name` with the run's parameter text; returns RETURN-CODE."""
+    def body() -> None:
+@BRANCHES@
+        raise ValueError(f"unknown program {name}; known: {PROGRAMS}")
+    return _program.run(body)
+
+
+def main(argv=None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    return _program.exit_status(run(args[0] if args else "", args[1] if len(args) > 1 else ""))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+ORACLE_TEST = '''"""Every recorded case of the original programs (ORACLE_CASES: one folder per program, one per case): rc, stdout,
+stderr and each output file must be identical. Skipped when ORACLE_CASES is not set."""
+import os
+from pathlib import Path
+
+import pytest
+
+from @PKG@ import batch
+from @RT@ import oracle_case
+
+ROOT = os.environ.get("ORACLE_CASES")
+NO_ENTRY = @NO_ENTRY@   # programs with no batch entry point in the model: their cases cannot run yet
+CASES = sorted((d.name, c) for d in (sorted(Path(ROOT).iterdir()) if ROOT else []) if d.is_dir()
+               for c in sorted(d.iterdir()) if (c / "case.json").exists())
+
+
+@pytest.mark.skipif(not ROOT, reason="ORACLE_CASES is not set: no oracle case runs")
+@pytest.mark.parametrize("program,case", CASES or [("", Path("."))], ids=[f"{p}/{c.name}" for p, c in CASES] or ["none"])
+def test_oracle_case(program, case):
+    if not program:
+        pytest.skip("no recorded case")
+    if program not in batch.PROGRAMS:
+        pytest.skip(f"{program}: " + ("no batch entry in the model" if program in NO_ENTRY else "not converted yet"))
+    assert oracle_case.compare(case, oracle_case.run(case, lambda parm: batch.run(program, parm))) == []
+'''
+
+
+def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
+    """<package>/batch.py (the batch programs: run(program, parm) as a run unit, and main), and, with oracle cases,
+    tests/test_oracle_cases.py (one test per recorded case of each program). Returns (written paths, notes)."""
+    langs = runtime_languages(model)
+    if not langs:
+        return [], [f"{', '.join(x['unit'] for x in starts)}: no runtime pack for {model.model.get('languages')}: "
+                    f"no batch launcher"]
+    pkg = st["package"]
+    rt = runtime_package(pkg, langs[0])
+    w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    names = [model.units[x["unit"]]["name"] for x in starts]
+    branches = [f"        if name == {n!r}:\n            _program.set_return_code({w.build(x['unit'])}.run(parm))\n"
+                f"            return" for n, x in zip(names, starts)]
+    src = (BATCH.replace("@PKG@", pkg).replace("@RT@", rt).replace("@IMPORTS@", "\n".join(sorted(w.imports)))
+           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches)))
+    write(repo, f"{pkg}/batch.py", header + "\n" + src)
+    paths = [f"src/{pkg}/batch.py"]
+    if with_cases:
+        t = repo / TEST_ROOT / "test_oracle_cases.py"
+        t.parent.mkdir(parents=True, exist_ok=True)
+        batch_units = {x["unit"] for x in model.starts()[0] if "batch" in x["kinds"]}
+        no_entry = sorted(u["name"] for uid, u in model.units.items() if uid not in batch_units)
+        t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt)
+                     .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
+        paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
+    return paths, list(w.problems)
+
+
+def build(repo, skip=False, env=None) -> tuple:
+    if skip:
+        return "skipped", "build: skipped (--no-build); run `python -m pytest` in the repository", []
+    py = project_python()
+    need = ["pytest"]
+    txt = (Path(repo) / "pyproject.toml").read_text() if (Path(repo) / "pyproject.toml").exists() else ""
+    need += [m for m, dep in (("sqlalchemy", "sqlalchemy"), ("fastapi", "fastapi"), ("httpx", "httpx")) if f'"{dep}' in txt]
+    try:
+        p = subprocess.run([py, "-c", f"import {', '.join(need)}"], capture_output=True, text=True)
+    except OSError:
+        return "skipped", f"build: not run ({py} cannot run); run `python -m pytest` in the repository", []
+    if p.returncode != 0:
+        missing = (p.stderr.strip().splitlines() or ["?"])[-1]
+        return "skipped", (f"build: not run ({missing} in {py}); install the project's dependencies and run "
+                           f"`python -m pytest` in the repository"), [missing]
+    p = subprocess.run([py, "-m", "pytest", "-q"], cwd=repo, capture_output=True, text=True,
+                       env=dict(os.environ, **(env or {})))
+    tail = (p.stdout + p.stderr).strip().splitlines()[-40:]
+    if p.returncode == 0:
+        return "ok", "build: pytest passed", tail
+    return "failed", "build: pytest FAILED", tail
+
+
+_MODULE_NAMES = {"__file__", "__name__", "__doc__", "__spec__", "__loader__", "__package__", "__builtins__",
+                 "__path__", "__annotations__", "__dict__"}
+
+
+def _undefined(tree, text: str, rel: str, shift: int = 0) -> list:
+    """Names a function, class or the module reads that nothing defines: not assigned or imported at module level,
+    not a builtin. A module with a star import is not checked (its names cannot be known here)."""
+    try:
+        import builtins
+        import symtable
+    except ImportError:
+        return []
+    top = symtable.symtable(text, rel, "exec")
+    if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in ast.walk(tree)):
+        return []
+    defined = {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}
+    known = defined | set(dir(builtins)) | _MODULE_NAMES
+    missing = {s.get_name() for s in top.get_symbols() if s.is_referenced() and s.get_name() not in known}
+
+    def walk(t):
+        for c in t.get_children():
+            for s in c.get_symbols():
+                if s.is_referenced() and s.is_global() and not s.is_declared_global() and s.get_name() not in known:
+                    missing.add(s.get_name())
+            walk(c)
+    walk(top)
+    if not missing:
+        return []
+    first = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in missing:
+            first[n.id] = min(first.get(n.id, n.lineno - shift), n.lineno - shift)
+    return [f"{rel}:{first.get(x, '?')}: name '{x}' is not defined" for x in sorted(missing, key=lambda x: (first.get(x, 0), x))]
+
+
+def _header_lines(text: str) -> int:
+    """Lines the script put before the answer's text (the provenance comment), so errors count the answer's lines."""
+    return 1 if text.startswith(f"{COMMENT} {SKILL}:") else 0
+
+
+def compile_check(repo) -> tuple:
+    """("ok" | "failed" | "skipped", errors): every file of src/ and tests/ compiles and reads no undefined name;
+    every module of src/ imports (when a subprocess can run; the browser has none)."""
+    repo = Path(repo)
+    errs, modules, paths = [], [], {}
+    for d in ("src", TEST_ROOT):
+        for p in sorted((repo / d).rglob("*.py")):
+            if set(p.relative_to(repo).parts) & BUILD_DIRS:
+                continue
+            rel = str(p.relative_to(repo))
+            try:
+                text = p.read_text(encoding="utf-8")
+            except UnicodeDecodeError as e:
+                errs.append(f"{rel}:0: not UTF-8 text ({e.reason})")
+                continue
+            shift = _header_lines(text)
+            try:
+                tree = ast.parse(text, rel)
+                compile(tree, rel, "exec")
+            except SyntaxError as e:
+                errs.append(f"{rel}:{(e.lineno or 0) - shift}: {e.msg}")
+                continue
+            errs += _undefined(tree, text, rel, shift)
+            if d == "src":
+                parts = p.relative_to(repo / "src").with_suffix("").parts
+                modules.append(".".join(parts[:-1] if parts[-1] == "__init__" else parts))
+                paths[modules[-1]] = rel
+    if errs:
+        return "failed", errs
+    if not modules:
+        return "ok", []
+    probe = ("import importlib, sys\nfor m in sys.argv[1:]:\n    try:\n        importlib.import_module(m)\n"
+             "    except BaseException as e:\n        print(f'{m}: {type(e).__name__}: {e}')\n")
+    env = dict(os.environ, PYTHONPATH=str(repo / "src"), PYTHONDONTWRITEBYTECODE="1")
+    try:
+        p = subprocess.run([project_python(), "-c", probe, *sorted(set(modules))], cwd=repo, env=env,
+                           capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return "skipped", ["the import check timed out"]
+    except (OSError, subprocess.SubprocessError):
+        return "ok", []
+    bad = []
+    for x in p.stdout.splitlines():
+        if x.strip():
+            mod, _, why = x.partition(": ")
+            bad.append(f"{paths.get(mod, mod)}:0: import failed: {why}")
+    if p.returncode != 0 and not bad:
+        bad = [f"import check: {x}" for x in p.stderr.strip().splitlines()[-5:]]
+    return ("failed", bad) if bad else ("ok", [])

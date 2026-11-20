@@ -1,0 +1,104 @@
+# Python 3.12: mapping rules by shared kind
+
+The model is the same for every source language. These rules map its shared kinds to Python. For a plug-in kind
+(`lang_kind`), read the guide section the bundle gives in `guides`; it says what the kind means. `guide_general` gives
+what holds for every kind (value semantics, subscript base, transactions). If a kind has
+neither a rule here nor a guide section, report it.
+
+`<base>` is the package from `target`. The support package `<base>.support` (generated) gives you `decimals`,
+`fixed_text`, `ref.Ref`, `keyed_store` (`KeyedStore`, `StoreResult`, `Resp`, `InMemoryKeyedStore`), `commit`
+(`Commit`, `InMemoryCommit`), `blocker_error.BlockerError`, `equivalence` (`EquivalenceCase`, `EquivalenceResult`).
+Every generated module starts with `from __future__ import annotations`; write yours the same way.
+
+## Types (`type.t`)
+
+| t | Python | notes |
+|---|---|---|
+| `int` | `int` | `signed: false` values never go below 0; `bits` and overflow `wrap`: mask explicitly (`& 0xFFFF_FFFF`) |
+| `decimal` | `Decimal` at the model's `scale` | never `float` for a decimal; generated record classes expose `<FIELD>_PRECISION` / `_SCALE` |
+| `float`, `bool`, `char` | `float`, `bool`, `str` of length 1 | |
+| `text` | `str` | `fixed: true`: held at its length with `fixed_text.fit(v, length, padding)` (generated properties do it on assignment) |
+| `date`, `time`, `timestamp` | `datetime.date`, `.time`, `.datetime` | `format` gives the text or number form |
+| `named` `by: value` | the generated or converted class; **copied** on assignment (`copy()`) | generated properties copy |
+| `named` `by: reference` | the class; assignment shares the object | |
+| `record` (inline) | a nested class (generated for record layouts): `Outer.Inner()` | |
+| `array` | `list` of `count` or `max` elements, **0-based** in Python; `count_from` names the field holding the number in use | translate the source's subscripts to 0-based explicitly (`guide_general` states the source base) |
+| `collection` | `list`, `set`, `dict` | |
+| `ref` | the referenced type; `nullable: true` → `X | None` | `ownership: owned` → the holder closes it (`with`) |
+| `function` | `collections.abc.Callable[[...], R]` | |
+| `param` | a `TypeVar` | |
+| `unknown` | report it | |
+
+Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; `overlays` → generated properties over
+the overlaid field (when not generated, the plan said `Not generated`: report it); `initial` → the initial value.
+
+## Behavior (`behavior`)
+
+| key = value | Python |
+|---|---|
+| `rounding` = `half-up` / `half-even` / `truncate` / `none` | `decimals.rounding("<value>")`, applied where the value is set to its scale (`Decimal.quantize`); intermediate results in a `decimal.localcontext()` when the source computes with more digits |
+| `overflow` = `error-branch` | `f = decimals.fit(v, precision, scale, mode)`; `if f.size_error:` run the error branch and keep the target unchanged |
+| `overflow` = `truncate-high` | `decimals.truncate_high(v, precision, scale, mode)` |
+| `overflow` = `exception` | `decimals.exact(...)` (raises `ArithmeticError`) |
+| `overflow` = `wrap` | arithmetic masked to the bit width |
+| `overflow` = `undefined` | report it; do not pick a behavior silently |
+| `padding` | `fixed_text.fit(v, length, "space-right" / "zero-left" / "none")` |
+| `null` = `never` | check at the boundary (`if v is None: raise ValueError`) |
+| `encoding`, `collation` | Python strings are Unicode; comparisons that depend on a collation (`ebcdic`, `binary`) use an explicit sort key; report when the order matters and is not stated |
+| `undefined` | report each listed construct |
+
+## Structure
+
+| model | Python |
+|---|---|
+| `module` with routines and no types | a class assembled by the script from your **members**: its data is the generated `<Unit>Storage` in `self.ws`, its collaborators are `__init__` parameters (see `target.skeleton`) |
+| a unit assembled from parts | **one instance per run** (its storage starts fresh each time): callers create it for each run, never keep one shared |
+| a routine | a method named as `target.part.methods` says (whole items: snake_case of the routine name) |
+| `block` routines | methods; control that falls from one block into the next (a `fallthrough` obligation, from `falls_into`) is an explicit call at its end |
+| `type` (`type_info.category` class / interface / enum / record / struct / union) | class / `typing.Protocol` / `enum.Enum` / `dataclass` / class / class with the overlay properties |
+| `extends`, `implements`, `overrides` | base classes (a library base outside the source: report it); an interface is a `Protocol` the class satisfies |
+| `function`, `method`, `constructor` | function / method / `__init__`; `destructor` → `close()` and `__enter__`/`__exit__` |
+| visibility `private` / `file` | a leading `_` |
+
+## Calls (`calls[].dispatch`)
+
+| dispatch | Python |
+|---|---|
+| `static` | a direct call |
+| `virtual`, `interface` | a call on the object as declared (the implementation is given to `__init__`) |
+| `pointer`, `dynamic` with candidates | a `dict` of the candidates, keyed as the source selects them |
+| `pointer`, `dynamic` with no candidates | report it |
+| a target in `order.json → blockers` | the generated protocol (a collaborator); its stub raises `BlockerError` |
+
+## Failure, resources, transactions, concurrency
+
+| model | Python |
+|---|---|
+| `raises` `exception` | the converted exception class, or the nearest built-in (`IllegalArgumentException` → `ValueError`, `IllegalStateException` → `RuntimeError`; say so in `how`) |
+| `raises` / `handles` `error-code`, `errno`, `condition` | a response value the caller tests (`StoreResult.resp`, a result field, a return code) exactly where the source tests it |
+| `resources` `scope: block` | a `with` block that closes on every path |
+| `resources` `scope: manual` (held across routines, e.g. a record lock) | acquire and release at the stated points (`read_for_update`, `rewrite`, `unlock`); release on **every** path, including the error paths (`unlock` on a key no longer locked does nothing, so "the end of the task" is an `unlock` before the commit and in a `finally`); test it |
+| an exception the source does not handle (an abend) | let it propagate after releasing what is held; roll back when the model states a rollback point, else report what happens to uncommitted changes |
+| `transactions` commit point | `self.commit.commit()` at that point (`Commit` collaborator); rollback → `self.commit.rollback()` |
+| `transactions` with no commit point declared | add none; keep the operations separate, and test that |
+| `concurrency` `synchronized` | a `threading.Lock` held for the same scope; threads started → `concurrent.futures` |
+
+## Stores (`stores[]`, `ops` letters C R U D)
+
+| store kind | Python |
+|---|---|
+| `table` | SQLAlchemy Core with the same SQL (`text()`, named parameters), in `with engine.connect()` / `engine.begin()` blocks; tests on SQLite in memory (`create_engine("sqlite://", poolclass=StaticPool)`) |
+| `file`, `queue` (keyed records) | the `KeyedStore[K, R]` collaborator: `read`, `read_for_update` (locks), `rewrite` (needs the lock, releases it), `write`, `delete`, `unlock`; its record and key types come from the model when it states them (the skeleton shows them), otherwise a `binding` obligation asks for them |
+| `screen`, `endpoint` | a `Protocol` for what the unit sends and receives; report that its implementation is left to the project |
+
+## Records over bytes and the runtime (when the bundle has `runtime`)
+
+- Generated records and unit storage are views over bytes (`Area`): each property reads and writes its own bytes
+  through a `Field`, as the source stores them (signs, packing, padding, truncation on assignment). An item that
+  overlays another reads the same bytes. `area()` gives the bytes, `to_bytes()`/`from_bytes(b)` copy them, `copy()`
+  gives a record with its own bytes; assigning a group copies bytes (a group move); a table is a sequence
+  (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states.
+- Arithmetic results go through the runtime (`store` / `store_on_size_error` with the target item's description from the runtime), output
+  through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
+  verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
+  `program.StopRun` / `program.set_return_code`. The `api` file named in `runtime` lists every signature.

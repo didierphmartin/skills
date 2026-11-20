@@ -1,0 +1,11 @@
+{
+  "item": "item:java-transfer:1",
+  "code": [{"path": "src/main/java/converted/example_java_transfer/com/example/bank/Account.java", "text": {"file": "Account.java"}},
+           {"path": "src/main/java/converted/example_java_transfer/com/example/bank/AccountRepository.java", "text": {"file": "AccountRepository.java"}}],
+  "tests": [],
+  "obligations": [],
+  "signatures": ["public Account(String id, BigDecimal balance)", "public String getId()",
+                 "public BigDecimal getBalance()", "void setBalance(BigDecimal balance)",
+                 "Optional<Account> find(String id);", "void save(Account account);"],
+  "reported": []
+}

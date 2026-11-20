@@ -1,0 +1,17 @@
+{
+  "item": "item:cobol-interest:1",
+  "members": {"file": "members.java"},
+  "imports": ["converted.example_cobol_interest.types.AcctRecord"],
+  "tests": [{"path": "src/test/java/converted/example_cobol_interest/app/IntcalcRunTest.java",
+             "text": {"file": "IntcalcRunTest.java"}}],
+  "equivalence": {"path": "src/test/java/converted/example_cobol_interest/app/IntcalcEquivalence.java",
+                  "text": {"file": "IntcalcEquivalence.java"}},
+  "obligations": [
+    {"id": "handle:prog:INTCALC#0000-MAIN:0", "how": "WS-RESP compared with NORMAL after the read; otherwise CA-RESULT 'NF'", "where": "run"},
+    {"id": "transaction:prog:INTCALC#0000-MAIN:0", "how": "commit.commit() at the end of run (EXEC CICS RETURN); in Spring SpringCommit leaves the commit to the @Transactional caller", "where": "run"},
+    {"id": "resource:prog:INTCALC#1000-READ-ACCOUNT:0", "how": "readForUpdate locks; rewrite releases; run unlocks before commit when no rewrite happened (end of task)", "where": "readAccount, run"},
+    {"id": "store:prog:INTCALC#1000-READ-ACCOUNT:file:ACCTFILE:R", "how": "acctfile.readForUpdate(ACCT-ID); the record is copied into ACCT-RECORD only on NORMAL", "where": "readAccount"}
+  ],
+  "signatures": ["public void run(IntcalcStorage.Dfhcommarea commarea)", "void readAccount()"],
+  "reported": []
+}

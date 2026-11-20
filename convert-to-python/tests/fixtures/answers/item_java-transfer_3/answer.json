@@ -1,0 +1,93 @@
+{
+  "item": "item:java-transfer:3",
+  "code": [
+    {
+      "path": "src/converted_example_java_transfer/com/example/bank/jdbc_account_repository.py",
+      "text": {
+        "file": "jdbc_account_repository.py"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "path": "tests/com/example/bank/test_jdbc_account_repository.py",
+      "text": {
+        "file": "test_jdbc_account_repository.py"
+      }
+    }
+  ],
+  "equivalence": {
+    "path": "tests/com/example/bank/jdbc_account_repository_equivalence.py",
+    "text": {
+      "file": "jdbc_account_repository_equivalence.py"
+    }
+  },
+  "obligations": [
+    {
+      "id": "raise:cls:com.example.bank.JdbcAccountRepository#find(String):0",
+      "how": "SQLAlchemyError is raised again as RuntimeError('account lookup failed')",
+      "where": "find"
+    },
+    {
+      "id": "handle:cls:com.example.bank.JdbcAccountRepository#find(String):0",
+      "how": "SQLAlchemy raises SQLAlchemyError for a database failure; caught here",
+      "where": "find"
+    },
+    {
+      "id": "resource:cls:com.example.bank.JdbcAccountRepository#find(String):0",
+      "how": "the statement runs inside `with engine.connect()`, closed on every path",
+      "where": "find"
+    },
+    {
+      "id": "resource:cls:com.example.bank.JdbcAccountRepository#find(String):1",
+      "how": "the result is read inside the same `with` block, closed on every path",
+      "where": "find"
+    },
+    {
+      "id": "store:cls:com.example.bank.JdbcAccountRepository#find(String):table:ACCOUNT:R",
+      "how": "the same SELECT through text()",
+      "where": "find"
+    },
+    {
+      "id": "raise:cls:com.example.bank.JdbcAccountRepository#save(Account):0",
+      "how": "SQLAlchemyError is raised again as RuntimeError('account save failed')",
+      "where": "save"
+    },
+    {
+      "id": "handle:cls:com.example.bank.JdbcAccountRepository#save(Account):0",
+      "how": "SQLAlchemyError caught here",
+      "where": "save"
+    },
+    {
+      "id": "resource:cls:com.example.bank.JdbcAccountRepository#save(Account):0",
+      "how": "`with engine.begin()` closes the connection on every path",
+      "where": "save"
+    },
+    {
+      "id": "store:cls:com.example.bank.JdbcAccountRepository#save(Account):table:ACCOUNT:U",
+      "how": "the same UPDATE through text()",
+      "where": "save"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.JdbcAccountRepository#save(Account):35",
+      "how": "account.balance: one candidate, on Account",
+      "where": "save"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.JdbcAccountRepository#save(Account):36",
+      "how": "account.id: one candidate, on Account",
+      "where": "save"
+    }
+  ],
+  "signatures": [
+    "def __init__(self, engine: Engine) -> None:",
+    "def find(self, id: str) -> Account | None:",
+    "def save(self, account: Account) -> None:"
+  ],
+  "reported": [
+    {
+      "what": "constructor",
+      "why": "takes an SQLAlchemy Engine instead of a JDBC Connection; callers use AccountRepository only"
+    }
+  ]
+}

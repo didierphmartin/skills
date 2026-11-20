@@ -1,0 +1,304 @@
+{
+  "schema_version": "0.2",
+  "id": "item:java-transfer:3",
+  "unit": "cls:com.example.bank.JdbcAccountRepository",
+  "covers": "whole",
+  "group": [],
+  "language": "java",
+  "tokens": 348,
+  "source": [
+    {
+      "file": "src/main/java/com/example/bank/JdbcAccountRepository.java",
+      "lines": [
+        1,
+        42
+      ],
+      "text": "package com.example.bank;\n\nimport java.math.BigDecimal;\nimport java.sql.Connection;\nimport java.sql.PreparedStatement;\nimport java.sql.ResultSet;\nimport java.sql.SQLException;\nimport java.util.Optional;\n\npublic class JdbcAccountRepository implements AccountRepository {\n    private final Connection conn;\n\n    public JdbcAccountRepository(Connection conn) {\n        this.conn = conn;\n    }\n\n    @Override\n    public Optional<Account> find(String id) {\n        try (PreparedStatement ps = conn.prepareStatement(\"SELECT ID, BALANCE FROM ACCOUNT WHERE ID = ?\")) {\n            ps.setString(1, id);\n            try (ResultSet rs = ps.executeQuery()) {\n                if (!rs.next()) {\n                    return Optional.empty();\n                }\n                return Optional.of(new Account(rs.getString(1), rs.getBigDecimal(2)));\n            }\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"account lookup failed\", e);\n        }\n    }\n\n    @Override\n    public void save(Account account) {\n        try (PreparedStatement ps = conn.prepareStatement(\"UPDATE ACCOUNT SET BALANCE = ? WHERE ID = ?\")) {\n            ps.setBigDecimal(1, account.getBalance());\n            ps.setString(2, account.getId());\n            ps.executeUpdate();\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"account save failed\", e);\n        }\n    }\n}\n"
+    }
+  ],
+  "context": {
+    "unit": {
+      "id": "cls:com.example.bank.JdbcAccountRepository",
+      "kind": "type",
+      "lang_kind": "java.class",
+      "name": "JdbcAccountRepository",
+      "qualified_name": "com.example.bank.JdbcAccountRepository",
+      "module": "pkg:com.example.bank",
+      "type_info": {
+        "category": "class",
+        "abstract": false,
+        "final": false,
+        "extends": [],
+        "implements": [
+          "cls:com.example.bank.AccountRepository"
+        ],
+        "enclosing": null,
+        "annotations": []
+      },
+      "visibility": "public",
+      "interface": {
+        "routines": [
+          "cls:com.example.bank.JdbcAccountRepository#JdbcAccountRepository(Connection)",
+          "cls:com.example.bank.JdbcAccountRepository#find(String)",
+          "cls:com.example.bank.JdbcAccountRepository#save(Account)"
+        ],
+        "fields": []
+      },
+      "fields": [
+        {
+          "id": "cls:com.example.bank.JdbcAccountRepository#conn",
+          "name": "conn",
+          "type": {
+            "t": "named",
+            "ref": "library:java.sql.Connection",
+            "by": "reference",
+            "nullable": false,
+            "source_type": "Connection"
+          },
+          "visibility": "private",
+          "static": false,
+          "final": true,
+          "lines": [
+            11,
+            11
+          ],
+          "evidence": [
+            "ev:000000000012"
+          ]
+        }
+      ]
+    },
+    "types": [
+      {
+        "id": "cls:com.example.bank.Account",
+        "kind": "type",
+        "lang_kind": "java.class",
+        "name": "Account",
+        "qualified_name": "com.example.bank.Account",
+        "module": "pkg:com.example.bank",
+        "type_info": {
+          "category": "class",
+          "abstract": false,
+          "final": false,
+          "extends": [],
+          "implements": [],
+          "enclosing": null,
+          "annotations": []
+        },
+        "visibility": "public",
+        "interface": {
+          "routines": [
+            "cls:com.example.bank.Account#Account(String,BigDecimal)",
+            "cls:com.example.bank.Account#getId()",
+            "cls:com.example.bank.Account#getBalance()"
+          ],
+          "fields": []
+        },
+        "fields": [
+          {
+            "id": "cls:com.example.bank.Account#id",
+            "name": "id",
+            "type": {
+              "t": "text",
+              "fixed": false,
+              "encoding": "utf-16",
+              "nullable": true,
+              "source_type": "String"
+            },
+            "visibility": "private",
+            "static": false,
+            "final": true,
+            "lines": [
+              7,
+              7
+            ],
+            "evidence": [
+              "ev:000000000001"
+            ]
+          },
+          {
+            "id": "cls:com.example.bank.Account#balance",
+            "name": "balance",
+            "type": {
+              "t": "decimal",
+              "precision": null,
+              "scale": null,
+              "signed": true,
+              "storage": "object",
+              "nullable": true,
+              "source_type": "BigDecimal"
+            },
+            "visibility": "private",
+            "static": false,
+            "final": false,
+            "lines": [
+              8,
+              8
+            ],
+            "evidence": [
+              "ev:000000000002"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cls:com.example.bank.AccountRepository",
+        "kind": "type",
+        "lang_kind": "java.interface",
+        "name": "AccountRepository",
+        "qualified_name": "com.example.bank.AccountRepository",
+        "module": "pkg:com.example.bank",
+        "type_info": {
+          "category": "interface",
+          "abstract": true,
+          "final": false,
+          "extends": [],
+          "implements": [],
+          "enclosing": null,
+          "annotations": []
+        },
+        "visibility": "public",
+        "interface": {
+          "routines": [
+            "cls:com.example.bank.AccountRepository#find(String)",
+            "cls:com.example.bank.AccountRepository#save(Account)"
+          ],
+          "fields": []
+        },
+        "fields": []
+      }
+    ],
+    "callees": [
+      {
+        "id": "cls:com.example.bank.Account#Account(String,BigDecimal)",
+        "unit": "cls:com.example.bank.Account",
+        "signature": {
+          "params": [
+            {
+              "name": "id",
+              "type": {
+                "t": "text",
+                "fixed": false,
+                "encoding": "utf-16",
+                "nullable": true,
+                "source_type": "String"
+              },
+              "direction": "in"
+            },
+            {
+              "name": "balance",
+              "type": {
+                "t": "decimal",
+                "precision": null,
+                "scale": null,
+                "signed": true,
+                "storage": "object",
+                "nullable": true,
+                "source_type": "BigDecimal"
+              },
+              "direction": "in"
+            }
+          ],
+          "returns": {
+            "t": "void",
+            "source_type": "void"
+          },
+          "text": "public Account(String id, BigDecimal balance)"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.Account#getBalance()",
+        "unit": "cls:com.example.bank.Account",
+        "signature": {
+          "params": [],
+          "returns": {
+            "t": "decimal",
+            "precision": null,
+            "scale": null,
+            "signed": true,
+            "storage": "object",
+            "nullable": true,
+            "source_type": "BigDecimal"
+          },
+          "text": "public BigDecimal getBalance()"
+        },
+        "item": "item:java-transfer:1"
+      },
+      {
+        "id": "cls:com.example.bank.Account#getId()",
+        "unit": "cls:com.example.bank.Account",
+        "signature": {
+          "params": [],
+          "returns": {
+            "t": "text",
+            "fixed": false,
+            "encoding": "utf-16",
+            "nullable": true,
+            "source_type": "String"
+          },
+          "text": "public String getId()"
+        },
+        "item": "item:java-transfer:1"
+      }
+    ],
+    "stores": [
+      {
+        "store": "table:ACCOUNT",
+        "ops": "RU",
+        "evidence": [
+          "ev:00000000000e",
+          "ev:00000000000f"
+        ]
+      }
+    ],
+    "plugin_kinds": [
+      "java.class",
+      "java.constructor",
+      "java.method"
+    ]
+  },
+  "observable": {
+    "inputs": [
+      "find: id",
+      "save: account"
+    ],
+    "outputs": [
+      "find: Optional<Account>"
+    ],
+    "effects": [
+      {
+        "store": "table:ACCOUNT",
+        "ops": "R",
+        "detail": "SELECT ID, BALANCE FROM ACCOUNT WHERE ID = ?",
+        "evidence": [
+          "ev:00000000000e"
+        ]
+      },
+      {
+        "store": "table:ACCOUNT",
+        "ops": "U",
+        "detail": "UPDATE ACCOUNT SET BALANCE = ? WHERE ID = ?",
+        "evidence": [
+          "ev:00000000000f"
+        ]
+      }
+    ],
+    "raises": [
+      {
+        "kind": "exception",
+        "name": "library:java.lang.IllegalStateException",
+        "evidence": [
+          "ev:000000000010"
+        ]
+      }
+    ]
+  },
+  "depends_on": [
+    "item:java-transfer:1"
+  ],
+  "unresolved": [],
+  "evidence": [
+    "ev:00000000001c"
+  ]
+}

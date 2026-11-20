@@ -1,0 +1,7 @@
+{
+  "item": "item:java-transfer:2",
+  "code": [{"path": "src/converted_example_java_transfer/com/example/bank/insufficient_funds_exception.py", "text": {"file": "insufficient_funds_exception.py"}}],
+  "tests": [], "obligations": [],
+  "signatures": ["def __init__(self, account_id: str) -> None:"],
+  "reported": []
+}

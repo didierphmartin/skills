@@ -1,0 +1,16 @@
+[
+ {"op": "set", "pic": "PIC S9(4) COMP", "value": "1234", "hex": "04D2"},
+ {"op": "set", "pic": "PIC S9(4) COMP", "value": "-1", "hex": "FFFF"},
+ {"op": "set", "pic": "PIC 9(4) COMP", "value": "1234", "hex": "04D2"},
+ {"op": "set", "pic": "PIC S9(9) BINARY", "value": "123456789", "hex": "075BCD15"},
+ {"op": "set", "pic": "PIC S9(4) COMP", "value": "12345", "hex": "3039"},
+ {"op": "set", "pic": "PIC S9(18) COMP", "value": "-2", "hex": "FFFFFFFFFFFFFFFE"},
+ {"op": "set", "pic": "PIC S9(4) COMP-5", "value": "12345", "hex": "3930"},
+ {"op": "set", "pic": "PIC S9(4) COMP-4", "value": "-300", "hex": "FED4"},
+ {"op": "get", "pic": "PIC S9(4) COMP", "hex": "FFFF", "value": "-1"},
+ {"op": "get", "pic": "PIC 9(4) COMP", "hex": "FFFF", "value": "65535"},
+ {"op": "get", "pic": "PIC S9(9) COMP", "hex": "075BCD15", "value": "123456789"},
+ {"op": "set", "pic": "PIC S9(4) COMP", "value": "40000", "hex": "9C40"},
+ {"op": "set", "pic": "PIC 9(4) COMP", "value": "70000", "hex": "1170"},
+ {"op": "set", "pic": "PIC 9(4) COMP", "value": "-3", "hex": "0003"}
+]

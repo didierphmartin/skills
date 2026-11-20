@@ -1,0 +1,62 @@
+{
+  "schema_version": "0.2",
+  "steps": [
+    {
+      "n": 1,
+      "items": [
+        "item:cobol-interest:2"
+      ],
+      "cycle": false
+    },
+    {
+      "n": 2,
+      "items": [
+        "item:cobol-interest:1"
+      ],
+      "cycle": false
+    }
+  ],
+  "blockers": [
+    {
+      "unit": "prog:AUDITLOG",
+      "reason": "called by INTCALC (2000-ADD-INTEREST) but its source was not supplied",
+      "callers": [
+        "prog:INTCALC"
+      ],
+      "signature": {
+        "params": [
+          {
+            "name": "ACCT-ID",
+            "type": {
+              "t": "text",
+              "length": 10,
+              "fixed": true,
+              "encoding": "ascii",
+              "source_type": "PIC X(10)"
+            },
+            "direction": "inout"
+          },
+          {
+            "name": "WS-INTEREST",
+            "type": {
+              "t": "decimal",
+              "precision": 11,
+              "scale": 2,
+              "signed": true,
+              "storage": "packed",
+              "source_type": "PIC S9(9)V99 COMP-3"
+            },
+            "direction": "inout"
+          }
+        ],
+        "returns": {
+          "t": "void"
+        },
+        "text": "CALL 'AUDITLOG' USING ACCT-ID WS-INTEREST"
+      },
+      "evidence": [
+        "ev:00000000001f"
+      ]
+    }
+  ]
+}

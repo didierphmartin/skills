@@ -1,0 +1,101 @@
+{
+  "item": "item:java-transfer:4",
+  "code": [
+    {
+      "path": "src/main/java/converted/example_java_transfer/com/example/bank/TransferService.java",
+      "text": {
+        "file": "TransferService.java"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "path": "src/test/java/converted/example_java_transfer/com/example/bank/TransferServiceTest.java",
+      "text": {
+        "file": "TransferServiceTest.java"
+      }
+    }
+  ],
+  "support": [
+    {
+      "path": "src/test/java/converted/example_java_transfer/com/example/bank/InMemoryAccounts.java",
+      "text": {
+        "file": "InMemoryAccounts.java"
+      }
+    }
+  ],
+  "equivalence": {
+    "path": "src/test/java/converted/example_java_transfer/com/example/bank/TransferServiceEquivalence.java",
+    "text": {
+      "file": "TransferServiceEquivalence.java"
+    }
+  },
+  "obligations": [
+    {
+      "id": "behavior:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):rounding",
+      "how": "amount.setScale(2, RoundingMode.HALF_UP), as stated",
+      "where": "transfer"
+    },
+    {
+      "id": "raise:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):0",
+      "how": "throws InsufficientFundsException(fromId) when the balance is below the amount",
+      "where": "transfer"
+    },
+    {
+      "id": "raise:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):1",
+      "how": "throws IllegalArgumentException(id) when an account is not found",
+      "where": "transfer"
+    },
+    {
+      "id": "transaction:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):0",
+      "how": "no transaction added: the model says none is declared and the two saves are separate",
+      "where": "transfer"
+    },
+    {
+      "id": "concurrency:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal)",
+      "how": "the method stays synchronized on the service instance (a Spring singleton)",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):18",
+      "how": "accounts.find(fromId): called through the declared type; Spring injects the implementation (JdbcAccountRepository)",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):19",
+      "how": "accounts.find(toId): called through the declared type; Spring injects the implementation (JdbcAccountRepository)",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):20",
+      "how": "from.getBalance(): one candidate, called on Account",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):23",
+      "how": "from.setBalance: one candidate, called on Account",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):24",
+      "how": "to.setBalance: one candidate, called on Account",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):25",
+      "how": "accounts.save(from): called through the declared type; Spring injects the implementation (JdbcAccountRepository)",
+      "where": "transfer"
+    },
+    {
+      "id": "dispatch:cls:com.example.bank.TransferService#transfer(String,String,BigDecimal):26",
+      "how": "accounts.save(to): called through the declared type; Spring injects the implementation (JdbcAccountRepository)",
+      "where": "transfer"
+    }
+  ],
+  "signatures": [
+    "public TransferService(AccountRepository accounts)",
+    "public synchronized void transfer(String fromId, String toId, BigDecimal amount)",
+    "public static <T> long count(List<T> items, Predicate<T> test)"
+  ],
+  "reported": []
+}
