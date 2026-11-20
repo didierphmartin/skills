@@ -9,12 +9,16 @@ Exit 0 all agree · 1 differences · 2 cobc missing or a program does not compil
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify_files as vf  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 VECTORS = HERE.parent / "runtimes" / "cobol" / "vectors"
@@ -127,18 +131,26 @@ def main(argv=None) -> int:
     bad = 0
     for f in [Path(x) for x in a.files] or sorted(VECTORS.glob("*.json")):
         vectors = json.loads(f.read_text())
+        kind = "files" if "org" in vectors[0] else "sort" if "keys" in vectors[0] else "items"
         with tempfile.TemporaryDirectory() as d:
-            src = Path(d) / "v.cbl"
-            src.write_text(program(vectors))
-            c = subprocess.run([cobc, "-x", "-free", "-std=ibm", "-fsign=EBCDIC", "-o", str(Path(d) / "v"), str(src)],
+            wd = Path(d)
+            src = wd / "v.cbl"
+            src.write_text({"files": vf.files_program, "sort": vf.sort_program, "items": program}[kind](vectors))
+            c = subprocess.run([cobc, "-x", "-free", "-std=ibm", "-fsign=EBCDIC", "-o", str(wd / "v"), str(src)],
                                capture_output=True, text=True)
             if c.returncode:
                 print(f"{f.name}: does not compile\n{c.stderr}")
                 return 2
-            out = subprocess.run([str(Path(d) / "v")], capture_output=True).stdout
+            if kind == "sort":
+                vf.sort_inputs(vectors, wd)
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("COB_", "DD_"))}
+            out = subprocess.run([str(wd / "v")], capture_output=True, cwd=wd, env=env).stdout
+            got_all = (vf.files_actual(vectors, out, wd) if kind == "files" else
+                       vf.sort_actual(vectors, wd) if kind == "sort" else actual(vectors, out))
         changed = False
-        for v, got in zip(vectors, actual(vectors, out)):
-            for key, val in compare(v, got):
+        for v, got in zip(vectors, got_all):
+            diffs = compare(v, got) if kind == "items" else [(k, val) for k, val in got.items() if v.get(k) != val]
+            for key, val in diffs:
                 bad += 1
                 print(f"{f.name}: {json.dumps(v)}\n    GnuCOBOL {key} = {val!r}")
                 if a.fix:

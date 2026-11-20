@@ -9,7 +9,7 @@ from rt.runtime.cobol import Area, Pic, fit, get, move, set_value
 from rt.runtime.cobol import edited
 
 VECTORS = Path(__file__).resolve().parent / "vectors"
-CASES = [(f.stem, i, v) for f in sorted(VECTORS.glob("*.json")) for i, v in enumerate(json.loads(f.read_text()))]
+CASES = [(f.stem, i, v) for f in sorted(VECTORS.glob("*.json")) for i, v in enumerate(json.loads(f.read_text())) if "op" in v]
 
 
 @pytest.mark.parametrize("name,i,v", CASES, ids=[f"{n}#{i}" for n, i, _ in CASES])
