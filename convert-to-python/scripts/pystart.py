@@ -245,8 +245,9 @@ class Wiring:
                                            [f"from {base}.support.commit import Commit, InMemoryCommit"]))
                 elif c.get("blocker"):
                     bmod, bcls = self.ctx.blocker_fqn(c["blocker"]).rsplit(".", 1)
-                    self.imports.add(f"from {bmod} import {bcls}Stub")
-                    args.append(f"{bcls}Stub()")
+                    kind = "Provided" if pygen.provided_args(self.model, c["blocker"], self.ctx) is not None else "Stub"
+                    self.imports.add(f"from {bmod} import {bcls}{kind}")
+                    args.append(f"{bcls}{kind}()")
                 elif c.get("unit"):
                     args.append(self.build(c["unit"], depth + 1))
                 else:

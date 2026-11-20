@@ -465,6 +465,28 @@ def _params(sig, ctx, imp, notes):
     return out
 
 
+def provided_args(model, blocker_id, ctx):
+    """Arguments for the runtime's hand-written implementation of a blocker (`provided.<NAME>`): each parameter's
+    bytes. None when the runtime has none for it, or a parameter is not a generated record over bytes."""
+    import core_common
+    name = blocker_id.split(":", 1)[-1]
+    if name not in core_common.runtime_platform_at(RUNTIMES, model.model.get("languages")).get("provided", set()):
+        return None
+    sig = blocker_signature(model, blocker_id)
+    if sig is None or (sig.get("returns") or {"t": "void"}).get("t") != "void":
+        return None
+    args = []
+    for p in sig.get("params", []):
+        t = p.get("type") or {}
+        ref = t.get("t") == "ref"
+        inner = t.get("to") if ref else t
+        if (inner or {}).get("t") != "named" or (inner.get("ref") not in model.types):
+            return None
+        n = py_ident(p["name"])
+        args.append(f"{n}.get().area()" if ref or p.get("direction") in ("inout", "out") else f"{n}.area()")
+    return args
+
+
 def blocker_files(model, blocker_id, ctx, header):
     """One module: the Protocol callers use, a stub that fails loudly, and a recording fake for tests."""
     b = model.blockers()[blocker_id]
@@ -498,6 +520,16 @@ def blocker_files(model, blocker_id, ctx, header):
             f"        self.calls: list[list[object]] = []\n\n"
             f"    def call({params}) -> {ret}:\n"
             f"        self.calls.append([{', '.join(names)}]){ret_stmt}")
+    args = provided_args(model, blocker_id, ctx)
+    if args is not None:
+        lang = model.model.get("languages")[0]
+        routine = blocker_id.split(":", 1)[-1]
+        imp.need(f"{ctx.base}.runtime.{lang}", "provided")
+        code += (f"\n\n\nclass {name}Provided:\n"
+                 f"    \"\"\"{blocker_id}, provided: the runtime's hand-written implementation (its source is not in the "
+                 f"application), wired in place of the stub.\"\"\"\n\n"
+                 f"    def call({params}) -> {ret}:\n"
+                 f"        provided.{routine}({', '.join(args)})")
     path = mod.replace(".", "/") + ".py"
     method = f"call({params}) -> {ret}"
     return {path: _module(header, imp, code)}, [method], [f"blocker {blocker_id}: {n}" for n in notes]

@@ -75,3 +75,42 @@ def test_project_has_a_dockerfile_and_ci_without_host_paths_or_keys(planned):
         assert "/Users/" not in text and "/home/" not in text and "KEY" not in text.upper().replace("KEYS", "")
         assert "TOKEN" not in text.upper() and "SECRET" not in text.upper()
     assert "pytest" in (repo / "Dockerfile").read_text()
+
+
+def test_a_provided_routine_is_wired_in_place_of_its_stub(planned):
+    import json
+    repo, _ = planned
+    gen = json.loads((repo / ".convert/generated.json").read_text())
+    entry = next(v for v in gen.values() if v.get("kind") == "blocker" and v["source_ids"] == ["prog:COBDATFT"])
+    assert entry.get("provided", "").endswith("CobdatftProvided")
+    m = common.load_model(str(repo / ".convert/model"))
+    import pystart
+    w = pystart.Wiring(m, T.make_ctx(common.load_state(repo)[0]["package"], m), {}, {})
+    built = w.build("prog:CBACT01C")
+    assert "CobdatftProvided()" in built and "CobdatftStub" not in built
+    out = run("finish.py", "--repo", repo, "--mode", "chat", "--no-git", "--no-build").stdout
+    assert "Blocker provided: prog:COBDATFT" in out
+
+
+VIA_PROVIDED = """
+from {pkg}.blockers.cobdatft import CobdatftProvided
+from {pkg}.support.ref import Ref
+from {pkg}.types.codatecn_rec import CodatecnRec
+from {pkg}.runtime.cobol.move import set_text
+r = CodatecnRec()
+set_text(r.area().slice(0, 1), "1")
+set_text(r.area().slice(1, 20), "20220718")
+set_text(r.area().slice(21, 1), " ")
+CobdatftProvided().call(Ref(r))
+assert r.area().slice(22, 10).string() == "2022-07-18", r.area().bytes()
+print("provided ok")
+"""
+
+
+def test_the_provided_routine_works_on_the_generated_record(planned):
+    import subprocess
+    repo, _ = planned
+    pkg = common.load_state(repo)[0]["package"]
+    p = subprocess.run([sys.executable, "-c", VIA_PROVIDED.format(pkg=pkg)], cwd=repo, capture_output=True, text=True,
+                       env={"PYTHONPATH": str(repo / "src"), "PATH": "/usr/bin:/bin"})
+    assert "provided ok" in p.stdout, p.stderr[-2000:]

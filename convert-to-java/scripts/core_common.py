@@ -217,15 +217,15 @@ def load_model(d) -> Model:
 
 def runtime_platform(T, languages) -> dict:
     """What the target's runtime packs implement of the platform catalog: {"routines": {names},
-    "constants": {group: {names}}, "stores": {store kinds}}, from <skill>/runtimes/<language>/platform.json for each
+    "constants": {group: {names}}, "stores": {store kinds}, "provided": {routines written by hand}}, from <skill>/runtimes/<language>/platform.json for each
     model language."""
     if T is None:
-        return {"routines": set(), "constants": {}, "stores": set()}
+        return {"routines": set(), "constants": {}, "stores": set(), "provided": set()}
     return runtime_platform_at(Path(T.TEMPLATES).resolve().parent.parent / "runtimes", languages)
 
 
 def runtime_platform_at(root, languages) -> dict:
-    out = {"routines": set(), "constants": {}, "stores": set()}
+    out = {"routines": set(), "constants": {}, "stores": set(), "provided": set()}
     for lang in languages or []:
         f = Path(root) / str(lang) / "platform.json"
         if not f.is_file():
@@ -233,6 +233,7 @@ def runtime_platform_at(root, languages) -> dict:
         d = json.loads(f.read_text(encoding="utf-8"))
         out["routines"] |= set(d.get("routines") or [])
         out["stores"] |= set(d.get("stores") or [])
+        out["provided"] |= set(d.get("provided") or [])
         for book, names in (d.get("constants") or {}).items():
             out["constants"].setdefault(book, set()).update(names)
     return out

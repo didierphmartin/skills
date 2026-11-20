@@ -329,8 +329,13 @@ def main(T, argv=None):
     summary = [f"Converted {len(done)}/{len(model.items)} items into {repo}"]
     if pending:
         summary.append(f"Pending: {', '.join(pending)} (run next.py)")
+    gen_all = common.read_json_file(common.state_dir(repo) / "generated.json", {})
+    provided = {g["source_ids"][0] for g in gen_all.values() if g.get("kind") == "blocker" and g.get("provided")}
     for b in blockers:
-        summary.append(f"Blocker stubbed: {b['unit']} — {b.get('reason', '')}")
+        if b["unit"] in provided:
+            summary.append(f"Blocker provided: {b['unit']} — the runtime's hand-written implementation is wired")
+        else:
+            summary.append(f"Blocker stubbed: {b['unit']} — {b.get('reason', '')}")
     for i, what, why in reported:
         summary.append(f"Reported ({i}): {what} — {why}")
     summary.append(f"Tests: {n_covers} obligation test(s); equivalence files: "

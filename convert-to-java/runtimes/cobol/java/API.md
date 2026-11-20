@@ -159,6 +159,10 @@ Runs a program's entry the way a run unit ends: RETURN-CODE starts at 0, STOP RU
 - `static int run(Runnable entry)`
 - `static int exitStatus(int rc)` — The exit status a shell sees: RETURN-CODE modulo 256 (999 gives 231).
 
+### public final class Provided
+Routines with no source in the application, written by hand from their documented behaviour (the oracle runs the same behaviour as oracle/provided/<NAME>/<NAME>.cbl). platform.json lists them under "provided".
+- `static void COBDATFT(Area rec)` — COBDATFT (CardDemo's assembler date routine), on the 80-byte CODATECN-REC: type X(1), input date X(20), output type X(1), output date X(20), error message X(38). Type '1' (YYYYMMDD in), output type not '2': output bytes 1-10 = YYYY-MM-DD, bytes 11-20 unchanged. Type '2' (YYYY-MM-DD in), output type not '1': output bytes 1-8 = YYYYMMDD, bytes 9-20 unchanged. Anything else: the message is 'INVALID INPUT' padded with spaces, nothing else changes. A '-' in input byte 5 is not checked (the assembler compares the whole field with its literal pool). RETURN-CODE is 0 on every path.
+
 ### public final class ReturnCode
 The RETURN-CODE special register.
 - `static int get()`

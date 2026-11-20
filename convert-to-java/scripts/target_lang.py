@@ -292,6 +292,8 @@ def generate(repo: Path, m, st, header) -> tuple:
         bq = ctx.blocker_fqn(bid)
         gen[bq] = {"kind": "blocker", "source_ids": [bid], "api": api, "files": paths, "stub": bq + "Stub",
                    "fake": bq.rsplit(".", 1)[0] + ".Recording" + bq.rsplit(".", 1)[1]}
+        if javagen.provided_args(m, bid, ctx) is not None:
+            gen[bq]["provided"] = bq + "Provided"
     return gen, notes
 
 
@@ -531,7 +533,8 @@ class _Wiring:
                 elif c.get("transactions"):
                     args.append(self.store("commit", "Commit", "return new InMemoryCommit();"))
                 elif c.get("blocker"):
-                    args.append(f"new {self.ctx.blocker_fqn(c['blocker'])}Stub()")
+                    kind = "Provided" if javagen.provided_args(self.model, c["blocker"], self.ctx) is not None else "Stub"
+                    args.append(f"new {self.ctx.blocker_fqn(c['blocker'])}{kind}()")
                 elif c.get("unit"):
                     args.append(self.build(c["unit"], depth + 1))
                 else:

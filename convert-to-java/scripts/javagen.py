@@ -453,6 +453,28 @@ def _params(sig, ctx, notes):
     return out
 
 
+def provided_args(model, blocker_id, ctx):
+    """Arguments for the runtime's hand-written implementation of a blocker (`Provided.<NAME>`): each parameter's
+    bytes. None when the runtime has none for it, or a parameter is not a generated record over bytes."""
+    import core_common
+    name = blocker_id.split(":", 1)[-1]
+    if name not in core_common.runtime_platform_at(RUNTIMES, model.model.get("languages")).get("provided", set()):
+        return None
+    sig = blocker_signature(model, blocker_id)
+    if sig is None or (sig.get("returns") or {"t": "void"}).get("t") != "void":
+        return None
+    args = []
+    for p in sig.get("params", []):
+        t = p.get("type") or {}
+        ref = t.get("t") == "ref"
+        inner = t.get("to") if ref else t
+        if (inner or {}).get("t") != "named" or (inner.get("ref") not in model.types):
+            return None
+        n = java_ident(p["name"])
+        args.append(f"{n}.get().area()" if ref or p.get("direction") in ("inout", "out") else f"{n}.area()")
+    return args
+
+
 def blocker_files(model, blocker_id, ctx, header):
     b = model.blockers()[blocker_id]
     fq = ctx.blocker_fqn(blocker_id)
@@ -491,6 +513,17 @@ def blocker_files(model, blocker_id, ctx, header):
     files = {f"{path}/{name}.java": _file(pkg, header, sup, iface),
              f"{path}/{name}Stub.java": _file(pkg, header, sup, stub),
              f"test:{path}/Recording{name}.java": _file(pkg, header, sup, fake)}
+    args = provided_args(model, blocker_id, ctx)
+    if args is not None:
+        lang = model.model.get("languages")[0]
+        routine = blocker_id.split(":", 1)[-1]
+        prov = (f"/** {blocker_id}, provided: the runtime's hand-written implementation (its source is not in the "
+                f"application), wired in place of the stub. */\n"
+                f"@org.springframework.context.annotation.Primary\n@org.springframework.stereotype.Component\n"
+                f"public class {name}Provided implements {name} {{\n"
+                f"    @Override public {method} {{\n"
+                f"        {ctx.base}.runtime.{lang}.Provided.{routine}({', '.join(args)});\n    }}\n}}")
+        files[f"{path}/{name}Provided.java"] = _file(pkg, header, sup, prov)
     return files, [method], [f"blocker {blocker_id}: {n}" for n in notes]
 
 

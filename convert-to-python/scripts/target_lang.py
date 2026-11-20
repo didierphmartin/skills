@@ -347,6 +347,8 @@ def generate(repo: Path, m, st, header) -> tuple:
         mod, name = bq.rsplit(".", 1)
         gen[bq] = {"kind": "blocker", "source_ids": [bid], "api": api, "files": paths, "stub": f"{mod}.{name}Stub",
                    "fake": f"{mod}.Recording{name}"}
+        if pygen.provided_args(m, bid, ctx) is not None:
+            gen[bq]["provided"] = f"{mod}.{name}Provided"
     return gen, notes
 
 

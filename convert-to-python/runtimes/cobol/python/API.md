@@ -160,6 +160,10 @@ RETURN-CODE, STOP RUN, and running a program's entry the way a run unit ends: RE
 - `run(entry) -> int` — Runs entry(); returns RETURN-CODE. The process exit status is exit_status(rc).
 - `exit_status(rc: int) -> int` — The exit status a shell sees: RETURN-CODE modulo 256 (999 gives 231).
 
+### module `provided`
+Routines with no source in the application, written by hand from their documented behaviour (the oracle runs the same behaviour as oracle/provided/<NAME>/<NAME>.cbl). platform.json lists them under "provided".
+- `COBDATFT(rec: Area) -> None` — COBDATFT (CardDemo's assembler date routine), on the 80-byte CODATECN-REC: type X(1), input date X(20), output type X(1), output date X(20), error message X(38). Type '1' (YYYYMMDD in), output type not '2': output bytes 1-10 = YYYY-MM-DD, bytes 11-20 unchanged. Type '2' (YYYY-MM-DD in), output type not '1': output bytes 1-8 = YYYYMMDD, bytes 9-20 unchanged. Anything else: the message is 'INVALID INPUT' padded with spaces, nothing else changes. A '-' in input byte 5 is not checked. RETURN-CODE is 0 on every path.
+
 ### module `sort`
 SORT and MERGE: stable (ties keep their input order), keys compared as bytes or, with a Pic, by value.
 - class `Key(NamedTuple)`

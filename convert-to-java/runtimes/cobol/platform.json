@@ -1,5 +1,5 @@
 {
- "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants. stores: the kinds of store the runtime handles itself (a program declares those files from its source; they are not collaborators).",
+ "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants. stores: the kinds of store the runtime handles itself (a program declares those files from its source; they are not collaborators). provided: routines with no source the runtime implements by hand (Provided), wired in place of their blocker stub.",
  "routines": [
   "CEE3ABD",
   "CEEDAYS",
@@ -69,5 +69,8 @@
  ],
  "stores": [
   "file"
+ ],
+ "provided": [
+  "COBDATFT"
  ]
 }
