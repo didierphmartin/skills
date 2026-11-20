@@ -4,9 +4,10 @@ Each obligation has a stable id `<category>:<element id>[:<key>]`. An answer mus
 `obligations`) or report it (in `reported`); those with test_required need a test whose text contains
 `// covers: <id>`.
 """
+import json
 from core_common import members_mode
 
-TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency"}
+TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency", "alter"}
 
 
 def _ob(out, category, element, key, text, evidence, test_required=None):
@@ -61,9 +62,33 @@ def obligations(model, item, bindings, start=None, T=None):
                     f"points ({start}) call it", [], test_required=False)
     blockers = model.blockers()
     platform = {p.get("name"): p.get("behaviour") or p.get("behavior") for p in model.model.get("platform") or []}
+    rp = item.get("routine_part")
+    if rp:
+        _ob(out, "routine-part", rp["routine"], rp["n"],
+            f"this item holds piece {rp['n']} of {rp['of']} of {rp['routine']}: the pieces share the program's state; "
+            f"write one routine across the pieces (piece 1 opens it, the last closes it, in order) or functions that "
+            f"chain into each other", item.get("evidence", []), test_required=False)
     for unit, r in routines_in_scope(model, item):
         rid = r["id"]
         ev = r.get("evidence", [])
+        if r.get("origin"):
+            o = r["origin"]
+            _ob(out, "origin", rid, None,
+                f"{r['name']} comes from {o.get('file')} (copied at lines {o.get('lines')}): convert it as code of "
+                f"this program, never as a shared class", ev, test_required=False)
+        if r.get("alterable"):
+            targets = (r["alterable"] or {}).get("targets") or []
+            sets = [x for x in r.get("statement_behavior") or [] if x.get("kind") == "alter"]
+            moves = "; ".join(f"line {x.get('line')}: set it to {x.get('to')}" for x in sets) or "no assignment here"
+            _ob(out, "alter", rid, None,
+                f"{r['name']}'s jump target changes at run time: keep the current target in a variable initialised "
+                f"to {targets[0] if targets else 'none (no initial target)'}, dispatch on it where the jump stands "
+                f"(targets: {', '.join(targets) or 'none'}); each alter assigns it ({moves})", ev)
+        for x in r.get("statement_behavior") or []:
+            if x.get("kind") == "alter" and not r.get("alterable"):
+                _ob(out, "alter", rid, x.get("line"),
+                    f"{r['name']} line {x.get('line')}: re-points a jump to {x.get('to')} "
+                    f"({json.dumps(x, ensure_ascii=False)}): assign the target variable of the routine it names", ev)
         beh = r.get("behavior") or {}
         for k, v in beh.items():
             if k == "evidence":

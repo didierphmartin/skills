@@ -98,6 +98,20 @@ def test_units(model, item):
     return out
 
 
+def item_notes(model, item) -> dict:
+    """What the bundle states about the item beyond its source: the routine piece it holds, the unit's compiler
+    directives (only when there are some), and the output room for an item the model flags as large."""
+    notes = {}
+    if item.get("routine_part"):
+        notes["routine_part"] = item["routine_part"]
+    unit = model.units.get(item["unit"], {})
+    if unit.get("directives") or unit.get("dialect"):
+        notes["directives"] = {"dialect": unit.get("dialect"), "directives": unit.get("directives") or []}
+    if any(u.get("type") == "size" for u in item.get("unresolved") or []):
+        notes["output_room"] = model.model.get("part_source_tokens") or 10000
+    return notes
+
+
 def main(T, argv=None):
     ap = common.base_args("Bundle for the next work item")
     ap.add_argument("--repo", required=True)
@@ -149,7 +163,7 @@ def main(T, argv=None):
               "generated": generated_for(T, model, item, gen, tgt, ctx),
               "support": T.support_api(st["package"]), "tests": test_units(model, item),
               "obligations": obls, "contract": T.CONTRACT,
-              "answer_template": answer_template(T, model, st, item, tgt, obls)}
+              "answer_template": answer_template(T, model, st, item, tgt, obls), **item_notes(model, item)}
     text = json.dumps(bundle, ensure_ascii=False, indent=1)
     cost = common.tokens(text)
     budget = st.get("budget")

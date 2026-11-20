@@ -52,3 +52,74 @@ def test_blocker_call_gives_the_whole_call_text():
     m = common.load_model(COBOL)
     o = {x["id"]: x for x in obligations(m, m.items["item:cobol-interest:2"], {})}
     assert "CALL 'AUDITLOG' USING ACCT-ID WS-INTEREST" in o[f"blocker-call:{R}:prog:AUDITLOG"]["text"]
+
+
+# ---- Task 2: routine parts, ALTER, origin, directives, output room
+
+from core_next import item_notes
+
+
+def _model_with(unit_edit=None, item_edit=None, model_edit=None):
+    m = common.load_model(COBOL)
+    m.units = copy.deepcopy(m.units)
+    m.items = copy.deepcopy(m.items)
+    if unit_edit:
+        unit_edit(m.units["prog:INTCALC"])
+    it = m.items["item:cobol-interest:2"]
+    if item_edit:
+        item_edit(it)
+    if model_edit:
+        m.model = dict(m.model, **model_edit)
+    return m, it
+
+
+def _routine(u, rid=R):
+    return next(r for r in u["routines"] if r["id"] == rid)
+
+
+def test_routine_part_obligation():
+    m, it = _model_with(item_edit=lambda i: i.update(routine_part={"routine": R, "n": 2, "of": 3}))
+    o = {x["id"]: x for x in obligations(m, it, {})}
+    t = o[f"routine-part:{R}:2"]["text"]
+    assert "piece 2 of 3" in t and "share" in t
+
+
+def test_alter_obligation_names_targets_and_assignments():
+    tgt_a, tgt_b = "prog:INTCALC#A", "prog:INTCALC#B"
+
+    def edit(u):
+        r = _routine(u)
+        r["alterable"] = {"targets": [tgt_a, tgt_b]}
+        r["statement_behavior"] = [{"line": 40, "statement": "ALTER", "kind": "alter", "paragraph": R, "to": tgt_b}]
+    m, it = _model_with(unit_edit=edit)
+    o = {x["id"]: x for x in obligations(m, it, {})}
+    t = o[f"alter:{R}"]["text"]
+    assert "A" in t and "B" in t and "variable" in t and "line 40" in t
+    assert o[f"alter:{R}"]["test_required"]
+
+
+def test_origin_routine_is_converted_into_the_program():
+    m, it = _model_with(unit_edit=lambda u: _routine(u).update(origin={"file": "cpy/X.cpy", "lines": [3, 9]}))
+    o = {x["id"]: x for x in obligations(m, it, {})}
+    t = o[f"origin:{R}"]["text"]
+    assert "cpy/X.cpy" in t and "never as a shared class" in t and not o[f"origin:{R}"]["test_required"]
+
+
+def test_notes_carry_directives_only_when_present():
+    m, it = _model_with()
+    assert "directives" not in item_notes(m, it)
+    m, it = _model_with(unit_edit=lambda u: u.update(dialect="ibm", directives=[{"text": "PROCESS TRUNC(BIN)", "line": 1}]))
+    assert item_notes(m, it)["directives"] == {"dialect": "ibm", "directives": [{"text": "PROCESS TRUNC(BIN)", "line": 1}]}
+
+
+def test_notes_give_output_room_for_a_size_flag():
+    m, it = _model_with()
+    assert "output_room" not in item_notes(m, it)
+    m, it = _model_with(item_edit=lambda i: i.update(unresolved=[{"type": "size", "expr": "x", "reason": "over the budget"}]),
+                        model_edit={"part_source_tokens": 10000})
+    assert item_notes(m, it)["output_room"] == 10000
+
+
+def test_notes_carry_the_routine_part():
+    m, it = _model_with(item_edit=lambda i: i.update(routine_part={"routine": R, "n": 1, "of": 2}))
+    assert item_notes(m, it)["routine_part"] == {"routine": R, "n": 1, "of": 2}

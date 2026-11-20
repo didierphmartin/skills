@@ -25,6 +25,8 @@ context-references: references/java-target.md, references/answer.md
    A `source` entry with `copied_at` is text the source language copied into the program at that line, already
    as compiled (substitutions applied, nested copies in place): translate it where it stands, as code of this
    program; never apply the copy's substitutions again and never compare it with the copied file.
+   `directives` (when the bundle has them) are the source compiler's options and dialect: they change
+   arithmetic and moves, so follow them. `output_room` means the item is large: keep the answer compact.
 3. **Report, never guess.** An obligation you cannot honor, a kind the guide does not explain, an unresolved call,
    a construct you do not understand: put it in `reported` with `why`. A blocker is called only through its
    generated interface; never write what it does. A platform routine (a call with `platform: true`) is not a
