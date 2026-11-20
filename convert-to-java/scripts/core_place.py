@@ -9,7 +9,9 @@ Exit 0 · 1 checks failed · 2 unreadable.
 """
 import json
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import core_common as common
@@ -239,6 +241,38 @@ def assemble(T, model, st, repo, unit, ctx):
     return rel
 
 
+def pending_parts(model, repo) -> list:
+    """Units converted in parts with some parts placed and others not: their class does not exist yet, so the
+    project cannot compile until the last part is placed."""
+    out = []
+    for uid in model.units:
+        order = model.unit_parts(uid)
+        if len(order) < 2:
+            continue
+        pdir = common.state_dir(repo) / "parts" / common.safe(uid)
+        have = sum((pdir / (common.safe(i) + ".json")).exists() for i in order)
+        if 0 < have < len(order):
+            out.append(uid)
+    return out
+
+
+def snapshot(repo: Path, T) -> Path:
+    """A copy of the repository (without Git and build output) to restore when the placed answer does not compile."""
+    skip = {".git"} | set(T.BUILD_DIRS)
+    dst = Path(tempfile.mkdtemp(prefix="convert-place-")) / "repo"
+    shutil.copytree(repo, dst, ignore=lambda d, names: [n for n in names if Path(d) == repo and n in skip])
+    return dst
+
+
+def restore(repo: Path, snap: Path, T):
+    skip = {".git"} | set(T.BUILD_DIRS)
+    for p in repo.iterdir():
+        if p.name not in skip:
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+    for p in snap.iterdir():
+        (shutil.copytree if p.is_dir() else shutil.copy2)(p, repo / p.name)
+
+
 def main(T, argv=None):
     ap = common.base_args("Check and place one item's answer")
     ap.add_argument("--repo", required=True)
@@ -270,6 +304,7 @@ def main(T, argv=None):
         fail(EXIT_CHECKS, [f"INVALID {iid}: {len(errs)} problem(s) — fix all of them, then run place.py again"]
              + [f"- {e}" for e in errs])
 
+    snap = snapshot(repo, T)
     unit = model.units[item["unit"]]
     evidence = set(item.get("evidence", []))
     for _, r in routines_in_scope(model, item):
@@ -318,11 +353,22 @@ def main(T, argv=None):
             led = common.read_json_file(common.ledger_path(repo, iid))
             led["files"] += assembled
             common.write_json_file(common.ledger_path(repo, iid), led)
+    if pending_parts(model, repo):
+        compiled, cerrs = "skipped", []
+    else:
+        compiled, cerrs = T.compile_check(repo)
+    if compiled == "failed":
+        restore(repo, snap, T)
+        shutil.rmtree(snap.parent, ignore_errors=True)
+        log.event("place", item=iid, status="INVALID", errors=cerrs)
+        fail(EXIT_CHECKS, [f"INVALID {iid}: {len(cerrs)} compile error(s) — fix all of them, then run place.py again"]
+             + [f"- compile: {e}" for e in cerrs])
+    shutil.rmtree(snap.parent, ignore_errors=True)
     done_n = len(common.done_items(repo))
     tests_n = sum(1 for o in obls if o["test_required"])
     part = f" part {tgt['part']['n']}/{tgt['part']['of']}" if tgt["part"] else ""
     msg = (f"✓ {iid} · {unit['name']}{part} · {len(obls)} obligations, {tests_n} tested, "
-           f"{len(ans.get('reported') or [])} reported · {done_n}/{len(model.items)} items done")
+           f"{len(ans.get('reported') or [])} reported · {done_n}/{len(model.items)} items done · compile {compiled}")
     for a_path in assembled:
         msg += f"\n  assembled {a_path}"
     for r in ans.get("reported") or []:
@@ -330,7 +376,7 @@ def main(T, argv=None):
     log.event("place", item=iid, status="PLACED", files=files, assembled=assembled, tokens=cost)
     log.say(msg)
     if a.mode == "workflow":
-        log.terse(f"PLACED {iid} done={done_n}/{len(model.items)}"
+        log.terse(f"PLACED {iid} done={done_n}/{len(model.items)} compile={compiled}"
                   + (f" assembled={','.join(assembled)}" if assembled else ""))
     return 0
 

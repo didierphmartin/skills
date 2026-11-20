@@ -4,3 +4,4 @@ target/
 .convert/bundles/
 .convert/usage.jsonl
 .convert/provenance.jsonl
+.convert/cache/

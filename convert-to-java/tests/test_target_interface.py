@@ -4,7 +4,7 @@ import re
 from helpers import SCRIPTS
 
 CONTRACT = ["NAME", "COMMENT", "SKILL", "BUILD_NAME", "CONTRACT", "TEST_ROOT", "TEST_SUFFIX", "CASES_DIR",
-            "check_imports", "key_type", "ENTRY_SIGNATURE", "STORES_FILE", "BUILD_DIRS", "check_package", "ident", "type_name", "default_package", "make_ctx", "unit_file", "test_dir", "storage_fqn",
+            "check_imports", "key_type", "ENTRY_SIGNATURE", "STORES_FILE", "BUILD_DIRS", "check_package", "compile_check", "ident", "type_name", "default_package", "make_ctx", "unit_file", "test_dir", "storage_fqn",
             "skeleton", "code_template", "test_file", "check_members", "check_code", "test_path_rule",
             "support_path_rule", "equivalence_answer", "scaffold", "generate", "support_api", "assemble_text",
             "equivalence_test", "scaffold_paths", "start_points", "wiring", "build"]

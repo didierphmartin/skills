@@ -2,8 +2,12 @@
 
 The core (core_*.py, identical in every convert-to-<target> skill) calls only the names below.
 """
+import hashlib
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -379,6 +383,30 @@ public class StartController {{
     }}
 }}
 """
+    wrel = f"{sp.replace('.', '/')}/Wiring.java"
+    if not (repo / "src/main/java" / wrel).exists():   # finish.py replaces it; until then the project compiles
+        files[wrel] = h + "\n" + f"""package {sp};
+
+import java.util.List;
+import java.util.Map;
+
+/** Placeholder until finish.py wires the started units: every call says so. */
+public final class Wiring {{
+    public static final List<String> UNITS = List.of();
+
+    private Wiring() {{ }}
+
+    public static Map<String, Object> start(String unit, Map<String, String> inputs) {{
+        throw new IllegalStateException("not wired yet: finish.py writes this class");
+    }}
+
+    public static Map<String, String> inputNames(String unit) {{ return Map.of(); }}
+
+    public static List<String> inputs(String unit) {{ return List.of(); }}
+
+    public static List<String> outputs(String unit) {{ return List.of(); }}
+}}
+"""
     paths = []
     for rel, src in files.items():
         write(repo, rel, src)
@@ -607,3 +635,71 @@ def build(repo, skip=False) -> tuple:
     if p.returncode == 0:
         return "ok", "build: mvn test passed", tail
     return "failed", "build: mvn test FAILED", tail
+
+
+def _javac():
+    home = os.environ.get("JAVA_HOME")
+    if home and (Path(home) / "bin" / "javac").exists():
+        return str(Path(home) / "bin" / "javac")
+    return common.which("javac")
+
+
+def _classpath(repo: Path):
+    """The project's test classpath, resolved once by Maven and cached per pom.xml; None when it cannot be."""
+    pom = repo / "pom.xml"
+    digest = hashlib.sha256(pom.read_bytes()).hexdigest()
+    cache, stamp = common.state_dir(repo) / "cache" / "classpath.txt", common.state_dir(repo) / "cache" / "classpath.pom"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if cache.exists() and stamp.exists() and stamp.read_text() == digest:
+        return cache.read_text().strip()
+    if not common.which("mvn"):
+        return None
+    for offline in (["-o"], []):
+        p = subprocess.run(["mvn", "-q", "-B", *offline, "dependency:build-classpath", "-Dmdep.includeScope=test",
+                            f"-Dmdep.outputFile={cache}"], cwd=repo, capture_output=True, text=True)
+        if p.returncode == 0 and cache.exists():
+            stamp.write_text(digest)
+            return cache.read_text().strip()
+    return None
+
+
+_ERROR = re.compile(r"^(.*?\.java):(\d+): error: (.*)$")
+
+
+def compile_check(repo) -> tuple:
+    """("ok" | "failed" | "skipped", errors): javac over src/main/java and src/test/java as they are on disk."""
+    repo = Path(repo)
+    javac = _javac()
+    if not javac:
+        return "skipped", ["no javac here"]
+    cp = _classpath(repo)
+    if cp is None:
+        return "skipped", ["the classpath could not be resolved (no Maven, or it failed)"]
+    srcs = [str(p) for d in ("src/main/java", "src/test/java") for p in sorted((repo / d).rglob("*.java"))]
+    if not srcs:
+        return "ok", []
+    out = Path(tempfile.mkdtemp(prefix="convert-javac-"))
+    try:
+        args = out / "args.txt"
+        args.write_text("\n".join(f'"{s}"' for s in srcs))
+        p = subprocess.run([javac, "-d", str(out / "classes"), "-cp", cp, "-proc:none", "-encoding", "UTF-8",
+                            "-Xmaxerrs", "100", "-nowarn", f"@{args}"], capture_output=True, text=True)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    if p.returncode == 0:
+        return "ok", []
+    errs, lines = [], (p.stdout + p.stderr).splitlines()
+    for i, line in enumerate(lines):
+        m = _ERROR.match(line)
+        if not m:
+            continue
+        path = Path(m.group(1))
+        rel = path.relative_to(repo) if path.is_relative_to(repo) else path
+        detail = [x.strip() for x in lines[i + 1:i + 5] if x.strip().startswith(("symbol:", "location:"))]
+        try:
+            shift = 1 if path.read_text(encoding="utf-8").startswith(f"{COMMENT} {SKILL}:") else 0
+        except OSError:
+            shift = 0
+        line_no = int(m.group(2)) - shift
+        errs.append(f"{rel}:{line_no}: {m.group(3)}" + (f" ({'; '.join(detail)})" if detail else ""))
+    return "failed", errs or [x for x in lines if x.strip()][:20]

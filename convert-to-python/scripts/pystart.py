@@ -141,6 +141,26 @@ def test_http(unit):
         assert r.status_code == 200 and set(wiring.outputs(unit)) <= set(r.json())
 '''
 
+PLACEHOLDER = '''"""Placeholder until finish.py wires the started units: every call says so."""
+UNITS: list[str] = []
+
+
+def start(unit: str, inputs: dict[str, str]) -> dict[str, object]:
+    raise RuntimeError("not wired yet: finish.py writes this module")
+
+
+def input_names(unit: str) -> dict[str, str]:
+    return {}
+
+
+def inputs(unit: str) -> list[str]:
+    return []
+
+
+def outputs(unit: str) -> list[str]:
+    return []
+'''
+
 
 def unit_key(name: str) -> str:
     """The name a start point uses for a unit: `intcalc`, `transfer-service`."""
@@ -154,6 +174,8 @@ def plan_files(pkg, start, header):
         files[f"{pkg}/__main__.py"] = header + "\n" + MAIN.replace("@PKG@", pkg)
     if start in ("rest", "both"):
         files[f"{pkg}/api.py"] = header + "\n" + API.replace("@PKG@", pkg)
+    if files:
+        files[f"{pkg}/wiring.py"] = header + "\n" + PLACEHOLDER
     return files
 
 

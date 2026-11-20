@@ -2,6 +2,7 @@
 
 The core (core_*.py, identical in every convert-to-<target> skill) calls only the names below.
 """
+import ast
 import os
 import re
 import subprocess
@@ -397,3 +398,83 @@ def build(repo, skip=False) -> tuple:
     if p.returncode == 0:
         return "ok", "build: pytest passed", tail
     return "failed", "build: pytest FAILED", tail
+
+
+_MODULE_NAMES = {"__file__", "__name__", "__doc__", "__spec__", "__loader__", "__package__", "__builtins__",
+                 "__path__", "__annotations__", "__dict__"}
+
+
+def _undefined(tree, text: str, rel: str, shift: int = 0) -> list:
+    """Names a function, class or the module reads that nothing defines: not assigned or imported at module level,
+    not a builtin. A module with a star import is not checked (its names cannot be known here)."""
+    try:
+        import builtins
+        import symtable
+    except ImportError:
+        return []
+    top = symtable.symtable(text, rel, "exec")
+    if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in ast.walk(tree)):
+        return []
+    defined = {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}
+    known = defined | set(dir(builtins)) | _MODULE_NAMES
+    missing = {s.get_name() for s in top.get_symbols() if s.is_referenced() and s.get_name() not in known}
+
+    def walk(t):
+        for c in t.get_children():
+            for s in c.get_symbols():
+                if s.is_referenced() and s.is_global() and not s.is_declared_global() and s.get_name() not in known:
+                    missing.add(s.get_name())
+            walk(c)
+    walk(top)
+    if not missing:
+        return []
+    first = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in missing:
+            first[n.id] = min(first.get(n.id, n.lineno - shift), n.lineno - shift)
+    return [f"{rel}:{first.get(x, '?')}: name '{x}' is not defined" for x in sorted(missing, key=lambda x: (first.get(x, 0), x))]
+
+
+def _header_lines(text: str) -> int:
+    """Lines the script put before the answer's text (the provenance comment), so errors count the answer's lines."""
+    return 1 if text.startswith(f"{COMMENT} {SKILL}:") else 0
+
+
+def compile_check(repo) -> tuple:
+    """("ok" | "failed" | "skipped", errors): every file of src/ and tests/ compiles and reads no undefined name;
+    every module of src/ imports (when a subprocess can run; the browser has none)."""
+    repo = Path(repo)
+    errs, modules = [], []
+    for d in ("src", TEST_ROOT):
+        for p in sorted((repo / d).rglob("*.py")):
+            if set(p.relative_to(repo).parts) & BUILD_DIRS:
+                continue
+            rel = str(p.relative_to(repo))
+            text = p.read_text(encoding="utf-8")
+            shift = _header_lines(text)
+            try:
+                tree = ast.parse(text, rel)
+                compile(tree, rel, "exec")
+            except SyntaxError as e:
+                errs.append(f"{rel}:{(e.lineno or 0) - shift}: {e.msg}")
+                continue
+            errs += _undefined(tree, text, rel, shift)
+            if d == "src":
+                parts = p.relative_to(repo / "src").with_suffix("").parts
+                modules.append(".".join(parts[:-1] if parts[-1] == "__init__" else parts))
+    if errs:
+        return "failed", errs
+    if not modules:
+        return "ok", []
+    probe = ("import importlib, sys\nfor m in sys.argv[1:]:\n    try:\n        importlib.import_module(m)\n"
+             "    except BaseException as e:\n        print(f'{m}: {type(e).__name__}: {e}')\n")
+    env = dict(os.environ, PYTHONPATH=str(repo / "src"), PYTHONDONTWRITEBYTECODE="1")
+    try:
+        p = subprocess.run([project_python(), "-c", probe, *sorted(set(modules))], cwd=repo, env=env,
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return "ok", []
+    bad = [f"import {x}" for x in p.stdout.splitlines() if x.strip()]
+    if p.returncode != 0 and not bad:
+        bad = [f"import check: {x}" for x in p.stderr.strip().splitlines()[-5:]]
+    return ("failed", bad) if bad else ("ok", [])
