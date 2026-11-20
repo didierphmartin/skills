@@ -22,3 +22,14 @@ def test_core_identical_in_every_converter():
         assert set(theirs) == set(mine), f"{other.name}: core files differ in names"
         for name in mine:
             assert theirs[name] == mine[name], f"{other.name}/scripts/{name} differs: run core_sync.py"
+
+
+def vectors(skill_dir):
+    return {str(p.relative_to(skill_dir)): p.read_bytes() for p in skill_dir.glob("runtimes/*/vectors/*.json")}
+
+
+def test_runtime_vectors_identical_in_every_converter():
+    mine = vectors(SCRIPTS.parent)
+    for other in sorted(SKILLS.glob("convert-to-*")):
+        if other != SCRIPTS.parent:
+            assert vectors(other) == mine, f"{other.name}: runtime vectors differ: run core_sync.py"

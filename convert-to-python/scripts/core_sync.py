@@ -3,7 +3,8 @@
   core_sync.py [--check]   (run it with the interpreter that runs the tests)
 
 The core is identical in every converter skill (test_core_in_sync.py fails otherwise): edit it in one skill, run
-this script from that skill, and run every skill's tests. --check only lists the files that differ (exit 1 if any).
+this script from that skill, and run every skill's tests. The runtime test vectors (runtimes/<language>/vectors/)
+are shared the same way. --check only lists the files that differ (exit 1 if any).
 """
 import argparse
 import sys
@@ -35,6 +36,13 @@ def main(argv=None):
                 differ.append(extra)
                 if not a.check:
                     extra.unlink()
+        for vec in sorted(HERE.parent.glob("runtimes/*/vectors/*.json")):
+            target = dst.parent / vec.relative_to(HERE.parent)
+            if not target.exists() or target.read_bytes() != vec.read_bytes():
+                differ.append(target)
+                if not a.check:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(vec.read_bytes())
     for d in differ:
         print(("differs: " if a.check else "copied: ") + str(d))
     if not differ:
