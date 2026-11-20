@@ -22,9 +22,14 @@ context-references: references/java-target.md, references/answer.md
 2. **One item, one bundle.** Translate only from the bundle: the item's `source` text, its `context`, the `guides`
    sections (per kind) and `guide_general` (what holds for every kind of that language), the `signatures` and `generated` classes it lists. Do not read other items, the source folder, or
    earlier answers; do not re-derive what an earlier item did: its converted signatures are in the bundle.
+   A `source` entry with `copied_at` is text the source language copied into the program at that line, already
+   as compiled (substitutions applied, nested copies in place): translate it where it stands, as code of this
+   program; never apply the copy's substitutions again and never compare it with the copied file.
 3. **Report, never guess.** An obligation you cannot honor, a kind the guide does not explain, an unresolved call,
    a construct you do not understand: put it in `reported` with `why`. A blocker is called only through its
-   generated interface; never write what it does.
+   generated interface; never write what it does. A platform routine (a call with `platform: true`) is not a
+   blocker: report it (its `platform-call` obligation) until the runtime provides it. A call's
+   `signature.params` can leave out areas the program does not declare: its arguments are in `signature.text`.
 4. **Every obligation is answered.** Each one in the bundle gets `how` and `where`, or goes to `reported`. Each
    one with `test_required` gets a JUnit 5 test whose text contains `// covers: <obligation id>`. Behavior values
    (rounding, overflow, padding, null, encoding) are what the model says, never the Java default.

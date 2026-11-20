@@ -60,6 +60,7 @@ def obligations(model, item, bindings, start=None, T=None):
                     f"missing input means that field's initial value (spaces, zero): accept it. The generated start "
                     f"points ({start}) call it", [], test_required=False)
     blockers = model.blockers()
+    platform = {p.get("name"): p.get("behaviour") or p.get("behavior") for p in model.model.get("platform") or []}
     for unit, r in routines_in_scope(model, item):
         rid = r["id"]
         ev = r.get("evidence", [])
@@ -102,10 +103,22 @@ def obligations(model, item, bindings, start=None, T=None):
         for c in r.get("calls") or []:
             line = c.get("line", "?")
             tgt = c.get("target")
+            text = (c.get("signature") or {}).get("text") or c.get("expr")
+            as_written = f" (the whole call: `{text}`; take its arguments from there)" if text else ""
+            if c.get("platform"):
+                names = [x.split(":", 1)[1] for x in c.get("candidates") or [] if x.startswith("platform:")]
+                what = "; ".join(f"{n}: {platform[n]}" for n in names if platform.get(n))
+                _ob(out, "platform-call", rid, line,
+                    f"{r['name']} line {line}: calls the platform routine {' or '.join(names) or tgt}{as_written}, "
+                    f"a run-time routine of the source platform, not a blocker"
+                    f"{' (' + what + ')' if what else ''}. The converted runtime does not provide it yet: put this "
+                    f"obligation in `reported`, leave a call that fails loudly, and never write its behavior",
+                    c.get("evidence", ev), test_required=False)
+                continue
             if tgt in blockers:
                 _ob(out, "blocker-call", rid, tgt,
-                    f"{r['name']} calls blocker {tgt}: call it through its generated interface (the stub fails "
-                    f"loudly); never write its behavior", c.get("evidence", ev), test_required=False)
+                    f"{r['name']} calls blocker {tgt}{as_written}: call it through its generated interface (the stub "
+                    f"fails loudly); never write its behavior", c.get("evidence", ev), test_required=False)
             elif c.get("dispatch") != "static":
                 cands = ", ".join(c.get("candidates") or []) or "none found (unresolved)"
                 _ob(out, "dispatch", rid, line,

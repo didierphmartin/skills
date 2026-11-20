@@ -19,7 +19,7 @@ def bundle(repo, *extra):
 
 def test_version_02_is_known():
     assert common.check_version("0.2") == []
-    assert common.check_version("0.3")
+    assert common.check_version("0.5")
 
 
 def test_part_comes_from_the_model(tmp_path):

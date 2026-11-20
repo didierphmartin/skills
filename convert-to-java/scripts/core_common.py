@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 SUPPORTED_MAJOR = 0
-KNOWN_MINOR = 2
+KNOWN_MINOR = 4
 STATE = ".convert"
 START_VALUES = ("cli", "rest", "both", "none")
 
