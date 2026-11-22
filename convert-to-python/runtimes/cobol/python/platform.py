@@ -154,11 +154,16 @@ def DSNTIAC(eib: Area, commarea: Area, sqlca: Area, message: Area, lrecl: Area) 
 _AID = {"DFHENTER": "'", "DFHCLEAR": "_", "DFHPA1": "%", "DFHPA2": ">", "DFHPA3": ",", "DFHPF1": "1", "DFHPF2": "2",
         "DFHPF3": "3", "DFHPF4": "4", "DFHPF5": "5", "DFHPF6": "6", "DFHPF7": "7", "DFHPF8": "8", "DFHPF9": "9",
         "DFHPF10": ":", "DFHPF11": "#", "DFHPF12": "@", "DFHPF13": "A", "DFHPF14": "B", "DFHPF15": "C", "DFHPF16": "D",
-        "DFHPF17": "E", "DFHPF18": "F", "DFHPF19": "G", "DFHPF20": "H", "DFHPF21": "I", "DFHPF23": ".", "DFHPF24": "<"}
+        "DFHPF17": "E", "DFHPF18": "F", "DFHPF19": "G", "DFHPF20": "H", "DFHPF21": "I", "DFHPF22": "\u00a2", "DFHPF23": ".", "DFHPF24": "<",
+        "DFHOPID": "W", "DFHMSRE": "X", "DFHTRIG": '"', "DFHPEN": "=", "DFHCLRP": "\u00a6", "DFHSTRF": "h"}
 _BMS = {"DFHBMASK": "0", "DFHBMUNP": " ", "DFHBMUNN": "&", "DFHBMPRO": "-", "DFHBMBRY": "H", "DFHBMDAR": "<",
         "DFHBMFSE": "A", "DFHBMPRF": "/", "DFHBMASF": "1", "DFHBMASB": "8", "DFHBMPSO": "\x0e", "DFHBMPSI": "\x0f",
         "DFHDFCOL": "\x00", "DFHBLUE": "1", "DFHRED": "2", "DFHPINK": "3", "DFHGREEN": "4", "DFHTURQ": "5",
-        "DFHYELLO": "6", "DFHNEUTR": "7"}
+        "DFHYELLO": "6", "DFHNEUTR": "7", "DFHBLINK": "1", "DFHREVRS": "2", "DFHUNDLN": "4", "DFHUNNOD": "(",
+        "DFHUNIMD": "I", "DFHUNNUM": "J", "DFHUNNUB": "Q", "DFHUNINT": "R", "DFHUNNON": ")", "DFHPROTI": "Y",
+        "DFHPROTN": "%"}
+# The characters the copybooks declare: each IBM (EBCDIC) byte of codemap-java's cobol catalog read as code page 037
+# (DFHENTER X'7D' = "'"). dfh.py exposes the same table; converter-visible names are runtimes/cobol/platform.json's.
 _CONSTANTS = {"DFHAID": _AID, "DFHBMSCA": _BMS}
 
 

@@ -1,90 +1,19 @@
-"""CICS values the CICS translator replaces with numbers or bytes: DFHRESP(name) condition numbers (RESP), the
-DFHAID attention identifiers and the DFHBMSCA attribute, colour and highlight bytes. Each DFHAID / DFHBMSCA name
-is a module constant without its DFH prefix (DFHENTER = ENTER, DFHPF3 = PF3, DFHBMPRF = BMPRF, DFHRED = RED), a
-1-byte bytes value; AID and BMSCA map the same names to the same bytes. Values are the IBM bytes (EBCDIC) of
-codemap-java's cobol plug-in catalog (plugins/cobol/platform.json, entries DFHAID, DFHBMSCA, DFHRESP), which cites
-the CICS API reference and the 3270 Data Stream Programmer's Reference; a name the catalog gives no value has no
-constant here (nothing is guessed)."""
+"""CICS values the CICS translator replaces with numbers or characters: DFHRESP(name) condition numbers (RESP), the
+DFHAID attention identifiers and the DFHBMSCA attribute, colour and highlight characters. Each DFHAID / DFHBMSCA
+name is a module constant without its DFH prefix (DFHENTER = ENTER, DFHPF3 = PF3, DFHBMPRF = BMPRF, DFHRED = RED):
+the one character the copybook declares, as the runtime stores text (latin-1 Areas) — the IBM (EBCDIC) byte of
+codemap-java's cobol catalog (plugins/cobol/platform.json) read as code page 037, so DFHENTER X'7D' is "'" and
+DFHRED X'F2' is "2". AID and BMSCA map the same names to the same characters; they are platform.constant's table,
+not a second one. A name the catalog gives no value has no constant (nothing is guessed). RESP numbers are those of
+the catalog's DFHRESP entry (CICS API reference)."""
 from __future__ import annotations
 
-# DFHAID
-ENTER = b"\x7D"  # ENTER key
-CLEAR = b"\x6D"  # CLEAR key
-PA1 = b"\x6C"  # PA1 key
-PA2 = b"\x6E"  # PA2 key
-PA3 = b"\x6B"  # PA3 key
-PF1 = b"\xF1"  # PF1 key
-PF2 = b"\xF2"  # PF2 key
-PF3 = b"\xF3"  # PF3 key
-PF4 = b"\xF4"  # PF4 key
-PF5 = b"\xF5"  # PF5 key
-PF6 = b"\xF6"  # PF6 key
-PF7 = b"\xF7"  # PF7 key
-PF8 = b"\xF8"  # PF8 key
-PF9 = b"\xF9"  # PF9 key
-PF10 = b"\x7A"  # PF10 key
-PF11 = b"\x7B"  # PF11 key
-PF12 = b"\x7C"  # PF12 key
-PF13 = b"\xC1"  # PF13 key
-PF14 = b"\xC2"  # PF14 key
-PF15 = b"\xC3"  # PF15 key
-PF16 = b"\xC4"  # PF16 key
-PF17 = b"\xC5"  # PF17 key
-PF18 = b"\xC6"  # PF18 key
-PF19 = b"\xC7"  # PF19 key
-PF20 = b"\xC8"  # PF20 key
-PF21 = b"\xC9"  # PF21 key
-PF22 = b"\x4A"  # PF22 key
-PF23 = b"\x4B"  # PF23 key
-PF24 = b"\x4C"  # PF24 key
-OPID = b"\xE6"  # OPERID or MSR
-MSRE = b"\xE7"  # Extended (standard) MSR
-TRIG = b"\x7F"  # Trigger field
-PEN = b"\x7E"  # SELECTOR PEN or CURSOR SELECT key
-CLRP = b"\x6A"  # CLEAR PARTITION key (not applicable to minimum function BMS)
-STRF = b"\x88"  # Structured field pseudo-AID (not applicable to minimum function BMS)
+from .platform import _CONSTANTS
 
-AID: dict[str, bytes] = {n: globals()[n] for n in (
-    "ENTER", "CLEAR", "PA1", "PA2", "PA3", *(f"PF{i}" for i in range(1, 25)), "OPID", "MSRE", "TRIG", "PEN", "CLRP",
-    "STRF")}
-
-# DFHBMSCA
-BMASK = b"\xF0"  # Autoskip
-BMUNP = b"\x40"  # Unprotected
-BMUNN = b"\x50"  # Unprotected and numeric
-BMPRO = b"\x60"  # Protected
-BMBRY = b"\xC8"  # Bright
-BMDAR = b"\x4C"  # Dark
-BMFSE = b"\xC1"  # MDT set
-BMPRF = b"\x61"  # Protected and MDT set
-BMASF = b"\xF1"  # Autoskip and MDT set
-BMASB = b"\xF8"  # Autoskip and bright
-BMPSO = b"\x0E"  # Shift-out
-BMPSI = b"\x0F"  # Shift-in
-DFCOL = b"\x00"  # Default color
-BLUE = b"\xF1"  # Blue
-RED = b"\xF2"  # Red
-PINK = b"\xF3"  # Pink
-GREEN = b"\xF4"  # Green
-TURQ = b"\xF5"  # Turquoise
-YELLO = b"\xF6"  # Yellow
-NEUTR = b"\xF7"  # Neutral
-BLINK = b"\xF1"  # Blink
-REVRS = b"\xF2"  # Reverse video
-UNDLN = b"\xF4"  # Underscore
-UNNOD = b"\x4D"  # Unprotected, nondisplay, nonprint, nondetectable, MDT
-UNIMD = b"\xC9"  # Unprotected, intensify, light-pen detectable, MDT
-UNNUM = b"\xD1"  # Unprotected, numeric, MDT
-UNNUB = b"\xD8"  # Unprotected, numeric, intensify, light-pen detectable
-UNINT = b"\xD9"  # Unprotected, numeric, intensify, light-pen detectable, MDT
-UNNON = b"\x5D"  # Unprotected, numeric, nondisplay, nonprint, nondetectable, MDT
-PROTI = b"\xE8"  # Protected, intensify, light-pen detectable
-PROTN = b"\x6C"  # Protected, nondisplay, nonprint, nondetectable
-
-BMSCA: dict[str, bytes] = {n: globals()[n] for n in (
-    "BMASK", "BMUNP", "BMUNN", "BMPRO", "BMBRY", "BMDAR", "BMFSE", "BMPRF", "BMASF", "BMASB", "BMPSO", "BMPSI",
-    "DFCOL", "BLUE", "RED", "PINK", "GREEN", "TURQ", "YELLO", "NEUTR", "BLINK", "REVRS", "UNDLN", "UNNOD", "UNIMD",
-    "UNNUM", "UNNUB", "UNINT", "UNNON", "PROTI", "PROTN")}
+AID: dict[str, str] = {name[3:]: c for name, c in _CONSTANTS["DFHAID"].items()}
+BMSCA: dict[str, str] = {name[3:]: c for name, c in _CONSTANTS["DFHBMSCA"].items()}
+globals().update(AID)
+globals().update(BMSCA)
 
 # DFHRESP
 RESP: dict[str, int] = {

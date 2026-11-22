@@ -27,6 +27,7 @@ def _load_runtime():
 rt = _load_runtime()
 from cics_rt import cics as C, dfh  # noqa: E402
 from cics_rt.area import Area  # noqa: E402
+from cics_rt.move import set_text  # noqa: E402
 
 USERID = C.MapField("USERID", length_at=12, attr_at=14, data_at=19, length=8, out_at=19, color_at=15)
 PASSWD = C.MapField("PASSWD", length_at=27, attr_at=29, data_at=34, length=8, out_at=34, color_at=None)
@@ -65,7 +66,7 @@ def test_eib_from_request():
     c = cics(commarea=b"ABCDE", aid="PF3", transid="CC00")
     e = c.eib
     assert len(e) == 85
-    assert e.slice(26, 1).bytes() == dfh.PF3 == b"\xF3"
+    assert e.slice(26, 1).string() == dfh.PF3 == "3"      # X'F3' in EBCDIC
     assert eib(c, "EIBCALEN") == 5
     assert C.EIB["EIBTRNID"].text(e) == "CC00"
     assert eib(c, "EIBTIME") == 90807                 # 0HHMMSS
@@ -136,8 +137,8 @@ def out_record(userid="ADMIN01", passwd=""):
 def test_send_map_result_fields_and_attributes():
     def body(x):
         rec = out_record()
-        rec.slice(14, 1).set_bytes(dfh.BMPRF)
-        rec.slice(15, 1).set_bytes(dfh.RED)
+        set_text(rec.slice(14, 1), dfh.BMPRF)              # "/" = X'61'
+        set_text(rec.slice(15, 1), dfh.RED)                # "2" = X'F2'
         x.send_map("COSGN0A", "COSGN00", rec, erase=True, freekb=True)
         x.return_("CC00", Area.wrap(b"STATE"))
     r = run(cics(), body)
@@ -251,9 +252,19 @@ def test_dfh_values_match_catalog():
     if not CATALOG.exists():
         pytest.skip(f"{CATALOG} not present")
     entries = {e["name"]: e for e in json.loads(CATALOG.read_text())["entries"]}
+    wrong = []
     for copybook, table in (("DFHAID", dfh.AID), ("DFHBMSCA", dfh.BMSCA)):
-        valued = {f["name"][3:]: bytes.fromhex(f["value"][2:4]) for f in entries[copybook]["fields"] if "value" in f}
-        assert table == valued, copybook
-        for name, b in valued.items():
-            assert getattr(dfh, name) == b and len(b) == 1
+        for f in entries[copybook]["fields"]:
+            if "value" not in f:
+                continue
+            want = bytes.fromhex(f["value"][2:4]).decode("cp037")   # the character the copybook declares
+            name = f["name"][3:]
+            if table.get(name) != want or getattr(dfh, name, None) != want:
+                wrong.append(f"{f['name']} {f['value']}: runtime {table.get(name)!r}, catalog {want!r}")
+            if rt.platform.constant(copybook, f["name"]) != want:
+                wrong.append(f"platform.constant {f['name']}")
+        extra = set(table) - {f["name"][3:] for f in entries[copybook]["fields"] if "value" in f}
+        wrong += [f"{copybook}: DFH{n} has no catalog value" for n in sorted(extra)]
+    assert not wrong, "\n".join(wrong)
+    assert bytes([0x7D]).decode("cp037") == dfh.ENTER == "'"
     assert dfh.RESP == {v["name"]: v["value"] for v in entries["DFHRESP"]["values"]}

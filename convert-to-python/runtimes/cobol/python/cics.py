@@ -1,7 +1,10 @@
 """EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens
 (RECEIVE MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition
 (EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the
-condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions."""
+condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is
+stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's
+character). Result.attributes give the IBM code of each attribute and colour character: its EBCDIC byte (code page
+037) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61"; X'00' (LOW-VALUES) is left out."""
 from __future__ import annotations
 
 import struct
@@ -108,6 +111,11 @@ def _bytes(a: Area | bytes, length: int | None) -> bytes:
     return b
 
 
+def _ibm_hex(b: bytes) -> str:
+    """The IBM code of a stored attribute character: its code page 037 byte, in hex."""
+    return b.decode("latin-1").encode("cp037").hex().upper()
+
+
 def _name(s: str) -> str:
     return s.rstrip(" ")
 
@@ -134,7 +142,7 @@ class Cics:
         EIB["EIBDATE"].set(e, (now.year // 100 - 19) * 100000 + now.year % 100 * 1000 + now.timetuple().tm_yday)
         EIB["EIBTRNID"].set(e, transid)
         EIB["EIBCALEN"].set(e, len(self.commarea))
-        EIB["EIBAID"].area(e).set_bytes(dfh.AID[aid])
+        set_text(EIB["EIBAID"].area(e), dfh.AID[aid])
 
     # -- conditions --------------------------------------------------------------------------------------------
     def _respond(self, condition: str, resp: Area | None = None, resp2: Area | None = None, code2: int = 0) -> None:
@@ -181,7 +189,7 @@ class Cics:
                  cursor: int | bool | None = None, maponly=False, dataonly=False, eraseaup=False, alarm=False,
                  resp: Area | None = None) -> None:
         """SEND MAP [FROM]: records the output record's fields (those not all LOW-VALUES, trailing LOW-VALUES
-        dropped), their attribute and colour bytes (those not X'00', as hex) and the cursor. cursor=True is the bare
+        dropped), their attribute and colour characters (those not X'00', as EBCDIC hex) and the cursor. cursor=True is the bare
         CURSOR option (symbolic positioning: the first field whose length holds -1); CURSOR(position) needs screen
         positions the layout does not carry and is refused. MAPONLY sends the map's own constants only."""
         lay = self._layout(map, mapset)
@@ -198,7 +206,7 @@ class Cics:
                     output[f.name] = data.rstrip(b"\x00").decode("latin-1")
                 attrs = {k: rec.slice(off, 1).bytes() for k, off in (("attr", f.attr_at), ("color", f.color_at))
                          if off is not None}
-                attrs = {k: b.hex().upper() for k, b in attrs.items() if b != b"\x00"}
+                attrs = {k: _ibm_hex(b) for k, b in attrs.items() if b != b"\x00"}
                 if attrs:
                     attributes[f.name] = attrs
                 if cursor is True and at is None and struct.unpack(">h", rec.slice(f.length_at, 2).bytes())[0] == -1:
