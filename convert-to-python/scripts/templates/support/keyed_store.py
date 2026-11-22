@@ -130,8 +130,9 @@ class InMemoryKeyedStore(Generic[K, R]):
         return StoreResult(Resp.NORMAL)
 
     # Browse state: (keys at STARTBR, next position, (index, direction) of the record last returned). Changing
-    # direction returns the record just returned once more, as CICS does (IBM CICS TS, READPREV command: "the first
-    # READPREV after a READNEXT returns the record that READNEXT returned"; and likewise READNEXT after READPREV).
+    # direction returns the record just returned once more, as the IBM transaction monitor does (IBM READPREV command,
+    # https://www.ibm.com/docs/en/cics-ts/6.1?topic=summary-readprev: a READPREV after a READNEXT returns the record
+    # that READNEXT returned; likewise READNEXT after READPREV).
     def _step(self, forward: bool) -> StoreResult[R]:
         if self._browse is None:
             return StoreResult(Resp.INVREQ)
