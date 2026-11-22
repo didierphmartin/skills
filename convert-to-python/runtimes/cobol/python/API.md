@@ -34,6 +34,10 @@ EXEC CICS for a translated CICS program run once per request: the task context (
 - `EIB: dict[str, Field]`
 - `EIB_LENGTH: int`
 - `ABEND_CODES: dict[str, str]`
+- class `RuntimeRefusal(Exception)` — Marker: the runtime refuses a request it cannot honour (bad argument, missing layout, unsupported option). It is a gap or a mistake of the caller, not a task failure: run_task never turns it into an abend.
+- class `RefusedValue(RuntimeRefusal, ValueError)`
+- class `RefusedLookup(RuntimeRefusal, LookupError)`
+- class `RefusedUnsupported(RuntimeRefusal, NotImplementedError)`
 - `new_eib() -> Area` — A DFHEIBLK area with every byte X'00'.
 - class `Transfer(Exception)` — XCTL or RETURN: ends the program's run; the handler result names what runs next and the commarea it gets.
   - `__init__(self, program: str | None=None, transid: str | None=None, commarea: bytes=b'')`
@@ -70,7 +74,7 @@ EXEC CICS for a translated CICS program run once per request: the task context (
   - `send_map(self, map: str, mapset: str, from_: Area | None=None, *, erase=False, freekb=False, cursor: int | bool | None=None, maponly=False, dataonly=False, eraseaup=False, alarm=False, resp: Area | None=None) -> None` — SEND MAP [FROM]: records the output record's fields (those not all LOW-VALUES, trailing LOW-VALUES dropped), their attribute and colour characters (those not X'00', as EBCDIC hex) and the cursor. cursor=True is the bare CURSOR option (symbolic positioning: the first field whose length holds -1); CURSOR(position) needs screen positions the layout does not carry and is refused. MAPONLY sends the map's own constants only.
   - `send_text(self, from_: Area | bytes, length: int | None=None, *, erase=False, freekb=False) -> None` — SEND TEXT FROM [LENGTH]: a terminal message (right-trimmed of spaces and LOW-VALUES).
   - `send(self, from_: Area | bytes, length: int | None=None, *, erase=False, nohandle=False) -> None` — Plain SEND FROM [LENGTH]: a terminal message, as SEND TEXT; it raises no condition here, so NOHANDLE changes nothing.
-  - `xctl(self, program: str, commarea: Area | None=None, length: int | None=None) -> None` — XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer.
+  - `xctl(self, program: str, commarea: Area | None=None, length: int | None=None) -> None` — XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer. A program the handlers do not know (when `programs` is not empty) is the condition PGMIDERR (HANDLE CONDITION label, else abend AEI0).
   - `return_(self, transid: str | None=None, commarea: Area | None=None, length: int | None=None) -> None` — RETURN [TRANSID [COMMAREA [LENGTH]]]: the task ends; the terminal's next input starts transid. Raises Transfer.
   - `read(self, store, *, into: Area, ridfld: Area, update=False, resp: Area | None=None, resp2: Area | None=None) -> None` — READ FILE INTO RIDFLD [UPDATE]: the record under the key RIDFLD holds; UPDATE locks it for REWRITE or DELETE. INTO is left unchanged unless the record is found; LENGERR when it does not fit (cut to INTO).
   - `startbr(self, store, *, ridfld: Area, gteq=True, resp: Area | None=None, resp2: Area | None=None) -> None` — STARTBR FILE RIDFLD [GTEQ | EQUAL]: opens the store's browse (one at a time).

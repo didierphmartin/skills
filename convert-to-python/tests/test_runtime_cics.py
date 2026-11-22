@@ -318,8 +318,9 @@ def test_read_lengerr_truncates():
     assert into.string() == "K1-D" and C._FULLWORD.int_value(r) == dfh.RESP["LENGERR"]
 
 
-@pytest.mark.parametrize("cond,code", [("NOTFND", "AEIM"), ("DUPREC", "AEIN"), ("ENDFILE", "AEIO"), ("INVREQ", "AEIP"),
-                                       ("LENGERR", "AEIV"), ("MAPFAIL", "AEI9"), ("PGMIDERR", "AEI0")])
+@pytest.mark.parametrize("cond,code", [("NOTFND", "AEIM"), ("DUPREC", "AEIN"), ("ENDFILE", "AEIT"), ("INVREQ", "AEIP"),
+                                       ("LENGERR", "AEIV"), ("MAPFAIL", "AEI9"), ("PGMIDERR", "AEI0"),
+                                       ("IOERR", "AEIQ"), ("NOTOPEN", "AEIS")])
 def test_conditions_abend_codes(cond, code):
     c = cics()
     with pytest.raises(C.Abend) as e:
@@ -520,6 +521,48 @@ def test_handle_condition_pgmiderr_branches():
 
     r = run(cics(), body)
     assert seen == ["pgm"] and r.message == "NO PROGRAM" and r.abend is None
+
+
+def test_xctl_unknown_program_is_pgmiderr():
+    def known(handle=None):
+        c = C.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CC00", layouts={}, clock=lambda: CLOCK,
+                   programs=frozenset({"COSGN00C"}))
+        return c
+
+    assert run(known(), lambda x: x.xctl("NOPE    ")).abend == "AEI0"
+    assert run(known(), lambda x: x.xctl("COSGN00C")).next == {"program": "COSGN00C"}
+    seen = []
+
+    def body(x):
+        x.handle_condition(pgmiderr=lambda: (seen.append("pgm"), x.send_text(b"NO PROGRAM")))
+        x.xctl("NOPE")
+
+    r = run(known(), body)
+    assert seen == ["pgm"] and r.message == "NO PROGRAM" and r.abend is None
+
+
+def test_runtime_refusals_are_not_asra():
+    def body(x):
+        x.handle_abend(lambda: x.abend("9999"))
+        x.send_map("COSGN0A", "COSGN00", Area.of(42), cursor=5)
+
+    with pytest.raises(NotImplementedError):
+        run(cics(), body)
+    with pytest.raises(ValueError):    # a field the map does not have
+        run(cics(map_input={"NOPE": "x"}),
+            lambda x: (x.handle_abend(lambda: None), x.receive_map("COSGN0A", "COSGN00", Area.of(42))))
+    with pytest.raises(LookupError):
+        run(cics(), lambda x: (x.handle_abend(lambda: None), x.receive_map("X", "Y", Area.of(42))))
+
+
+def test_second_read_update_is_invreq():
+    c, st = cics(), store("K1", "K2")
+    r = Area.of(4)
+    c.read(st, into=Area.of(10), ridfld=key("K1"), update=True)
+    c.read(st, into=Area.of(10), ridfld=key("K2"), update=True, resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["INVREQ"] and not st.is_locked(b"K2")
+    run(c, lambda x: None)
+    assert not st.any_locked()
 
 
 def test_pgmiderr_with_resp_does_not_branch():

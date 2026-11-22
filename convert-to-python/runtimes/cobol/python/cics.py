@@ -46,9 +46,28 @@ _FULLWORD = Field("S9(8) COMP", 0, 4)
 _ABSTIME = Field("S9(15) COMP-3", 0, 8)
 _EPOCH = _dt.datetime(1900, 1, 1)
 
-# The abend CICS gives a task for a condition it does not handle (HANDLE CONDITION / RESP / NOHANDLE absent).
-ABEND_CODES: dict[str, str] = {"NOTFND": "AEIM", "DUPREC": "AEIN", "ENDFILE": "AEIO", "INVREQ": "AEIP",
-                               "LENGERR": "AEIV", "MAPFAIL": "AEI9", "PGMIDERR": "AEI0"}
+# The abend CICS gives a task for a condition it does not handle (no RESP, no HANDLE CONDITION): IBM CICS TS, "AEIx
+# abend codes" (https://www.ibm.com/docs/en/cics-ts/6.1?topic=codes-aei-abend; AEIO is DUPKEY, ENDFILE is AEIT).
+ABEND_CODES: dict[str, str] = {"NOTFND": "AEIM", "DUPREC": "AEIN", "DUPKEY": "AEIO", "INVREQ": "AEIP",
+                               "IOERR": "AEIQ", "NOTOPEN": "AEIS", "ENDFILE": "AEIT", "LENGERR": "AEIV",
+                               "MAPFAIL": "AEI9", "PGMIDERR": "AEI0"}
+
+
+class RuntimeRefusal(Exception):
+    """Marker: the runtime refuses a request it cannot honour (bad argument, missing layout, unsupported option). It is
+    a gap or a mistake of the caller, not a task failure: run_task never turns it into an abend."""
+
+
+class RefusedValue(RuntimeRefusal, ValueError):
+    pass
+
+
+class RefusedLookup(RuntimeRefusal, LookupError):
+    pass
+
+
+class RefusedUnsupported(RuntimeRefusal, NotImplementedError):
+    pass
 # keyed_store.Resp member name -> CICS condition
 _STORE_RESP = {"NORMAL": "NORMAL", "NOT_FOUND": "NOTFND", "DUPLICATE": "DUPREC", "LOCKED": "INVREQ",
                "NOT_LOCKED": "INVREQ", "ERROR": "IOERR", "ENDFILE": "ENDFILE", "INVREQ": "INVREQ",
@@ -125,7 +144,7 @@ def _bytes(a: Area | bytes, length: int | None) -> bytes:
     b = a.bytes() if isinstance(a, Area) else bytes(a)
     if length is not None:
         if length > len(b):
-            raise ValueError(f"LENGTH({length}) beyond the {len(b)} bytes given")
+            raise RefusedValue(f"LENGTH({length}) beyond the {len(b)} bytes given")
         b = b[:length]
     return b
 
@@ -149,7 +168,7 @@ class Cics:
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
                  programs: frozenset[str] = frozenset(), commit=None):
         if aid not in dfh.AID:
-            raise ValueError(f"unknown attention key {aid!r}")
+            raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
         self.applid, self.sysid, self.programs, self._commit = applid, sysid, programs, commit
         self._clock = clock or _clock.now
@@ -158,7 +177,7 @@ class Cics:
         self._browsing: dict[int, object] = {}     # id(store) -> store, with a browse open
         self._locked: dict[int, tuple[object, object]] = {}    # id(store) -> (store, key) read for update
         if len(transid) > 4:
-            raise ValueError(f"transaction id {transid!r} is longer than the 4 characters of EIBTRNID")
+            raise RefusedValue(f"transaction id {transid!r} is longer than the 4 characters of EIBTRNID")
         self.commarea = Area.wrap(bytes(commarea))
         self.queues: dict[str, list[bytes]] = {}
         self.sends: list = []
@@ -184,14 +203,14 @@ class Cics:
             if condition == "PGMIDERR" and self._pgmiderr_handler is not None:
                 raise _Branch(self._pgmiderr_handler)
             if condition not in ABEND_CODES:
-                raise NotImplementedError(f"no abend code known for the unhandled condition {condition}")
+                raise RefusedUnsupported(f"no abend code known for the unhandled condition {condition}")
             raise Abend(ABEND_CODES[condition])
 
     def _layout(self, map: str, mapset: str) -> MapLayout:
         try:
             return self.layouts[(_name(map), _name(mapset))]
         except KeyError:
-            raise LookupError(f"no layout for map {map} of mapset {mapset}") from None
+            raise RefusedLookup(f"no layout for map {map} of mapset {mapset}") from None
 
     # -- screens -----------------------------------------------------------------------------------------------
     def receive_map(self, map: str, mapset: str, into: Area, resp: Area | None = None,
@@ -203,7 +222,7 @@ class Cics:
         known = {f.name for f in lay.fields}
         unknown = sorted(set(self.map_input) - known)
         if unknown:
-            raise ValueError(f"map {lay.mapset}.{lay.map} has no field {', '.join(unknown)}")
+            raise RefusedValue(f"map {lay.mapset}.{lay.map} has no field {', '.join(unknown)}")
         if self.aid == "CLEAR" or self.aid.startswith("PA") or not self.map_input:
             return self._respond("MAPFAIL", resp, resp2)
         rec = into.slice(0, lay.input_record_length)
@@ -224,9 +243,9 @@ class Cics:
         positions the layout does not carry and is refused. MAPONLY sends the map's own constants only."""
         lay = self._layout(map, mapset)
         if cursor is not None and not isinstance(cursor, bool):
-            raise NotImplementedError("SEND MAP CURSOR(position): the map layout has no screen positions")
+            raise RefusedUnsupported("SEND MAP CURSOR(position): the map layout has no screen positions")
         if from_ is None and not maponly:
-            raise ValueError("SEND MAP without FROM needs MAPONLY")
+            raise RefusedValue("SEND MAP without FROM needs MAPONLY")
         output, attributes, at = {}, {}, None
         if not maponly:
             rec = from_.slice(0, lay.output_record_length)
@@ -261,7 +280,10 @@ class Cics:
 
     # -- navigation --------------------------------------------------------------------------------------------
     def xctl(self, program: str, commarea: Area | None = None, length: int | None = None) -> None:
-        """XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer."""
+        """XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer. A program the handlers do not
+        know (when `programs` is not empty) is the condition PGMIDERR (HANDLE CONDITION label, else abend AEI0)."""
+        if self.programs and _name(program) not in self.programs:
+            self._respond("PGMIDERR")
         raise Transfer(program=_name(program), commarea=b"" if commarea is None else _bytes(commarea, length))
 
     def return_(self, transid: str | None = None, commarea: Area | None = None, length: int | None = None) -> None:
@@ -290,6 +312,8 @@ class Cics:
         """READ FILE INTO RIDFLD [UPDATE]: the record under the key RIDFLD holds; UPDATE locks it for REWRITE or
         DELETE. INTO is left unchanged unless the record is found; LENGERR when it does not fit (cut to INTO)."""
         k = ridfld.bytes()
+        if update and id(store) in self._locked:     # one record held for update per file at a time
+            return self._file("INVREQ", resp, resp2)
         res = store.read_for_update(k) if update else store.read(k)
         if not res.normal:
             self._result(res, resp, resp2)
@@ -455,6 +479,8 @@ def _guarded(cics: Cics, body: Callable[[], None], asra: bool) -> tuple[Transfer
         return None, a.code
     except _Branch as b:
         return _guarded(cics, b.label, asra)
+    except RuntimeRefusal:
+        raise
     except Exception:
         if not (asra and cics._abend_handler is not None):
             raise
