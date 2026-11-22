@@ -130,7 +130,7 @@ class _Class:
                        "    @property", f"    def {ident}(self) -> {ann}:", f"        return self.{c}.{get}({v})",
                        f"    @{ident}.setter", f"    def {ident}(self, v) -> None:", f"        self.{c}.set({v}, v)",
                        f"    def display_{ident}(self) -> str:", f"        return self.{c}.display({v})"]
-        aname = self.scope.take(f"{ident}_area")
+        aname = self.scope.take_extra(f"{ident}_area")
         self.props += [f"    def {aname}(self) -> Area:", f"        return self.{c}.area({v})"]
         self.api += [f"{ident}: {ann}" + (" (a number assigned to it moves its digits, or edits them)" if k == "text" else ""),
                      f"display_{ident}() -> str", f"{aname}() -> Area (its bytes)"]
@@ -296,6 +296,7 @@ class _Class:
         return ident
 
     def members(self, nodes):
+        self.scope.reserve(nodes)
         for n in nodes:
             self.member(n)
 
@@ -371,7 +372,9 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
     scope = _Scope(name)
     scope.used |= {name}
     consts, props, nested, init, api, slots = [], [], [], [], [], []
-    for s in L.storage(fields):
+    storage = L.storage(fields)
+    scope.reserve([n for s in storage for n in [s.base] + s.overlays])
+    for s in storage:
         var = None
         if s.length is not None and s.base.kind not in ("named", "ref"):
             var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")

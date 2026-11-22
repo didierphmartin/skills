@@ -3,8 +3,9 @@
 (EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the
 condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is
 stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's
-character). Result.attributes give the IBM code of each attribute and colour character: its EBCDIC byte (code page
-037) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61"; X'00' (LOW-VALUES) is left out."""
+character). Result.attributes give the code of each attribute and colour character on the application's platform:
+its byte in the task's encoding (default code page 037, the IBM EBCDIC one) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF
+"/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00' (LOW-VALUES) is left out."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -149,9 +150,9 @@ def _bytes(a: Area | bytes, length: int | None) -> bytes:
     return b
 
 
-def _ibm_hex(b: bytes) -> str:
-    """The IBM code of a stored attribute character: its code page 037 byte, in hex."""
-    return b.decode("latin-1").encode("cp037").hex().upper()
+def _code_hex(b: bytes, encoding: str) -> str:
+    """The platform code of a stored attribute character: its byte in `encoding` (a Python codec name), in hex."""
+    return b.decode("latin-1").encode(encoding).hex().upper()
 
 
 def _name(s: str) -> str:
@@ -162,11 +163,18 @@ class Cics:
     """One CICS task: the request's commarea, attention key (aid: "ENTER", "CLEAR", "PF1".."PF24", "PA1".."PA3", or
     another dfh.AID name), screen input (map_input: field name -> text, the fields the terminal sent, named as the
     screen document names them) and transaction id. layouts: (map, mapset) -> MapLayout. clock: a callable giving
-    the task's datetime (default: the runtime clock). commit: an object with commit() and rollback(), or None."""
+    the task's datetime (default: the runtime clock). commit: an object with commit() and rollback(), or None.
+    encoding: the platform's code page (a Python codec name) the attribute codes of Result are given in: "cp037"
+    (z/OS, EBCDIC) by default, "latin-1" or "ascii" for an ASCII platform."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
-                 programs: frozenset[str] = frozenset(), commit=None):
+                 programs: frozenset[str] = frozenset(), commit=None, encoding: str = "cp037"):
+        try:
+            "".encode(encoding)    # an unknown codec name fails here, not at the first SEND MAP
+        except LookupError:
+            raise RefusedValue(f"unknown encoding {encoding!r}") from None
+        self.encoding = encoding
         if aid not in dfh.AID:
             raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
@@ -238,7 +246,7 @@ class Cics:
                  cursor: int | bool | None = None, maponly=False, dataonly=False, eraseaup=False, alarm=False,
                  resp: Area | None = None) -> None:
         """SEND MAP [FROM]: records the output record's fields (those not all LOW-VALUES, trailing LOW-VALUES
-        dropped), their attribute and colour characters (those not X'00', as EBCDIC hex) and the cursor. cursor=True is the bare
+        dropped), their attribute and colour characters (those not X'00', as hex codes in the task's encoding) and the cursor. cursor=True is the bare
         CURSOR option (symbolic positioning: the first field whose length holds -1); CURSOR(position) needs screen
         positions the layout does not carry and is refused. MAPONLY sends the map's own constants only."""
         lay = self._layout(map, mapset)
@@ -255,7 +263,7 @@ class Cics:
                     output[f.name] = data.rstrip(b"\x00").decode("latin-1")
                 attrs = {k: rec.slice(off, 1).bytes() for k, off in (("attr", f.attr_at), ("color", f.color_at))
                          if off is not None}
-                attrs = {k: _ibm_hex(b) for k, b in attrs.items() if b != b"\x00"}
+                attrs = {k: _code_hex(b, self.encoding) for k, b in attrs.items() if b != b"\x00"}
                 if attrs:
                     attributes[f.name] = attrs
                 if cursor is True and at is None and struct.unpack(">h", rec.slice(f.length_at, 2).bytes())[0] == -1:

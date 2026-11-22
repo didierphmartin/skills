@@ -213,11 +213,24 @@ class _Scope:
 
     def __init__(self, class_name):
         self.used = {class_name, "copy"}
+        self.reserved = set()      # names the real items of the body take (reserve)
 
     def take(self, name):
         n, k = name, 2
         while n in self.used:
             n, k = f"{name}_{k}" if not name[:1].isupper() else f"{name}{k}", k + 1
+        self.used.add(n)
+        return n
+
+    def reserve(self, nodes):
+        """The names the real items of this body will take: a generated extra name never takes one of them."""
+        self.reserved |= {py_ident(n.name) for n in nodes}
+
+    def take_extra(self, name):
+        """A name for a generated member (not a real item): never one a real item of the body is named."""
+        n, k = name, 2
+        while n in self.used or n in self.reserved:
+            n, k = f"{name}_{k}", k + 1
         self.used.add(n)
         return n
 
@@ -620,7 +633,7 @@ def skeleton(model, unit, ctx, bindings=None):
             elif callee and callee in model.units and callee != unit["id"]:
                 cmod, ccls = split(ctx.fqn(callee))
                 add(py_ident(model.units[callee]["name"]), ccls, f"from {cmod} import {ccls}", unit=callee)
-        if r.get("transactions"):
+        if r.get("transactions") and not plat:     # the platform collaborator's task commits
             add("commit", "Commit", None, transactions=True)
     ti = unit.get("type_info") or {}
     decl = None
@@ -651,7 +664,9 @@ def skeleton(model, unit, ctx, bindings=None):
         collab, ctor = [], None
     else:
         ctor = "def __init__(self" + "".join(f", {c['name']}: {c['type']}" for c in collab) + ") -> None"
-    if any(c["type"] == "KeyedStore" for c in collab):
+    import core_common
+    by_commands = core_common.command_stores(unit) if plat else set()     # their records are bytes: no binding asked
+    if any(c["type"] == "KeyedStore" and c.get("store") not in by_commands for c in collab):
         notes.append("a KeyedStore collaborator without bindings: give its record and key in `bindings`")
     storage_fqn = f"{mod}_storage.{name}Storage" if storage else None
     return {"class_fqn": f"{mod}.{name}", "storage_fqn": storage_fqn, "storage_field": "ws" if storage else None,

@@ -133,3 +133,18 @@ when the bundle has `runtime`:
   `write: null` has no constant: report it.
 - **Stores.** The kinds of store the platform object reaches (its screens and queues) are not collaborators; a
   `store` obligation on them is answered by the command obligations that use them.
+- **What the runtime's task does instead.** The task commits at its end (rolled back on an abend): no `commit`
+  collaborator and no `transaction` obligation. The stores the commands name hold bytes (keys and records): no
+  `binding` is asked for them. No equivalence adapter is asked: the unit is checked by its request cases.
+- **Request handlers (finish).** finish generates `<package>/screen_layouts.py` (`LAYOUTS`: each screen document's
+  map, with the byte offsets of its fields in the symbolic records; a screen whose records the model does not hold
+  is left out and named in the summary), `<package>/handlers.py` (`PROGRAMS`: program name → class, for the units
+  placed with the entry `def` line; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
+  platform profile, its text encoding and key collation; `run(program, *, ...)`: one request as one task, the entry
+  a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
+  (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the
+  runtime's `oracle_case` (API.md: `run_cics`, `compare_cics`, `check_cics`, and the case format in the module's
+  description): the request (its data area as hex, the attention key, the screen input), the clock, each store's
+  rows before and after (fields named as the model names them, `key`: the field holding the record key) and what
+  is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
+  listed (null: not sent), text without trailing spaces.

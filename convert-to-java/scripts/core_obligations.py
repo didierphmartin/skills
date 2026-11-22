@@ -52,14 +52,16 @@ def covers_entry(model, item, unit):
 
 def command_obligations(out, model, item, unit, r, T, names):
     """One obligation per platform command of routine r (a command that is also a call, e.g. a link to another
-    program, stays that call): the exact call the target renders, else the command written from its source text;
-    a target that renders none says the runtime does not provide it yet."""
+    program, stays that call: its form is one of the platform's call commands, or a call at its line targets the
+    command's target): the exact call the target renders, else the command written from its source text; a target
+    that renders none says the runtime does not provide it yet."""
     cat = common.command_category(T, unit.get("language"))
+    call_forms = common.call_commands(T, unit.get("language"))
     render = getattr(T, "render_cics", None)
-    calls = {c.get("line") for c in r.get("calls") or []}
+    calls = {(c.get("line"), c.get("target")) for c in r.get("calls") or []}
     for c in common.routine_commands(item, r):
         line = c.get("line", "?")
-        if line in calls:
+        if c.get("command") in call_forms or (c.get("target") and (line, c["target"]) in calls):
             continue
         head = f"{r['name']} line {line} ({c.get('command')})"
         ev = c.get("evidence") or r.get("evidence", [])
@@ -136,6 +138,7 @@ def obligations(model, item, bindings, start=None, T=None):
     for unit, r in routines_in_scope(model, item):
         rid = r["id"]
         ev = r.get("evidence", [])
+        request = common.request_unit(T, unit)
         if T is not None and r.get("commands"):
             if unit["id"] not in names:
                 names[unit["id"]] = T.cics_names(model, unit) if getattr(T, "render_cics", None) else None
@@ -186,7 +189,7 @@ def obligations(model, item, bindings, start=None, T=None):
                 f"{r['name']}: resource {x.get('resource')} (scope {x.get('scope')}), acquired by {x.get('acquire')},"
                 f" released by {x.get('release')}", x.get("evidence", ev),
                 test_required=x.get("scope") in ("manual", "routine", "object"))
-        for n, x in enumerate(r.get("transactions") or []):
+        for n, x in enumerate([] if request else r.get("transactions") or []):     # the runtime's task commits
             desc = "; ".join(f"{k}: {v}" for k, v in x.items() if k != "evidence")
             _ob(out, "transaction", rid, n, f"{r['name']}: transaction {desc}", x.get("evidence", ev))
         if r.get("concurrency"):
@@ -203,7 +206,8 @@ def obligations(model, item, bindings, start=None, T=None):
                    f"status every verb returns goes where the source keeps it" if by_runtime else ""),
                 x.get("evidence", ev))
             if kind != "table" and not by_runtime and members_mode(model, unit) \
-                    and x["store"] not in bindings and kind not in handled[unit["id"]]:
+                    and x["store"] not in bindings and kind not in handled[unit["id"]] \
+                    and not (request and x["store"] in common.command_stores(unit)):    # records as bytes
                 _ob(out, "binding", x["store"], None,
                     f"state the record type (a type id) and the key type the code reads and writes "
                     f"through {x['store']}, from the source text", x.get("evidence", ev))

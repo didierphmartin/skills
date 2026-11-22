@@ -1,8 +1,18 @@
 """Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and
 compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each
-file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock."""
+file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.
+
+A request case (case.json `kind: cics`, written from the source or recorded) runs one task through the request
+handlers' run (run_cics) and is compared with its `expect` (compare_cics): {"kind": "cics", "origin": "written" |
+"recorded", "program", "source" (the program's source file), "transid", "request": {"commarea": hex, "aid",
+"map_input": {field: text}}, "clock": ISO date-time, "stores": {store id: {"key": the field holding the record key,
+"before": [rows], "after": [rows]}}, "expect": {"screen", "map_output" (only the fields listed; null: not sent),
+"attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend", "queues": {name: [hex]}}, "notes":
+the source lines the case walks, "profile" (optional): {"encoding", "collation"}}. Rows map the record's field names
+(as the model names them, "ACCT-ID") to values: text, numbers as exact decimal strings."""
 from __future__ import annotations
 
+import datetime as _dt
 import io
 import json
 import tempfile
@@ -117,4 +127,202 @@ def compare(case_dir, r: Result) -> list:
             diffs.append(f"{f['dd']}: not written")
         else:
             _diff(diffs, f["dd"], out / f["dd"], got)
+    return diffs
+
+
+# --------------------------------------------------------------------------- request (CICS) cases
+
+CICS_KEYS = {"kind", "origin", "program", "source", "transid", "request", "clock", "stores", "expect", "notes",
+             "profile"}
+EXPECT_KEYS = {"screen", "map_output", "attributes", "cursor", "message", "next", "commarea", "abend", "queues"}
+ORIGINS = ("written", "recorded")
+# The platform profile of CardDemo (z/OS): text in code page 037, keys in EBCDIC order. A case's `profile` or the
+# handlers' PROFILE says otherwise for another platform (an ASCII one: {"encoding": "latin-1", "collation": None}).
+ZOS = {"encoding": "cp037", "collation": "cp037"}
+
+
+class CicsRun(NamedTuple):
+    """A request case run: the task's Result (cics.Result), each store's records after it ({key: record bytes}),
+    and the record types of the stores (rows.Record), to read the rows back."""
+    result: object
+    stores: dict
+    records: dict
+
+
+def _hex(problems, where, v) -> None:
+    if not isinstance(v, str):
+        problems.append(f"{where}: a hex string (\"\" for none)")
+        return
+    try:
+        bytes.fromhex(v)
+    except ValueError:
+        problems.append(f"{where}: not hex: {v[:40]!r}")
+
+
+def check_cics(c: dict) -> list:
+    """The problems of a request case's shape (empty when it can run): its keys, the request, stores and expect."""
+    probs = []
+    if not isinstance(c, dict):
+        return ["case.json: an object"]
+    probs += [f"unknown key {k!r} (keys: {', '.join(sorted(CICS_KEYS))})" for k in sorted(set(c) - CICS_KEYS)]
+    if c.get("kind") != "cics":
+        probs.append("kind: \"cics\"")
+    if c.get("origin") not in ORIGINS:
+        probs.append(f"origin: one of {', '.join(ORIGINS)}")
+    for k in ("program", "source", "notes"):
+        if not isinstance(c.get(k), str) or not c.get(k):
+            probs.append(f"{k}: a non-empty string")
+    if not isinstance(c.get("transid", ""), str) or len(c.get("transid", "")) > 4:
+        probs.append("transid: at most 4 characters")
+    req = c.get("request")
+    if not isinstance(req, dict):
+        probs.append("request: an object {commarea, aid, map_input}")
+        req = {}
+    _hex(probs, "request.commarea", req.get("commarea", ""))
+    if not isinstance(req.get("aid"), str):
+        probs.append("request.aid: the attention key (ENTER, PF3, CLEAR, ...)")
+    mi = req.get("map_input", {})
+    if not isinstance(mi, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mi.items()):
+        probs.append("request.map_input: {field: text}")
+    if c.get("clock") is not None:
+        try:
+            _dt.datetime.fromisoformat(c["clock"])
+        except (TypeError, ValueError):
+            probs.append("clock: an ISO date and time")
+    for sid, s in (c.get("stores") or {}).items():
+        if not isinstance(s, dict) or set(s) - {"key", "before", "after"}:
+            probs.append(f"stores.{sid}: {{key, before: [rows], after: [rows]}}")
+            continue
+        rows = list(s.get("before") or []) + list(s.get("after") or [])
+        if not all(isinstance(r, dict) for r in rows):
+            probs.append(f"stores.{sid}: rows are objects {{field: value}}")
+        elif rows and not all(s.get("key") in r for r in rows):
+            probs.append(f"stores.{sid}: key: the field each row holds the record key in")
+    exp = c.get("expect")
+    if not isinstance(exp, dict):
+        probs.append("expect: an object")
+        exp = {}
+    probs += [f"expect: unknown key {k!r} (keys: {', '.join(sorted(EXPECT_KEYS))})" for k in sorted(set(exp) - EXPECT_KEYS)]
+    if exp.get("commarea") is not None:
+        _hex(probs, "expect.commarea", exp["commarea"])
+    for q, items in (exp.get("queues") or {}).items():
+        for n, x in enumerate(items if isinstance(items, list) else [None]):
+            _hex(probs, f"expect.queues.{q}[{n}]", x)
+    prof = c.get("profile") or {}
+    if not isinstance(prof, dict) or set(prof) - {"encoding", "collation"}:
+        probs.append("profile: {encoding, collation}")
+    return probs
+
+
+def _case(case_dir) -> dict:
+    return json.loads((Path(case_dir) / "case.json").read_text(encoding="utf-8"))
+
+
+class _Stores(dict):
+    """The case's stores; a store the case does not list is created empty when the program needs it."""
+
+    def __init__(self, new):
+        super().__init__()
+        self._new = new
+
+    def __missing__(self, sid):
+        self[sid] = s = self._new()
+        return s
+
+
+def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = None) -> CicsRun:
+    """Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys
+    and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=,
+    stores=, transid=, clock=, encoding=) (the handlers' run). profile: the application's platform profile
+    ({encoding, collation}; default z/OS), the case's `profile` over it."""
+    c = _case(case_dir)
+    probs = check_cics(c)
+    if probs:
+        raise ValueError(f"{case_dir}: " + "; ".join(probs))
+    prof = {**ZOS, **(profile or {}), **(c.get("profile") or {})}
+    stores = _Stores(lambda: new_store(collation=prof["collation"]))
+    for sid, s in (c.get("stores") or {}).items():
+        st = stores[sid]
+        for row in s.get("before") or []:
+            rec = _record(records, sid)
+            st.put(rec.key(row, s["key"]), rec.to_bytes(row))
+    req = c["request"]
+    when = _dt.datetime.fromisoformat(c["clock"]) if c.get("clock") else None
+    result = run(c["program"], commarea=bytes.fromhex(req.get("commarea") or ""), aid=req["aid"],
+                 map_input=dict(req.get("map_input") or {}), stores=stores, transid=c.get("transid") or "",
+                 clock=(lambda: when) if when else None, encoding=prof["encoding"])
+    return CicsRun(result, {sid: dict(s.records) for sid, s in stores.items()}, records)
+
+
+def _record(records: dict, sid: str):
+    try:
+        return records[sid]
+    except KeyError:
+        raise ValueError(f"{sid}: no record type for its rows (the model gives the store no record)") from None
+
+
+def _text(v):
+    return v.rstrip(" ") if isinstance(v, str) else v
+
+
+def compare_cics(case_dir, r: CicsRun) -> list:
+    """The differences from the case's `expect` (empty when equal). Only the keys `expect` lists are compared (an
+    abend always is: none expected when not listed); map_output and attributes compare only the fields listed (null:
+    not sent), text without its trailing spaces; each listed store's records after the run against its `after` rows
+    (its `before` rows when it has none): the same keys, and the fields each row lists; a store the case does not
+    list must stay empty."""
+    c, res, diffs = _case(case_dir), r.result, []
+    exp = c.get("expect") or {}
+
+    def same(name, want, got):
+        if want != got:
+            diffs.append(f"{name}: expected {want!r}, got {got!r}")
+    for k in ("screen", "cursor", "next"):
+        if k in exp:
+            same(k, exp[k], getattr(res, k))
+    same("abend", exp.get("abend"), res.abend)
+    if "message" in exp:
+        same("message", _text(exp["message"]), _text(res.message))
+    if "commarea" in exp:
+        want = bytes.fromhex(exp["commarea"] or "")
+        if want != res.commarea:
+            i = next((n for n in range(min(len(want), len(res.commarea))) if want[n] != res.commarea[n]),
+                     min(len(want), len(res.commarea)))
+            diffs.append(f"commarea: differs at byte {i} ({len(want)} bytes expected, {len(res.commarea)} got): "
+                         f"expected {want[i:i + 16].hex().upper()}… got {res.commarea[i:i + 16].hex().upper()}…")
+    for f, want in (exp.get("map_output") or {}).items():
+        got = res.map_output.get(f)
+        if want is None:
+            if got is not None:
+                diffs.append(f"map_output.{f}: expected not sent, got {got!r}")
+        elif got is None:
+            diffs.append(f"map_output.{f}: expected {want!r}, not sent")
+        else:
+            same(f"map_output.{f}", _text(want), _text(got))
+    for f, want in (exp.get("attributes") or {}).items():
+        got = res.attributes.get(f) or {}
+        for k, v in want.items():
+            same(f"attributes.{f}.{k}", v.upper() if isinstance(v, str) else v, got.get(k))
+    if "queues" in exp:
+        same("queues", {q: [x.upper() for x in items] for q, items in exp["queues"].items()},
+             {q: [x.hex().upper() for x in items] for q, items in res.queues.items()})
+    listed = c.get("stores") or {}
+    for sid, s in listed.items():
+        rows = s["after"] if "after" in s else s.get("before") or []
+        got = r.stores.get(sid) or {}
+        rec = _record(r.records, sid) if rows or got else None
+        want = {rec.key(row, s["key"]): row for row in rows}
+        for k in sorted(set(got) - set(want)):
+            diffs.append(f"{sid}: record {k.decode('latin-1')!r} not expected after the run")
+        for k, row in want.items():
+            if k not in got:
+                diffs.append(f"{sid}: record {k.decode('latin-1')!r} missing after the run")
+                continue
+            for name, v in row.items():
+                if not rec.same(got[k], name, v):
+                    diffs.append(f"{sid}: record {k.decode('latin-1')!r} {name}: expected {v!r}, got "
+                                 f"{_text(rec.value(got[k], name))!r}")
+    for sid, got in r.stores.items():
+        if sid not in listed and got:
+            diffs.append(f"{sid}: {len(got)} record(s) written; the case lists no such store")
     return diffs

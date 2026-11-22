@@ -4,6 +4,11 @@
  "signature": "def run(self) -> None:",
  "stores": ["screen", "queue"],
  "areas": {"DFHCOMMAREA": "self.cics.commarea", "DFHEIBLK": "self.cics.eib"},
+ "handlers": {"about": "What finish generates for the programs run per request (templates/, placeholders @..@): the BMS map layouts from the screen documents (map_suffixes: the symbolic map field names, NAME + suffix), the request handlers module (handlers.run: the entry the REST backend calls) and, with oracle cases, the test running every case.json of kind cics. profile: the platform profile used when the plan states none (z/OS: code page 037, EBCDIC key order).",
+  "layouts": ["screen_layouts", "screen_layouts.py.tmpl"], "module": ["handlers", "handlers.py.tmpl"],
+  "cases_test": ["test_cics_cases.py", "test_cics_cases.py.tmpl"],
+  "map_suffixes": {"length": "L", "attr": "A", "flag": "F", "input": "I", "output": "O", "color": "C"},
+  "profile": {"encoding": "cp037", "collation": "cp037"}},
  "texts": {
   "call": "write exactly: `{call}`",
   "fallback": "write this command from its source text `{text}` onto `Cics` (API.md) and say in `how` what you wrote",

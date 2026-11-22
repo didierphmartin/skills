@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 SUPPORTED_MAJOR = 0
-KNOWN_MINOR = 4
+KNOWN_MINOR = 6
 STATE = ".convert"
 START_VALUES = ("cli", "rest", "both", "none")
 
@@ -38,6 +38,7 @@ class Model:
         self.model = {}
         self.order = {}
         self.units, self.types, self.items, self.guides = {}, {}, {}, {}
+        self.screens = {}      # screen id -> its document (schema 0.6: the screens a unit sends and receives)
 
     # conversion order: item id -> step number
     def item_step(self):
@@ -204,7 +205,7 @@ def load_model(d) -> Model:
     m.model = _read_json(d / "model.json", "model.json")
     files = m.model.get("files", {})
     m.order = _read_json(d / files.get("order", "order.json"), files.get("order", "order.json"))
-    for key, target in (("units", m.units), ("types", m.types), ("items", m.items)):
+    for key, target in (("units", m.units), ("types", m.types), ("items", m.items), ("screens", m.screens)):
         for ident, rel in files.get(key, {}).items():
             target[ident] = _read_json(d / rel, rel)
     for lang, rel in m.model.get("guides", {}).items():
@@ -256,14 +257,36 @@ def routine_commands(item, routine) -> list:
     return cmds
 
 
-def command_category(T, language) -> str:
-    """The obligation category of a source language's platform commands: `command_obligation` in
-    <skill>/runtimes/<language>/platform.json (`command` when it does not say)."""
+def _platform_file(T, language) -> dict:
+    """<skill>/runtimes/<language>/platform.json ({} when there is none)."""
     if T is not None and language:
         f = Path(T.TEMPLATES).resolve().parent.parent / "runtimes" / str(language) / "platform.json"
         if f.is_file():
-            return json.loads(f.read_text(encoding="utf-8")).get("command_obligation") or "command"
-    return "command"
+            return json.loads(f.read_text(encoding="utf-8"))
+    return {}
+
+
+def command_category(T, language) -> str:
+    """The obligation category of a source language's platform commands: `command_obligation` in
+    <skill>/runtimes/<language>/platform.json (`command` when it does not say)."""
+    return _platform_file(T, language).get("command_obligation") or "command"
+
+
+def call_commands(T, language) -> set:
+    """The platform command forms that are calls of another unit (`call_commands` in platform.json): the call
+    obligation of the same line covers them."""
+    return set(_platform_file(T, language).get("call_commands") or [])
+
+
+def request_unit(T, unit) -> bool:
+    """A unit run once per request on a target whose runtime renders its platform commands: the runtime's task does
+    what the unit's transaction points, stores and equivalence adapter would otherwise ask for."""
+    return T is not None and getattr(T, "render_cics", None) is not None and command_unit(unit)
+
+
+def command_stores(unit) -> set:
+    """The stores the unit's platform commands name (their `target`)."""
+    return {c.get("target") for r in unit.get("routines") or [] for c in r.get("commands") or [] if c.get("target")}
 
 
 def set_cases(repo, folder) -> None:

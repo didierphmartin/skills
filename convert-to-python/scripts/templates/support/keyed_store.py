@@ -50,10 +50,13 @@ class KeyedStore(Protocol[K, R]):
 
 
 class InMemoryKeyedStore(Generic[K, R]):
-    """In memory (tests, and the default wiring of start points): copies records in and out."""
+    """In memory (tests, and the default wiring of start points): copies records in and out. A browse goes in key
+    order: the keys' byte order, or, with `collation` (a Python codec name, e.g. "cp037" for an EBCDIC platform), the
+    order of their characters' bytes in that code page (byte keys hold one character per byte, latin-1)."""
 
-    def __init__(self, copy: Callable[[R], R] | None = None) -> None:
+    def __init__(self, copy: Callable[[R], R] | None = None, collation: str | None = None) -> None:
         self._copy = copy or _copy.deepcopy
+        self.collation = collation
         self.records: dict[K, R] = {}
         self.locks: set[K] = set()
         self._browse: tuple[list[K], int, tuple[int, bool] | None] | None = None   # the keys at STARTBR, the next position
@@ -114,20 +117,27 @@ class InMemoryKeyedStore(Generic[K, R]):
     def startbr(self, key: K, gteq: bool = True) -> StoreResult[None]:
         if self._browse is not None:
             return StoreResult(Resp.INVREQ)
-        keys = sorted(self.records)
+        keys = sorted(self.records, key=self._order)
+        high = isinstance(key, bytes) and bool(key) and key.strip(b"\xff") == b""
         if not gteq:
             if key not in self.records:
                 return StoreResult(Resp.NOT_FOUND)
             at = keys.index(key)
+        elif high:
+            # a key of all X'FF' (HIGH-VALUES) positions after the last record, to browse backwards from the end
+            at = next((i for i, k in enumerate(keys) if k == key), len(keys))
         else:
-            at = next((i for i, k in enumerate(keys) if k >= key), None)
+            at = next((i for i, k in enumerate(keys) if self._order(k) >= self._order(key)), None)
             if at is None:
-                # a key of all X'FF' (HIGH-VALUES) positions after the last record, to browse backwards from the end
-                if not (isinstance(key, bytes) and key and key.strip(b"\xff") == b""):
-                    return StoreResult(Resp.NOT_FOUND)
-                at = len(keys)
+                return StoreResult(Resp.NOT_FOUND)
         self._browse = (keys, at, None)
         return StoreResult(Resp.NORMAL)
+
+    def _order(self, key):
+        """The sort key of a record key: itself, or its characters in the collation's code page."""
+        if self.collation and isinstance(key, bytes):
+            return key.decode("latin-1").encode(self.collation)
+        return key
 
     # Browse state: (keys at STARTBR, next position, (index, direction) of the record last returned). Changing
     # direction returns the record just returned once more, as the IBM transaction monitor does (IBM READPREV command,

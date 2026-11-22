@@ -91,11 +91,13 @@ def test_a_command_that_is_a_call_stays_that_call():
     # a link to another program is a command and a call at the same line: its call obligation covers it
     m = model()
     main = routine(m, "0000-MAIN")
-    main["commands"].append({"command": "LINK", "line": 22, "text": "EXEC CICS LINK PROGRAM('SUB') END-EXEC",
+    main["commands"].append({"command": "LINK", "line": 23, "text": "EXEC CICS LINK PROGRAM('SUB') END-EXEC",
                              "options": {"PROGRAM": {"literal": "SUB"}}, "target": "prog:SUB", "supported": True,
                              "evidence": []})
+    main["calls"].append({"target": "prog:SUB", "dispatch": "static", "candidates": ["prog:SUB"], "how": "parsed",
+                          "expr": "EXEC CICS LINK PROGRAM('SUB')", "line": 23, "evidence": []})
     o = obls(m)
-    assert f"cics:{UNIT}#0000-MAIN:22" not in o and f"cics:{UNIT}#0000-MAIN:18" in o
+    assert f"cics:{UNIT}#0000-MAIN:23" not in o and f"cics:{UNIT}#0000-MAIN:18" in o
 
 
 def test_cics_entry_replaces_entry():
@@ -226,12 +228,9 @@ def answer(repo, bundle, read_text):
     a["imports"] = [f"from {rt} import dfh", f"from {rt}.cics import EIB"]
     covers = "".join(f"# covers: {o['id']}\n" for o in bundle["obligations"] if o["test_required"])
     a["tests"] = [{"path": "tests/app/test_coact00c.py", "text": covers + "def test_placeholder():\n    pass\n"}]
-    a["equivalence"]["text"] = (f"from {pkg}.support.equivalence import EquivalenceCase, EquivalenceResult\n\n\n"
-                                "def run(case: EquivalenceCase) -> EquivalenceResult:\n"
-                                "    raise NotImplementedError('request cases run through the handler')\n")
+    assert "equivalence" not in a and "bindings" not in a      # request cases run through the handlers
     a["obligations"] = [{"id": o["id"], "how": "as the source", "where": "its method"} for o in bundle["obligations"]]
     a["signatures"] = ["def run(self) -> None:"]
-    a["bindings"] = {"file:ACCTDAT": {"record": "cpy:ACCTREC", "key": "bytes"}}
     return a
 
 
@@ -269,14 +268,13 @@ def test_placed_program_runs_as_a_task(tmp_path):
         cics = importlib.import_module(f"{pkg}.runtime.cobol.cics")
         prog = importlib.import_module(f"{pkg}.app.coact00c").Coact00c
         store = importlib.import_module(f"{pkg}.support.keyed_store").InMemoryKeyedStore()
-        commit = importlib.import_module(f"{pkg}.support.commit").InMemoryCommit()
         fields = (cics.MapField("ACCTID", 12, 14, 15, 11, 15, None), cics.MapField("STAT", 26, 28, 29, 1, 29, None),
                   cics.MapField("ERRMSG", 30, 32, 33, 40, 33, None))
         layouts = {("ACTA", "ACTMAP"): cics.MapLayout("ACTA", "ACTMAP", 73, 73, fields)}
 
         def task(commarea, aid, map_input):
             c = cics.Cics(commarea=commarea, aid=aid, map_input=map_input, transid="CA00", layouts=layouts)
-            return cics.run_task(lambda x: prog(x, store, commit), c)
+            return cics.run_task(lambda x: prog(x, store), c)
         first = task(b"", "ENTER", {})
         assert first.screen == "ACTMAP.ACTA" and first.next == {"transid": "CA00"} and first.abend is None
         assert task(b"x" * 20, "PF3", {}).next == {"program": "COMEN01C"}

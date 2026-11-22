@@ -141,7 +141,9 @@ def main(T, argv=None):
     old = common.read_json_file(sd / "generated.json", {})
     hdr = lambda ids, ev: header(T, ids, ev, st)  # noqa: E731
     gen, notes = T.generate(repo, m, st, hdr)
-    gen.update(T.start_points(repo, st, m, T.make_ctx(st["package"], m), starts if start != "none" else [], hdr))
+    # a unit run once per request is started by its request handler (finish), not by a start point
+    started = [x for x in starts if not common.command_unit(m.units[x["unit"]])] if start != "none" else []
+    gen.update(T.start_points(repo, st, m, T.make_ctx(st["package"], m), started, hdr))
     keep = {f for g in gen.values() for f in g.get("files", [])}
     for g in old.values():
         for f in g.get("files", []):

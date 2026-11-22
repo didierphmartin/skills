@@ -44,7 +44,10 @@ def provenance_header(T, items, units, evidence, st):
 
 def oracle_replaces_equivalence(model, unit, T) -> bool:
     """A batch main program converted onto a runtime is checked against the oracle's recorded runs (the oracle
-    cases test), not through the generic equivalence adapter."""
+    cases test), a request-run unit by its request cases through the generated handlers; neither through the
+    generic equivalence adapter."""
+    if common.request_unit(T, unit):
+        return True
     if T is None or not getattr(T, "BATCH_SIGNATURE", None):
         return False
     if not common.runtime_platform(T, model.model.get("languages"))["stores"]:

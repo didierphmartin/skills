@@ -369,8 +369,9 @@ def support_api(base):
         "equivalence.EquivalenceCase(name, inputs: dict, outputs: dict, stores: {store id: {'before': rows, "
         "'after': rows}}, raises: str | None)",
         "equivalence.EquivalenceResult(outputs: dict, stores_after: {store id: rows}, raised: str | None)",
-        "tests and default wiring: keyed_store.InMemoryKeyedStore(copy=None) (copy: how records are copied in and "
-        "out, default deepcopy): put(key, record), get(key), is_locked(key), any_locked(), end_of_task(), .records "
+        "tests and default wiring: keyed_store.InMemoryKeyedStore(copy=None, collation=None) (copy: how records are "
+        "copied in and out, default deepcopy; collation: a code page whose byte order a browse follows, default the "
+        "keys' own order): put(key, record), get(key), is_locked(key), any_locked(), end_of_task(), .records "
         "(dict key -> record); commit.InMemoryCommit(): .points (list of 'commit' / 'rollback'), on_end(f)",
         "per blocker, in its module: Recording<Name> (.calls: list of argument lists)"]}
 
@@ -696,6 +697,197 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
                      .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
     return paths, list(w.problems)
+
+
+# --------------------------------------------------------------------------- request handlers (finish)
+
+
+def _elementary(t: dict):
+    """(name -> (offset, length)) of the elementary items of a record type, at absolute offsets; an item inside a
+    table, or a name used twice, is left out (it has no one offset)."""
+    out, dup = {}, set()
+
+    def walk(nodes, base):
+        for n in nodes:
+            if n.kind == "group":
+                walk(n.children, base + n.offset)
+            elif n.kind == "elementary" and n.length is not None:
+                if n.name in out or n.name in dup:
+                    dup.add(n.name)
+                    out.pop(n.name, None)
+                else:
+                    out[n.name] = (base + n.offset, n.length)
+    walk([core_layout.node(f) for f in t.get("fields") or []], 0)
+    return out
+
+
+def screen_layouts(model, suffixes: dict) -> tuple:
+    """([(map, mapset, input length, output length, [(name, length_at, attr_at, data_at, length, out_at, color_at)])],
+    notes): one layout per screen document, from its symbolic records' byte offsets; a screen whose records the model
+    does not hold, or a named field without its symbolic items, is left out and named in the notes."""
+    out, notes = [], []
+    for sid, sc in sorted(model.screens.items()):
+        sym = sc.get("symbolic") or {}
+        tin, tout = model.types.get(sym.get("input")), model.types.get(sym.get("output"))
+        if not tin or not tout:
+            notes.append(f"{sid}: no symbolic record type document ({sym.get('input')}, {sym.get('output')}): left "
+                         f"out of the screen layouts")
+            continue
+        ins, outs = _elementary(tin), _elementary(tout)
+        fields, missing = [], []
+        for f in sc.get("fields") or []:
+            name = f.get("name")
+            if not name:
+                continue
+            ln, data, o = ins.get(name + suffixes["length"]), ins.get(name + suffixes["input"]), \
+                outs.get(name + suffixes["output"])
+            attr = ins.get(name + suffixes["attr"]) or ins.get(name + suffixes["flag"])
+            color = outs.get(name + suffixes["color"])
+            if None in (ln, data, o, attr):
+                missing.append(name)
+                continue
+            fields.append((name, ln[0], attr[0], data[0], data[1], o[0], color[0] if color else None))
+        if missing:
+            notes.append(f"{sid}: field(s) {', '.join(missing)} have no symbolic items in {sym.get('input')} / "
+                         f"{sym.get('output')}: left out of the screen layouts")
+            continue
+        lengths = [t.get("length") or core_layout._extent([core_layout.node(x) for x in t.get("fields") or []])
+                   for t in (tin, tout)]
+        out.append((sc["map"], sc["mapset"], lengths[0], lengths[1], fields))
+    return out, notes
+
+
+def _row_fields(ctx, t: dict) -> tuple:
+    """(name -> (value path, area path), numbers, overlays) of a record type's elementary items, for rows.Record."""
+    paths = pybytes.field_paths(ctx, t=t)
+    found, dup, numbers, overlays = {}, set(), set(), set()
+
+    def walk(nodes, over):
+        for n in nodes:
+            o = over or bool(n.overlays)
+            if n.kind == "group":
+                walk(n.children, o)
+                continue
+            p = paths.get(n.id) or {}
+            if n.kind != "elementary" or n.type.get("t") not in ("text", "int", "decimal") or not p.get("value"):
+                continue
+            if n.name in found or n.name in dup:
+                dup.add(n.name)
+                found.pop(n.name, None)
+                continue
+            found[n.name] = (p["value"], p["area"])
+            if n.type.get("t") != "text":
+                numbers.add(n.name)
+            if o:
+                overlays.add(n.name)
+    walk([core_layout.node(f) for f in t.get("fields") or []], False)
+    return found, numbers & set(found), overlays & set(found)
+
+
+def _sig(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _template(lang: str, name: str) -> str:
+    return (RUNTIMES / lang / "python" / "templates" / name).read_text(encoding="utf-8")
+
+
+def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
+    """The programs run per request (their runtime pack's commands table has `handlers`): <package>/screen_layouts.py
+    (the map layouts), <package>/handlers.py (PROGRAMS, RECORDS, run: the request entry) and, with oracle cases, the
+    test running each request case. Returns (written paths, notes)."""
+    units = {uid: u for uid, u in model.units.items() if common.command_unit(u)
+             and (pygen.platform_commands(u.get("language")) or {}).get("handlers")}
+    if not units:
+        return [], []
+    lang = next(iter(units.values()))["language"]
+    table = pygen.platform_commands(lang)
+    spec = table["handlers"]
+    pkg, rt = st["package"], runtime_package(st["package"], lang)
+    written, notes = [], []
+    layouts, more = screen_layouts(model, spec["map_suffixes"])
+    notes += more
+    rows = []
+    for mp, ms, n_in, n_out, fields in layouts:
+        fs = "".join(f"\n        MapField({nm!r}, length_at={a}, attr_at={b}, data_at={c}, length={d}, out_at={e}, "
+                     f"color_at={g}),"for nm, a, b, c, d, e, g in fields)
+        rows.append(f"    ({mp!r}, {ms!r}): MapLayout({mp!r}, {ms!r}, input_record_length={n_in}, "
+                    f"output_record_length={n_out}, fields=({fs}\n    )),")
+    mod, tmpl = spec["layouts"]
+    write(repo, f"{pkg}/{mod}.py", header + "\n" + _template(lang, tmpl).replace("@RT@", rt)
+          .replace("@LAYOUTS@", "\n".join(rows)))
+    written.append(f"src/{pkg}/{mod}.py")
+
+    w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    sig = _sig(table["signature"])
+    progs, build, store_ids = [], [], []
+    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
+        items = model.unit_items(uid)
+        if not items or any(i not in done for i in items):
+            continue
+        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
+            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
+            continue
+        sk = pygen.skeleton(model, u, ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
+        args = []
+        for c in sk.get("collaborators") or []:
+            if c.get("platform"):
+                args.append("t")
+            elif c.get("store"):
+                args.append(f"_store(stores, {c['store']!r})")
+                if c["store"] not in store_ids:
+                    store_ids.append(c["store"])
+            else:
+                before = set(w.stores)
+                expr = w.build(c["unit"]) if c.get("unit") else None
+                if c.get("blocker"):
+                    bmod, bcls = ctx.blocker_fqn(c["blocker"]).rsplit(".", 1)
+                    kind = "Provided" if pygen.provided_args(model, c["blocker"], ctx) is not None else "Stub"
+                    w.imports.add(f"from {bmod} import {bcls}{kind}")
+                    expr = f"{bcls}{kind}()"
+                if expr is None or set(w.stores) != before:
+                    notes.append(f"{uid}: its collaborator {c['name']} ({c['type']}) is not built by the request "
+                                 f"handlers: build it by hand")
+                    expr = f"_missing({c['name']!r})"
+                args.append(expr)
+        progs.append((u["name"], w.cls(uid)))
+        build.append(f"    {u['name']!r}: lambda t, stores: {w.cls(uid)}({', '.join(args)}),")
+    if not progs:
+        return written, notes
+    records = []
+    binds = model.store_bindings()
+    for sid in store_ids:
+        tid = (binds.get(sid) or {}).get("record")
+        t = model.types.get(tid)
+        if not t or not core_layout.has_layout(t.get("fields") or []):
+            notes.append(f"{sid}: the model gives it no record type with a byte layout: its rows cannot be read")
+            continue
+        fields, numbers, overlays = _row_fields(ctx, t)
+        cls = w.cls(tid)
+        fs = "".join(f"\n        {n!r}: {v!r}," for n, v in fields.items())
+        records.append(f"    {sid!r}: Record({cls}, {{{fs}\n    }}, numbers=frozenset({sorted(numbers)!r}), "
+                       f"overlays=frozenset({sorted(overlays)!r})),")
+    mod, tmpl = spec["module"]
+    prof = dict(spec["profile"])
+    src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
+           .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
+           .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
+           .replace("@PROFILE@", repr(prof))
+           .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
+           .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))
+    write(repo, f"{pkg}/{mod}.py", header + "\n" + src)
+    written.append(f"src/{pkg}/{mod}.py")
+    if cases_root:
+        name, tmpl = spec["cases_test"]
+        t = Path(repo) / TEST_ROOT / name
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_text(header + "\n" + _template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg), encoding="utf-8")
+        written.append(f"{TEST_ROOT}/{name}")
+        for n, _ in progs:
+            if not (Path(cases_root) / n).is_dir():
+                notes.append(f"{n}: no request case (no folder {n} in the cases): checked by compiling and its "
+                             f"generated tests only")
+    return written, notes
 
 
 def build(repo, skip=False, env=None) -> tuple:
