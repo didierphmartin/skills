@@ -29,6 +29,52 @@ Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as Gn
 - `store(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement without ON SIZE ERROR: the target gets the truncated value; returns the size error.
 - `store_on_size_error(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement with ON SIZE ERROR: on a size error the target keeps its value; returns the size error.
 
+### module `cics`
+EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens (RECEIVE MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition (EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions.
+- `EIB: dict[str, Field]`
+- `EIB_LENGTH: int`
+- `new_eib() -> Area` — A DFHEIBLK area with every byte X'00'.
+- class `Transfer(Exception)` — XCTL or RETURN: ends the program's run; the handler result names what runs next and the commarea it gets.
+  - `__init__(self, program: str | None=None, transid: str | None=None, commarea: bytes=b'')`
+- class `Abend(Exception)` — The task abends with `code` (an ABCODE, or the name of a condition no RESP handled).
+  - `__init__(self, code: str)`
+- class `MapField(NamedTuple)` — A field of a BMS map, as byte offsets in its symbolic records: NAMEL (halfword length), NAMEA (attribute, redefining NAMEF), NAMEI (input data) in the input record; NAMEO and NAMEC (colour, when the map has it) in the output record, which redefines the input one (offsets from the start of either).
+  - `name: str`
+  - `length_at: int`
+  - `attr_at: int`
+  - `data_at: int`
+  - `length: int`
+  - `out_at: int`
+  - `color_at: int | None`
+- class `MapLayout(NamedTuple)`
+  - `map: str`
+  - `mapset: str`
+  - `input_record_length: int`
+  - `output_record_length: int`
+  - `fields: tuple[MapField, ...]`
+- class `Result(NamedTuple)` — What a handler run gives back. screen: "<MAPSET>.<MAP>" or "TERMINAL" for the last send (None without one); map_output, attributes and cursor: of that SEND MAP; message: of that SEND TEXT / SEND; next: {"program": ...} after XCTL, {"transid": ...} after RETURN TRANSID, None otherwise; sends: every send of the run, in order.
+  - `screen: str | None`
+  - `map_output: dict[str, str]`
+  - `attributes: dict[str, dict[str, str]]`
+  - `cursor: str | None`
+  - `message: str | None`
+  - `next: dict | None`
+  - `commarea: bytes`
+  - `abend: str | None`
+  - `queues: dict[str, list[bytes]]`
+  - `sends: list`
+- class `Cics` — One CICS task: the request's commarea, attention key (aid: "ENTER", "CLEAR", "PF1".."PF24", "PA1".."PA3", or another dfh.AID name), screen input (map_input: field name -> text, the fields the terminal sent, named as the screen document names them) and transaction id. layouts: (map, mapset) -> MapLayout. clock: a callable giving the task's datetime (default: the runtime clock). commit: an object with commit() and rollback(), or None.
+  - `__init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str, layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str='', sysid: str='', programs: frozenset[str]=frozenset(), commit=None)`
+  - `receive_map(self, map: str, mapset: str, into: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — RECEIVE MAP INTO: the input record from map_input. A field sent gets its text (cut or padded with spaces to the field), its length without trailing spaces and a X'00' flag; a field not sent gets length 0 and LOW-VALUES. MAPFAIL (INTO unchanged) when CLEAR or a PA key was pressed, or no field was sent.
+  - `send_map(self, map: str, mapset: str, from_: Area | None=None, *, erase=False, freekb=False, cursor: int | bool | None=None, maponly=False, dataonly=False, eraseaup=False, alarm=False, resp: Area | None=None) -> None` — SEND MAP [FROM]: records the output record's fields (those not all LOW-VALUES, trailing LOW-VALUES dropped), their attribute and colour bytes (those not X'00', as hex) and the cursor. cursor=True is the bare CURSOR option (symbolic positioning: the first field whose length holds -1); CURSOR(position) needs screen positions the layout does not carry and is refused. MAPONLY sends the map's own constants only.
+  - `send_text(self, from_: Area | bytes, length: int | None=None, *, erase=False, freekb=False) -> None` — SEND TEXT FROM [LENGTH]: a terminal message (right-trimmed of spaces and LOW-VALUES).
+  - `send(self, from_: Area | bytes, length: int | None=None, *, erase=False, nohandle=False) -> None` — Plain SEND FROM [LENGTH]: a terminal message, as SEND TEXT; it raises no condition here, so NOHANDLE changes nothing.
+  - `xctl(self, program: str, commarea: Area | None=None, length: int | None=None) -> None` — XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer.
+  - `return_(self, transid: str | None=None, commarea: Area | None=None, length: int | None=None) -> None` — RETURN [TRANSID [COMMAREA [LENGTH]]]: the task ends; the terminal's next input starts transid. Raises Transfer.
+  - `result(self, transfer: Transfer | None, abend: str | None) -> Result` — The Result of the task as it ended: by `transfer` (None: the program returned), or abended with `abend`.
+  - `end_task(self, abend: str | None) -> None` — The end of the task: its work is committed, or rolled back when it abends.
+- `run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result` — Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it; the task's work is committed at the end, rolled back on an abend. Any other exception propagates.
+
 ### module `clock`
 The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and CEELOCT read. Frozen by RUNTIME_CLOCK (or COB_CURRENT_DATE, as the oracle sets it) = "YYYY/MM/DD HH:MM:SS": hundredths 00, offset +0000.
 - `now() -> _dt.datetime`
@@ -76,6 +122,12 @@ DISPLAY: each item's bytes in order, then a line end, on stdout (or stderr: UPON
 - `reset() -> None`
 - `display(*items) -> None`
 - `display_err(*items) -> None`
+
+### module `dfh`
+CICS values the CICS translator replaces with numbers or bytes: DFHRESP(name) condition numbers (RESP), the DFHAID attention identifiers and the DFHBMSCA attribute, colour and highlight bytes. Each DFHAID / DFHBMSCA name is a module constant without its DFH prefix (DFHENTER = ENTER, DFHPF3 = PF3, DFHBMPRF = BMPRF, DFHRED = RED), a 1-byte bytes value; AID and BMSCA map the same names to the same bytes. Values are the IBM bytes (EBCDIC) of codemap-java's cobol plug-in catalog (plugins/cobol/platform.json, entries DFHAID, DFHBMSCA, DFHRESP), which cites the CICS API reference and the 3270 Data Stream Programmer's Reference; a name the catalog gives no value has no constant here (nothing is guessed).
+- `AID: dict[str, bytes]`
+- `BMSCA: dict[str, bytes]`
+- `RESP: dict[str, int]`
 
 ### module `edited`
 Numeric-edited pictures: formatting a value (MOVE to an edited item) and reading one back (de-editing).
@@ -150,7 +202,7 @@ The vendor run-time routines and system copybooks of the platform catalog (runti
 - `CBL_DELETE_FILE(name: Area) -> int` — 0 when deleted; 35 (file not found) otherwise, also put in RETURN-CODE.
 - `DSNTIAC(eib: Area, commarea: Area, sqlca: Area, message: Area, lrecl: Area) -> int` — The SQLCA formatted as text lines of lrecl characters into message (a halfword length, then the text). The wording is this runtime's, not Db2's message catalog: SQLCODE, SQLSTATE and SQLERRM.
 - `constant(copybook: str, name: str) -> str` — A constant of a platform copybook, read as platform:<COPYBOOK>#<NAME>: the character the copybook declares. A name with no known value fails loudly (report it; never guess a byte).
-- `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero).
+- `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero), laid out as cics.EIB; a CICS task's own block is Cics.eib.
 
 ### module `program`
 RETURN-CODE, STOP RUN, and running a program's entry the way a run unit ends: RETURN-CODE starts at 0, STOP RUN ends it, every file still open is closed (GnuCOBOL's implicit CLOSE).

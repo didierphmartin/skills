@@ -172,5 +172,7 @@ def constant(copybook: str, name: str) -> str:
 
 
 def dfheiblk() -> Area:
-    """DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero)."""
-    return Area.of(85)
+    """DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero), laid out as cics.EIB;
+    a CICS task's own block is Cics.eib."""
+    from .cics import new_eib
+    return new_eib()
