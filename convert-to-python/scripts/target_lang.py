@@ -3,6 +3,7 @@
 The core (core_*.py, identical in every convert-to-<target> skill) calls only the names below.
 """
 import ast
+import json
 import os
 import re
 import subprocess
@@ -91,6 +92,178 @@ def key_type(model, record_id: str, key_field: str):
         return pygen.py_type(f["type"], make_ctx("x", model))
     except pygen.Unmapped:
         return None
+
+
+# --------------------------------------------------------------------------- platform commands
+
+
+def _command_tables() -> dict:
+    """{language: the runtime pack's commands table} for every language whose runtime pack has one."""
+    out = {}
+    for d in sorted(RUNTIMES.iterdir()) if RUNTIMES.is_dir() else []:
+        t = pygen.platform_commands(d.name)
+        if t:
+            out[d.name] = t
+    return out
+
+
+def _table_for(form):
+    """(language, table) of the runtime pack that writes the command form, else (None, None)."""
+    for lang, t in _command_tables().items():
+        if form in (t.get("commands") or {}):
+            return lang, t
+    return None, None
+
+
+def _any_table():
+    tables = _command_tables()
+    return next(iter(tables.values()), None)
+
+
+def cics_text(key: str, **values) -> str:
+    """A sentence of the runtime pack's commands table (`texts`), with its {placeholders} filled."""
+    t = _any_table() or {}
+    if key == "signature":
+        return t.get("signature", "")
+    return (t.get("texts") or {}).get(key, "").format(**values)
+
+
+def cics_stores(unit) -> set:
+    """Store kinds the platform collaborator of a request-run unit reaches itself (no collaborator, no binding)."""
+    plat = pygen.platform_collaborator(unit)
+    return set(plat[0].get("stores") or []) if plat else set()
+
+
+def _operand(val, kind: str, names):
+    """The Python text of one command operand for a parameter of `kind`, or None when it cannot be written."""
+    if isinstance(val, dict) and val.get("unresolved"):
+        return None
+    if kind == "bool":
+        return "True" if val is True else None
+    if not isinstance(val, dict):
+        return None
+    if "field" in val and "(" in str(val.get("text") or ""):
+        return None                                 # a subscript or reference modification: not a plain item
+    if kind == "area":
+        return names(val["field"], "area") if "field" in val else None
+    if kind == "str":
+        if "literal" in val:
+            return json.dumps(str(val["literal"]), ensure_ascii=False)
+        return names(val["field"], "value") if "field" in val else None
+    if kind == "int":
+        if "length_of" in val:
+            return str(val["bytes"]) if isinstance(val.get("bytes"), int) else None
+        if "literal" in val:
+            return str(val["literal"]) if re.fullmatch(r"-?\d+", str(val["literal"])) else None
+        return names(val["field"], "value") if "field" in val else None
+    if kind == "label":
+        return names(val["label"], "label") if "label" in val else None
+    return None
+
+
+def render_cics(command: dict, names) -> str | None:
+    """The exact call of one platform command on the runtime's collaborator, e.g. `self.<collaborator>.read(
+    self.acctdat, into=self.ws.acct_record.area(), ridfld=self.ws.ws_acct_id_area(), update=True, resp=...)`, from
+    the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
+    an option with no parameter that is not a derived length, a store or label with no name). names(id, kind):
+    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
+    routine: its bound method); a store id (kind "area") gives its collaborator."""
+    lang, table = _table_for(command.get("command"))
+    if table is None or command.get("supported") is False or command.get("unsupported"):
+        return None
+    opts = command.get("options") or {}
+    variants = table["commands"][command["command"]]
+    v = next((x for x in variants if x.get("when") and x["when"] in opts), None) \
+        or next((x for x in variants if not x.get("when")), None)
+    if v is None:
+        return None
+    used, args = ({v["when"]} if v.get("when") else set()), []
+    if v.get("store"):
+        used |= set(v["store"])
+        store = names(command["target"], "area") if command.get("target") else None
+        if not store:
+            return None
+        args.append(store)
+    for opt, kind in v.get("args") or []:
+        x = _operand(opts[opt], kind, names) if opt in opts else None
+        if x is None:
+            return None
+        args.append(x)
+        used.add(opt)
+    for opt, val in opts.items():
+        if opt in used:
+            continue
+        spec = (v.get("options") or {}).get(opt)
+        if spec is None:
+            return None
+        param, kind = spec
+        if kind == "derived":
+            if isinstance(val, dict) and "length_of" in val:
+                continue
+            return None
+        x = _operand(val, kind, names)
+        if x is None:
+            return None
+        args.append(f"{param}={x}")
+    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args)})"
+
+
+def cics_names(model, unit):
+    """names(id, kind) for render_cics, as the generated code names them: a storage item through `self.ws` (its
+    bytes, or its value), an item of a record type through the one storage item of that type, the task's areas
+    (the commands table's `areas`), a store through its skeleton collaborator, a routine through its method. None
+    for an id it cannot name (the storage is not a byte layout of the runtime, or the item is ambiguous)."""
+    lang = unit.get("language")
+    table = pygen.platform_commands(lang) or {}
+    ctx = make_ctx("x", model)
+    fields = unit.get("fields") or []
+    paths = {}
+    if lang in runtime_languages(model) and core_layout.has_layout(fields):
+        own = pybytes.field_paths(ctx, fields)
+        paths.update(own)
+        by_type = {}
+        for fid, x in own.items():
+            if x.get("type") and x["area"].count(".") == 1:     # a storage item of a record type
+                by_type.setdefault(x["type"], []).append(x)
+        for tid, holders in by_type.items():
+            if len(holders) != 1 or tid not in model.types:
+                continue
+            prefix = holders[0]["area"][:-len(".area()")]
+            for fid, x in pybytes.field_paths(ctx, t=model.types[tid]).items():
+                paths.setdefault(fid, {"area": f"{prefix}.{x['area']}",
+                                       "value": x["value"] and f"{prefix}.{x['value']}"})
+    sk = pygen.skeleton(model, unit, ctx, {}) or {}
+    stores = {c["store"]: c["name"] for c in sk.get("collaborators", []) if c.get("store")}
+    rids = [r["id"] for r in unit.get("routines") or []]
+    methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
+    areas = table.get("areas") or {}
+    by_name = {f.get("id"): f.get("name") for f in fields}
+
+    def names(ident, kind="area"):
+        if kind == "label":
+            return f"self.{methods[ident]}" if ident in methods else None
+        if ident in stores:
+            return f"self.{stores[ident]}"
+        if by_name.get(ident) in areas:
+            return areas[by_name[ident]] if kind == "area" else None
+        x = paths.get(ident)
+        return f"self.ws.{x[kind]}" if x and x.get(kind) else None
+    return names
+
+
+def cics_value(entry: dict) -> str | None:
+    """The runtime constant a platform value (routine `platform_values`) is written as, e.g. `dfh.RESP["NOTFND"]`
+    for DFHRESP(NOTFND); None when the runtime has none (the value has no number or character in the model, or the
+    name is not a constant the runtime lists)."""
+    if entry.get("value") is None:
+        return None
+    for lang, t in _command_tables().items():
+        consts = set().union(*common.runtime_platform_at(RUNTIMES, [lang])["constants"].values() or [set()])
+        for rule in t.get("values") or []:
+            m = re.match(rule["match"], str(entry.get("name", "")))
+            if m and (not rule.get("constant") or entry["name"] in consts):
+                return m.expand(rule["write"])
+    return None
 
 
 # --------------------------------------------------------------------------- answers

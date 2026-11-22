@@ -1,5 +1,5 @@
 {
- "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants. stores: the kinds of store the runtime handles itself (a program declares those files from its source; they are not collaborators). provided: routines with no source the runtime implements by hand (Provided), wired in place of their blocker stub.",
+ "about": "Platform catalog entries this runtime implements (runtimes/<language>/platform.json; the converter reads it). A name absent here is reported, never invented. DSNTIAC formats the SQLCA in this runtime's own wording. DFHAID and DFHBMSCA give the characters the copybooks declare, only for the names listed in constants. stores: the kinds of store the runtime handles itself (a program declares those files from its source; they are not collaborators). provided: routines with no source the runtime implements by hand (Provided), wired in place of their blocker stub. command_obligation: the obligation category of this language's platform commands (routine `commands`), `<category>:<routine>:<line>`, and of the request entry of a unit that has them (`<category>-entry:<unit>`).",
  "routines": [
   "CEE3ABD",
   "CEEDAYS",
@@ -37,8 +37,15 @@
    "DFHPF19",
    "DFHPF20",
    "DFHPF21",
+   "DFHPF22",
    "DFHPF23",
-   "DFHPF24"
+   "DFHPF24",
+   "DFHOPID",
+   "DFHMSRE",
+   "DFHTRIG",
+   "DFHPEN",
+   "DFHCLRP",
+   "DFHSTRF"
   ],
   "DFHBMSCA": [
    "DFHBMASK",
@@ -60,7 +67,18 @@
    "DFHGREEN",
    "DFHTURQ",
    "DFHYELLO",
-   "DFHNEUTR"
+   "DFHNEUTR",
+   "DFHBLINK",
+   "DFHREVRS",
+   "DFHUNDLN",
+   "DFHUNNOD",
+   "DFHUNIMD",
+   "DFHUNNUM",
+   "DFHUNNUB",
+   "DFHUNINT",
+   "DFHUNNON",
+   "DFHPROTI",
+   "DFHPROTN"
   ]
  },
  "areas": [
@@ -72,5 +90,6 @@
  ],
  "provided": [
   "COBDATFT"
- ]
+ ],
+ "command_obligation": "cics"
 }

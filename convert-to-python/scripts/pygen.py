@@ -548,6 +548,23 @@ def runtime_stores(model) -> set:
     return core_common.runtime_platform_at(RUNTIMES, model.model.get("languages"))["stores"]
 
 
+def platform_commands(lang):
+    """The runtime pack's table for the platform commands of source language `lang`
+    (runtimes/<lang>/python/commands.json: how each command is written on the runtime's collaborator), or None."""
+    f = RUNTIMES / str(lang) / "python" / "commands.json"
+    if not lang or not f.is_file():
+        return None
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def platform_collaborator(unit):
+    """(the commands table, the collaborator {name, type, module}) of a unit run per request by the platform (its
+    routines issue platform commands, or transactions run it) whose language's runtime pack writes them; else None."""
+    import core_common
+    pc = platform_commands(unit.get("language")) if core_common.command_unit(unit) else None
+    return (pc, pc["collaborator"]) if pc else None
+
+
 def skeleton(model, unit, ctx, bindings=None):
     """What the script owns for a unit assembled from parts: class header, storage, collaborators.
     None for a unit written whole by one item."""
@@ -572,6 +589,12 @@ def skeleton(model, unit, ctx, bindings=None):
             imports.append(imp)
 
     handled = runtime_stores(model) if unit.get("id") in model.batch_units() else set()
+    plat = platform_collaborator(unit)
+    if plat:
+        pc, co = plat
+        add(co["name"], co["type"], f"from {ctx.base}.runtime.{unit['language']}.{co['module']} import {co['type']}",
+            platform=unit["language"])
+        handled = handled | set(pc.get("stores") or [])     # the platform collaborator reaches them
     for s in unit.get("stores", []):
         sid = s["store"]
         if sid.split(":", 1)[0] in handled:

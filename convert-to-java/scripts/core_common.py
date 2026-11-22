@@ -239,6 +239,33 @@ def runtime_platform_at(root, languages) -> dict:
     return out
 
 
+def command_unit(unit) -> bool:
+    """A unit the platform runs once per request (schema 0.6): transactions run it, or its routines issue platform
+    commands (routine `commands`)."""
+    return bool(unit.get("transactions")) or any(r.get("commands") for r in unit.get("routines") or [])
+
+
+def routine_commands(item, routine) -> list:
+    """The platform commands of a routine that an item converts: all of them, or, for an item holding a piece of the
+    routine, those its `context.commands` lists."""
+    cmds = list(routine.get("commands") or [])
+    listed = (item.get("context") or {}).get("commands")
+    if item.get("routine_part") and listed is not None:
+        lines = {c.get("line") for c in listed}
+        cmds = [c for c in cmds if c.get("line") in lines]
+    return cmds
+
+
+def command_category(T, language) -> str:
+    """The obligation category of a source language's platform commands: `command_obligation` in
+    <skill>/runtimes/<language>/platform.json (`command` when it does not say)."""
+    if T is not None and language:
+        f = Path(T.TEMPLATES).resolve().parent.parent / "runtimes" / str(language) / "platform.json"
+        if f.is_file():
+            return json.loads(f.read_text(encoding="utf-8")).get("command_obligation") or "command"
+    return "command"
+
+
 def set_cases(repo, folder) -> None:
     """The oracle cases folder (a path of this machine: kept out of the committed state, in .convert/cache)."""
     f = state_dir(repo) / "cache" / "cases"

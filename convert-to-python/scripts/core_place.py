@@ -22,6 +22,12 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def squash(s: str) -> str:
+    """Code without its layout: no whitespace, no trailing comma before a closing parenthesis (a call written over
+    several lines compares equal to the same call on one)."""
+    return re.sub(r",\)", ")", re.sub(r"\s+", "", s))
+
+
 def mark(T):
     return f"{T.COMMENT} {T.SKILL}:"
 
@@ -184,6 +190,12 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         if o["category"] == "batch-entry" and not reported \
                 and not any(norm(x) == norm(T.BATCH_SIGNATURE) for x in sigs):
             errs.append(f"{o['id']}: write `{T.BATCH_SIGNATURE}` and list it in `signatures`")
+        if o.get("signature") and not reported and not any(norm(x) == norm(o["signature"]) for x in sigs):
+            errs.append(f"{o['id']}: write `{o['signature']}` and list it in `signatures`")
+    code = squash("\n".join(t for _, t, main in texts if main))
+    for o in obls:
+        if o.get("call") and squash(o["call"]) not in code:
+            errs.append(f"obligations: {o['id']} call missing or changed (write exactly `{o['call']}`)")
     binds = common.bindings(repo, model, T)
     for o in obls:
         if o["category"] == "binding":
