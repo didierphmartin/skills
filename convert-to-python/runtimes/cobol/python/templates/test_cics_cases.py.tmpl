@@ -14,24 +14,35 @@ from @RT@ import oracle_case
 ROOT = os.environ.get("ORACLE_CASES")
 
 
-def _program(case: Path):
+def _read(case: Path):
+    """(the case, None), or (None, why it cannot be read)."""
     try:
-        c = json.loads((case / "case.json").read_text(encoding="utf-8"))
-    except ValueError:
-        return None
-    return c.get("program") if isinstance(c, dict) and c.get("kind") == "cics" else None
+        return json.loads((case / "case.json").read_text(encoding="utf-8")), None
+    except (OSError, ValueError) as e:
+        return None, f"{case}/case.json cannot be read: {e}"
 
 
-CASES = sorted((_program(c), c) for d in (sorted(Path(ROOT).iterdir()) if ROOT else []) if d.is_dir()
-               for c in sorted(d.iterdir()) if (c / "case.json").exists() and _program(c))
+def _collected(case: Path) -> bool:
+    """A request case, or a case.json that cannot be read (it fails: a broken case is never skipped silently)."""
+    c, why = _read(case)
+    return why is not None or (isinstance(c, dict) and c.get("kind") == "cics")
+
+
+CASES = sorted(c for d in (sorted(Path(ROOT).iterdir()) if ROOT else []) if d.is_dir()
+               for c in sorted(d.iterdir()) if (c / "case.json").exists() and _collected(c))
 
 
 @pytest.mark.skipif(not ROOT, reason="ORACLE_CASES is not set: no request case runs")
-@pytest.mark.parametrize("program,case", CASES or [("", Path("."))],
-                         ids=[f"{c.parent.name}/{c.name}" for _, c in CASES] or ["none"])
-def test_cics_case(program, case):
-    if not program:
+@pytest.mark.parametrize("case", CASES or [None], ids=[f"{c.parent.name}/{c.name}" for c in CASES] or ["none"])
+def test_cics_case(case):
+    if case is None:
         pytest.skip("no request case")
+    c, why = _read(case)
+    if why:
+        pytest.fail(why)
+    program = c.get("program")
+    if program != case.parent.name:
+        pytest.fail(f"{case}: program {program!r} is not its folder's name {case.parent.name!r}")
     if program not in handlers.PROGRAMS:
         pytest.skip(f"{program}: not converted yet")
     run = oracle_case.run_cics(case, handlers.run, handlers.RECORDS, InMemoryKeyedStore, profile=handlers.PROFILE)

@@ -205,6 +205,14 @@ def check_cics(c: dict) -> list:
     probs += [f"expect: unknown key {k!r} (keys: {', '.join(sorted(EXPECT_KEYS))})" for k in sorted(set(exp) - EXPECT_KEYS)]
     if exp.get("commarea") is not None:
         _hex(probs, "expect.commarea", exp["commarea"])
+    for k in ("map_output", "attributes"):
+        v = exp.get(k, {})
+        if not isinstance(v, dict) or (k == "attributes" and not all(x is None or isinstance(x, dict)
+                                                                      for x in v.values())):
+            probs.append(f"expect.{k}: {{field: " + ("text | null}" if k == "map_output" else
+                                                      "{attr, color} | null}"))
+    if not isinstance(exp.get("queues", {}), dict):
+        probs.append("expect.queues: {queue: [hex]}")
     for q, items in (exp.get("queues") or {}).items():
         for n, x in enumerate(items if isinstance(items, list) else [None]):
             _hex(probs, f"expect.queues.{q}[{n}]", x)
@@ -301,6 +309,10 @@ def compare_cics(case_dir, r: CicsRun) -> list:
             same(f"map_output.{f}", _text(want), _text(got))
     for f, want in (exp.get("attributes") or {}).items():
         got = res.attributes.get(f) or {}
+        if want is None:
+            if got:
+                diffs.append(f"attributes.{f}: expected not sent, got {got!r}")
+            continue
         for k, v in want.items():
             same(f"attributes.{f}.{k}", v.upper() if isinstance(v, str) else v, got.get(k))
     if "queues" in exp:

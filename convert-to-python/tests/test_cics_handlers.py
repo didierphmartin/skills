@@ -332,3 +332,42 @@ def test_browse_order_follows_the_collation(project, collation, order):
     s.endbr()
     assert s.startbr(b"\xff\xff").normal                    # HIGH-VALUES: after the last, whatever the order
     assert s.readprev().key == order[-1]
+
+
+# --------------------------------------------------------------------------- review fixes
+
+
+def test_attributes_null_means_not_sent(project, tmp_path):
+    c = copy.deepcopy(CASES["not-found"])
+    c["expect"]["attributes"] = {"STAT": None, "ACCTID": None}
+    d = write_cases(tmp_path, {"nulls": c}) / "COACT00C" / "nulls"
+    rt, r = run_case(project, d)
+    assert rt.compare_cics(d, r) == ["attributes.ACCTID: expected not sent, got {'attr': '61'}"]
+    bad = copy.deepcopy(CASES["found"])
+    bad["expect"].update(map_output="STAT", attributes={"ACCTID": "61"})
+    probs = rt.check_cics(bad)
+    assert any(x.startswith("expect.map_output") for x in probs) and any(x.startswith("expect.attributes")
+                                                                         for x in probs), probs
+
+
+def test_a_broken_or_misfiled_case_fails(project, tmp_path):
+    root = write_cases(tmp_path / "cases", {"found": CASES["found"]})
+    (root / "COACT00C" / "broken").mkdir()
+    (root / "COACT00C" / "broken" / "case.json").write_text('{"kind": "cics", ')
+    (root / "COMEN01C" / "misfiled").mkdir(parents=True)
+    (root / "COMEN01C" / "misfiled" / "case.json").write_text(json.dumps(CASES["found"]))
+    p = subprocess.run([PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_cics_cases.py"],
+                       cwd=project["repo"], capture_output=True, text=True,
+                       env={**__import__("os").environ, "ORACLE_CASES": str(root)})
+    assert "2 failed, 1 passed" in p.stdout, p.stdout[-3000:]
+    assert "cannot be read" in p.stdout and "is not its folder's name 'COMEN01C'" in p.stdout
+
+
+def test_screen_without_offsets_is_left_out():
+    m = common.load_model(CICS)
+    for f in m.types["cpy:ACTMAP"]["fields"]:
+        f.pop("offset", None)
+    spec = T.pygen.platform_commands("cobol")["handlers"]
+    layouts, notes = T.screen_layouts(m, spec["map_suffixes"])
+    assert layouts == [] and notes == ["screen:ACTMAP.ACTA: the model gives cpy:ACTMAP no byte layout (offsets and "
+                                       "lengths): left out of the screen layouts"]

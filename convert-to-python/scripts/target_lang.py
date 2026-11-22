@@ -733,6 +733,12 @@ def screen_layouts(model, suffixes: dict) -> tuple:
             notes.append(f"{sid}: no symbolic record type document ({sym.get('input')}, {sym.get('output')}): left "
                          f"out of the screen layouts")
             continue
+        flat = [t for t in (tin, tout) if not core_layout.has_layout(t.get("fields") or [])
+                or any(f.get("offset") is None for f in t.get("fields") or [])]
+        if flat:
+            notes.append(f"{sid}: the model gives {', '.join(t['id'] for t in flat)} no byte layout (offsets and "
+                         f"lengths): left out of the screen layouts")
+            continue
         ins, outs = _elementary(tin), _elementary(tout)
         fields, missing = [], []
         for f in sc.get("fields") or []:
