@@ -33,6 +33,7 @@ Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as Gn
 EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens (RECEIVE MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition (EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's character). Result.attributes give the IBM code of each attribute and colour character: its EBCDIC byte (code page 037) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61"; X'00' (LOW-VALUES) is left out.
 - `EIB: dict[str, Field]`
 - `EIB_LENGTH: int`
+- `ABEND_CODES: dict[str, str]`
 - `new_eib() -> Area` — A DFHEIBLK area with every byte X'00'.
 - class `Transfer(Exception)` — XCTL or RETURN: ends the program's run; the handler result names what runs next and the commarea it gets.
   - `__init__(self, program: str | None=None, transid: str | None=None, commarea: bytes=b'')`
@@ -71,9 +72,27 @@ EXEC CICS for a translated CICS program run once per request: the task context (
   - `send(self, from_: Area | bytes, length: int | None=None, *, erase=False, nohandle=False) -> None` — Plain SEND FROM [LENGTH]: a terminal message, as SEND TEXT; it raises no condition here, so NOHANDLE changes nothing.
   - `xctl(self, program: str, commarea: Area | None=None, length: int | None=None) -> None` — XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer.
   - `return_(self, transid: str | None=None, commarea: Area | None=None, length: int | None=None) -> None` — RETURN [TRANSID [COMMAREA [LENGTH]]]: the task ends; the terminal's next input starts transid. Raises Transfer.
+  - `read(self, store, *, into: Area, ridfld: Area, update=False, resp: Area | None=None, resp2: Area | None=None) -> None` — READ FILE INTO RIDFLD [UPDATE]: the record under the key RIDFLD holds; UPDATE locks it for REWRITE or DELETE. INTO is left unchanged unless the record is found; LENGERR when it does not fit (cut to INTO).
+  - `startbr(self, store, *, ridfld: Area, gteq=True, resp: Area | None=None, resp2: Area | None=None) -> None` — STARTBR FILE RIDFLD [GTEQ | EQUAL]: opens the store's browse (one at a time).
+  - `readnext(self, store, *, into: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — READNEXT FILE INTO RIDFLD: the next record of the browse; its key goes to RIDFLD. ENDFILE past the last.
+  - `readprev(self, store, *, into: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — READPREV FILE INTO RIDFLD: the previous record of the browse; its key goes to RIDFLD.
+  - `endbr(self, store) -> None` — ENDBR FILE: closes the browse; INVREQ (abend AEIP) when none is open.
+  - `write(self, store, *, from_: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — WRITE FILE FROM RIDFLD: a new record; DUPREC when the key exists.
+  - `rewrite(self, store, *, from_: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — REWRITE FILE FROM: replaces the record last READ UPDATE; INVREQ when there is none.
+  - `delete(self, store, *, ridfld: Area | None=None, resp: Area | None=None, resp2: Area | None=None) -> None` — DELETE FILE [RIDFLD]: the record under RIDFLD, or (without it) the one last READ UPDATE (INVREQ if none).
+  - `handle_abend(self, label: Callable[[], None]) -> None` — HANDLE ABEND LABEL: label runs, once, when the task abends.
+  - `handle_abend_cancel(self) -> None` — HANDLE ABEND CANCEL.
+  - `abend(self, abcode: str) -> None` — ABEND ABCODE: raises Abend.
+  - `handle_condition(self, pgmiderr: Callable[[], None]) -> None` — HANDLE CONDITION PGMIDERR(label): a PGMIDERR without RESP continues at label instead of abending.
+  - `assign(self, *, applid: Area | None=None, sysid: Area | None=None) -> None` — ASSIGN APPLID SYSID: from the runtime's configuration.
+  - `inquire_program(self, name: str) -> int` — INQUIRE PROGRAM: RESP NORMAL when the program is one the handlers know, else PGMIDERR (no abend: the number is the answer). Sets EIBRESP.
+  - `asktime(self, abstime: Area) -> None` — ASKTIME ABSTIME: milliseconds since 1900-01-01 00:00 of the runtime clock.
+  - `formattime(self, abstime: Area, *, yyyymmdd: Area | None=None, datesep: str='', time: Area | None=None, timesep: str='') -> None` — FORMATTIME ABSTIME [YYYYMMDD [DATESEP]] [TIME [TIMESEP]]: YYYY<sep>MM<sep>DD and HH<sep>MM<sep>SS.
+  - `writeq_td(self, queue: str, from_: Area, length: int | None=None, resp: Area | None=None, resp2: Area | None=None) -> None` — WRITEQ TD QUEUE FROM [LENGTH]: appends the bytes to the queue of that name (Result.queues).
+  - `syncpoint(self, rollback: bool=False) -> None` — SYNCPOINT [ROLLBACK]: commits (or rolls back) the task's work so far.
   - `result(self, transfer: Transfer | None, abend: str | None) -> Result` — The Result of the task as it ended: by `transfer` (None: the program returned), or abended with `abend`.
-  - `end_task(self, abend: str | None) -> None` — The end of the task: its work is committed, or rolled back when it abends.
-- `run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result` — Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it; the task's work is committed at the end, rolled back on an abend. Any other exception propagates.
+  - `end_task(self, abend: str | None) -> None` — The end of the task: browses closed and locks released, its work committed, or rolled back on an abend.
+- `run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result` — Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it. An abend (or, with a HANDLE ABEND handler active, any Python error: ASRA) cancels the handler and runs it once: a Transfer from it ends the task normally, an abend in it ends the task with that code (a Python error there propagates). The task's work is committed at the end, rolled back when the task ends abended. Without a handler a Python error propagates.
 
 ### module `clock`
 The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and CEELOCT read. Frozen by RUNTIME_CLOCK (or COB_CURRENT_DATE, as the oracle sets it) = "YYYY/MM/DD HH:MM:SS": hundredths 00, offset +0000.

@@ -7,6 +7,7 @@ character). Result.attributes give the IBM code of each attribute and colour cha
 037) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61"; X'00' (LOW-VALUES) is left out."""
 from __future__ import annotations
 
+import datetime as _dt
 import struct
 from typing import Callable, NamedTuple
 
@@ -42,6 +43,16 @@ def _eib_fields() -> dict:
 EIB: dict[str, Field] = _eib_fields()
 EIB_LENGTH: int = sum(f.length for f in EIB.values())
 _FULLWORD = Field("S9(8) COMP", 0, 4)
+_ABSTIME = Field("S9(15) COMP-3", 0, 8)
+_EPOCH = _dt.datetime(1900, 1, 1)
+
+# The abend CICS gives a task for a condition it does not handle (HANDLE CONDITION / RESP / NOHANDLE absent).
+ABEND_CODES: dict[str, str] = {"NOTFND": "AEIM", "DUPREC": "AEIN", "ENDFILE": "AEIO", "INVREQ": "AEIP",
+                               "LENGERR": "AEIV", "MAPFAIL": "AEI9", "PGMIDERR": "AEI0"}
+# keyed_store.Resp member name -> CICS condition
+_STORE_RESP = {"NORMAL": "NORMAL", "NOT_FOUND": "NOTFND", "DUPLICATE": "DUPREC", "LOCKED": "INVREQ",
+               "NOT_LOCKED": "INVREQ", "ERROR": "IOERR", "ENDFILE": "ENDFILE", "INVREQ": "INVREQ",
+               "LENGERR": "LENGERR"}
 
 
 def new_eib() -> Area:
@@ -63,6 +74,14 @@ class Abend(Exception):
     def __init__(self, code: str):
         super().__init__(f"ABEND {code}")
         self.code = code
+
+
+class _Branch(Exception):
+    """HANDLE CONDITION: control goes to the label (it never returns to the command)."""
+
+    def __init__(self, label: Callable[[], None]):
+        super().__init__("HANDLE CONDITION")
+        self.label = label
 
 
 class MapField(NamedTuple):
@@ -133,10 +152,17 @@ class Cics:
             raise ValueError(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
         self.applid, self.sysid, self.programs, self._commit = applid, sysid, programs, commit
+        self._clock = clock or _clock.now
+        self._abend_handler: Callable[[], None] | None = None
+        self._pgmiderr_handler: Callable[[], None] | None = None
+        self._browsing: dict[int, object] = {}     # id(store) -> store, with a browse open
+        self._locked: dict[int, tuple[object, object]] = {}    # id(store) -> (store, key) read for update
+        if len(transid) > 4:
+            raise ValueError(f"transaction id {transid!r} is longer than the 4 characters of EIBTRNID")
         self.commarea = Area.wrap(bytes(commarea))
         self.queues: dict[str, list[bytes]] = {}
         self.sends: list = []
-        now = (clock or _clock.now)()
+        now = self._clock()
         self.eib = e = new_eib()
         EIB["EIBTIME"].set(e, now.hour * 10000 + now.minute * 100 + now.second)
         EIB["EIBDATE"].set(e, (now.year // 100 - 19) * 100000 + now.year % 100 * 1000 + now.timetuple().tm_yday)
@@ -155,7 +181,11 @@ class Cics:
         if resp2 is not None:
             _FULLWORD.set(resp2, code2)
         if condition != "NORMAL" and resp is None:
-            raise Abend(condition)
+            if condition == "PGMIDERR" and self._pgmiderr_handler is not None:
+                raise _Branch(self._pgmiderr_handler)
+            if condition not in ABEND_CODES:
+                raise NotImplementedError(f"no abend code known for the unhandled condition {condition}")
+            raise Abend(ABEND_CODES[condition])
 
     def _layout(self, map: str, mapset: str) -> MapLayout:
         try:
@@ -240,6 +270,149 @@ class Cics:
         raise Transfer(transid=_name(transid) if transid is not None else None,
                        commarea=b"" if commarea is None else _bytes(commarea, length))
 
+    # -- file control ------------------------------------------------------------------------------------------
+    def _file(self, condition: str, resp, resp2) -> bool:
+        self._respond(condition, resp, resp2)
+        return condition == "NORMAL"
+
+    def _result(self, res, resp, resp2) -> bool:
+        return self._file(_STORE_RESP[res.resp.name], resp, resp2)
+
+    @staticmethod
+    def _fill(into: Area, record: bytes) -> str:
+        """Copies the record to the start of INTO (the rest stays); LENGERR when INTO is shorter (truncated)."""
+        n = min(len(record), len(into))
+        into.slice(0, n).set_bytes(record[:n])
+        return "NORMAL" if len(record) <= len(into) else "LENGERR"
+
+    def read(self, store, *, into: Area, ridfld: Area, update=False, resp: Area | None = None,
+             resp2: Area | None = None) -> None:
+        """READ FILE INTO RIDFLD [UPDATE]: the record under the key RIDFLD holds; UPDATE locks it for REWRITE or
+        DELETE. INTO is left unchanged unless the record is found; LENGERR when it does not fit (cut to INTO)."""
+        k = ridfld.bytes()
+        res = store.read_for_update(k) if update else store.read(k)
+        if not res.normal:
+            self._result(res, resp, resp2)
+            return
+        if update:
+            self._locked[id(store)] = (store, k)
+        self._file(self._fill(into, res.record), resp, resp2)
+
+    def startbr(self, store, *, ridfld: Area, gteq=True, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """STARTBR FILE RIDFLD [GTEQ | EQUAL]: opens the store's browse (one at a time)."""
+        res = store.startbr(ridfld.bytes(), gteq)
+        if self._result(res, resp, resp2):
+            self._browsing[id(store)] = store
+
+    def _browse(self, step, store, into: Area, ridfld: Area, resp, resp2) -> None:
+        res = step()
+        if not res.normal:
+            self._result(res, resp, resp2)
+            return
+        n = min(len(res.key), len(ridfld))
+        ridfld.slice(0, n).set_bytes(res.key[:n])
+        self._file(self._fill(into, res.record), resp, resp2)
+
+    def readnext(self, store, *, into: Area, ridfld: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """READNEXT FILE INTO RIDFLD: the next record of the browse; its key goes to RIDFLD. ENDFILE past the last."""
+        self._browse(store.readnext, store, into, ridfld, resp, resp2)
+
+    def readprev(self, store, *, into: Area, ridfld: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """READPREV FILE INTO RIDFLD: the previous record of the browse; its key goes to RIDFLD."""
+        self._browse(store.readprev, store, into, ridfld, resp, resp2)
+
+    def endbr(self, store) -> None:
+        """ENDBR FILE: closes the browse; INVREQ (abend AEIP) when none is open."""
+        if self._browsing.pop(id(store), None) is None:
+            return self._respond("INVREQ")
+        store.endbr()
+        self._respond("NORMAL")
+
+    def write(self, store, *, from_: Area, ridfld: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """WRITE FILE FROM RIDFLD: a new record; DUPREC when the key exists."""
+        self._result(store.write(ridfld.bytes(), from_.bytes()), resp, resp2)
+
+    def rewrite(self, store, *, from_: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """REWRITE FILE FROM: replaces the record last READ UPDATE; INVREQ when there is none."""
+        held = self._locked.pop(id(store), None)
+        if held is None:
+            return self._file("INVREQ", resp, resp2)
+        self._result(store.rewrite(held[1], from_.bytes()), resp, resp2)
+
+    def delete(self, store, *, ridfld: Area | None = None, resp: Area | None = None, resp2: Area | None = None) -> None:
+        """DELETE FILE [RIDFLD]: the record under RIDFLD, or (without it) the one last READ UPDATE (INVREQ if none)."""
+        if ridfld is not None:
+            k = ridfld.bytes()
+        else:
+            held = self._locked.get(id(store))
+            if held is None:
+                return self._file("INVREQ", resp, resp2)
+            k = held[1]
+        res = store.delete(k)
+        if res.normal:
+            self._locked.pop(id(store), None)
+        self._result(res, resp, resp2)
+
+    # -- abends ------------------------------------------------------------------------------------------------
+    def handle_abend(self, label: Callable[[], None]) -> None:
+        """HANDLE ABEND LABEL: label runs, once, when the task abends."""
+        self._abend_handler = label
+
+    def handle_abend_cancel(self) -> None:
+        """HANDLE ABEND CANCEL."""
+        self._abend_handler = None
+
+    def abend(self, abcode: str) -> None:
+        """ABEND ABCODE: raises Abend."""
+        raise Abend(abcode)
+
+    def handle_condition(self, pgmiderr: Callable[[], None]) -> None:
+        """HANDLE CONDITION PGMIDERR(label): a PGMIDERR without RESP continues at label instead of abending."""
+        self._pgmiderr_handler = pgmiderr
+
+    # -- system, time, queues, syncpoint -----------------------------------------------------------------------
+    def assign(self, *, applid: Area | None = None, sysid: Area | None = None) -> None:
+        """ASSIGN APPLID SYSID: from the runtime's configuration."""
+        if applid is not None:
+            set_text(applid, self.applid)
+        if sysid is not None:
+            set_text(sysid, self.sysid)
+        self._respond("NORMAL")
+
+    def inquire_program(self, name: str) -> int:
+        """INQUIRE PROGRAM: RESP NORMAL when the program is one the handlers know, else PGMIDERR (no abend: the
+        number is the answer). Sets EIBRESP."""
+        condition = "NORMAL" if _name(name) in self.programs else "PGMIDERR"
+        self._respond(condition, Area.of(4))   # a throwaway RESP: this command never abends
+        return dfh.RESP[condition]
+
+    def asktime(self, abstime: Area) -> None:
+        """ASKTIME ABSTIME: milliseconds since 1900-01-01 00:00 of the runtime clock."""
+        _ABSTIME.set(abstime, (self._clock() - _EPOCH) // _dt.timedelta(milliseconds=1))
+        self._respond("NORMAL")
+
+    def formattime(self, abstime: Area, *, yyyymmdd: Area | None = None, datesep: str = "", time: Area | None = None,
+                   timesep: str = "") -> None:
+        """FORMATTIME ABSTIME [YYYYMMDD [DATESEP]] [TIME [TIMESEP]]: YYYY<sep>MM<sep>DD and HH<sep>MM<sep>SS."""
+        t = _EPOCH + _dt.timedelta(milliseconds=_ABSTIME.int_value(abstime))
+        if yyyymmdd is not None:
+            set_text(yyyymmdd, t.strftime(f"%Y{datesep}%m{datesep}%d"))
+        if time is not None:
+            set_text(time, t.strftime(f"%H{timesep}%M{timesep}%S"))
+        self._respond("NORMAL")
+
+    def writeq_td(self, queue: str, from_: Area, length: int | None = None, resp: Area | None = None,
+                  resp2: Area | None = None) -> None:
+        """WRITEQ TD QUEUE FROM [LENGTH]: appends the bytes to the queue of that name (Result.queues)."""
+        self.queues.setdefault(_name(queue), []).append(_bytes(from_, length))
+        self._respond("NORMAL", resp, resp2)
+
+    def syncpoint(self, rollback: bool = False) -> None:
+        """SYNCPOINT [ROLLBACK]: commits (or rolls back) the task's work so far."""
+        if self._commit is not None:
+            self._commit.rollback() if rollback else self._commit.commit()
+        self._respond("NORMAL")
+
     # -- the end of the task -----------------------------------------------------------------------------------
     def result(self, transfer: Transfer | None, abend: str | None) -> Result:
         """The Result of the task as it ended: by `transfer` (None: the program returned), or abended with `abend`."""
@@ -256,23 +429,48 @@ class Cics:
                       cursor=last["cursor"] if is_map else None,
                       message=None if last is None or is_map else last["message"],
                       next=nxt, commarea=transfer.commarea if transfer is not None else b"", abend=abend,
-                      queues=self.queues, sends=list(self.sends))
+                      queues={q: list(items) for q, items in self.queues.items()}, sends=list(self.sends))
 
     def end_task(self, abend: str | None) -> None:
-        """The end of the task: its work is committed, or rolled back when it abends."""
+        """The end of the task: browses closed and locks released, its work committed, or rolled back on an abend."""
+        for store in self._browsing.values():
+            store.endbr()
+        self._browsing.clear()
+        for store, k in self._locked.values():
+            store.unlock(k)
+        self._locked.clear()
         if self._commit is not None:
             self._commit.rollback() if abend is not None else self._commit.commit()
 
 
-def run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result:
-    """Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it; the task's work
-    is committed at the end, rolled back on an abend. Any other exception propagates."""
-    transfer, abend = None, None
+def _guarded(cics: Cics, body: Callable[[], None], asra: bool) -> tuple[Transfer | None, str | None]:
+    """Runs body: (the Transfer that ended it, the abend code that ended it). A HANDLE CONDITION branch runs its label
+    in place of the rest of body. A Python error is the abend ASRA when asra and a HANDLE ABEND handler is active (then),
+    else it propagates."""
     try:
-        make_program(cics).run()
+        body()
     except Transfer as t:
-        transfer = t
+        return t, None
     except Abend as a:
-        abend = a.code
+        return None, a.code
+    except _Branch as b:
+        return _guarded(cics, b.label, asra)
+    except Exception:
+        if not (asra and cics._abend_handler is not None):
+            raise
+        return None, "ASRA"
+    return None, None
+
+
+def run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result:
+    """Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it. An abend (or, with
+    a HANDLE ABEND handler active, any Python error: ASRA) cancels the handler and runs it once: a Transfer from it
+    ends the task normally, an abend in it ends the task with that code (a Python error there propagates). The task's
+    work is committed at the end, rolled back when the task ends abended. Without a handler a Python error propagates."""
+    transfer, abend = _guarded(cics, make_program(cics).run, asra=True)
+    handler = cics._abend_handler
+    if abend is not None and handler is not None:
+        cics.handle_abend_cancel()
+        transfer, abend = _guarded(cics, handler, asra=False)
     cics.end_task(abend)
     return cics.result(transfer, abend)

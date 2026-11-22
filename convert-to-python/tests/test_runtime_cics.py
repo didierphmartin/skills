@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import SKILL
+from helpers import SKILL, SCRIPTS
 
 CATALOG = Path("/Applications/XAMPP/xamppfiles/htdocs/codemap-java/plugins/cobol/platform.json")
 
@@ -116,9 +116,9 @@ def test_receive_map_mapfail():
     c = cics(map_input={})
     with pytest.raises(C.Abend) as e:
         c.receive_map("COSGN0A", "COSGN00", into=Area.of(42))
-    assert e.value.code == "MAPFAIL"
+    assert e.value.code == "AEI9"
     r = run(cics(map_input={}), lambda x: x.receive_map("COSGN0A", "COSGN00", into=Area.of(42)))
-    assert r.abend == "MAPFAIL"
+    assert r.abend == "AEI9"
 
 
 def test_receive_map_unknown_field_is_refused():
@@ -238,7 +238,7 @@ def test_task_end_commits_and_abend_rolls_back():
     assert k.log == ["rollback"]
 
 
-def test_python_errors_are_not_swallowed():
+def test_python_errors_without_a_handler_propagate():
     with pytest.raises(ZeroDivisionError):
         run(cics(), lambda x: 1 / 0)
 
@@ -268,3 +268,335 @@ def test_dfh_values_match_catalog():
     assert not wrong, "\n".join(wrong)
     assert bytes([0x7D]).decode("cp037") == dfh.ENTER == "'"
     assert dfh.RESP == {v["name"]: v["value"] for v in entries["DFHRESP"]["values"]}
+
+
+# -- Task 8: files, abends, system, time, queues, syncpoint ---------------------------------------------------------
+def _load_keyed_store():
+    spec = importlib.util.spec_from_file_location("keyed_store_t8", SCRIPTS / "templates/support/keyed_store.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["keyed_store_t8"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ks = _load_keyed_store()
+
+
+def store(*keys):
+    s = ks.InMemoryKeyedStore(copy=lambda r: r)
+    for k in keys:
+        s.put(k.encode("latin-1"), (k + "-DATA").encode("latin-1").ljust(10, b" "))
+    return s
+
+
+def key(text):
+    a = Area.of(len(text))
+    set_text(a, text)
+    return a
+
+
+def resp_of(c):
+    a = Area.of(4)
+    return a, lambda: C._FULLWORD.number(a)
+
+
+def test_read_normal_and_notfnd():
+    c, st = cics(), store("K1", "K2")
+    into, rid, (r, r2) = Area.of(10), key("K2"), (Area.of(4), Area.of(4))
+    c.read(st, into=into, ridfld=rid, resp=r, resp2=r2)
+    assert into.string() == "K2-DATA   " and C._FULLWORD.int_value(r) == dfh.RESP["NORMAL"]
+    assert eib(c, "EIBRESP") == 0
+    c.read(st, into=into, ridfld=key("K9"), resp=r, resp2=r2)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["NOTFND"] == eib(c, "EIBRESP")
+    assert into.string() == "K2-DATA   "
+
+
+def test_read_lengerr_truncates():
+    c, st = cics(), store("K1")
+    into, r = Area.of(4), Area.of(4)
+    c.read(st, into=into, ridfld=key("K1"), resp=r)
+    assert into.string() == "K1-D" and C._FULLWORD.int_value(r) == dfh.RESP["LENGERR"]
+
+
+@pytest.mark.parametrize("cond,code", [("NOTFND", "AEIM"), ("DUPREC", "AEIN"), ("ENDFILE", "AEIO"), ("INVREQ", "AEIP"),
+                                       ("LENGERR", "AEIV"), ("MAPFAIL", "AEI9"), ("PGMIDERR", "AEI0")])
+def test_conditions_abend_codes(cond, code):
+    c = cics()
+    with pytest.raises(C.Abend) as e:
+        c._respond(cond)
+    assert e.value.code == code and eib(c, "EIBRESP") == dfh.RESP[cond]
+
+
+def test_read_without_resp_abends():
+    r = run(cics(), lambda x: x.read(store("K1"), into=Area.of(10), ridfld=key("K2")))
+    assert r.abend == "AEIM"
+
+
+def test_read_update_then_rewrite():
+    c, st = cics(), store("K1")
+    into, r = Area.of(10), Area.of(4)
+    c.read(st, into=into, ridfld=key("K1"), update=True)
+    assert st.is_locked(b"K1")
+    set_text(into, "CHANGED")
+    c.rewrite(st, from_=into, resp=r)
+    assert st.get(b"K1") == b"CHANGED   " and not st.is_locked(b"K1") and C._FULLWORD.int_value(r) == 0
+    c.rewrite(st, from_=into, resp=r)    # no READ UPDATE any more
+    assert C._FULLWORD.int_value(r) == dfh.RESP["INVREQ"]
+
+
+def test_delete_after_read_update_and_by_key():
+    c, st = cics(), store("K1", "K2")
+    c.read(st, into=Area.of(10), ridfld=key("K1"), update=True)
+    c.delete(st)
+    assert st.get(b"K1") is None
+    c.delete(st, ridfld=key("K2"))
+    assert st.records == {}
+    r = Area.of(4)
+    c.delete(st, ridfld=key("K2"), resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["NOTFND"]
+
+
+def test_write_duprec():
+    c, st = cics(), store("K1")
+    r = Area.of(4)
+    c.write(st, from_=Area.text("NEW-REC   "), ridfld=key("K2"), resp=r)
+    assert st.get(b"K2") == b"NEW-REC   " and C._FULLWORD.int_value(r) == 0
+    c.write(st, from_=Area.text("OTHER     "), ridfld=key("K1"), resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["DUPREC"] and st.get(b"K1") == b"K1-DATA   "
+
+
+def test_startbr_notfnd():
+    c, st = cics(), store("K1", "K2")
+    r = Area.of(4)
+    c.startbr(st, ridfld=key("K3"), resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["NOTFND"]
+    c.startbr(st, ridfld=key("K15"), resp=r)           # GTEQ
+    assert C._FULLWORD.int_value(r) == 0
+    c.endbr(st)
+    c.startbr(st, ridfld=key("K15"), gteq=False, resp=r)   # EQUAL
+    assert C._FULLWORD.int_value(r) == dfh.RESP["NOTFND"]
+
+
+def test_readnext_endfile():
+    c, st = cics(), store("K1", "K2")
+    into, rid, r = Area.of(10), key("K0"), Area.of(4)
+    c.startbr(st, ridfld=rid)
+    seen = []
+    for _ in range(3):
+        c.readnext(st, into=into, ridfld=rid, resp=r)
+        seen.append((C._FULLWORD.int_value(r), rid.string(), into.string().rstrip()))
+    assert seen == [(0, "K1", "K1-DATA"), (0, "K2", "K2-DATA"), (dfh.RESP["ENDFILE"], "K2", "K2-DATA")]
+    c.endbr(st)
+
+
+def test_readprev_order():
+    c, st = cics(), store("K1", "K2", "K3")
+    into, rid, r = Area.of(10), key("K3"), Area.of(4)
+    c.startbr(st, ridfld=rid)
+    got = []
+    for _ in range(4):
+        c.readprev(st, into=into, ridfld=rid, resp=r)
+        got.append((C._FULLWORD.int_value(r), rid.string()))
+    assert got == [(0, "K3"), (0, "K2"), (0, "K1"), (dfh.RESP["ENDFILE"], "K1")]
+
+
+def test_readprev_from_high_values():
+    c, st = cics(), store("K1", "K2")
+    rid = Area.of(2)
+    rid.fill(0xFF)
+    c.startbr(st, ridfld=rid)
+    c.readprev(st, into=Area.of(10), ridfld=rid)
+    assert rid.string() == "K2"
+
+
+def test_browse_misuse():
+    c, st = cics(), store("K1")
+    r = Area.of(4)
+    c.readnext(st, into=Area.of(10), ridfld=key("K1"), resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["INVREQ"]
+    c.startbr(st, ridfld=key("K1"))
+    c.startbr(st, ridfld=key("K1"), resp=r)
+    assert C._FULLWORD.int_value(r) == dfh.RESP["INVREQ"]
+    c.endbr(st)
+    with pytest.raises(C.Abend) as e:
+        c.endbr(st)
+    assert e.value.code == "AEIP"
+
+
+def test_task_end_releases_locks_and_browse():
+    st = store("K1", "K2")
+
+    def body(x):
+        x.read(st, into=Area.of(10), ridfld=key("K1"), update=True)
+        x.startbr(st, ridfld=key("K1"))
+
+    run(cics(), body)
+    assert not st.any_locked() and st._browse is None
+
+
+def test_handle_abend_runs_label():
+    seen = []
+
+    def body(x):
+        x.handle_abend(lambda: (seen.append("label"), x.send_text(b"SORRY", erase=True)))
+        x.send_text(b"BEFORE")
+        x.abend("ABC1")
+        seen.append("not reached")
+
+    r = run(cics(), body)
+    assert seen == ["label"] and r.abend is None and r.message == "SORRY"
+    assert [s["message"] for s in r.sends] == ["BEFORE", "SORRY"]
+
+
+def test_handler_is_cancelled_and_runs_once():
+    def body(x):
+        x.handle_abend(lambda: x.abend("AGN1"))
+        x.abend("ABC1")
+
+    assert run(cics(), body).abend == "AGN1"
+
+
+def test_handle_abend_cancel():
+    def body(x):
+        x.handle_abend(lambda: None)
+        x.handle_abend_cancel()
+        x.abend("ABC1")
+
+    assert run(cics(), body).abend == "ABC1"
+
+
+def test_abend_inside_handler():
+    def label(x):
+        x.send_text(b"FAILED")
+        x.abend("9999")
+
+    def body(x):
+        x.handle_abend(lambda: label(x))
+        x.read(store(), into=Area.of(1), ridfld=key("K1"))
+
+    k = Commit()
+    r = run(cics(commit=k), body)
+    assert r.abend == "9999" and r.message == "FAILED" and r.screen == "TERMINAL" and k.log == ["rollback"]
+
+
+def test_transfer_from_handler_ends_normally():
+    def body(x):
+        x.handle_abend(lambda: x.xctl("COSGN00C"))
+        x.abend("ABC1")
+
+    k = Commit()
+    r = run(cics(commit=k), body)
+    assert r.abend is None and r.next == {"program": "COSGN00C"} and k.log == ["commit"]
+
+
+def test_python_error_is_asra():
+    seen = []
+    r = run(cics(), lambda x: (x.handle_abend(lambda: seen.append("h")), 1 / 0))
+    assert seen == ["h"] and r.abend is None
+    r = run(cics(), lambda x: (x.handle_abend(lambda: x.abend("9999")), 1 / 0))
+    assert r.abend == "9999"
+
+
+def test_python_error_in_handler_propagates():
+    with pytest.raises(ZeroDivisionError):
+        run(cics(), lambda x: (x.handle_abend(lambda: 1 / 0), x.abend("A")))
+
+
+def test_asra_code_reaches_the_result_without_label_result():
+    def body(x):
+        x.handle_abend(lambda: x.send_text(b"E"))
+        1 / 0
+
+    assert run(cics(), body).message == "E"
+
+
+def test_handle_condition_pgmiderr_branches():
+    seen = []
+
+    def body(x):
+        x.handle_condition(pgmiderr=lambda: (seen.append("pgm"), x.send_text(b"NO PROGRAM")))
+        x._respond("PGMIDERR")
+        seen.append("not reached")
+
+    r = run(cics(), body)
+    assert seen == ["pgm"] and r.message == "NO PROGRAM" and r.abend is None
+
+
+def test_pgmiderr_with_resp_does_not_branch():
+    c, r = cics(), Area.of(4)
+    c.handle_condition(pgmiderr=lambda: 1 / 0)
+    c._respond("PGMIDERR", r)
+    assert C._FULLWORD.int_value(r) == 27
+
+
+def test_result_queues_is_a_copy():
+    c = cics()
+    c.writeq_td("CSMT", Area.text("HELLO"))
+    res = c.result(None, None)
+    res.queues["CSMT"].append(b"X")
+    res.queues["OTHER"] = []
+    assert c.queues == {"CSMT": [b"HELLO"]}
+
+
+def test_eibtrnid_longer_than_four_is_refused():
+    with pytest.raises(ValueError):
+        cics(transid="CC001")
+
+
+def test_assign():
+    c = C.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CC00", layouts={}, clock=lambda: CLOCK,
+               applid="CARDAPPL", sysid="CD01")
+    a, s = Area.of(10), Area.of(4)
+    c.assign(applid=a, sysid=s)
+    assert a.string() == "CARDAPPL  " and s.string() == "CD01"
+    c.assign()
+
+
+def test_inquire_program():
+    c = C.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CC00", layouts={}, clock=lambda: CLOCK,
+               programs=frozenset({"COSGN00C"}))
+    assert c.inquire_program("COSGN00C ") == dfh.RESP["NORMAL"] and eib(c, "EIBRESP") == 0
+    assert c.inquire_program("NOPE") == dfh.RESP["PGMIDERR"] and eib(c, "EIBRESP") == 27
+
+
+def test_asktime_frozen_clock():
+    c = cics()
+    a = Area.of(8)
+    c.asktime(a)
+    ms = (CLOCK - dt.datetime(1900, 1, 1)) // dt.timedelta(milliseconds=1)
+    assert C._ABSTIME.int_value(a) == ms == 4_004_327_287_000
+
+
+def test_formattime_yyyymmdd_and_time():
+    c = cics()
+    a = Area.of(8)
+    c.asktime(a)
+    d, t, d2, t2 = Area.of(8), Area.of(8), Area.of(10), Area.of(8)
+    c.formattime(a, yyyymmdd=d, time=t)
+    assert d.string() == "20261122" and t.string() == "090807  "
+    c.formattime(a, yyyymmdd=d2, datesep="/", time=t2, timesep=":")
+    assert d2.string() == "2026/11/22" and t2.string() == "09:08:07"
+
+
+def test_writeq_td():
+    c, r = cics(), Area.of(4)
+    c.writeq_td("CSMT", Area.text("ABCDEFG"), 3)
+    c.writeq_td("CSMT", Area.text("XY"), resp=r)
+    res = run(c, lambda x: None)
+    assert res.queues == {"CSMT": [b"ABC", b"XY"]} and C._FULLWORD.int_value(r) == 0
+
+
+def test_syncpoint_rollback():
+    k = Commit()
+    run(cics(commit=k), lambda x: (x.syncpoint(), x.syncpoint(rollback=True)))
+    assert k.log == ["commit", "rollback", "commit"]
+
+
+def test_syncpoint_without_commit_object():
+    cics().syncpoint()
+
+
+def test_task_end_commits():
+    k = Commit()
+    run(cics(commit=k), lambda x: x.return_())
+    assert k.log == ["commit"]

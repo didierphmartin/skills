@@ -186,9 +186,10 @@ def support_api(base):
         "ref.Ref(value): .value, get(), set(value)  (out / inout parameters)",
         "keyed_store.KeyedStore[K, R] (Protocol): read(key), read_for_update(key) (locks), rewrite(key, record) "
         "(needs and releases the lock), write(key, record), delete(key) -> StoreResult; unlock(key) (does nothing when the "
-        "key is not locked: safe at the end of a task on every path)",
-        "keyed_store.StoreResult(resp: Resp, record: R | None): .normal",
-        "keyed_store.Resp: NORMAL, NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR (an enum: a numeric response field "
+        "key is not locked: safe at the end of a task on every path); browse (one per store): "
+        "startbr(key, gteq=True), readnext(), readprev() (StoreResult with key), endbr()",
+        "keyed_store.StoreResult(resp: Resp, record: R | None, key): .normal (key: of the record a browse returned)",
+        "keyed_store.Resp: NORMAL, NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR, ENDFILE, INVREQ, LENGERR (an enum: a numeric response field "
         "of the source keeps the member's position, list(Resp).index(r.resp); NORMAL is 0)",
         "commit.Commit (Protocol): commit(), rollback()",
         "blocker_error.BlockerError(blocker: str, evidence: str)",

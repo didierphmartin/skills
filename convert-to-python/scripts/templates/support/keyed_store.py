@@ -17,12 +17,16 @@ class Resp(Enum):
     LOCKED = "LOCKED"
     NOT_LOCKED = "NOT_LOCKED"
     ERROR = "ERROR"
+    ENDFILE = "ENDFILE"   # a browse ran past its last (or first) record
+    INVREQ = "INVREQ"     # a browse call with no browse open, or a second browse at once
+    LENGERR = "LENGERR"   # a record that does not fit where it is read into
 
 
 @dataclass
 class StoreResult(Generic[R]):
     resp: Resp
     record: R | None = None
+    key: object = None   # browse: the key of the record returned
 
     @property
     def normal(self) -> bool:
@@ -36,6 +40,13 @@ class KeyedStore(Protocol[K, R]):
     def write(self, key: K, record: R) -> StoreResult[R]: ...
     def delete(self, key: K) -> StoreResult[R]: ...
     def unlock(self, key: K) -> None: ...
+    # Browse, one at a time per store, in key order (byte order for byte keys). startbr positions at the first key
+    # >= key (gteq) or at the key itself (not gteq); NOT_FOUND when there is none. readnext / readprev return the
+    # record at the position (and its key) and move on; ENDFILE past the end; INVREQ without a browse.
+    def startbr(self, key: K, gteq: bool = True) -> StoreResult[None]: ...
+    def readnext(self) -> StoreResult[R]: ...
+    def readprev(self) -> StoreResult[R]: ...
+    def endbr(self) -> None: ...
 
 
 class InMemoryKeyedStore(Generic[K, R]):
@@ -45,6 +56,7 @@ class InMemoryKeyedStore(Generic[K, R]):
         self._copy = copy or _copy.deepcopy
         self.records: dict[K, R] = {}
         self.locks: set[K] = set()
+        self._browse: tuple[list[K], int] | None = None   # the keys at STARTBR, the next position
 
     def put(self, key: K, record: R) -> InMemoryKeyedStore[K, R]:
         self.records[key] = self._copy(record)
@@ -62,6 +74,7 @@ class InMemoryKeyedStore(Generic[K, R]):
 
     def end_of_task(self) -> None:
         self.locks.clear()
+        self._browse = None
 
     def read(self, key: K) -> StoreResult[R]:
         r = self.records.get(key)
@@ -97,3 +110,49 @@ class InMemoryKeyedStore(Generic[K, R]):
 
     def unlock(self, key: K) -> None:
         self.locks.discard(key)
+
+    def startbr(self, key: K, gteq: bool = True) -> StoreResult[None]:
+        if self._browse is not None:
+            return StoreResult(Resp.INVREQ)
+        keys = sorted(self.records)
+        if not gteq:
+            if key not in self.records:
+                return StoreResult(Resp.NOT_FOUND)
+            at = keys.index(key)
+        else:
+            at = next((i for i, k in enumerate(keys) if k >= key), None)
+            if at is None:
+                # a key of all X'FF' (HIGH-VALUES) positions after the last record, to browse backwards from the end
+                if not (isinstance(key, bytes) and key and key.strip(b"\xff") == b""):
+                    return StoreResult(Resp.NOT_FOUND)
+                at = len(keys)
+        self._browse = (keys, at)
+        return StoreResult(Resp.NORMAL)
+
+    def readnext(self) -> StoreResult[R]:
+        if self._browse is None:
+            return StoreResult(Resp.INVREQ)
+        keys, at = self._browse
+        while at < len(keys) and keys[at] not in self.records:
+            at += 1
+        if at >= len(keys):
+            self._browse = (keys, len(keys))
+            return StoreResult(Resp.ENDFILE)
+        self._browse = (keys, at + 1)
+        return StoreResult(Resp.NORMAL, self._copy(self.records[keys[at]]), keys[at])
+
+    def readprev(self) -> StoreResult[R]:
+        if self._browse is None:
+            return StoreResult(Resp.INVREQ)
+        keys, at = self._browse
+        at = min(at, len(keys) - 1)
+        while at >= 0 and keys[at] not in self.records:
+            at -= 1
+        if at < 0:
+            self._browse = (keys, -1)
+            return StoreResult(Resp.ENDFILE)
+        self._browse = (keys, at - 1)
+        return StoreResult(Resp.NORMAL, self._copy(self.records[keys[at]]), keys[at])
+
+    def endbr(self) -> None:
+        self._browse = None
