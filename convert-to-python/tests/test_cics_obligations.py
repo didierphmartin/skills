@@ -61,6 +61,26 @@ def test_rendered_read_call():
     assert o["text"] == f"3000-READ-ACCOUNT line 54 (READ): write exactly: `{READ_CALL}`"
 
 
+def test_receive_map_without_into_gets_the_default_symbolic_map():
+    """RECEIVE MAP with no INTO: CICS writes the data into the map's symbolic input record (the map name with I,
+    COSGN00C in CardDemo); the call names that item, as INTO(ACTAI) would."""
+    m = model()
+    cmd = next(c for c in routine(m, "2000-RECEIVE-SCREEN")["commands"] if c["command"] == "RECEIVE MAP")
+    del cmd["options"]["INTO"]
+    o = obls(m)[f"cics:{UNIT}#2000-RECEIVE-SCREEN:46"]
+    assert o["call"] == ('self.cics.receive_map("ACTA", "ACTMAP", into=self.ws.actai.area(), '
+                         'resp=self.ws.ws_resp_cd_area(), resp2=self.ws.ws_reas_cd_area())')
+
+
+def test_receive_map_without_into_and_no_symbolic_map_falls_back():
+    m = model()
+    cmd = next(c for c in routine(m, "2000-RECEIVE-SCREEN")["commands"] if c["command"] == "RECEIVE MAP")
+    del cmd["options"]["INTO"]
+    m.units[UNIT]["fields"] = [f for f in m.units[UNIT]["fields"] if f["name"] != "ACTAI"]
+    o = obls(m)[f"cics:{UNIT}#2000-RECEIVE-SCREEN:46"]
+    assert "call" not in o and "from its source text" in o["text"]
+
+
 def test_unresolved_operand_obligation_text():
     m = model()
     cmd = routine(m, "3000-READ-ACCOUNT")["commands"][0]

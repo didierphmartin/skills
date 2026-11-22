@@ -167,7 +167,9 @@ def render_cics(command: dict, names) -> str | None:
     the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
     an option with no parameter that is not a derived length, a store or label with no name). names(id, kind):
     the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
-    routine: its bound method); a store id (kind "area") gives its collaborator."""
+    routine: its bound method), "named" (a storage item given by its name: an option the command leaves out
+    that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
+    collaborator."""
     lang, table = _table_for(command.get("command"))
     if table is None or command.get("supported") is False or command.get("unsupported"):
         return None
@@ -190,6 +192,18 @@ def render_cics(command: dict, names) -> str | None:
             return None
         args.append(x)
         used.add(opt)
+    for opt, pattern in (v.get("defaults") or {}).items():
+        if opt in opts:
+            continue                                # given: written below like any option
+        literals = {k: str(x["literal"]) for k, x in opts.items() if isinstance(x, dict) and "literal" in x}
+        try:
+            item = pattern.format(**literals)       # the item the platform takes when the option is left out
+        except KeyError:
+            return None                             # the name depends on an operand that is not a literal
+        x = names(item, "named")
+        if x is None:
+            return None
+        args.append(f"{v['options'][opt][0]}={x}")
     for opt, val in opts.items():
         if opt in used:
             continue
@@ -238,8 +252,14 @@ def cics_names(model, unit):
     methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
     areas = table.get("areas") or {}
     by_name = {f.get("id"): f.get("name") for f in fields}
+    ids_by_name = {}
+    for fid, n in by_name.items():
+        ids_by_name.setdefault(n, []).append(fid)
 
     def names(ident, kind="area"):
+        if kind == "named":                         # a storage item by its name (one item of that name only)
+            ids = ids_by_name.get(ident) or []
+            return names(ids[0], "area") if len(ids) == 1 else None
         if kind == "label":
             return f"self.{methods[ident]}" if ident in methods else None
         if ident in stores:
