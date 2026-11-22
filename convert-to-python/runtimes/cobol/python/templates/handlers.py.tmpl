@@ -24,6 +24,11 @@ PROGRAMS: dict[str, type] = {
 # them transfers, translated or not (running it is the caller's concern); any other name is PGMIDERR
 KNOWN_PROGRAMS: frozenset[str] = frozenset(@KNOWN@)
 
+# program name -> the length its linkage DFHCOMMAREA is declared with (read as X'00' beyond EIBCALEN)
+COMMAREA_LENGTHS: dict[str, int] = {
+@COMMAREA_LENGTHS@
+}
+
 # store id -> its record type, for rows of named fields (cases, adapters); records and keys are bytes
 RECORDS: dict[str, Record] = {
 @RECORDS@
@@ -56,7 +61,8 @@ def run(program: str, *, commarea: bytes, aid: str, map_input: dict[str, str], s
     if program not in _BUILD:
         raise LookupError(f"unknown program {program}; known: {', '.join(sorted(PROGRAMS))}")
     task = Cics(commarea=commarea, aid=aid, map_input=map_input, transid=transid, layouts=LAYOUTS, clock=clock,
-                programs=KNOWN_PROGRAMS, encoding=encoding)
+                programs=KNOWN_PROGRAMS, encoding=encoding,
+                commarea_length=COMMAREA_LENGTHS.get(program, 0))
     if clock is None:
         return run_task(lambda t: _BUILD[program](t, stores), task)
     with _clock.frozen(clock()):

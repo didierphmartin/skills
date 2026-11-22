@@ -76,6 +76,10 @@ def project(tmp_path_factory):
     m["files"]["screens"]["screen:NOMAP.NOMA"] = "screens/screen_NOMAP.NOMA.json"
     m["transactions"]["CM00"] = "prog:COMEN01C"         # a program the model knows, not translated here
     (export / "model.json").write_text(json.dumps(m))
+    u = json.loads((export / "units" / "prog_COACT00C.json").read_text())
+    ca = next(f for f in u["fields"] if f["name"] == "DFHCOMMAREA")
+    ca["type"].update(length=200, source_type="PIC X(200)")           # declared longer than any commarea passed
+    (export / "units" / "prog_COACT00C.json").write_text(json.dumps(u))
     cases = write_cases(tmp / "cases")
     repo = tmp / "repo"
     run("plan.py", "--model", export, "--repo", repo, "--start", "cli", "--mode", "workflow", "--cases", cases, check=0)
@@ -406,3 +410,29 @@ def test_a_case_freezes_the_runtime_clock(project, tmp_path, monkeypatch):
     when = dt.datetime(2001, 2, 3, 4, 5, 6)                            # handlers.run alone freezes it too
     r = h.run("DATED", commarea=b"", aid="ENTER", map_input={}, stores={}, clock=lambda: when)
     assert r.map_output["ERRMSG"] == "2001020304050600+0000" and env.get("RUNTIME_CLOCK") is None
+
+
+# --------------------------------------------------------------------------- follow-up: commarea beyond EIBCALEN
+
+
+def test_commarea_beyond_eibcalen_reads_low_values(project, monkeypatch):
+    """DFHCOMMAREA is declared 200 bytes and 160 are passed: 161:40 reads X'00', EIBCALEN is 160, and RETURN
+    COMMAREA(DFHCOMMAREA) LENGTH(160) passes 160 bytes."""
+    h = mod(project, "handlers")
+    c = mod(project, "runtime.cobol.cics")
+    assert h.COMMAREA_LENGTHS == {"COACT00C": 200}
+    seen = {}
+
+    class Linked:
+        def __init__(self, t, acctdat):
+            self.t = t
+
+        def run(self):
+            seen["tail"] = self.t.commarea.slice(160, 40).bytes()          # DFHCOMMAREA(161:40)
+            seen["calen"] = c.EIB["EIBCALEN"].int_value(self.t.eib)
+            self.t.commarea.slice(160, 1).set_bytes(b"Z")                  # written there: kept in the area only
+            self.t.return_(transid="CA00", commarea=self.t.commarea, length=160)
+    monkeypatch.setitem(h._BUILD, "COACT00C", lambda t, stores: Linked(t, None))
+    r = h.run("COACT00C", commarea=b"C" * 160, aid="ENTER", map_input={}, stores={})
+    assert seen == {"tail": b"\x00" * 40, "calen": 160}
+    assert r.commarea == b"C" * 160 and r.abend is None

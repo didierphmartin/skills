@@ -835,7 +835,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
 
     w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
     sig = _sig(table["signature"])
-    progs, build, store_ids = [], [], []
+    progs, build, store_ids, lengths = [], [], [], []
     for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
         items = model.unit_items(uid)
         if not items or any(i not in done for i in items):
@@ -866,6 +866,13 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                     expr = f"_missing({c['name']!r})"
                 args.append(expr)
         progs.append((u["name"], w.cls(uid)))
+        area = next((f for f in u.get("fields") or [] if f.get("name") == spec.get("request_area")), None)
+        if area is not None:
+            n = core_layout.node(area).length
+            if n is None:
+                notes.append(f"{uid}: {area['id']} has no byte length: read only as far as EIBCALEN")
+            else:
+                lengths.append(f"    {u['name']!r}: {n},")
         build.append(f"    {u['name']!r}: lambda t, stores: {w.cls(uid)}({', '.join(args)}),")
     if not progs:
         return written, notes
@@ -888,6 +895,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
            .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
+           .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))
     write(repo, f"{pkg}/{mod}.py", header + "\n" + src)

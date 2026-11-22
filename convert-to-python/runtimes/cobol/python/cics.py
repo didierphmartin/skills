@@ -164,12 +164,16 @@ class Cics:
     another dfh.AID name), screen input (map_input: field name -> text, the fields the terminal sent, named as the
     screen document names them) and transaction id. layouts: (map, mapset) -> MapLayout. clock: a callable giving
     the task's datetime (default: the runtime clock). commit: an object with commit() and rollback(), or None.
+    commarea_length: the length the program declares its DFHCOMMAREA with: the area is the passed bytes then X'00'
+    up to that length (the program reads LOW-VALUES beyond EIBCALEN, never an error); EIBCALEN stays the passed
+    length, and RETURN / XCTL pass only what their COMMAREA and LENGTH say.
     encoding: the platform's code page (a Python codec name) the attribute codes of Result are given in: "cp037"
     (z/OS, EBCDIC) by default, "latin-1" or "ascii" for an ASCII platform."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
-                 programs: frozenset[str] = frozenset(), commit=None, encoding: str = "cp037"):
+                 programs: frozenset[str] = frozenset(), commit=None, encoding: str = "cp037",
+                 commarea_length: int = 0):
         try:
             "".encode(encoding)    # an unknown codec name fails here, not at the first SEND MAP
         except LookupError:
@@ -186,7 +190,8 @@ class Cics:
         self._locked: dict[int, tuple[object, object]] = {}    # id(store) -> (store, key) read for update
         if len(transid) > 4:
             raise RefusedValue(f"transaction id {transid!r} is longer than the 4 characters of EIBTRNID")
-        self.commarea = Area.wrap(bytes(commarea))
+        passed = bytes(commarea)
+        self.commarea = Area.wrap(passed.ljust(max(len(passed), commarea_length), b"\x00"))
         self.queues: dict[str, list[bytes]] = {}
         self.sends: list = []
         now = self._clock()
@@ -194,7 +199,7 @@ class Cics:
         EIB["EIBTIME"].set(e, now.hour * 10000 + now.minute * 100 + now.second)
         EIB["EIBDATE"].set(e, (now.year // 100 - 19) * 100000 + now.year % 100 * 1000 + now.timetuple().tm_yday)
         EIB["EIBTRNID"].set(e, transid)
-        EIB["EIBCALEN"].set(e, len(self.commarea))
+        EIB["EIBCALEN"].set(e, len(passed))
         set_text(EIB["EIBAID"].area(e), dfh.AID[aid])
 
     # -- conditions --------------------------------------------------------------------------------------------
