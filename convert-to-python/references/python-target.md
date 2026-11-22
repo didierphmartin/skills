@@ -139,7 +139,7 @@ when the bundle has `runtime`:
 - **Request handlers (finish).** finish generates `<package>/screen_layouts.py` (`LAYOUTS`: each screen document's
   map, with the byte offsets of its fields in the symbolic records; a screen whose records the model does not hold
   is left out and named in the summary), `<package>/handlers.py` (`PROGRAMS`: program name → class, for the units
-  placed with the entry `def` line; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
+  placed with the entry `def` line; `KNOWN_PROGRAMS`: every program the model knows, its program units and the programs its transactions start: a transfer to one of them goes through, translated or not, any other name is the platform's unknown-program condition; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
   platform profile, its text encoding and key collation; `run(program, *, ...)`: one request as one task, the entry
   a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
   (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the

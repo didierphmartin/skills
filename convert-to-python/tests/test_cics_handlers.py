@@ -50,8 +50,8 @@ CASES = {
     "not-found": case("lines 66-68, 72: an unknown account", "ENTER", "41" * 20, {"ACCTID": "00000000009"}, expect={
         "screen": "ACTMAP.ACTA", "map_output": {"ERRMSG": "Account not found"},
         "attributes": {"ACCTID": {"attr": "61"}}, "next": {"transid": "CA00"}}),
-    "pf3": case("lines 25-28, 73-74: COMEN01C is not a known program: PGMIDERR, then the abend handler", "PF3",
-                "41" * 20, expect={"screen": None, "next": None, "abend": "9999"}),
+    "pf3": case("lines 24-28: PF3 transfers to COMEN01C with the commarea", "PF3", "41" * 20,
+                expect={"screen": None, "next": {"program": "COMEN01C"}, "abend": None, "commarea": "41" * 20}),
 }
 
 SCREENLESS = {"schema_version": "0.6", "id": "screen:NOMAP.NOMA", "kind": "screen", "mapset": "NOMAP", "map": "NOMA",
@@ -74,6 +74,7 @@ def project(tmp_path_factory):
     (export / "screens" / "screen_NOMAP.NOMA.json").write_text(json.dumps(SCREENLESS))
     m = json.loads((export / "model.json").read_text())
     m["files"]["screens"]["screen:NOMAP.NOMA"] = "screens/screen_NOMAP.NOMA.json"
+    m["transactions"]["CM00"] = "prog:COMEN01C"         # a program the model knows, not translated here
     (export / "model.json").write_text(json.dumps(m))
     cases = write_cases(tmp / "cases")
     repo = tmp / "repo"
@@ -129,6 +130,28 @@ def test_handlers_registry(project):
         h.run("COACT00C", commarea=b"", aid="ENTER", map_input={}, stores={})
     with pytest.raises(LookupError, match="NOSUCH"):
         h.run("NOSUCH", commarea=b"", aid="ENTER", map_input={}, stores={})
+
+
+def test_xctl_to_a_known_untranslated_program_transfers(project):
+    h = mod(project, "handlers")
+    assert h.KNOWN_PROGRAMS == frozenset({"COACT00C", "COMEN01C"}) and "COMEN01C" not in h.PROGRAMS
+    ks = mod(project, "support.keyed_store")
+    r = h.run("COACT00C", commarea=b"A" * 20, aid="PF3", map_input={}, stores={"file:ACCTDAT": ks.InMemoryKeyedStore()})
+    assert r.next == {"program": "COMEN01C"} and r.abend is None and r.commarea == b"A" * 20
+
+
+def test_xctl_to_an_unknown_program_is_pgmiderr(project):
+    c = mod(project, "runtime.cobol.cics")
+    task = c.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CA00", layouts={},
+                  programs=mod(project, "handlers").KNOWN_PROGRAMS)
+
+    class Prog:
+        def __init__(self, t):
+            self.t = t
+
+        def run(self):
+            self.t.xctl("NOSUCH")
+    assert c.run_task(Prog, task).abend == "AEI0"
 
 
 def run_case(project, d):

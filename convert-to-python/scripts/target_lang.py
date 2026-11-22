@@ -784,6 +784,15 @@ def _row_fields(ctx, t: dict) -> tuple:
     return found, numbers & set(found), overlays & set(found)
 
 
+def known_programs(model) -> list:
+    """The names of every program the model knows: its program units (modules) and the programs its transactions
+    start (model.json `transactions`: transaction id -> unit id), sorted."""
+    names = {u["name"] for u in model.units.values() if u.get("kind") == "module" and u.get("name")}
+    for uid in (model.model.get("transactions") or {}).values():
+        names.add((model.units.get(uid) or {}).get("name") or str(uid).rsplit(":", 1)[-1])
+    return sorted(names)
+
+
 def _sig(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
@@ -872,7 +881,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
     src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
            .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
-           .replace("@PROFILE@", repr(prof))
+           .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))
     write(repo, f"{pkg}/{mod}.py", header + "\n" + src)
