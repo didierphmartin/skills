@@ -12,6 +12,7 @@ the source lines the case walks, "profile" (optional): {"encoding", "collation"}
 (as the model names them, "ACCT-ID") to values: text, numbers as exact decimal strings."""
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import io
 import json
@@ -19,6 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
+from . import clock as _clock
 from . import console, env
 from .cobol_file import Key, unloaded
 from .program import exit_status
@@ -241,7 +243,8 @@ class _Stores(dict):
 def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = None) -> CicsRun:
     """Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys
     and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=,
-    stores=, transid=, clock=, encoding=) (the handlers' run). profile: the application's platform profile
+    stores=, transid=, clock=, encoding=) (the handlers' run), the runtime clock frozen at the case's clock for the
+    run (as the batch runner freezes it). profile: the application's platform profile
     ({encoding, collation}; default z/OS), the case's `profile` over it."""
     c = _case(case_dir)
     probs = check_cics(c)
@@ -256,9 +259,10 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
             st.put(rec.key(row, s["key"]), rec.to_bytes(row))
     req = c["request"]
     when = _dt.datetime.fromisoformat(c["clock"]) if c.get("clock") else None
-    result = run(c["program"], commarea=bytes.fromhex(req.get("commarea") or ""), aid=req["aid"],
-                 map_input=dict(req.get("map_input") or {}), stores=stores, transid=c.get("transid") or "",
-                 clock=(lambda: when) if when else None, encoding=prof["encoding"])
+    with _clock.frozen(when) if when else contextlib.nullcontext():     # FUNCTION CURRENT-DATE, ACCEPT FROM DATE/TIME too
+        result = run(c["program"], commarea=bytes.fromhex(req.get("commarea") or ""), aid=req["aid"],
+                     map_input=dict(req.get("map_input") or {}), stores=stores, transid=c.get("transid") or "",
+                     clock=(lambda: when) if when else None, encoding=prof["encoding"])
     return CicsRun(result, {sid: dict(s.records) for sid, s in stores.items()}, records)
 
 

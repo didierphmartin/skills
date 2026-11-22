@@ -16,3 +16,13 @@ def override(values: dict) -> None:
 
 def clear() -> None:
     _OVERRIDES.clear()
+
+
+def unset(name: str) -> None:
+    """Removes an in-process override (the process environment shows through again)."""
+    _OVERRIDES.pop(name, None)
+
+
+def overrides() -> dict:
+    """A copy of the in-process overrides."""
+    return dict(_OVERRIDES)

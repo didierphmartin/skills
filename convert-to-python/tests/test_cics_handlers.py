@@ -371,3 +371,38 @@ def test_screen_without_offsets_is_left_out():
     layouts, notes = T.screen_layouts(m, spec["map_suffixes"])
     assert layouts == [] and notes == ["screen:ACTMAP.ACTA: the model gives cpy:ACTMAP no byte layout (offsets and "
                                        "lengths): left out of the screen layouts"]
+
+
+# --------------------------------------------------------------------------- follow-up: runtime clock
+
+
+def test_a_case_freezes_the_runtime_clock(project, tmp_path, monkeypatch):
+    """A program that MOVEs FUNCTION CURRENT-DATE to a map field (ERRMSG) shows the case clock's date and time; the
+    runtime clock is as it was after the run."""
+    h = mod(project, "handlers")
+    clock = mod(project, "runtime.cobol.clock")
+    env = mod(project, "runtime.cobol.env")
+    area = mod(project, "runtime.cobol.area").Area
+    set_text = mod(project, "runtime.cobol.move").set_text
+
+    class Dated:
+        def __init__(self, t, acctdat):
+            self.t, self.out = t, area.of(73)
+
+        def run(self):
+            set_text(self.out.slice(33, 21), clock.current_date())      # MOVE FUNCTION CURRENT-DATE TO ERRMSGO
+            self.t.send_map("ACTA", "ACTMAP", from_=self.out)
+            self.t.return_(transid="CA00")
+    monkeypatch.setitem(h.PROGRAMS, "DATED", Dated)
+    monkeypatch.setitem(h._BUILD, "DATED", lambda t, stores: Dated(t, None))
+    c = case("a program showing the date", "ENTER", expect={"map_output": {"ERRMSG": "2026112209080700+0000"},
+                                                            "next": {"transid": "CA00"}})
+    c.update(program="DATED", stores={})
+    d = write_cases(tmp_path, {"dated": c}) / "COACT00C" / "dated"
+    assert env.get("RUNTIME_CLOCK") is None
+    rt, r = run_case(project, d)
+    assert rt.compare_cics(d, r) == []
+    assert env.get("RUNTIME_CLOCK") is None                            # restored
+    when = dt.datetime(2001, 2, 3, 4, 5, 6)                            # handlers.run alone freezes it too
+    r = h.run("DATED", commarea=b"", aid="ENTER", map_input={}, stores={}, clock=lambda: when)
+    assert r.map_output["ERRMSG"] == "2001020304050600+0000" and env.get("RUNTIME_CLOCK") is None

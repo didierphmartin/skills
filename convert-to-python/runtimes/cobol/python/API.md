@@ -108,6 +108,7 @@ The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and C
 - `day8() -> str`
 - `time() -> str` — ACCEPT FROM TIME: HHMMSShh.
 - `day_of_week() -> str` — ACCEPT FROM DAY-OF-WEEK: 1 = Monday ... 7 = Sunday.
+- `frozen(at: _dt.datetime)` — The clock frozen at `at` (to the second) inside the block, as RUNTIME_CLOCK freezes it; as it was after.
 
 ### module `cobol_file`
 A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status). Physical forms: sequential = fixed records with no line ends (variable: a 4-byte header, length big-endian then two zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the primary-key order the oracle compares); relative = 8-byte slot number then the record. The file name comes from DD_<assign> (then dd_<assign>), else the assign name itself.
@@ -162,6 +163,8 @@ The environment the program sees: the process environment, overridden in-process
 - `get(name: str)`
 - `override(values: dict) -> None`
 - `clear() -> None`
+- `unset(name: str) -> None` — Removes an in-process override (the process environment shows through again).
+- `overrides() -> dict` — A copy of the in-process overrides.
 
 ### module `field`
 An elementary item at an offset of a record or storage area, described by its source text: what generated record classes read and write through. Writing follows MOVE (truncation, padding, editing).
@@ -205,7 +208,7 @@ Runs a converted program on a recorded case of the original (case.json, in/, out
   - `stores: dict`
   - `records: dict`
 - `check_cics(c: dict) -> list` — The problems of a request case's shape (empty when it can run): its keys, the request, stores and expect.
-- `run_cics(case_dir, run, records: dict, new_store, profile: dict | None=None) -> CicsRun` — Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=, stores=, transid=, clock=, encoding=) (the handlers' run). profile: the application's platform profile ({encoding, collation}; default z/OS), the case's `profile` over it.
+- `run_cics(case_dir, run, records: dict, new_store, profile: dict | None=None) -> CicsRun` — Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=, stores=, transid=, clock=, encoding=) (the handlers' run), the runtime clock frozen at the case's clock for the run (as the batch runner freezes it). profile: the application's platform profile ({encoding, collation}; default z/OS), the case's `profile` over it.
 - `compare_cics(case_dir, r: CicsRun) -> list` — The differences from the case's `expect` (empty when equal). Only the keys `expect` lists are compared (an abend always is: none expected when not listed); map_output and attributes compare only the fields listed (null: not sent), text without its trailing spaces; each listed store's records after the run against its `after` rows (its `before` rows when it has none): the same keys, and the fields each row lists; a store the case does not list must stay empty.
 
 ### module `pic`
