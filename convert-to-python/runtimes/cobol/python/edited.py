@@ -88,7 +88,7 @@ def format_edited(p: Pic, v) -> str:
 
 def edited_value(p: Pic, text: str) -> Decimal:
     """De-editing: the digits of an edited item, negative when it shows -, CR or DB."""
-    d = "".join(c for c in text if c.isdigit())
+    d = "".join(c for c in text if "0" <= c <= "9")  # ASCII digits only: str.isdigit() takes ² ³ ¹
     neg = "-" in text or "CR" in text or "DB" in text
     u = int(d) if d else 0
     return num._value(-u if neg else u, p.scale)

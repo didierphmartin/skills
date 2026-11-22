@@ -57,7 +57,7 @@ def ceedays(date: str, picture: str) -> Days:
 
     def num(at, n):
         x = d[at:at + n]
-        if not x.isdigit():
+        if not x or not all("0" <= c <= "9" for c in x):  # ASCII digits only, never ² ³ ¹
             raise ValueError(x)
         return int(x)
     try:

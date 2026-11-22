@@ -127,3 +127,12 @@ def test_fields_read_and_write_their_bytes_as_move_does():
     ed.set(rec, Decimal("12.5"))
     assert ed.text(rec) == " 12.50" and ed.number(rec) == Decimal("12.50")
     assert Field("PIC X(2)", 0, 2).at(2).text(rec) == "45"
+
+
+def test_only_ascii_digits_are_digits():
+    # Latin-1 superscripts (0xB2, 0xB3, 0xB9) are str.isdigit() but are not COBOL digits.
+    from rt.runtime.cobol import edited_value
+    assert edited_value(Pic("ZZ9"), "1²3") == Decimal(13)
+    assert edited_value(Pic("ZZ9"), "¹²³") == Decimal(0)
+    for date in ("2022-0²-01", "¹¹¹¹-01-01", "2022-01-³0"):
+        assert platform.ceedays(date, "YYYY-MM-DD") == (0, platform.CEE2EO)
