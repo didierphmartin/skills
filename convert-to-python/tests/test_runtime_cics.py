@@ -600,3 +600,25 @@ def test_task_end_commits():
     k = Commit()
     run(cics(commit=k), lambda x: x.return_())
     assert k.log == ["commit"]
+
+
+def test_readprev_after_readnext_rereturns():
+    c, st = cics(), store("K1", "K2", "K3")
+    into, rid = Area.of(10), key("K0")
+    c.startbr(st, ridfld=rid)
+    got = []
+    for step in (c.readnext, c.readnext, c.readprev, c.readprev):
+        step(st, into=into, ridfld=rid)
+        got.append(rid.string())
+    assert got == ["K1", "K2", "K2", "K1"]
+
+
+def test_readnext_after_readprev_rereturns():
+    c, st = cics(), store("K1", "K2", "K3")
+    into, rid = Area.of(10), key("K3")
+    c.startbr(st, ridfld=rid)
+    got = []
+    for step in (c.readprev, c.readprev, c.readnext, c.readnext):
+        step(st, into=into, ridfld=rid)
+        got.append(rid.string())
+    assert got == ["K3", "K2", "K2", "K3"]

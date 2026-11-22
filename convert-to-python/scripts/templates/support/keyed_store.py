@@ -56,7 +56,7 @@ class InMemoryKeyedStore(Generic[K, R]):
         self._copy = copy or _copy.deepcopy
         self.records: dict[K, R] = {}
         self.locks: set[K] = set()
-        self._browse: tuple[list[K], int] | None = None   # the keys at STARTBR, the next position
+        self._browse: tuple[list[K], int, tuple[int, bool] | None] | None = None   # the keys at STARTBR, the next position
 
     def put(self, key: K, record: R) -> InMemoryKeyedStore[K, R]:
         self.records[key] = self._copy(record)
@@ -126,33 +126,33 @@ class InMemoryKeyedStore(Generic[K, R]):
                 if not (isinstance(key, bytes) and key and key.strip(b"\xff") == b""):
                     return StoreResult(Resp.NOT_FOUND)
                 at = len(keys)
-        self._browse = (keys, at)
+        self._browse = (keys, at, None)
         return StoreResult(Resp.NORMAL)
 
-    def readnext(self) -> StoreResult[R]:
+    # Browse state: (keys at STARTBR, next position, (index, direction) of the record last returned). Changing
+    # direction returns the record just returned once more, as CICS does (IBM CICS TS, READPREV command: "the first
+    # READPREV after a READNEXT returns the record that READNEXT returned"; and likewise READNEXT after READPREV).
+    def _step(self, forward: bool) -> StoreResult[R]:
         if self._browse is None:
             return StoreResult(Resp.INVREQ)
-        keys, at = self._browse
-        while at < len(keys) and keys[at] not in self.records:
-            at += 1
-        if at >= len(keys):
-            self._browse = (keys, len(keys))
+        keys, at, last = self._browse
+        if last is not None and last[1] != forward and keys[last[0]] in self.records:
+            at = last[0]
+        elif not forward:
+            at = min(at, len(keys) - 1)
+        while 0 <= at < len(keys) and keys[at] not in self.records:
+            at += 1 if forward else -1
+        if not 0 <= at < len(keys):
+            self._browse = (keys, len(keys) if forward else -1, None)
             return StoreResult(Resp.ENDFILE)
-        self._browse = (keys, at + 1)
+        self._browse = (keys, at + 1 if forward else at - 1, (at, forward))
         return StoreResult(Resp.NORMAL, self._copy(self.records[keys[at]]), keys[at])
 
+    def readnext(self) -> StoreResult[R]:
+        return self._step(True)
+
     def readprev(self) -> StoreResult[R]:
-        if self._browse is None:
-            return StoreResult(Resp.INVREQ)
-        keys, at = self._browse
-        at = min(at, len(keys) - 1)
-        while at >= 0 and keys[at] not in self.records:
-            at -= 1
-        if at < 0:
-            self._browse = (keys, -1)
-            return StoreResult(Resp.ENDFILE)
-        self._browse = (keys, at - 1)
-        return StoreResult(Resp.NORMAL, self._copy(self.records[keys[at]]), keys[at])
+        return self._step(False)
 
     def endbr(self) -> None:
         self._browse = None
