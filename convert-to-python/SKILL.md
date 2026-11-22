@@ -97,9 +97,20 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
       behavior with `references/python-target.md`.
    3. `{"script": "scripts/place.py", "argv": ["--repo", "<dir>", "-i", "/scratch/answer.json"],
       "input_files": {"/scratch/answer.json": "<the answer JSON>"}}` → `✓`/`PLACED`, or `INVALID` (rule 6).
+   - **A program the platform runs once per request** (a transaction's screen program: its bundle has a
+     `<category>-entry` obligation and command obligations): write the `def` line the entry obligation gives
+     (`def run(self) -> None:`, no `start`), every "write exactly" call unchanged where the command stands, and
+     nothing after a transfer of control or the end of the task (`references/python-target.md`, "Platform
+     commands and request handlers"). A program it calls is a collaborator like any converted unit.
 3. **Finish.** `{"script": "scripts/finish.py", "argv": ["--repo", "<dir>"]}` → equivalence tests, branches
    `convert/step-<n>` (or `.convert/git-steps.sh` to run), the start wiring (`wiring.py`, and `stores.py` once: the place to plug real data in), the build when pytest and the
-   project's libraries are there (`build: not run (...)` names what is missing), the summary. Exit 1 with
+   project's libraries are there (`build: not run (...)` names what is missing), the summary. When the model has
+   programs run once per request, finish also writes `<package>/handlers.py`: `handlers.run(program, *, ...)` (the
+   request's data area, attention key, screen input, stores, transaction id, clock) runs one request as one task (the entry a REST backend calls;
+   `PROGRAMS`, `KNOWN_PROGRAMS`, `RECORDS`, `PROFILE` beside it) and `<package>/screen_layouts.py`; with `--cases`
+   it writes the request-case runner (`tests/test_<platform>_cases.py`, named by the runtime): every request case of the cases folder
+   (written from the source or recorded) runs through `handlers.run` and is compared with what it expects; it
+   reads the folder from the `ORACLE_CASES` environment variable and skips when it is not set. Exit 1 with
    `build: pytest FAILED`: read the lines, fix the items whose files fail (their ids are in each file's
    first line) by telling the user what failed; never edit files by hand outside an answer.
 
@@ -107,7 +118,9 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
 
 - **Chat:** after `plan.py`, the report in a few lines and a question; for each item one progress line (the
   scripts print it: step, item, unit, part, obligations, tests); after `finish.py`, the summary and what the user
-  does next (record equivalence cases, run `git-steps.sh` if printed, `python -m pytest`, plug real data in `stores.py` when the application is started). Keep earlier bundles out of your
+  does next (record equivalence cases, run `git-steps.sh` if printed, `python -m pytest` — with
+  `ORACLE_CASES=<cases folder>` so the request cases run —, plug real data in `stores.py` when the application is
+  started, call `handlers.run` from the web backend for the programs run per request). Keep earlier bundles out of your
   replies.
 - **Workflow:** never ask. Reply with the `PLAN`, `PLACED` and `FINISH` lines and one line per problem. `finish.py`
   declares the node's output: the report (`index.md`) and the project's files under `project/` (only the
