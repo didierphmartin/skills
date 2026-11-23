@@ -118,6 +118,16 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
   (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function
   the module does not have is a note, not a helper.
+- INITIALIZE: call the generated `initialize()` of the record or group (`self.ws.acct_rec.initialize()`, an
+  occurrence: `rec.table[i].initialize()`); a REPLACING phrase is `replacing={"numeric": 0, "alphanumeric": "N"}`
+  (keys: the category names `alphabetic`, `alphanumeric`, `alphanumeric-edited`, `numeric`, `numeric-edited`;
+  values a str, a number, or the runtime's `initialize.ZERO` / `initialize.SPACE` for a figurative constant). For an
+  elementary item, call the runtime's `initialize.initialize(area, [field], replacing)` with its `Field` constant.
+  Never hand-write it (no filling with spaces, no fields set to 0 one by one): the runtime applies IBM's rules —
+  spaces to alphabetic, alphanumeric and alphanumeric-edited items, zero (through the editing) to numeric and
+  numeric-edited ones; elementary FILLER items, items that overlay another and index or pointer items untouched;
+  every occurrence of a table set. A `RuntimeRefusal` (a variable-length table, an item with no typed view, a
+  national or floating-point item) is a gap to report, never replaced by a hand-made reset.
 
 ## Platform commands and request handlers (`commands`, schema 0.6)
 

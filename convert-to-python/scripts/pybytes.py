@@ -85,6 +85,11 @@ def _group_value_bytes(value, length: int):
     return _value_bytes(value, length)
 
 
+def _filler(n) -> bool:
+    """An item named FILLER (or with no name): IBM's INITIALIZE leaves elementary FILLER items alone."""
+    return (n.name or "").upper() in ("FILLER", "")
+
+
 class _Class:
     """One generated class body; `var` is the expression holding its bytes (self._area, or a storage slot)."""
 
@@ -92,8 +97,10 @@ class _Class:
         self.name, self.ctx, self.notes, self.imp, self.var = name, ctx, notes, imp, var
         self.enclosing = set(enclosing) | {name}
         self.scope = scope or _Scope(name)
-        self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH"}
+        self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH", "initialize"}
         self.consts, self.props, self.nested, self.init, self.api, self.fields = [], [], [], [], [], []
+        self.items = []      # terms of _INIT_ITEMS: INITIALIZE's receiving items, in the order of definition
+        self.init_calls = []  # initialize() of members with their own storage (a named type without an offset)
         self.paths = {}     # field id -> {"area": expression of its bytes, "value": of its value | None}, from the owner
 
     def field_const(self, n):
@@ -130,6 +137,8 @@ class _Class:
             self.raw(n, ident)
             return
         c = self.field_const(n)
+        if not _filler(n):
+            self.items.append(f"({c},)")
         up = ident.upper()
         if k == "decimal" and t.get("precision") is not None:
             self.consts += [f"    {up}_PRECISION = {t['precision']}", f"    {up}_SCALE = {t.get('scale') or 0}"]
@@ -252,8 +261,14 @@ class _Class:
                            f"    def set_{cid}(self{sig}) -> None:", f"        self.{ident}[i] = {first}"]
             self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
 
+    def refuse_init(self, n, why):
+        """An item INITIALIZE would set but this class cannot: initialize() refuses (a Refused entry)."""
+        self.items.append(f"(_Refused({_pstr(f'{n.name} ({n.id}): {why}')}),)")
+
     def raw(self, n, ident):
         self.dropped_conditions(n, "no typed view of this item")
+        if n.kind != "ref" and not _filler(n):
+            self.refuse_init(n, f"{n.type.get('source_type') or n.type.get('t')} has no typed view in this runtime")
         if n.length is None:
             if n.kind == "ref":
                 self.init.append(f"        self.{ident}: object = None")
@@ -281,6 +296,12 @@ class _Class:
         return f"type(self)"
 
     def member(self, n):
+        mark = len(self.items)
+        self._member(n)
+        if n.overlays:
+            del self.items[mark:]   # IBM: an item overlaying another, and everything under it, is not a receiver
+
+    def _member(self, n):
         if n.kind == "elementary":
             self.elementary(n)
         elif n.kind == "group":
@@ -300,6 +321,7 @@ class _Class:
                 self.paths[fid] = {"area": f"{ident}.{x['area']}", "value": x["value"] and f"{ident}.{x['value']}"}
             if sub.init:
                 self.init.append(f"        {self.owner()}.{cname}({v}.slice({n.offset}, {n.length}))._init()")
+            self.items.append(f"_occurs({cname}._INIT_ITEMS, {n.offset}, 1, 0)")
         elif n.kind == "array":
             self.array(n)
         elif n.kind == "named":
@@ -312,8 +334,10 @@ class _Class:
         ident = self.scope.take(py_ident(n.name))
         if el is None or el.length is None or not cnt:
             self.notes.append(f"field {n.id}: a table without a count or element length: not generated")
+            self.refuse_init(n, "a table without a count or element length")
             return
         v = self.var
+        mark = len(self.items)
         if el.kind == "group":
             cname, sub = self.group(el)
             self.props += [f"    # {n.name}: {cnt} occurrences of {el.length} bytes", "    @property",
@@ -324,12 +348,17 @@ class _Class:
             if sub.init:
                 self.init.append(f"        for _e in self.{ident}:")
                 self.init.append(f"            _e._init()")
+            self.items.append(f"_occurs({cname}._INIT_ITEMS, {n.offset}, {cnt}, {el.length})")
         else:
             if not el.type.get("source_type"):
                 self.notes.append(f"field {n.id}: a table of items with no source text: not generated")
+                if not _filler(n):
+                    self.refuse_init(n, "a table of items with no source text")
                 return
             el.offset = n.offset
             c = self.field_const(el)
+            if not _filler(n):
+                self.items.append(f"_occurs(({c},), 0, {cnt}, {el.length})")
             kind = _kind(el.type)
             self.props += [f"    # {n.name}: {cnt} occurrences of {el.length} bytes", "    @property",
                            f"    def {ident}(self) -> Table:",
@@ -348,6 +377,10 @@ class _Class:
                     self.init.append(f"            self.{c}.at(_i * {el.length}).set({v}, {val})")
                 elif lit and lit[0] == "fill":
                     self.init.append(f"        {v}.slice({n.offset}, {n.length}).fill(0x{lit[1]:02X})")
+        if n.type.get("count") is None and n.type.get("max") is not None:
+            del self.items[mark:]
+            self.refuse_init(n, "a variable-length table (its count is another item's value): IBM's INITIALIZE cannot initialize a "
+                                   "variable-length item")
         self.fields.append(ident)
 
     def named(self, n, view=False):
@@ -362,12 +395,15 @@ class _Class:
         self.dropped_conditions(n, "a field of a named type has no literal view")
         self.paths[n.id] = {"area": f"{ident}.area()", "value": None, "type": n.type.get("ref")}
         if n.source.get("offset") is not None or view:
+            self.items.append(f"_occurs(getattr({ann}, '_INIT_ITEMS', "
+                              f"(_Refused({_pstr(f'{n.name} ({n.id}): {ann} has no _INIT_ITEMS')}),)), {n.offset}, 1, 0)")
             self.props += [f"    # {n.name}: {n.type.get('source_type', '')} (offset {n.offset})", "    @property",
                            f"    def {ident}(self) -> {ann}:", f"        return {ann}({v}.slice({n.offset}, {ann}.LENGTH))",
                            f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
                            f"        {v}.slice({n.offset}, {ann}.LENGTH).move_from(x.area())"]
         else:
             self.init.append(f"        self._{ident} = {ann}()")
+            self.init_calls.append(f"        self._{ident}.initialize(replacing)")
             self.props += [f"    # {n.name}: {n.type.get('source_type', '')}", "    @property",
                            f"    def {ident}(self) -> {ann}:", f"        return self._{ident}",
                            f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
@@ -389,6 +425,7 @@ class _Class:
         out += self.consts + [f"    _FIELDS = {tuple(self.fields)!r}", ""]
         for s in self.nested:
             out += ["    " + x if x else x for x in s.splitlines()] + [""]
+        out += [f"    _INIT_ITEMS = {' + '.join(self.items) or '()'}", ""]
         new = (f"Area.of(self.LENGTH)" if length is not None else "Area.of(0)")
         out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:",
                 f"        self._area = {new} if area is None else area",
@@ -398,7 +435,10 @@ class _Class:
                 "            setattr(self, k, v)", "",
                 "    def _init(self) -> None:", '        """The initial values, as the model states them."""'] + \
             (self.init or ["        pass"]) + [
-                "", "    def area(self) -> Area:", "        return self._area",
+                "", "    def initialize(self, replacing: dict | None = None) -> None:",
+                '        """INITIALIZE of this item by IBM\'s rules (runtime initialize over _INIT_ITEMS)."""',
+                "        _initialize(self._area, self._INIT_ITEMS, replacing)"] + self.init_calls + [
+                "    def area(self) -> Area:", "        return self._area",
                 "    def to_bytes(self) -> bytes:", "        return self._area.bytes()",
                 "    def from_bytes(self, b: bytes) -> None:",
                 "        self._area.set_bytes(bytes(b[:len(self._area)]).ljust(len(self._area), b'\\0'))",
@@ -407,7 +447,9 @@ class _Class:
                 "        return type(other) is type(self) and other.to_bytes() == self.to_bytes()",
                 "    def __repr__(self) -> str:", f"        return f\"{name}({{self._area.bytes()!r}})\"", ""] + self.props
         self.api += [f"{name}(field=value, ...) -> new bytes (X'00', then initial values), then those fields set",
-                     f"{name}(area) -> a view over existing bytes", "area() -> Area", "to_bytes() -> bytes",
+                     f"{name}(area) -> a view over existing bytes",
+                     "initialize(replacing=None) -> None (INITIALIZE by IBM's rules; replacing: {category: value})",
+                     "area() -> Area", "to_bytes() -> bytes",
                      "from_bytes(b) -> None", f"copy() -> {name} (its own bytes)"]
         return "\n".join(out)
 
@@ -429,7 +471,8 @@ def _fits(ctx, n, s) -> bool:
 
 def _module(header, imp, runtime, code):
     lines = [header, "from __future__ import annotations", ""] + imp.render() + \
-        [f"from {runtime} import Area, Field, Table"]
+        [f"from {runtime} import Area, Field, Table",
+         f"from {runtime}.initialize import Refused as _Refused, initialize as _initialize, occurrences as _occurs"]
     return "\n".join(lines) + "\n\n\n" + code + "\n"
 
 
