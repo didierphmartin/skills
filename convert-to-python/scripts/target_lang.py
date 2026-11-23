@@ -848,13 +848,19 @@ def _profile_note(prof: dict, note) -> str:
     return f"From model.json (the application's profile file, {prof['name']})."
 
 
-def program_definitions(model) -> dict:
+def program_definitions(model, notes: list | None = None) -> dict:
     """model.json `program_definitions` as the runtime reads them: name -> {"program": the name of the unit it names,
-    or None}, with "conflict" (the units it names) when it names two: nothing is chosen."""
+    or None}, with "conflict" (the units it names) when it names two: nothing is chosen. A unit the model does not
+    hold (or holds with no name) is never named by guess: the definition names no program (an XCTL to it is the
+    platform's program-not-available condition) and `notes` says so."""
     out = {}
     for name, d in sorted(model.program_definitions().items()):
         uid = d.get("unit")
-        e = {"program": ((model.units.get(uid) or {}).get("name") or str(uid).rsplit(":", 1)[-1]) if uid else None}
+        prog = (model.units.get(uid) or {}).get("name") if uid else None
+        if uid and not prog and notes is not None:
+            notes.append(f"program definition {name}: its unit {uid} is not a unit of the model with a name: it names "
+                         f"no program here (a transfer to {name} finds no program)")
+        e = {"program": prog or None}
         if d.get("conflict"):
             e["conflict"] = list(d["conflict"])
         out[name] = e
@@ -968,7 +974,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
            .replace("@PROFILE_NOTE@", _profile_note(prof, note))
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
-           .replace("@DEFINITIONS@", repr(program_definitions(model)))
+           .replace("@DEFINITIONS@", repr(program_definitions(model, notes)))
            .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))

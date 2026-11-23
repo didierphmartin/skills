@@ -70,8 +70,8 @@ def write_cases(root: Path, cases=CASES):
 AIX = {"name": "aix", "source": "file", "encoding": "latin-1", "collation": None, "cics": "txseries",
        "definitions": "txseries", "dialect": "mf", "files": "sfs",
        "numbers": {"sign": "ascii-mf", "trunc": "std", "comp5": "native"}, "locale": "C", "arith": "compat"}
-# a 0.7 model: PAYMNT is a program definition naming COMEN01C (its PathName), TWO names two indexed programs
-DEFINITIONS = {"PAYMNT": {"unit": "prog:COMEN01C", "evidence": []},
+# a 0.7 model: PAYMNT is a program definition naming COACT00C (its PathName), TWO names two indexed programs
+DEFINITIONS = {"PAYMNT": {"unit": "prog:COACT00C", "evidence": []},
                "TWO": {"unit": None, "conflict": ["prog:COACT00C", "prog:COMEN01C"], "evidence": []}}
 
 
@@ -523,12 +523,12 @@ def test_profile_from_model(aix_project):
 
 def test_program_definitions_from_model(aix_project):
     h = mod(aix_project, "handlers")
-    assert h.PROGRAM_DEFINITIONS == {"PAYMNT": {"program": "COMEN01C"},
+    assert h.PROGRAM_DEFINITIONS == {"PAYMNT": {"program": "COACT00C"},
                                      "TWO": {"program": None, "conflict": ["prog:COACT00C", "prog:COMEN01C"]}}
     c = mod(aix_project, "runtime.cobol.cics")
     t = c.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CA00", layouts={}, profile=h.PROFILE,
                programs=h.KNOWN_PROGRAMS, definitions=h.PROGRAM_DEFINITIONS)
-    assert t.program_for("PAYMNT") == "COMEN01C" and t.program_for("COMEN01C") == "COMEN01C"
+    assert t.program_for("PAYMNT") == "COACT00C" and t.program_for("COMEN01C") == "COMEN01C"
     with pytest.raises(c.RuntimeRefusal, match="no program is chosen"):
         t.program_for("TWO")
 
@@ -543,3 +543,14 @@ def test_case_names_a_builtin_profile(project, tmp_path):
     assert rt.compare_cics(d, r) == []
     assert rt.case_profile(None, "aix")["cics"] == "txseries"
     assert rt.check_cics(dict(c, profile="vms")) and rt.check_cics(c) == []
+
+
+def test_definition_naming_a_unit_the_model_lacks_is_noted():
+    """A program definition whose unit is not among the model's units: no program name is guessed from the id; the
+    definition names no program (an XCTL to it is PGMIDERR) and finish says why."""
+    m = common.load_model(CICS)
+    m.model["program_definitions"] = {"PAYMNT": {"unit": "prog:NOSUCH", "evidence": []},
+                                      "OK": {"unit": "prog:COACT00C", "evidence": []}}
+    notes = []
+    assert T.program_definitions(m, notes) == {"OK": {"program": "COACT00C"}, "PAYMNT": {"program": None}}
+    assert any("PAYMNT" in n and "prog:NOSUCH" in n for n in notes), notes

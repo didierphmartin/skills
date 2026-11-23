@@ -189,7 +189,8 @@ when the bundle has `runtime`:
   default built-in profile, marked `"source": "default"`, and finish says so): every run is under it (the source
   language's rules the runtime applies, the code page of the attribute codes, the key collation, the platform's
   flavour: conditions it never raises, options it ignores); `PROGRAM_DEFINITIONS`: model.json's `program_definitions`, a transfer to a
-  definition's name goes to the program it names, one naming two programs is refused; `run(program, *, ...)`: one request as one task, the entry
+  definition's name goes to the program it names, one naming none is the unknown-program condition, one naming
+  two programs is refused; `run(program, *, ...)`: one request as one task, the entry
   a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
   (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the
   runtime's `oracle_case` (API.md: `run_cics`, `compare_cics`, `check_cics`, and the case format in the module's

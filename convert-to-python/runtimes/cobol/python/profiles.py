@@ -7,6 +7,7 @@ marked `"source": "default"` so a default never passes unnoticed."""
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 from pathlib import Path
 
@@ -68,23 +69,26 @@ def resolve(profile) -> dict:
 
 
 _DEFAULT = builtin("zos")
-_current: list[dict] = [_DEFAULT]
+# The profile of the running context: per thread and per asyncio task (a server runs requests at once).
+_current: contextvars.ContextVar = contextvars.ContextVar("platform_profile", default=_DEFAULT)
 
 
 def current() -> dict:
-    """The profile the run is under (the innermost use()), else the built-in zos one (source "default")."""
-    return _current[-1]
+    """The profile the run is under (the innermost use() of this thread or task), else the built-in zos one (source
+    "default")."""
+    return _current.get()
 
 
 @contextlib.contextmanager
 def use(profile):
-    """Runs the block under `profile` (a built-in name or a profile dict, checked by resolve); yields it."""
+    """Runs the block under `profile` (a built-in name or a profile dict, checked by resolve); yields it. It holds for
+    the thread or asyncio task that runs the block only."""
     p = resolve(profile)
-    _current.append(p)
+    token = _current.set(p)
     try:
         yield p
     finally:
-        _current.pop()
+        _current.reset(token)
 
 
 def txseries() -> dict:

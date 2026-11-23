@@ -175,7 +175,8 @@ class Cics:
     codes of Result are given in; None: the profile's ("cp037" under zos, "latin-1" under aix).
     definitions: the program definitions (handlers.PROGRAM_DEFINITIONS, from model.json `program_definitions`):
     name -> {"program": the program it names, or None; "conflict": [...] when it names two}: XCTL and INQUIRE
-    PROGRAM go to the program a definition names, refuse one naming two, and take any other name as it is."""
+    PROGRAM go to the program a definition names, take one naming none as a program not available (PGMIDERR),
+    refuse one naming two, and take any other name as it is."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
@@ -246,10 +247,11 @@ class Cics:
         """The conditions HANDLE CONDITION has a label for."""
         return frozenset(self._handlers)
 
-    def program_for(self, name: str) -> str:
-        """The program an XCTL or INQUIRE PROGRAM of `name` reaches: the one its program definition names; a definition
-        naming two programs is refused (nothing is chosen); any other name is that program. (A LINK stays the call
-        the model resolved to its program.)"""
+    def program_for(self, name: str) -> str | None:
+        """The program an XCTL or INQUIRE PROGRAM of `name` reaches: the one its program definition names; None for a
+        definition naming no program the model holds (the program is not available: PGMIDERR, as for a program the
+        model does not know); a definition naming two programs is refused (nothing is chosen); any other name is that
+        program. (A LINK stays the call the model resolved to its program.)"""
         n = _name(name)
         d = self.definitions.get(n)
         if not d:
@@ -258,7 +260,7 @@ class Cics:
             return d["program"]
         if d.get("conflict"):
             raise RefusedLookup(f"program definition {n} names {', '.join(d['conflict'])}: no program is chosen")
-        return n
+        return None
 
     def _layout(self, map: str, mapset: str) -> MapLayout:
         try:
@@ -337,7 +339,7 @@ class Cics:
         """XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer. A program the handlers do not
         know (when `programs` is not empty) is the condition PGMIDERR (HANDLE CONDITION label, else abend AEI0)."""
         target = self.program_for(program)
-        if self.programs and target not in self.programs:
+        if target is None or (self.programs and target not in self.programs):
             self._respond("PGMIDERR")
         raise Transfer(program=target, commarea=b"" if commarea is None else _bytes(commarea, length))
 

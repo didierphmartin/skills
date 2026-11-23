@@ -196,6 +196,16 @@ _FIG_WORDS = {"SPACE", "SPACES", "ZERO", "ZEROS", "ZEROES", "LOW-VALUE", "LOW-VA
               "QUOTE", "QUOTES", "NULL", "NULLS"}
 
 
+def needs_bytes(v) -> bool:
+    """A condition value that is bytes of the item, not text: a 0.7 value of kind figurative, all, hex or other, or a
+    0.6 string the byte generator reads as a fill (a figurative word, X'..', ALL '..'). The value-class generator
+    has no bytes, so such a value is a note there."""
+    if isinstance(v, dict):
+        return v.get("kind") in ("figurative", "all", "hex", "other")
+    t = str(v).strip()
+    return t.upper() in _FIG_WORDS or bool(re.match(r"^(?:[XxNnGgZz]|ALL\s+)['\"]", t))
+
+
 def cond_texts(vals, quote: bool):
     """The condition values as the generators read them (the 0.6 string forms), or None when one cannot be: a 0.7
     value of kind other (not interpreted: refused), a range (thru) or ALL X'..'. A 0.6 string passes as it is. A 0.7
@@ -361,6 +371,10 @@ class _Gen:
             body.append(f"{p2}public void set{cap}({jt} v) {{ {setter} }}")
             api += [f"{jt} get{cap}()", f"void set{cap}({jt} v)"]
             for c in f.get("conditions", []):
+                if any(needs_bytes(v) for v in c.get("values", [])):
+                    self.notes.append(f"condition {c['name']} on {f.get('id')}: a figurative constant, ALL, X'..' or "
+                                      f"a value the model does not interpret needs the item's bytes: write it by hand")
+                    continue
                 vals = cond_texts(c.get("values", []), quote=False)
                 if vals is None:
                     self.notes.append(f"condition {c['name']} on {f.get('id')}: a value the model does not interpret "

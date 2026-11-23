@@ -142,3 +142,18 @@ def test_condition_values_of_schema_07(cobol):
     src, _, notes = javagen.record_class("X", [f], "b", "// h", ctx)
     assert "isEOk()" in src and "isEO()" not in src
     assert any("condition E-O " in n for n in notes)
+
+
+@pytest.mark.parametrize("value", [
+    {"text": "SPACES", "kind": "figurative"}, {"text": "00", "kind": "hex"}, {"text": "*", "kind": "all"},
+    {"text": "WS-C", "kind": "other"}, "SPACES", "ZERO", "LOW-VALUES", "X'00'", "ALL '*'"],
+    ids=["figurative", "hex", "all", "other", "0.6-SPACES", "0.6-ZERO", "0.6-LOW-VALUES", "0.6-hex", "0.6-all"])
+def test_value_class_condition_needing_bytes_is_noted(cobol, value):
+    """Without a byte layout a figurative constant, ALL or X'..' (either export) is not text: a note and no isX(),
+    never the word compared as text (until P6 ports the Python generator's value reader)."""
+    _, ctx = cobol
+    f = {"id": "x#E", "name": "E", "type": {"t": "text", "length": 3, "fixed": True},
+         "conditions": [{"name": "E-X", "values": [value]}, {"name": "E-OK", "values": ["AB"]}]}
+    src, _, notes = javagen.record_class("X", [f], "b", "// h", ctx)
+    assert "isEOk()" in src and "isEX()" not in src
+    assert any("condition E-X " in n for n in notes), notes

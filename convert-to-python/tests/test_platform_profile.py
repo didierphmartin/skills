@@ -71,6 +71,24 @@ def test_use_sets_the_profile_for_the_block():
     assert P.current()["name"] == "zos"
 
 
+def test_each_thread_has_its_own_profile():
+    """A server runs requests at once: the profile one thread runs under is never seen by another."""
+    import threading
+    seen, ready, done = {}, threading.Barrier(2), threading.Barrier(2)
+
+    def worker(name):
+        with P.use(name):
+            ready.wait()                       # both are inside their use() at the same time
+            seen[name] = P.current()["name"]
+            done.wait()
+    ts = [threading.Thread(target=worker, args=(n,)) for n in ("zos", "aix")]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert seen == {"zos": "zos", "aix": "aix"} and P.current()["name"] == "zos"
+
+
 def test_a_profile_missing_a_key_or_with_an_unknown_value_is_refused():
     bad = dict(P.builtin("zos"))
     del bad["locale"]
@@ -143,7 +161,7 @@ def test_never_raised_condition_is_inert():
     """HANDLE CONDITION EOF registers nothing under txseries (TXSeries never raises it), so the condition, should it
     occur, is not branched to; under cics-ts the label is registered and taken."""
     went = []
-    for prof, want in (("aix", ["abend"]), ("zos", ["label"])):
+    for prof, want in (("aix", ["refused"]), ("zos", ["label"])):
         t = task(prof)
         t.handle_condition(eof=lambda: went.append("label"))
         assert t.raises("EOF") is (prof == "zos")
@@ -154,7 +172,7 @@ def test_never_raised_condition_is_inert():
         except C._Branch as b:
             b.label()
         except C.RuntimeRefusal:
-            went.append("abend")
+            went.append("refused")
         assert went == want, prof
     with pytest.raises(C.RuntimeRefusal, match="NOSUCH"):
         task().handle_condition(nosuch=lambda: None)
@@ -190,8 +208,15 @@ def test_xctl_dispatches_through_program_definitions():
     t = task("aix", programs=frozenset({"PAYROLL", "GONE"}), definitions=defs)
     r = C.run_task(lambda x: Prog(x, lambda c: c.xctl("PAYMNT")), t)
     assert r.next == {"program": "PAYROLL"}
+    # a definition naming no indexed program: the program is not available, PGMIDERR (abend AEI0, as an XCTL to a
+    # program the model does not know), even when a program of the definition's own name is known
     t = task("aix", programs=frozenset({"PAYROLL", "GONE"}), definitions=defs)
-    assert C.run_task(lambda x: Prog(x, lambda c: c.xctl("GONE")), t).next == {"program": "GONE"}
+    assert C.run_task(lambda x: Prog(x, lambda c: c.xctl("GONE")), t).abend == "AEI0"
+    t = task("aix", programs=frozenset({"PAYROLL", "GONE"}), definitions=defs)
+    went = []
+    t.handle_condition(pgmiderr=lambda: went.append("label"))
+    C.run_task(lambda x: Prog(x, lambda c: c.xctl("GONE")), t)
+    assert went == ["label"] and t.inquire_program("GONE") == dfh.RESP["PGMIDERR"]
     t = task("aix", programs=frozenset({"PAYROLL"}), definitions=defs)
     with pytest.raises(C.RuntimeRefusal, match="prog:A"):
         C.run_task(lambda x: Prog(x, lambda c: c.xctl("TWO")), t)
