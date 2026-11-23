@@ -6,7 +6,7 @@ javagen, plus area(), toBytes(), fromBytes(byte[]) and copy()."""
 import json
 
 import core_layout as L
-from javagen import _Scope, _cap, _const_name, _is_number, java_type, Unmapped
+from javagen import _Scope, _cap, _const_name, _is_number, cond_texts, java_type, Unmapped
 from javanames import java_class, java_ident
 
 JAVA_INT = {"int", "long"}
@@ -42,6 +42,15 @@ def _literal(text: str):
     if _is_number(s):
         return "number", s
     return None
+
+
+def _text_of(v) -> str:
+    """A text condition value's characters: a quoted literal without its quotes, anything else as given."""
+    s = str(v)
+    t = s.strip()
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"":
+        return t[1:-1].replace(t[0] * 2, t[0])
+    return s
 
 
 def _value_bytes(value, length: int):
@@ -154,7 +163,11 @@ class _Class:
 
     def conditions(self, n, cap, k, jt):
         for cnd in n.source.get("conditions") or []:
-            vals = cnd.get("values") or []
+            vals = cond_texts(cnd.get("values") or [], quote=True)
+            if vals is None:
+                self.notes.append(f"condition {cnd['name']} on {n.id}: a value the model does not interpret (kind "
+                                  f"other), a range or ALL X'..': write it by hand")
+                continue
             if not vals:
                 self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
                 continue
@@ -173,6 +186,7 @@ class _Class:
                 continue
             if k == "text":
                 ln = n.length
+                vals = [_text_of(v) for v in vals]
                 lits = [_jstr(str(v)[:ln].ljust(ln)) for v in vals]
                 test = " || ".join(f"get{cap}().equals({x})" for x in lits)
                 first = _jstr(vals[0])

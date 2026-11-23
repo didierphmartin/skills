@@ -10,8 +10,8 @@ R = "prog:INTCALC#2000-ADD-INTEREST"
 
 def test_04_accepted_without_warning():
     assert common.check_version("0.4") == []
-    assert common.check_version("0.6") == []
-    assert common.check_version("0.7")
+    assert common.check_version("0.6") == [] and common.check_version("0.7") == []
+    assert common.check_version("0.8")
 
 
 def _with_call(call, platform=None):

@@ -8,12 +8,14 @@ handlers' run (run_cics) and is compared with its `expect` (compare_cics): {"kin
 "map_input": {field: text}}, "clock": ISO date-time, "stores": {store id: {"key": the field holding the record key,
 "before": [rows], "after": [rows]}}, "expect": {"screen", "map_output" (only the fields listed; null: not sent),
 "attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend", "queues": {name: [hex]}}, "notes":
-the source lines the case walks, "profile" (optional): {"encoding", "collation"}}. Rows map the record's field names
+the source lines the case walks, "profile" (optional): a built-in profile's name ("zos", "aix": the whole platform
+profile) or {"encoding", "collation"} over the application's}. Rows map the record's field names
 (as the model names them, "ACCT-ID") to values: text, numbers as exact decimal strings."""
 from __future__ import annotations
 
 import contextlib
 import datetime as _dt
+import inspect
 import io
 import json
 import tempfile
@@ -22,6 +24,7 @@ from typing import NamedTuple
 
 from . import clock as _clock
 from . import console, env
+from . import profiles as _profiles
 from .cobol_file import Key, unloaded
 from .program import exit_status
 
@@ -138,9 +141,21 @@ CICS_KEYS = {"kind", "origin", "program", "source", "transid", "request", "clock
              "profile"}
 EXPECT_KEYS = {"screen", "map_output", "attributes", "cursor", "message", "next", "commarea", "abend", "queues"}
 ORIGINS = ("written", "recorded")
-# The platform profile of CardDemo (z/OS): text in code page 037, keys in EBCDIC order. A case's `profile` or the
-# handlers' PROFILE says otherwise for another platform (an ASCII one: {"encoding": "latin-1", "collation": None}).
+# The default platform profile: z/OS (text in code page 037, keys in EBCDIC order). The handlers' PROFILE or a case's
+# `profile` says otherwise for another platform (an ASCII one: "aix", or {"encoding": "latin-1", "collation": None}).
 ZOS = {"encoding": "cp037", "collation": "cp037"}
+
+
+def case_profile(profile: dict | None, case: dict | str | None) -> dict:
+    """The whole platform profile a request case runs under: the case's built-in profile when it names one, else the
+    application's (profile: the handlers' PROFILE; default zos; one with only encoding and collation, from handlers
+    generated before schema 0.7, is read over zos) with the case's {encoding, collation} over it."""
+    if isinstance(case, str):
+        return _profiles.builtin(case)
+    base = _profiles.builtin("zos")
+    base.update(profile or {})
+    base.update(case or {})
+    return base
 
 
 class CicsRun(NamedTuple):
@@ -219,8 +234,12 @@ def check_cics(c: dict) -> list:
         for n, x in enumerate(items if isinstance(items, list) else [None]):
             _hex(probs, f"expect.queues.{q}[{n}]", x)
     prof = c.get("profile") or {}
-    if not isinstance(prof, dict) or set(prof) - {"encoding", "collation"}:
-        probs.append("profile: {encoding, collation}")
+    if isinstance(prof, str):
+        if prof not in _profiles.DATA["profiles"]:
+            probs.append(f"profile: a built-in profile ({', '.join(_profiles.DATA['profiles'])}) or "
+                         f"{{encoding, collation}}")
+    elif not isinstance(prof, dict) or set(prof) - {"encoding", "collation"}:
+        probs.append("profile: a built-in profile name or {encoding, collation}")
     return probs
 
 
@@ -244,13 +263,14 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
     """Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys
     and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=,
     stores=, transid=, clock=, encoding=) (the handlers' run), the runtime clock frozen at the case's clock for the
-    run (as the batch runner freezes it). profile: the application's platform profile
-    ({encoding, collation}; default z/OS), the case's `profile` over it."""
+    run (as the batch runner freezes it), and profile= the whole platform profile when run takes it. profile: the
+    application's platform profile (the handlers' PROFILE; default z/OS); the case's `profile` decides over it
+    (case_profile)."""
     c = _case(case_dir)
     probs = check_cics(c)
     if probs:
         raise ValueError(f"{case_dir}: " + "; ".join(probs))
-    prof = {**ZOS, **(profile or {}), **(c.get("profile") or {})}
+    prof = case_profile(profile, c.get("profile"))
     stores = _Stores(lambda: new_store(collation=prof["collation"]))
     for sid, s in (c.get("stores") or {}).items():
         st = stores[sid]
@@ -259,10 +279,11 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
             st.put(rec.key(row, s["key"]), rec.to_bytes(row))
     req = c["request"]
     when = _dt.datetime.fromisoformat(c["clock"]) if c.get("clock") else None
+    more = {"profile": prof} if "profile" in inspect.signature(run).parameters else {}
     with _clock.frozen(when) if when else contextlib.nullcontext():     # FUNCTION CURRENT-DATE, ACCEPT FROM DATE/TIME too
         result = run(c["program"], commarea=bytes.fromhex(req.get("commarea") or ""), aid=req["aid"],
                      map_input=dict(req.get("map_input") or {}), stores=stores, transid=c.get("transid") or "",
-                     clock=(lambda: when) if when else None, encoding=prof["encoding"])
+                     clock=(lambda: when) if when else None, encoding=prof["encoding"], **more)
     return CicsRun(result, {sid: dict(s.records) for sid, s in stores.items()}, records)
 
 

@@ -18,7 +18,7 @@ def scratch(lang: str, root: Path) -> Path:
     pkg.mkdir(parents=True)
     for d in (root / "src" / "rt", root / "src" / "rt" / "runtime"):
         (d / "__init__.py").write_text("")
-    for f in (src / "python").glob("*.py"):
+    for f in [*(src / "python").glob("*.py"), *(src / "python").glob("profiles.json")]:
         shutil.copy(f, pkg / f.name)
     tests = root / "tests"
     tests.mkdir()

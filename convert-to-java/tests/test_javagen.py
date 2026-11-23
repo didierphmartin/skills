@@ -121,3 +121,24 @@ def test_skeleton_intcalc(cobol):
 def test_skeleton_none_for_whole_type_unit(java):
     m, ctx = java
     assert javagen.skeleton(m, m.units["cls:com.example.bank.Account"], ctx) is None
+
+
+def test_condition_values_of_schema_07(cobol):
+    """0.7 condition values ({text, kind}) read as the 0.6 forms; kind other, a range or ALL X'..' is a note, never
+    generated; a literal that would read as another form is quoted for the byte generator."""
+    assert javagen.cond_texts(["A", "SPACES"], quote=True) == ["A", "SPACES"]
+    assert javagen.cond_texts([{"text": "SPACES", "kind": "literal"}, {"text": "SPACES", "kind": "figurative"},
+                               {"text": " 5", "kind": "literal"}, {"text": "00", "kind": "hex"},
+                               {"text": "*", "kind": "all"}, {"text": "5", "kind": "number"}], quote=True) == \
+        ["'SPACES'", "SPACES", "' 5'", "X'00'", "ALL '*'", "5"]
+    assert javagen.cond_texts([{"text": "SPACES", "kind": "literal"}], quote=False) == ["SPACES"]
+    for bad in ({"text": "WS-C", "kind": "other"}, {"text": "A", "kind": "literal", "thru": {"text": "Z", "kind": "literal"}},
+                {"text": "00", "kind": "all", "of": "hex"}):
+        assert javagen.cond_texts([bad], quote=True) is None
+    _, ctx = cobol
+    f = {"id": "x#E", "name": "E", "type": {"t": "text", "length": 2, "fixed": True},
+         "conditions": [{"name": "E-O", "values": [{"text": "WS-C", "kind": "other"}]},
+                        {"name": "E-OK", "values": [{"text": "AB", "kind": "literal"}]}]}
+    src, _, notes = javagen.record_class("X", [f], "b", "// h", ctx)
+    assert "isEOk()" in src and "isEO()" not in src
+    assert any("condition E-O " in n for n in notes)

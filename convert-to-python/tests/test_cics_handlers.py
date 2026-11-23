@@ -5,6 +5,7 @@ The project is the Task 9 fixture (tests/fixtures/cics: COACT00C on the ACTMAP m
 --cases, the hand translation of test_cics_obligations placed, then finished (its build runs the generated case
 test). Also here: what a request-run unit no longer asks for, the schema minor the converter reads, the call
 exemption of a command, and generated names that never rename a real item."""
+import contextlib
 import copy
 import datetime as dt
 import importlib
@@ -66,21 +67,29 @@ def write_cases(root: Path, cases=CASES):
     return root
 
 
-@pytest.fixture(scope="module")
-def project(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("handlers")
+AIX = {"name": "aix", "source": "file", "encoding": "latin-1", "collation": None, "cics": "txseries",
+       "definitions": "txseries", "dialect": "mf", "files": "sfs",
+       "numbers": {"sign": "ascii-mf", "trunc": "std", "comp5": "native"}, "locale": "C", "arith": "compat"}
+# a 0.7 model: PAYMNT is a program definition naming COMEN01C (its PathName), TWO names two indexed programs
+DEFINITIONS = {"PAYMNT": {"unit": "prog:COMEN01C", "evidence": []},
+               "TWO": {"unit": None, "conflict": ["prog:COACT00C", "prog:COMEN01C"], "evidence": []}}
+
+
+def build_project(tmp, model_more=None, cases=CASES):
     export = tmp / "export"
     shutil.copytree(CICS, export)
     (export / "screens" / "screen_NOMAP.NOMA.json").write_text(json.dumps(SCREENLESS))
     m = json.loads((export / "model.json").read_text())
     m["files"]["screens"]["screen:NOMAP.NOMA"] = "screens/screen_NOMAP.NOMA.json"
     m["transactions"]["CM00"] = "prog:COMEN01C"         # a program the model knows, not translated here
+    for k, v in (model_more or {}).items():
+        m[k] = v(m[k]) if callable(v) else v
     (export / "model.json").write_text(json.dumps(m))
     u = json.loads((export / "units" / "prog_COACT00C.json").read_text())
     ca = next(f for f in u["fields"] if f["name"] == "DFHCOMMAREA")
     ca["type"].update(length=200, source_type="PIC X(200)")           # declared longer than any commarea passed
     (export / "units" / "prog_COACT00C.json").write_text(json.dumps(u))
-    cases = write_cases(tmp / "cases")
+    cases = write_cases(tmp / "cases", cases)
     repo = tmp / "repo"
     run("plan.py", "--model", export, "--repo", repo, "--start", "cli", "--mode", "workflow", "--cases", cases, check=0)
     b = json.loads(run("next.py", "--repo", repo, "--mode", "workflow", check=0).stdout)
@@ -91,13 +100,24 @@ def project(tmp_path_factory):
     fin = run("finish.py", "--repo", repo, "--mode", "chat", "--no-git",
               env={**__import__("os").environ, "CONVERT_PYTHON": PY})
     pkg = common.load_state(repo)[0]["package"]
-    sys.path.insert(0, str(repo / "src"))
+    return {"repo": repo, "pkg": pkg, "finish": fin, "cases": cases, "bundle": b, "tmp": tmp}
+
+
+@contextlib.contextmanager
+def importable(p):
+    sys.path.insert(0, str(p["repo"] / "src"))
     try:
-        yield {"repo": repo, "pkg": pkg, "finish": fin, "cases": cases, "bundle": b, "tmp": tmp}
+        yield p
     finally:
-        sys.path.remove(str(repo / "src"))
-        for k in [k for k in sys.modules if k == pkg or k.startswith(pkg + ".")]:
+        sys.path.remove(str(p["repo"] / "src"))
+        for k in [k for k in sys.modules if k == p["pkg"] or k.startswith(p["pkg"] + ".")]:
             del sys.modules[k]
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory):
+    with importable(build_project(tmp_path_factory.mktemp("handlers"))) as p:
+        yield p
 
 
 def mod(project, name):
@@ -126,7 +146,7 @@ def test_handlers_registry(project):
     params = inspect.signature(h.run).parameters
     assert list(params)[:7] == ["program", "commarea", "aid", "map_input", "stores", "transid", "clock"]
     assert params["transid"].default == "" and params["clock"].default is None
-    assert params["encoding"].default == "cp037"            # the zos profile: no profile mechanism in the plan
+    assert params["encoding"].default is None and params["profile"].default is None     # PROFILE's
     ks = mod(project, "support.keyed_store")
     r = h.run("COACT00C", commarea=b"", aid="ENTER", map_input={}, stores={"file:ACCTDAT": ks.InMemoryKeyedStore()})
     assert r.screen == "ACTMAP.ACTA" and r.next == {"transid": "CA00"} and r.abend is None
@@ -257,9 +277,9 @@ def test_request_unit_drops_what_the_runtime_does(project):
 
 
 def test_schema_minor_known():
-    assert common.KNOWN_MINOR == 6
-    assert common.check_version("0.6") == []
-    assert common.check_version("0.7")
+    assert common.KNOWN_MINOR == 7
+    assert common.check_version("0.6") == [] and common.check_version("0.7") == []
+    assert common.check_version("0.8")
 
 
 # --------------------------------------------------------------------------- a command that is a call
@@ -449,3 +469,77 @@ def test_commarea_beyond_eibcalen_reads_low_values(project, monkeypatch):
     r = h.run("COACT00C", commarea=b"C" * 160, aid="ENTER", map_input={}, stores={})
     assert seen == {"tail": b"\x00" * 40, "calen": 160}
     assert r.commarea == b"C" * 160 and r.abend is None
+
+
+# --------------------------------------------------------------------------- platform profile from the model (0.7)
+
+
+def test_default_profile_zos(project):
+    """A 0.6 export states no profile: the handlers run under the runtime's built-in zos profile, marked default,
+    and finish says so."""
+    h = mod(project, "handlers")
+    assert h.PROFILE["name"] == "zos" and h.PROFILE["source"] == "default" and h.PROFILE["encoding"] == "cp037"
+    assert h.PROFILE["cics"] == "cics-ts" and h.PROGRAM_DEFINITIONS == {}
+    assert "built-in zos profile" in (h.__doc__ or "")
+    assert "states no platform profile" in project["finish"].stdout
+
+
+@pytest.fixture(scope="module")
+def aix_project(tmp_path_factory):
+    more = {"schema_version": "0.7", "platform_profile": AIX, "program_definitions": DEFINITIONS,
+            "index_id": lambda i: f"{i}-aix"}                     # its own package: both projects stay importable
+    cases = copy.deepcopy(CASES)
+    cases["not-found"]["expect"]["attributes"] = {"ACCTID": {"attr": "2F"}}     # DFHBMPRF "/" in latin-1
+    with importable(build_project(tmp_path_factory.mktemp("handlers_aix"), more, cases)) as p:
+        yield p
+
+
+def test_profile_from_model(aix_project):
+    """A 0.7 model's platform_profile is the handlers' PROFILE as it is; each run is under it (Cics' encoding and
+    CICS flavour, the runtime's current profile)."""
+    out = aix_project["finish"].stdout
+    assert "build: pytest passed" in out, out[-3000:]
+    h = mod(aix_project, "handlers")
+    assert h.PROFILE == AIX and "states no platform profile" not in out
+    ks = mod(aix_project, "support.keyed_store")
+    r = h.run("COACT00C", commarea=b"A" * 20, aid="ENTER", map_input={"ACCTID": "00000000009"},
+              stores={"file:ACCTDAT": ks.InMemoryKeyedStore()})
+    assert r.attributes["ACCTID"] == {"attr": "2F"}              # DFHBMPRF "/" in latin-1, not cp037's 61
+    prof = mod(aix_project, "runtime.cobol.profiles")
+    seen = []
+    cics = mod(aix_project, "runtime.cobol.cics")
+    real = cics.Cics.__init__
+
+    def spy(self, **kw):
+        real(self, **kw)
+        seen.append((self.profile["cics"], prof.current()["name"]))
+    cics.Cics.__init__ = spy
+    try:
+        h.run("COACT00C", commarea=b"", aid="ENTER", map_input={}, stores={"file:ACCTDAT": ks.InMemoryKeyedStore()})
+    finally:
+        cics.Cics.__init__ = real
+    assert seen == [("txseries", "aix")] and prof.current()["name"] == "zos"
+
+
+def test_program_definitions_from_model(aix_project):
+    h = mod(aix_project, "handlers")
+    assert h.PROGRAM_DEFINITIONS == {"PAYMNT": {"program": "COMEN01C"},
+                                     "TWO": {"program": None, "conflict": ["prog:COACT00C", "prog:COMEN01C"]}}
+    c = mod(aix_project, "runtime.cobol.cics")
+    t = c.Cics(commarea=b"", aid="ENTER", map_input={}, transid="CA00", layouts={}, profile=h.PROFILE,
+               programs=h.KNOWN_PROGRAMS, definitions=h.PROGRAM_DEFINITIONS)
+    assert t.program_for("PAYMNT") == "COMEN01C" and t.program_for("COMEN01C") == "COMEN01C"
+    with pytest.raises(c.RuntimeRefusal, match="no program is chosen"):
+        t.program_for("TWO")
+
+
+def test_case_names_a_builtin_profile(project, tmp_path):
+    """A case's "profile": "aix" runs it under the whole built-in aix profile, over the handlers' zos."""
+    c = copy.deepcopy(CASES["not-found"])
+    c["profile"] = "aix"
+    c["expect"]["attributes"] = {"ACCTID": {"attr": "2F"}}
+    d = write_cases(tmp_path, {"aix": c}) / "COACT00C" / "aix"
+    rt, r = run_case(project, d)
+    assert rt.compare_cics(d, r) == []
+    assert rt.case_profile(None, "aix")["cics"] == "txseries"
+    assert rt.check_cics(dict(c, profile="vms")) and rt.check_cics(c) == []

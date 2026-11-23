@@ -9,6 +9,7 @@ from pathlib import Path
 import keyword
 import re
 from decimal import Decimal, InvalidOperation
+from typing import NamedTuple
 
 from core_common import members_mode, words
 
@@ -201,17 +202,91 @@ def _pstr(v):
     return json.dumps(str(v), ensure_ascii=False)
 
 
-_FIGURATIVE = {"SPACE", "SPACES", "ZERO", "ZEROS", "ZEROES", "LOW-VALUE", "LOW-VALUES", "HIGH-VALUE", "HIGH-VALUES",
-               "QUOTE", "QUOTES"}
+# Figurative constants by every spelling, to the one word each value is compared under (R5: SPACE is SPACES).
+FIGURATIVE = {"SPACE": "SPACES", "SPACES": "SPACES", "ZERO": "ZERO", "ZEROS": "ZERO", "ZEROES": "ZERO",
+              "LOW-VALUE": "LOW-VALUES", "LOW-VALUES": "LOW-VALUES", "HIGH-VALUE": "HIGH-VALUES",
+              "HIGH-VALUES": "HIGH-VALUES", "QUOTE": "QUOTES", "QUOTES": "QUOTES", "NULL": "NULLS", "NULLS": "NULLS"}
+# the value kinds that are bytes of the item, not characters (a figurative constant, X'..', ALL '<x>')
+FILL_KINDS = ("figurative", "all", "hex")
 
 
-def _not_text(v) -> bool:
-    """A condition value that is not plain text of the item: a figurative constant, ALL '<x>' (a fill) or a
-    hexadecimal/national literal. Text code would pad it as characters, so such a value is a note there.
-    (The model cannot yet tell 'SPACES' quoted from SPACES figurative, nor '000' from 000: P1c, value kind in
-    export 0.7; until then a bare SPACES is taken as the figurative constant, as the byte generator does.)"""
-    s = str(v).strip()
-    return s.upper() in _FIGURATIVE or bool(re.match(r"^(?:[XxNnGgZz]|ALL\s+)['\"]", s))
+class CondValue(NamedTuple):
+    """One value of a named condition, as the model's 0.7 `{text, kind}` gives it (kinds: literal, figurative, all,
+    hex, number, other; `of` "hex" for ALL X'..'; `thru` the high end of a range). shown: the value as the notes
+    and comments print it."""
+    text: str
+    kind: str
+    thru: object = None
+    of: str | None = None
+    shown: str = ""
+
+
+def _legacy_value(s: str) -> CondValue:
+    """A 0.6 condition value (a string) by the forms it has: a range (THRU), a quoted literal, a figurative constant,
+    X'..', ALL '<x>', a number; N'..', G'..', Z'..' or a malformed X'..' are not read (other). Anything else is the
+    item's characters as given, leading and trailing spaces kept (' 5' is text, not the number 5)."""
+    raw = str(s)
+    t = raw.strip()
+    u = t.upper()
+    if any(w in u.split() for w in ("THRU", "THROUGH")):
+        low, high = (re.split(r"\s+(?:THRU|THROUGH)\s+", t, maxsplit=1, flags=re.I) + [""])[:2]
+        return CondValue(low, "other", thru=CondValue(high, "other", shown=high), shown=raw)
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"" and t == raw:
+        return CondValue(t[1:-1].replace(t[0] * 2, t[0]), "literal", shown=raw)
+    if u in FIGURATIVE and t == raw:
+        return CondValue(FIGURATIVE[u], "figurative", shown=raw)
+    m = re.match(r"^X(['\"])([0-9A-Fa-f]*)\1$", t)
+    if m and len(m.group(2)) % 2 == 0 and m.group(2):
+        return CondValue(m.group(2).upper(), "hex", shown=raw)
+    m = re.match(r"^ALL\s+(['\"])(.+)\1$", t, re.I)
+    if m:
+        return CondValue(m.group(2).replace(m.group(1) * 2, m.group(1)), "all", shown=raw)
+    if re.match(r"^(?:[XxNnGgZz]|ALL\s+)['\"]", t):
+        return CondValue(t, "other", shown=raw)
+    if t == raw and t and _is_number(t) and re.match(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$", t):
+        return CondValue(t, "number", shown=raw)
+    return CondValue(raw, "literal", shown=raw)
+
+
+def cond_value(v) -> CondValue:
+    """A condition value of either export: 0.7 `{text, kind[, of][, thru]}`, or a 0.6 string read by its form."""
+    if not isinstance(v, dict):
+        return _legacy_value(v)
+    text, kind = str(v.get("text", "")), str(v.get("kind", "other"))
+    if kind == "figurative":
+        text = FIGURATIVE.get(text.upper(), text.upper())
+        if text not in FIGURATIVE.values():
+            kind = "other"
+    if kind not in ("literal", "figurative", "all", "hex", "number", "other"):
+        kind = "other"
+    shown = {"literal": "'" + text.replace("'", "''") + "'", "hex": f"X'{text}'",
+             "all": f"ALL X'{text}'" if v.get("of") == "hex" else "ALL '" + text.replace("'", "''") + "'"}.get(kind, text)
+    thru = cond_value(v["thru"]) if v.get("thru") is not None else None
+    return CondValue(text, kind, thru=thru, of=v.get("of"), shown=shown + (f" THRU {thru.shown}" if thru else ""))
+
+
+def cond_values(vals) -> list:
+    return [cond_value(v) for v in vals or []]
+
+
+def shown_values(cvs) -> str:
+    return ", ".join(c.shown for c in cvs)
+
+
+def cond_problem(cvs) -> str | None:
+    """Why no method is generated for these values whatever the item (a note), or None: a value the model does not
+    interpret (kind other: refused, never guessed) or a range."""
+    if any(c.kind == "other" and c.thru is None for c in cvs):
+        return "a value the model does not interpret (kind other): refused, not guessed"
+    if any(c.thru is not None for c in cvs):
+        return "a range (THRU)"
+    return None
+
+
+def _not_text(c: CondValue) -> bool:
+    """A condition value that is not plain text of the item: a figurative constant, ALL '<x>' (a fill) or X'..'.
+    Text code would pad it as characters, so such a value is a note there."""
+    return c.kind in FILL_KINDS
 
 
 def _is_digit_overlay_part(t):
@@ -372,37 +447,43 @@ class _Gen:
                 init += [doc, f"{p2}    self.{ident}: {ann} = {value}"]
                 api.append(f"{ident}: {ann}")
             for c in f.get("conditions", []):
-                vals = c.get("values", [])
-                if not vals:
+                cvs = cond_values(c.get("values"))
+                vals = shown_values(cvs)
+                if not cvs:
                     self.notes.append(f"condition {c['name']} on {f.get('id')} has no values: not generated")
                     continue
-                if any(_not_text(v) for v in vals):
+                why = cond_problem(cvs)
+                if why:
+                    self.notes.append(f"condition {c['name']} on {f.get('id')}: values {vals}: {why}: write it by hand")
+                    continue
+                if any(_not_text(v) for v in cvs):
                     self.notes.append(f"condition {c['name']} on {f.get('id')}: values {vals} are not plain "
                                       f"literals of its type (a figurative constant, ALL or X'..' needs the item's "
                                       f"bytes): write it by hand")
                     continue
-                if k == "text" and not any(w in str(v).upper().split() for v in vals for w in ("THRU", "THROUGH")):
+                texts = [v.text for v in cvs]
+                if k == "text":
                     ln = t.get("length")
-                    lits = [f"fixed_text.fit({_pstr(v)}, {ln}, \"space-right\")" if fixed else _pstr(v) for v in vals]
-                    first = _pstr(vals[0])
-                elif k == "decimal" and all(_is_number(v) for v in vals):
-                    lits = [f"Decimal({_pstr(v)})" for v in vals]
+                    lits = [f"fixed_text.fit({_pstr(v)}, {ln}, \"space-right\")" if fixed else _pstr(v) for v in texts]
+                    first = _pstr(texts[0])
+                elif k == "decimal" and all(v.kind == "number" and _is_number(v.text) for v in cvs):
+                    lits = [f"Decimal({_pstr(v)})" for v in texts]
                     first = lits[0]
-                elif k in ("int", "float") and all(_is_number(v) for v in vals):
-                    lits = [str(v) for v in vals]
+                elif k in ("int", "float") and all(v.kind == "number" and _is_number(v.text) for v in cvs):
+                    lits = [str(v) for v in texts]
                     first = lits[0]
-                elif k == "char" and all(len(str(v)) == 1 for v in vals):
-                    lits = [_pstr(v) for v in vals]
+                elif k == "char" and all(len(v) == 1 for v in texts):
+                    lits = [_pstr(v) for v in texts]
                     first = lits[0]
-                elif k == "bool" and all(str(v).lower() in ("true", "false") for v in vals):
-                    lits = [str(v).capitalize() for v in vals]
+                elif k == "bool" and all(v.lower() in ("true", "false") for v in texts):
+                    lits = [v.capitalize() for v in texts]
                     first = lits[0]
                 else:
                     self.notes.append(f"condition {c['name']} on {f.get('id')}: values {vals} are not plain "
-                                      f"literals of its type (a range?): write it by hand")
+                                      f"literals of its type: write it by hand")
                     continue
                 cid = scope.take(py_ident(c["name"]))
-                shown = ", ".join(json.dumps(str(v), ensure_ascii=False) for v in vals)
+                shown = ", ".join(json.dumps(v.shown, ensure_ascii=False) for v in cvs)
                 conds += [f"{p2}# condition {c['name']}: {shown}", f"{p2}def is_{cid}(self) -> bool:",
                           f"{p2}    return self.{ident} in ({', '.join(lits)},)",
                           f"{p2}def set_{cid}(self) -> None:", f"{p2}    self.{ident} = {first}"]

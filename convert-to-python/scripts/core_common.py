@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 SUPPORTED_MAJOR = 0
-KNOWN_MINOR = 6
+KNOWN_MINOR = 7
 STATE = ".convert"
 START_VALUES = ("cli", "rest", "both", "none")
 
@@ -66,6 +66,17 @@ class Model:
             return {"n": item["part"]["n"], "of": item["part"]["of"]}
         order = self.unit_items(item["unit"])
         return {"n": order.index(item["id"]) + 1, "of": len(order)}
+
+    def platform_profile(self):
+        """model.json `platform_profile` (schema 0.7: the application's platform, read by the target's runtime), or
+        None for an export that states none (before 0.7): the target then says which default it takes."""
+        p = self.model.get("platform_profile")
+        return dict(p) if isinstance(p, dict) else None
+
+    def program_definitions(self):
+        """model.json `program_definitions` (0.7): definition name -> {"unit": unit id | None, "evidence",
+        "conflict"?}: a definition naming code by another name; {} when the export has none."""
+        return dict(self.model.get("program_definitions") or {})
 
     def store_bindings(self):
         """{store id: {record, key_field}} the model states on store accesses (schema 0.2)."""

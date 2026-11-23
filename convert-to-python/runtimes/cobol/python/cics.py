@@ -4,8 +4,11 @@
 condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is
 stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's
 character). Result.attributes give the code of each attribute and colour character on the application's platform:
-its byte in the task's encoding (default code page 037, the IBM EBCDIC one) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF
-"/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00' (LOW-VALUES) is left out."""
+its byte in the task's encoding (the platform profile's: code page 037, the IBM EBCDIC one, under zos) in hex, e.g.
+DFHRED "2" -> "F2", DFHBMPRF "/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00' (LOW-VALUES)
+is left out. The profile's `cics` flavour decides what the platform does: under "txseries" the conditions TXSeries
+never raises are inert in HANDLE CONDITION, the options it ignores are ignored, and ASSIGN gives its fixed values
+(profiles.json, from TXSeries 9.1's command reference); under "cics-ts" those options are refused (not implemented)."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -167,25 +170,34 @@ class Cics:
     commarea_length: the length the program declares its DFHCOMMAREA with: the area is the passed bytes then X'00'
     up to that length (the program reads LOW-VALUES beyond EIBCALEN, never an error); EIBCALEN stays the passed
     length, and RETURN / XCTL pass only what their COMMAREA and LENGTH say.
-    encoding: the platform's code page (a Python codec name) the attribute codes of Result are given in: "cp037"
-    (z/OS, EBCDIC) by default, "latin-1" or "ascii" for an ASCII platform."""
+    profile: the platform profile (model.json `platform_profile`, or a built-in name "zos" / "aix"); None: the run's
+    (profiles.current(), zos unless the handlers set one). encoding: the code page (a Python codec name) the attribute
+    codes of Result are given in; None: the profile's ("cp037" under zos, "latin-1" under aix).
+    definitions: the program definitions (handlers.PROGRAM_DEFINITIONS, from model.json `program_definitions`):
+    name -> {"program": the program it names, or None; "conflict": [...] when it names two}: XCTL and INQUIRE
+    PROGRAM go to the program a definition names, refuse one naming two, and take any other name as it is."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
-                 programs: frozenset[str] = frozenset(), commit=None, encoding: str = "cp037",
-                 commarea_length: int = 0):
+                 programs: frozenset[str] = frozenset(), commit=None, encoding: str | None = None,
+                 commarea_length: int = 0, profile: dict | str | None = None, definitions: dict | None = None):
+        from . import profiles as _profiles
+        self.profile = _profiles.current() if profile is None else _profiles.resolve(profile)
+        encoding = self.profile["encoding"] if encoding is None else encoding
         try:
             "".encode(encoding)    # an unknown codec name fails here, not at the first SEND MAP
         except LookupError:
             raise RefusedValue(f"unknown encoding {encoding!r}") from None
         self.encoding = encoding
+        self._txseries = _profiles.txseries() if self.profile["cics"] == "txseries" else None
+        self.definitions = dict(definitions or {})
+        self._handlers: dict[str, Callable[[], None]] = {}
         if aid not in dfh.AID:
             raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
         self.applid, self.sysid, self.programs, self._commit = applid, sysid, programs, commit
         self._clock = clock or _clock.now
         self._abend_handler: Callable[[], None] | None = None
-        self._pgmiderr_handler: Callable[[], None] | None = None
         self._browsing: dict[int, object] = {}     # id(store) -> store, with a browse open
         self._locked: dict[int, tuple[object, object]] = {}    # id(store) -> (store, key) read for update
         if len(transid) > 4:
@@ -205,6 +217,8 @@ class Cics:
     # -- conditions --------------------------------------------------------------------------------------------
     def _respond(self, condition: str, resp: Area | None = None, resp2: Area | None = None, code2: int = 0) -> None:
         """Sets EIBRESP/EIBRESP2 and the RESP/RESP2 fields given; a condition other than NORMAL without RESP abends."""
+        if not self.raises(condition):
+            raise RefusedUnsupported(f"{condition}: the platform never raises it ({self.profile['cics']})")
         value = dfh.RESP[condition]
         EIB["EIBRESP"].set(self.eib, value)
         EIB["EIBRESP2"].set(self.eib, code2)
@@ -213,11 +227,38 @@ class Cics:
         if resp2 is not None:
             _FULLWORD.set(resp2, code2)
         if condition != "NORMAL" and resp is None:
-            if condition == "PGMIDERR" and self._pgmiderr_handler is not None:
-                raise _Branch(self._pgmiderr_handler)
+            if condition in self._handlers:
+                raise _Branch(self._handlers[condition])
             if condition not in ABEND_CODES:
                 raise RefusedUnsupported(f"no abend code known for the unhandled condition {condition}")
             raise Abend(ABEND_CODES[condition])
+
+    # -- the platform ------------------------------------------------------------------------------------------
+    def raises(self, condition: str) -> bool:
+        """False for a condition the platform accepts but never raises (TXSeries' list, under cics "txseries")."""
+        return self._txseries is None or condition not in self._txseries["never_raised"]["conditions"]
+
+    def ignored(self, form: str, option: str) -> bool:
+        """True for an option the platform ignores on that command form (TXSeries' pages, under "txseries")."""
+        return self._txseries is not None and option in (self._txseries["forms"].get(form) or {}).get("ignored", ())
+
+    def handled(self) -> frozenset[str]:
+        """The conditions HANDLE CONDITION has a label for."""
+        return frozenset(self._handlers)
+
+    def program_for(self, name: str) -> str:
+        """The program an XCTL or INQUIRE PROGRAM of `name` reaches: the one its program definition names; a definition
+        naming two programs is refused (nothing is chosen); any other name is that program. (A LINK stays the call
+        the model resolved to its program.)"""
+        n = _name(name)
+        d = self.definitions.get(n)
+        if not d:
+            return n
+        if d.get("program"):
+            return d["program"]
+        if d.get("conflict"):
+            raise RefusedLookup(f"program definition {n} names {', '.join(d['conflict'])}: no program is chosen")
+        return n
 
     def _layout(self, map: str, mapset: str) -> MapLayout:
         try:
@@ -295,9 +336,10 @@ class Cics:
     def xctl(self, program: str, commarea: Area | None = None, length: int | None = None) -> None:
         """XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer. A program the handlers do not
         know (when `programs` is not empty) is the condition PGMIDERR (HANDLE CONDITION label, else abend AEI0)."""
-        if self.programs and _name(program) not in self.programs:
+        target = self.program_for(program)
+        if self.programs and target not in self.programs:
             self._respond("PGMIDERR")
-        raise Transfer(program=_name(program), commarea=b"" if commarea is None else _bytes(commarea, length))
+        raise Transfer(program=target, commarea=b"" if commarea is None else _bytes(commarea, length))
 
     def return_(self, transid: str | None = None, commarea: Area | None = None, length: int | None = None) -> None:
         """RETURN [TRANSID [COMMAREA [LENGTH]]]: the task ends; the terminal's next input starts transid. Raises
@@ -365,8 +407,12 @@ class Cics:
         store.endbr()
         self._respond("NORMAL")
 
-    def write(self, store, *, from_: Area, ridfld: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
-        """WRITE FILE FROM RIDFLD: a new record; DUPREC when the key exists."""
+    def write(self, store, *, from_: Area, ridfld: Area, massinsert=False, resp: Area | None = None,
+              resp2: Area | None = None) -> None:
+        """WRITE FILE FROM RIDFLD [MASSINSERT]: a new record; DUPREC when the key exists. MASSINSERT is ignored where
+        the platform ignores it (TXSeries); elsewhere mass insert mode is not implemented: refused."""
+        if massinsert and not self.ignored("WRITE", "MASSINSERT"):
+            raise RefusedUnsupported("WRITE MASSINSERT: mass insert mode is not implemented")
         self._result(store.write(ridfld.bytes(), from_.bytes()), resp, resp2)
 
     def rewrite(self, store, *, from_: Area, resp: Area | None = None, resp2: Area | None = None) -> None:
@@ -403,13 +449,33 @@ class Cics:
         """ABEND ABCODE: raises Abend."""
         raise Abend(abcode)
 
-    def handle_condition(self, pgmiderr: Callable[[], None]) -> None:
-        """HANDLE CONDITION PGMIDERR(label): a PGMIDERR without RESP continues at label instead of abending."""
-        self._pgmiderr_handler = pgmiderr
+    def handle_condition(self, **labels: Callable[[], None]) -> None:
+        """HANDLE CONDITION cond(label) ...: a condition without RESP continues at its label instead of abending; the
+        keywords are condition names in lower case (pgmiderr=, notfnd=). A condition the platform never raises
+        (TXSeries' list) is accepted and inert: no label is registered. An unknown condition is refused."""
+        for name, label in labels.items():
+            cond = name.upper()
+            if cond not in dfh.RESP:
+                raise RefusedValue(f"HANDLE CONDITION: unknown condition {cond}")
+            if self.raises(cond):
+                self._handlers[cond] = label
 
     # -- system, time, queues, syncpoint -----------------------------------------------------------------------
-    def assign(self, *, applid: Area | None = None, sysid: Area | None = None) -> None:
-        """ASSIGN APPLID SYSID: from the runtime's configuration."""
+    def assign(self, *, applid: Area | None = None, sysid: Area | None = None, **fixed: Area) -> None:
+        """ASSIGN APPLID SYSID: from the runtime's configuration. The options whose value the platform fixes (TXSeries:
+        btrans, gchars, gcodes, msrcontrol, opclass, restart, unattend, as keywords) get that value, its bytes at
+        the start of the area (an area shorter than the value is refused); on a platform that fixes none they are
+        refused (the value is the region's, not known here)."""
+        for name, area in fixed.items():
+            opt = name.upper()
+            values = (self._txseries or {}).get("assign_fixed", {}).get("values", {})
+            if opt not in values:
+                raise RefusedUnsupported(f"ASSIGN {opt}: no value this runtime can give ({self.profile['cics']})")
+            v = values[opt]
+            b = bytes.fromhex(v["hex"]) if "hex" in v else int(v["binary"]).to_bytes(v["bytes"], "big", signed=True)
+            if len(area) < len(b):
+                raise RefusedValue(f"ASSIGN {opt}: the area has {len(area)} bytes, the value {len(b)}")
+            area.slice(0, len(b)).set_bytes(b)
         if applid is not None:
             set_text(applid, self.applid)
         if sysid is not None:
@@ -419,7 +485,7 @@ class Cics:
     def inquire_program(self, name: str) -> int:
         """INQUIRE PROGRAM: RESP NORMAL when the program is one the handlers know, else PGMIDERR (no abend: the
         number is the answer). Sets EIBRESP."""
-        condition = "NORMAL" if _name(name) in self.programs else "PGMIDERR"
+        condition = "NORMAL" if self.program_for(name) in self.programs else "PGMIDERR"
         self._respond(condition, Area.of(4))   # a throwaway RESP: this command never abends
         return dfh.RESP[condition]
 

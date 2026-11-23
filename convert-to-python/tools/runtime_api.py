@@ -46,6 +46,9 @@ def render(lang: str) -> str:
              "Generated from the sources by tools/runtime_api.py. Converted code calls these; it never re-implements",
              f"them. Package: `<package>.runtime.{lang}` (import names from it, e.g. `from <package>.runtime.{lang} "
              "import Area, Field`)."]
+    init = pack / "__init__.py"
+    if init.exists() and first_line(ast.parse(init.read_text())):
+        parts += ["", first_line(ast.parse(init.read_text()))]
     for f in sorted(pack.glob("*.py")):
         if f.name != "__init__.py":
             parts += api(f)

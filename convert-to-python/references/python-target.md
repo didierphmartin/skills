@@ -32,7 +32,10 @@ Every generated module starts with `from __future__ import annotations`; write y
 Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; on a group (byte layout) they compare
 and write the group's whole bytes (a literal padded with spaces, a figurative constant filling it); on a table they
 take the 0-based occurrence (`is_<cond>(i)`); a range, a number on a group, or an item with no byte layout (value
-classes) gets a `condition <name> on ...: write it by hand` note, never silence; `overlays` → generated properties over
+classes) gets a `condition <name> on ...: write it by hand` note, never silence. Each value is read by its kind
+(schema 0.7 `{text, kind}`: a literal is its characters, leading spaces kept; a figurative constant by any spelling,
+SPACE as SPACES; `all`, `hex`, `number`); a value of kind `other` is never generated (a note); a 0.6 export's string
+values are read by their form; `overlays` → generated properties over
 the overlaid field (when not generated, the plan said `Not generated`: report it); `initial` → the initial value.
 
 ## Behavior (`behavior`)
@@ -115,14 +118,18 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   (`from ...intrinsic import test_numval` puts a `test_*` function in a test module's namespace, and pytest collects
   it as a test). Whose rules the module follows is stated at the top of its API entry: one vendor's compiler and
   release (a later release of the same vendor where a function is marked), with the open-source compiler the
-  recorded cases run on as the oracle; another vendor's compiler is not covered. `upper_case`, `lower_case` and
+  recorded cases run on as the oracle; another vendor's rule only where the platform profile names that dialect
+  and the function says so. `upper_case`, `lower_case` and
   `reverse` of a zero-length value (`trim` of all spaces) return "": there is no character to convert (the vendor's
   "at least one character" is a rule on the declared operand; the oracle gives the same). FUNCTION CURRENT-DATE is
   `intrinsic.current_date()` only: it is the same function as `clock.current_date` (frozen: hundredths 00, offset
   +0000; real clock: the local offset), so there is one route, never a date built from `clock.now()`. `upper_case` /
   `lower_case` implement the C locale only (a-z/A-Z) and refuse any other `locale`. Pass `decimal_comma=True` when
-  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`, and
-  `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
+  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`; leave
+  `arith`, `locale` and `dialect` out: their defaults are the run's platform profile's (model.json
+  `platform_profile`: `arith`, `locale`, `dialect`), so a program compiled with ARITH(EXTEND) is stated in the
+  profile, not in the call. A trailing `cr` / `db` in lower case is refused by `numval_c` / `test_numval_c` under
+  either dialect. A `RuntimeRefusal` from it is a result IBM leaves undefined
   (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function
   the module does not have is a note, not a helper.
 - INITIALIZE: call the generated `initialize()` of the record or group (`self.ws.acct_rec.initialize()`, an
@@ -178,11 +185,17 @@ when the bundle has `runtime`:
   map, with the byte offsets of its fields in the symbolic records; a screen whose records the model does not hold
   is left out and named in the summary), `<package>/handlers.py` (`PROGRAMS`: program name → class, for the units
   placed with the entry `def` line; `KNOWN_PROGRAMS`: every program the model knows, its program units and the programs its transactions start: a transfer to one of them goes through, translated or not, any other name is the platform's unknown-program condition; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
-  platform profile, its text encoding and key collation; `run(program, *, ...)`: one request as one task, the entry
+  platform profile, model.json's `platform_profile` as it is (an export before schema 0.7 gets the runtime's
+  default built-in profile, marked `"source": "default"`, and finish says so): every run is under it (the source
+  language's rules the runtime applies, the code page of the attribute codes, the key collation, the platform's
+  flavour: conditions it never raises, options it ignores); `PROGRAM_DEFINITIONS`: model.json's `program_definitions`, a transfer to a
+  definition's name goes to the program it names, one naming two programs is refused; `run(program, *, ...)`: one request as one task, the entry
   a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
   (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the
   runtime's `oracle_case` (API.md: `run_cics`, `compare_cics`, `check_cics`, and the case format in the module's
   description): the request (its data area as hex, the attention key, the screen input), the clock, each store's
-  rows before and after (fields named as the model names them, `key`: the field holding the record key) and what
-  is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
+  rows before and after (fields named as the model names them, `key`: the field holding the record key), an
+  optional `profile` (the name of a built-in profile of the runtime, or `{encoding, collation}` over the
+  application's)
+  and what is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
   listed (null: not sent), text without trailing spaces.

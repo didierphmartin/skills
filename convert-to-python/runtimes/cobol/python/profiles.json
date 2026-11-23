@@ -1,0 +1,1139 @@
+{
+ "about": "The platform profiles this runtime knows by name and the TXSeries command data it applies, copied from codemap-java (tests/test_platform_profile.py checks the copy against it): `profiles` are codemap-java's built-in model/profiles/<name>.json without their `_notes` (what model.json's `platform_profile` holds, but `source`); `txseries` is from plugins/cobol/cics_txseries.json (TXSeries for Multiplatforms 9.1's command reference, each entry citing its IBM page): the conditions TXSeries accepts but never raises (`never_raised`), the fixed values ASSIGN returns (`assign_fixed`: hex bytes, or a binary number of `bytes`), the blocker reasons, and per command form the options whose operand it writes (`writes`), the options TXSeries ignores (`ignored`) or does not support (`txseries_unsupported`), options blocked by a reason (`option_reasons`) and HANDLE AID's never-raised keys (`never_raised`). Read by profiles.py and cics.py; never edited by hand: re-copy it when codemap-java's data changes.",
+ "profiles": {
+  "zos": {
+   "name": "zos",
+   "encoding": "cp037",
+   "collation": "cp037",
+   "cics": "cics-ts",
+   "definitions": "csd",
+   "dialect": "ibm",
+   "files": "vsam",
+   "numbers": {
+    "sign": "ebcdic",
+    "trunc": "std",
+    "comp5": "native"
+   },
+   "locale": "C",
+   "arith": "compat"
+  },
+  "aix": {
+   "name": "aix",
+   "encoding": "latin-1",
+   "collation": null,
+   "cics": "txseries",
+   "definitions": "txseries",
+   "dialect": "mf",
+   "files": "sfs",
+   "numbers": {
+    "sign": "ascii-mf",
+    "trunc": "std",
+    "comp5": "native"
+   },
+   "locale": "C",
+   "arith": "compat"
+  }
+ },
+ "txseries": {
+  "source": "codemap-java plugins/cobol/cics_txseries.json",
+  "index": "https://www.ibm.com/docs/en/SSAL2T_9.1.0/com.ibm.cics.tx.doc/reference/r_cics_api_cmd_ref.html",
+  "never_raised": {
+   "conditions": [
+    "ALLOCERR",
+    "CBIDERR",
+    "CCERROR",
+    "DSIDERR",
+    "DSSTAT",
+    "ENDINPT",
+    "EOC",
+    "EODS",
+    "EOF",
+    "FUNCERR",
+    "IGREQCD",
+    "IGREQID",
+    "INBFMH",
+    "INVERRTERM",
+    "INVEXITREQ",
+    "INVLDC",
+    "INVPARTN",
+    "INVPARTNSET",
+    "INVTSREQ",
+    "MAPERROR",
+    "NAMEERROR",
+    "NODEIDERR",
+    "NONVAL",
+    "NOPASSBKRD",
+    "NOPASSBKWR",
+    "NOSPOOL",
+    "NOSTART",
+    "OPENERR",
+    "OVERFLOW",
+    "PARTNFAIL",
+    "RDATT",
+    "RETPAGE",
+    "RTEFAIL",
+    "RTESOME",
+    "SELNERR",
+    "SESSBUSY",
+    "SESSIONERR",
+    "SPOLBUSY",
+    "SPOLERR",
+    "STRELERR",
+    "TCIDERR",
+    "TSIOERR",
+    "UNEXPIN",
+    "WRBRK",
+    "WRONGSTAT"
+   ],
+   "url": "https://www.ibm.com/docs/en/SSAL2T_9.1.0/com.ibm.cics.tx.doc/reference/r_handle_condition.html",
+   "text": "supported for compatibility with other CICS products; non-operational in TXSeries"
+  },
+  "assign_fixed": {
+   "url": "https://www.ibm.com/docs/en/SSAL2T_9.1.0/com.ibm.cics.tx.doc/reference/r_assign.html",
+   "values": {
+    "BTRANS": {
+     "hex": "00"
+    },
+    "GCHARS": {
+     "binary": 0,
+     "bytes": 2
+    },
+    "GCODES": {
+     "binary": 0,
+     "bytes": 2
+    },
+    "MSRCONTROL": {
+     "hex": "00"
+    },
+    "OPCLASS": {
+     "hex": "000000"
+    },
+    "RESTART": {
+     "hex": "00"
+    },
+    "UNATTEND": {
+     "hex": "00"
+    }
+   }
+  },
+  "reasons": {
+   "conversational": "conversational: a request handler cannot wait for the next screen; the program needs restructuring",
+   "intersystem": "intersystem communication: the backend's integration design decides",
+   "system": "system programming: no meaning in a request handler",
+   "diagnostics": "diagnostics: the backend's logging decides",
+   "channels": "channels: not verified on TXSeries 9.1; decided when a program uses them",
+   "pointer": "pointer storage",
+   "return_immediate": "refused: TXSeries limits it to CICS Transaction Gateway terminals"
+  },
+  "forms": {
+   "ADDRESS": {
+    "writes": [
+     "COMMAREA",
+     "CWA",
+     "EIB",
+     "TCTUA",
+     "TWA"
+    ],
+    "option_reasons": {
+     "CWA": "pointer",
+     "TCTUA": "pointer",
+     "TWA": "pointer"
+    }
+   },
+   "ALLOCATE": {
+    "writes": [
+     "STATE"
+    ],
+    "ignored": [
+     "NOSUSPEND"
+    ]
+   },
+   "ASKTIME": {
+    "writes": [
+     "ABSTIME"
+    ]
+   },
+   "ASSIGN": {
+    "writes": [
+     "ABCODE",
+     "APPLID",
+     "BTRANS",
+     "CHANNEL",
+     "COLOR",
+     "CWALENG",
+     "EXTDS",
+     "FACILITY",
+     "FCI",
+     "GCHARS",
+     "GCODES",
+     "HILIGHT",
+     "KATAKANA",
+     "MAPCOLUMN",
+     "MAPHEIGHT",
+     "MAPLINE",
+     "MAPWIDTH",
+     "MSRCONTROL",
+     "NETNAME",
+     "NEXTTRANSID",
+     "ODBCHNDLLIST",
+     "ODBCLISTLEN",
+     "OPCLASS",
+     "OPERKEYS",
+     "OPID",
+     "OPSECURITY",
+     "OUTLINE",
+     "PRINSYSID",
+     "PROGRAM",
+     "PS",
+     "QNAME",
+     "RESTART",
+     "SCRNHT",
+     "SCRNWD",
+     "SIGDATA",
+     "SOSI",
+     "STARTCODE",
+     "SYSID",
+     "TCTUALENG",
+     "TERMCODE",
+     "TWALENG",
+     "UNATTEND",
+     "USERID",
+     "VALIDATION"
+    ],
+    "option_reasons": {
+     "CHANNEL": "channels"
+    }
+   },
+   "CHANGE PASSWORD": {
+    "writes": [
+     "ESMREASON",
+     "ESMRESP"
+    ]
+   },
+   "COLLECT STATISTICS": {
+    "writes": [
+     "SET",
+     "LASTRESET",
+     "LASTRESETHRS",
+     "LASTRESETMIN",
+     "LASTRESETSEC"
+    ]
+   },
+   "CONNECT PROCESS": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "CONVERSE": {
+    "writes": [
+     "INTO",
+     "SET",
+     "TOLENGTH",
+     "TOFLENGTH"
+    ]
+   },
+   "CONVERSE (APPC)": {
+    "writes": [
+     "INTO",
+     "SET",
+     "TOLENGTH",
+     "TOFLENGTH",
+     "STATE"
+    ]
+   },
+   "DELETE": {
+    "writes": [
+     "NUMREC"
+    ]
+   },
+   "DUMP TRANSACTION": {
+    "ignored": [
+     "DUMPID",
+     "LENGTHLIST",
+     "NUMSEGMENTS",
+     "SEGMENTLIST",
+     "TRT"
+    ]
+   },
+   "ENTER": {
+    "ignored": [
+     "ACCOUNT"
+    ]
+   },
+   "EXTRACT ATTRIBUTES": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "EXTRACT PROCESS": {
+    "writes": [
+     "PROCNAME",
+     "PROCLENGTH",
+     "SYNCLEVEL",
+     "PIPLIST",
+     "PIPLENGTH"
+    ]
+   },
+   "EXTRACT TCPIP": {
+    "writes": [
+     "CADDRLENGTH",
+     "CLIENTADDR",
+     "CLIENTADDRNU",
+     "CLIENTNAME",
+     "CNAMELENGTH",
+     "PORTNUMBER",
+     "PORTNUMNU",
+     "SADDRLENGTH",
+     "SERVERADDR",
+     "SERVERADDRNU",
+     "SERVERNAME",
+     "SNAMELENGTH"
+    ]
+   },
+   "FORMATTIME": {
+    "writes": [
+     "DATE",
+     "FULLDATE",
+     "DATEFORM",
+     "DAYCOUNT",
+     "DAYOFMONTH",
+     "DAYOFWEEK",
+     "DDMMYY",
+     "DDMMYYYY",
+     "MMDDYY",
+     "MMDDYYYY",
+     "MONTHOFYEAR",
+     "TIME",
+     "YEAR",
+     "YYDDD",
+     "YYDDMM",
+     "YYMMDD",
+     "YYYYDDD",
+     "YYYYDDMM",
+     "YYYYMMDD"
+    ]
+   },
+   "FREE": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "GETMAIN": {
+    "writes": [
+     "SET"
+    ],
+    "ignored": [
+     "NOSUSPEND"
+    ]
+   },
+   "HANDLE AID": {
+    "never_raised": [
+     "LIGHTPEN",
+     "OPERID",
+     "TRIGGER"
+    ]
+   },
+   "INQUIRE CONNECTION": {
+    "writes": [
+     "ACCESSMETHOD",
+     "ACQSTATUS",
+     "AUTOCONNECT",
+     "CONNECTION",
+     "CONNSTATUS",
+     "CONNTYPE",
+     "EXITTRACING",
+     "NETNAME",
+     "PENDSTATUS",
+     "PROTOCOL",
+     "RECEIVECOUNT",
+     "SENDCOUNT",
+     "SERVSTATUS",
+     "XLNSTATUS",
+     "ZCPTRACING"
+    ]
+   },
+   "INQUIRE CONNECTION (browse)": {
+    "writes": [
+     "CONNECTION"
+    ]
+   },
+   "INQUIRE DSNAME": {
+    "writes": [
+     "ACCESSMETHOD",
+     "BACKUPTYPE",
+     "BKOUTSTATUS",
+     "BASEDSNAME",
+     "DSNAME",
+     "FILECOUNT",
+     "FWDRECOVLOG",
+     "OBJECT",
+     "RECOVSTATUS",
+     "VALIDITY"
+    ]
+   },
+   "INQUIRE FILE": {
+    "writes": [
+     "ACCESSMETHOD",
+     "ADD",
+     "BASEDSNAME",
+     "BASENAME",
+     "BLOCKFORMAT",
+     "BLOCKKEYLEN",
+     "BLOCKSIZE",
+     "BROWSE",
+     "DELETE",
+     "DISPOSITION",
+     "DSNAME",
+     "EMPTYSTATUS",
+     "ENABLESTATUS",
+     "EXCLUSIVE",
+     "FILE",
+     "FILESERVER",
+     "FWDRECSTATUS",
+     "INDEXNAME",
+     "JOURNALNUM",
+     "KEYLENGTH",
+     "KEYPOSITION",
+     "LSRPOOLID",
+     "MAXNUMRECS",
+     "OBJECT",
+     "OPENSTATUS",
+     "READ",
+     "RECORDFORMAT",
+     "RECORDSIZE",
+     "RECOVSTATUS",
+     "RELTYPE",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "STRINGS",
+     "TABLE",
+     "TYPE",
+     "UPDATE"
+    ]
+   },
+   "INQUIRE FILE (browse)": {
+    "writes": [
+     "FILE"
+    ]
+   },
+   "INQUIRE JOURNALNUM": {
+    "writes": [
+     "DISKASTATUS",
+     "DISKBSTATUS",
+     "JOURNALNUM",
+     "OPENSTATUS"
+    ]
+   },
+   "INQUIRE JOURNALNUM (browse)": {
+    "writes": [
+     "JOURNALNUM"
+    ]
+   },
+   "INQUIRE MODENAME": {
+    "writes": [
+     "ACTIVE",
+     "AUTOCONNECT",
+     "AVAILABLE",
+     "CONNECTION",
+     "MAXIMUM",
+     "MAXWINNERS",
+     "MODENAME"
+    ]
+   },
+   "INQUIRE PROGRAM": {
+    "writes": [
+     "CEDFSTATUS",
+     "COBOLTYPE",
+     "COPY",
+     "DATALOCATION",
+     "ENTRYPOINT",
+     "EXECKEY",
+     "EXECUTIONSET",
+     "HOLDSTATUS",
+     "LANGUAGE",
+     "LENGTH",
+     "LOADPOINT",
+     "LPASTATUS",
+     "PROGRAM",
+     "PROGTYPE",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "RESCOUNT",
+     "SHARESTATUS",
+     "STATUS",
+     "TRANSID",
+     "USECOUNT"
+    ],
+    "txseries_unsupported": [
+     "RESCOUNT",
+     "USECOUNT"
+    ],
+    "option_reasons": {
+     "ENTRYPOINT": "pointer",
+     "LOADPOINT": "pointer"
+    }
+   },
+   "INQUIRE PROGRAM (browse)": {
+    "writes": [
+     "PROGRAM"
+    ]
+   },
+   "INQUIRE REQID": {
+    "writes": [
+     "AFTER",
+     "AT",
+     "FMHSTATUS",
+     "HOURS",
+     "INTERVAL",
+     "LENGTH",
+     "MINUTES",
+     "QUEUE",
+     "REQID",
+     "REQTYPE",
+     "RTERMID",
+     "RTRANSID",
+     "SECONDS",
+     "SET",
+     "TERMID",
+     "TIME",
+     "TRANSID",
+     "USERID"
+    ]
+   },
+   "INQUIRE STATISTICS": {
+    "writes": [
+     "ENDOFDAY",
+     "ENDOFDAYHRS",
+     "ENDOFDAYMINS",
+     "ENDOFDAYSECS",
+     "INTERVAL",
+     "INTERVALHRS",
+     "INTERVALMINS",
+     "INTERVALSECS",
+     "NEXTTIME",
+     "NEXTTIMEHRS",
+     "NEXTTIMEMINS",
+     "NEXTTIMESECS",
+     "RECORDING",
+     "OFF"
+    ]
+   },
+   "INQUIRE SYSTEM": {
+    "writes": [
+     "AKP",
+     "APPLID",
+     "CDSASIZE",
+     "CICSSTATUS",
+     "CICSSYS",
+     "CMDPROTECT",
+     "DATEFORM",
+     "DFLTREMSYS",
+     "DFLTUSER",
+     "DSALIMIT",
+     "DTRPROGRAM",
+     "DUMPING",
+     "ECDSASIZE",
+     "EDSALIMIT",
+     "ERDSASIZE",
+     "ESDSASIZE",
+     "EUDSASIZE",
+     "GMMLENGTH",
+     "GMMTEXT",
+     "GMMTRANID",
+     "INITSTATUS",
+     "INTROINTVL",
+     "LOCALE",
+     "JOBNAME",
+     "MAXREGIONPOOL",
+     "MAXSERVER",
+     "MAXTASKS",
+     "MAXTASKSHPOOL",
+     "MINSERVER",
+     "MROBATCH",
+     "OPREL",
+     "OPSYS",
+     "PROGAUTOCTLG",
+     "PROGAUTOEXIT",
+     "PROGAUTOINST",
+     "PRTYAGING",
+     "RDSASIZE",
+     "REENTPROTECT",
+     "REGIONTHRESH",
+     "RELEASE",
+     "RUNAWAY",
+     "SCANDELAY",
+     "SDSASIZE",
+     "SDTRAN",
+     "SECURITYMGR",
+     "SHUTSTATUS",
+     "SOSSTATUS",
+     "STARTUP",
+     "STARTUPDATE",
+     "STOREPROTECT",
+     "SYSID",
+     "TASKSHTHRESH",
+     "TIME",
+     "TRANISOLATE",
+     "UDSASIZE",
+     "XPRECVTIMEOUT",
+     "XRFSTATUS"
+    ]
+   },
+   "INQUIRE TASK": {
+    "writes": [
+     "CMDSEC",
+     "CURRENTPROG",
+     "DTB",
+     "DTIMEOUT",
+     "DUMPING",
+     "FACILITY",
+     "FACILITYTYPE",
+     "ISOLATEST",
+     "PRIORITY",
+     "PROCESSID",
+     "PROFILE",
+     "PROGRAM",
+     "PURGEABILITY",
+     "RECUNITID",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "RESSEC",
+     "ROUTING",
+     "RTIMEOUT",
+     "RUNAWAY",
+     "RUNSTATUS",
+     "SCRNSIZE",
+     "STARTCODE",
+     "STORAGECLEAR",
+     "SUSPENDTIME",
+     "SUSPENDTYPE",
+     "SUSPENDVALUE",
+     "TASK",
+     "TASKDATAKEY",
+     "TASKDATALOC",
+     "TCLASS",
+     "TRACING",
+     "TRANCLASS",
+     "TRANPRIORITY",
+     "TRANSACTION",
+     "TRPROF",
+     "TWASIZE",
+     "UOWSTATE",
+     "USERID"
+    ]
+   },
+   "INQUIRE TASK LIST": {
+    "writes": [
+     "DISPATCHABLE",
+     "LISTSIZE",
+     "RUNNING",
+     "SET",
+     "SETTRANSID",
+     "SUSPENDED",
+     "LIST"
+    ],
+    "ignored": [
+     "SUSPENDED"
+    ]
+   },
+   "INQUIRE TCLASS": {
+    "writes": [
+     "CURRENT",
+     "MAXIMUM",
+     "TCLASS"
+    ]
+   },
+   "INQUIRE TDQUEUE": {
+    "writes": [
+     "ATIFACILITY",
+     "ATITERMID",
+     "ATITRANID",
+     "ATIUSERID",
+     "BLOCKFORMAT",
+     "EMPTYSTATUS",
+     "ENABLESTATUS",
+     "INDIRECTNAME",
+     "IOTYPE",
+     "MAXSIZE",
+     "NUMITEMS",
+     "OPENSTATUS",
+     "PRINTCONTROL",
+     "RECORDFORMAT",
+     "RECORDLENGTH",
+     "RECOVSTATUS",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "TDQUEUE",
+     "TRIGGERLEVEL",
+     "TYPE"
+    ]
+   },
+   "INQUIRE TDQUEUE (browse)": {
+    "writes": [
+     "TDQUEUE"
+    ]
+   },
+   "INQUIRE TERMINAL": {
+    "writes": [
+     "ACCESSMETHOD",
+     "ACQSTATUS",
+     "ALTPAGEHT",
+     "ALTPAGEWD",
+     "ALTPRINTER",
+     "ALTPRTCOPYST",
+     "ALTSCRNHT",
+     "ALTSCRNWD",
+     "ALTSUFFIX",
+     "APLKYBDST",
+     "APLTEXTST",
+     "ASCII",
+     "ATISTATUS",
+     "AUDALARMST",
+     "AUTOCONNECT",
+     "BACKTRANSST",
+     "COLORST",
+     "COPYST",
+     "CREATESESS",
+     "DATASTREAM",
+     "DEFPAGEHT",
+     "DEFPAGEWD",
+     "DEFSCRNHT",
+     "DEFSCRNWD",
+     "DEVICE",
+     "DEVICEST",
+     "DISCREQST",
+     "DUALCASEST",
+     "EXITTRACING",
+     "EXTENDEDDSST",
+     "FMHPARMST",
+     "FORMFEEDST",
+     "GCHARS",
+     "GCODES",
+     "HFORMST",
+     "HILIGHTST",
+     "KATAKANAST",
+     "LIGHTPENST",
+     "MAPNAME",
+     "MAPSETNAME",
+     "MODENAME",
+     "MSRCONTROLST",
+     "NATLANG",
+     "NATURE",
+     "NETNAME",
+     "NEXTTRANSID",
+     "OBFORMATST",
+     "OBOPERIDST",
+     "OPERID",
+     "OUTLINEST",
+     "PAGEHT",
+     "PAGESTATUS",
+     "PAGEWD",
+     "PARTITIONSST",
+     "PRINTADAPTST",
+     "PRINTER",
+     "PROGSYMBOLST",
+     "PRTCOPYST",
+     "QUERYST",
+     "RELREQST",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "SCREENHEIGHT",
+     "SCREENWIDTH",
+     "SCRNHT",
+     "SCRNWD",
+     "SECURITY",
+     "SERVSTATUS",
+     "SESSIONTYPE",
+     "SIGNONSTATUS",
+     "SOSIST",
+     "TASKID",
+     "TCAMCONTROL",
+     "TERMINAL",
+     "TERMMODEL",
+     "TERMPRIORITY",
+     "TERMSTATUS",
+     "TEXTKYBDST",
+     "TEXTPRINTST",
+     "TRACING",
+     "TRANSACTION",
+     "TTISTATUS",
+     "UCTRANST",
+     "USERAREA",
+     "USERAREALEN",
+     "USERID",
+     "USERNAME",
+     "VALIDATIONST",
+     "VFORMST",
+     "ZCPTRACING"
+    ]
+   },
+   "INQUIRE TERMINAL (browse)": {
+    "writes": [
+     "TERMINAL"
+    ]
+   },
+   "INQUIRE TRACEDEST": {
+    "writes": [
+     "AUXSTATUS",
+     "CURAUXDS",
+     "GTFSTATUS",
+     "INTSTATUS",
+     "SWITCHSTATUS",
+     "TABLESIZE"
+    ]
+   },
+   "INQUIRE TRANCLASS": {
+    "writes": [
+     "CURRENT",
+     "MAXACTIVE",
+     "PURGETHRESH",
+     "TRANCLASS"
+    ]
+   },
+   "INQUIRE TRANSACTION": {
+    "writes": [
+     "CMDSEC",
+     "DTB",
+     "DTIMEOUT",
+     "DUMPING",
+     "ISOLATEST",
+     "PRIORITY",
+     "PROFILE",
+     "PROGRAM",
+     "PURGEABILITY",
+     "REMOTENAME",
+     "REMOTESYSTEM",
+     "RESSEC",
+     "ROUTING",
+     "RTIMEOUT",
+     "RUNAWAY",
+     "RUNAWAYTYPE",
+     "SCRNSIZE",
+     "SHUTDOWN",
+     "STATUS",
+     "STORAGECLEAR",
+     "TASKDATAKEY",
+     "TASKDATALOC",
+     "TCLASS",
+     "TRACING",
+     "TRANCLASS",
+     "TRANSACTION",
+     "TRPROF",
+     "TWASIZE"
+    ]
+   },
+   "INQUIRE TRANSACTION (browse)": {
+    "writes": [
+     "TRANSACTION"
+    ]
+   },
+   "INQUIRE TSQUEUE": {
+    "writes": [
+     "NUMITEMS",
+     "FLENGTH",
+     "LOCATION",
+     "MAXITEMLEN",
+     "MINITEMLEN",
+     "TSQUEUE",
+     "TSQNAME",
+     "LASTUSEDINT",
+     "TRANSID"
+    ]
+   },
+   "ISSUE ABEND": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "ISSUE CONFIRMATION": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "ISSUE ERROR": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "ISSUE PREPARE": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "ISSUE SIGNAL": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "JOURNAL": {
+    "writes": [
+     "REQID"
+    ],
+    "ignored": [
+     "STARTIO"
+    ]
+   },
+   "LINK": {
+    "writes": [
+     "COMMAREA"
+    ],
+    "option_reasons": {
+     "CHANNEL": "channels"
+    }
+   },
+   "LOAD": {
+    "writes": [
+     "SET",
+     "ENTRY",
+     "LENGTH",
+     "FLENGTH"
+    ],
+    "option_reasons": {
+     "ENTRY": "pointer",
+     "SET": "pointer"
+    }
+   },
+   "POST": {
+    "writes": [
+     "SET"
+    ]
+   },
+   "READ": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "RIDFLD"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "READNEXT": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "RIDFLD"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "READPREV": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "RIDFLD"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "READQ TD": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "READQ TS": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "NUMITEMS"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "RECEIVE": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "FLENGTH"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "RECEIVE (APPC)": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "FLENGTH",
+     "STATE"
+    ]
+   },
+   "RECEIVE MAP": {
+    "writes": [
+     "INTO",
+     "SET"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "RETRIEVE": {
+    "writes": [
+     "INTO",
+     "SET",
+     "LENGTH",
+     "RTRANSID",
+     "RTERMID",
+     "QUEUE"
+    ],
+    "option_reasons": {
+     "SET": "pointer"
+    }
+   },
+   "RETURN": {
+    "option_reasons": {
+     "CHANNEL": "channels",
+     "IMMEDIATE": "return_immediate"
+    }
+   },
+   "SEND (APPC)": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "SET CONNECTION": {
+    "ignored": [
+     "PENDSTATUS"
+    ]
+   },
+   "SET FILE": {
+    "ignored": [
+     "DSNAME",
+     "LSRPOOLID",
+     "MAXNUMRECS",
+     "STRINGS"
+    ]
+   },
+   "SET PROGRAM": {
+    "ignored": [
+     "SHARESTATUS"
+    ]
+   },
+   "SET SYSTEM": {
+    "writes": [
+     "NEWMAXTASKS"
+    ],
+    "ignored": [
+     "DFLTREMSYS",
+     "DSALIMIT",
+     "DTRPROGRAM",
+     "EDSALIMIT",
+     "GMMLENGTH",
+     "GMMTEXT",
+     "MAXTASKS",
+     "MROBATCH",
+     "PRTYAGING",
+     "RUNAWAY",
+     "SCANDELAY",
+     "TIME"
+    ]
+   },
+   "SET TASK": {
+    "ignored": [
+     "PRIORITY"
+    ]
+   },
+   "SET TDQUEUE": {
+    "ignored": [
+     "ATIUSERID"
+    ]
+   },
+   "SET TERMINAL": {
+    "ignored": [
+     "ALTPRINTER",
+     "TCAMCONTROL"
+    ]
+   },
+   "SET TRACEDEST": {
+    "ignored": [
+     "TABLESIZE"
+    ]
+   },
+   "SIGNON": {
+    "writes": [
+     "ESMREASON",
+     "ESMRESP"
+    ]
+   },
+   "VERIFY PASSWORD": {
+    "writes": [
+     "CHANGETIME",
+     "DAYSLEFT",
+     "ESMREASON",
+     "ESMRESP",
+     "EXPIRYTIME",
+     "INVALIDCOUNT",
+     "LASTUSETIME"
+    ]
+   },
+   "WAIT CONVID": {
+    "writes": [
+     "STATE"
+    ]
+   },
+   "WAIT JOURNAL": {
+    "ignored": [
+     "STARTIO"
+    ]
+   },
+   "WRITE": {
+    "writes": [
+     "RIDFLD"
+    ],
+    "ignored": [
+     "MASSINSERT"
+    ],
+    "txseries_unsupported": [
+     "MASSINSERT"
+    ]
+   },
+   "WRITE OPERATOR": {
+    "ignored": [
+     "ACTION",
+     "CRITICAL",
+     "MAXLENGTH",
+     "NUMROUTES",
+     "REPLY",
+     "REPLYLENGTH",
+     "ROUTECODES",
+     "TIMEOUT"
+    ],
+    "txseries_unsupported": [
+     "ACTION",
+     "CRITICAL",
+     "MAXLENGTH",
+     "NUMROUTES",
+     "REPLY",
+     "REPLYLENGTH",
+     "ROUTECODES",
+     "TIMEOUT"
+    ]
+   },
+   "WRITEQ TS": {
+    "writes": [
+     "ITEM",
+     "NUMITEMS"
+    ]
+   },
+   "XCTL": {
+    "option_reasons": {
+     "CHANNEL": "channels"
+    }
+   }
+  }
+ }
+}

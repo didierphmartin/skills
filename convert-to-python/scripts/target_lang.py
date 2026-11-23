@@ -475,6 +475,9 @@ def scaffold(repo: Path, st, model):
     for lang in langs:
         for f in sorted((RUNTIMES / lang / "python").glob("*.py")):
             write(repo, f"{pkg}/runtime/{lang}/{f.name}", f.read_text())
+        if (RUNTIMES / lang / "python" / "profiles.json").exists():     # the runtime's data (profiles.py reads it)
+            write(repo, f"{pkg}/runtime/{lang}/profiles.json",
+                  (RUNTIMES / lang / "python" / "profiles.json").read_text(encoding="utf-8"))
     _pyproject(repo, st, model)
     gi = repo / ".gitignore"
     have = gi.read_text().splitlines() if gi.exists() else []
@@ -642,10 +645,13 @@ from __future__ import annotations
 
 import sys
 
+from @RT@ import profiles as _profiles
 from @RT@ import program as _program
 @IMPORTS@
 
 PROGRAMS = @PROGRAMS@
+# the application's platform profile (model.json `platform_profile`): every program runs under it
+PROFILE: dict = @PROFILE@
 
 
 def run(name: str, parm: str = "") -> int:
@@ -653,7 +659,8 @@ def run(name: str, parm: str = "") -> int:
     def body() -> None:
 @BRANCHES@
         raise ValueError(f"unknown program {name}; known: {PROGRAMS}")
-    return _program.run(body)
+    with _profiles.use(PROFILE):
+        return _program.run(body)
 
 
 def main(argv=None) -> int:
@@ -705,8 +712,10 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
     names = [model.units[x["unit"]]["name"] for x in starts]
     branches = [f"        if name == {n!r}:\n            _program.set_return_code({w.build(x['unit'])}.run(parm))\n"
                 f"            return" for n, x in zip(names, starts)]
+    prof, note = platform_profile(model, langs[0])
     src = (BATCH.replace("@PKG@", pkg).replace("@RT@", rt).replace("@IMPORTS@", "\n".join(sorted(w.imports)))
-           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches)))
+           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches))
+           .replace("@PROFILE@", repr(prof)))
     write(repo, f"{pkg}/batch.py", header + "\n" + src)
     paths = [f"src/{pkg}/batch.py"]
     if with_cases:
@@ -717,7 +726,7 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
         t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt)
                      .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
-    return paths, list(w.problems)
+    return paths, list(w.problems) + ([note] if note else [])
 
 
 # --------------------------------------------------------------------------- request handlers (finish)
@@ -809,6 +818,47 @@ def _row_fields(ctx, t: dict) -> tuple:
                 overlays.add(n.name)
     walk([core_layout.node(f) for f in t.get("fields") or []], False)
     return found, numbers & set(found), overlays & set(found)
+
+
+def builtin_profiles(lang: str) -> dict:
+    """The platform profiles the language's runtime pack knows by name (its profiles.json)."""
+    f = RUNTIMES / lang / "python" / "profiles.json"
+    return json.loads(f.read_text(encoding="utf-8"))["profiles"] if f.exists() else {}
+
+
+def platform_profile(model, lang: str) -> tuple:
+    """(the platform profile the converted programs run under, a note or None): model.json's `platform_profile`
+    (schema 0.7) as it is; an export that states none (before 0.7) gets the runtime pack's default profile (its
+    commands table `handlers.profile`, a built-in name), marked "source": "default", and a note saying so."""
+    p = model.platform_profile()
+    if p is not None:
+        return p, None
+    name = pygen.platform_commands(lang)["handlers"]["profile"]
+    return ({**builtin_profiles(lang)[name], "source": "default"},
+            f"the model states no platform profile (schema {model.model.get('schema_version')}): the converted "
+            f"programs run under the built-in {name} profile")
+
+
+def _profile_note(prof: dict, note) -> str:
+    if note:
+        return f"The model states no platform profile: this is the runtime's built-in {prof['name']} profile."
+    if prof.get("source") == "default":
+        return (f"The export was given no profile: this is codemap's default ({prof['name']}), as model.json states "
+                f"it.")
+    return f"From model.json (the application's profile file, {prof['name']})."
+
+
+def program_definitions(model) -> dict:
+    """model.json `program_definitions` as the runtime reads them: name -> {"program": the name of the unit it names,
+    or None}, with "conflict" (the units it names) when it names two: nothing is chosen."""
+    out = {}
+    for name, d in sorted(model.program_definitions().items()):
+        uid = d.get("unit")
+        e = {"program": ((model.units.get(uid) or {}).get("name") or str(uid).rsplit(":", 1)[-1]) if uid else None}
+        if d.get("conflict"):
+            e["conflict"] = list(d["conflict"])
+        out[name] = e
+    return out
 
 
 def known_programs(model) -> list:
@@ -911,11 +961,14 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
         records.append(f"    {sid!r}: Record({cls}, {{{fs}\n    }}, numbers=frozenset({sorted(numbers)!r}), "
                        f"overlays=frozenset({sorted(overlays)!r})),")
     mod, tmpl = spec["module"]
-    prof = dict(spec["profile"])
+    prof, note = platform_profile(model, lang)
+    if note:
+        notes.append(note)
     src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
-           .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
+           .replace("@PROFILE_NOTE@", _profile_note(prof, note))
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
+           .replace("@DEFINITIONS@", repr(program_definitions(model)))
            .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))
