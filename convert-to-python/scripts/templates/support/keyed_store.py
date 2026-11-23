@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy as _copy
+import functools
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Generic, Protocol, TypeVar
@@ -47,6 +48,21 @@ class KeyedStore(Protocol[K, R]):
     def readnext(self) -> StoreResult[R]: ...
     def readprev(self) -> StoreResult[R]: ...
     def endbr(self) -> None: ...
+
+
+@functools.lru_cache(maxsize=None)
+def _collation_table(codec: str) -> bytes:
+    """A byte -> byte table: each latin-1 character's byte in the code page `codec`. X'00' (LOW-VALUES) and X'FF'
+    (HIGH-VALUES) are the same bytes on every platform, not characters: they keep their place, lowest and highest.
+    The two characters a code page maps to and from them (in cp037: U+00FF is X'DF', U+009F is X'FF') swap places."""
+    table = bytearray(bytes(range(256)).decode("latin-1").encode(codec))
+    if len(table) != 256:
+        raise ValueError(f"collation {codec!r}: not a one-byte code page")
+    for edge in (0x00, 0xFF):
+        if table[edge] != edge:
+            other = table.index(edge)
+            table[edge], table[other] = edge, table[edge]
+    return bytes(table)
 
 
 class InMemoryKeyedStore(Generic[K, R]):
@@ -134,9 +150,9 @@ class InMemoryKeyedStore(Generic[K, R]):
         return StoreResult(Resp.NORMAL)
 
     def _order(self, key):
-        """The sort key of a record key: itself, or its characters in the collation's code page."""
+        """The sort key of a record key: itself, or its characters' bytes in the collation's code page."""
         if self.collation and isinstance(key, bytes):
-            return key.decode("latin-1").encode(self.collation)
+            return key.translate(_collation_table(self.collation))
         return key
 
     # Browse state: (keys at STARTBR, next position, (index, direction) of the record last returned). Changing

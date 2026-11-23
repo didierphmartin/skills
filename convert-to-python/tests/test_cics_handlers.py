@@ -338,6 +338,19 @@ def test_browse_order_follows_the_collation(project, collation, order):
     assert s.readprev().key == order[-1]
 
 
+@pytest.mark.parametrize("collation", [None, "cp037"])
+def test_high_values_inside_a_key_sorts_last_under_ebcdic(project, collation):
+    # X'FF' is the highest byte in EBCDIC as in ASCII: C1FF (A, HIGH-VALUES) is above C1F9 (A9), so a browse from it
+    # starts at B1; X'00' (LOW-VALUES) stays the lowest
+    ks = mod(project, "support.keyed_store")
+    s = ks.InMemoryKeyedStore(collation=collation).put(b"A1", b"1").put(b"A9", b"9").put(b"B1", b"b")
+    assert s.startbr(b"A\xff").normal
+    assert s.readnext().key == b"B1"
+    s.endbr()
+    assert s.startbr(b"A\x00").normal
+    assert s.readnext().key == b"A1"
+
+
 # --------------------------------------------------------------------------- review fixes
 
 
