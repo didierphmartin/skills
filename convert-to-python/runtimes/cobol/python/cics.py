@@ -505,11 +505,17 @@ def run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result:
     """Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it. An abend (or, with
     a HANDLE ABEND handler active, any Python error: ASRA) cancels the handler and runs it once: a Transfer from it
     ends the task normally, an abend in it ends the task with that code (a Python error there propagates). The task's
-    work is committed at the end, rolled back when the task ends abended. Without a handler a Python error propagates."""
-    transfer, abend = _guarded(cics, make_program(cics).run, asra=True)
-    handler = cics._abend_handler
-    if abend is not None and handler is not None:
-        cics.handle_abend_cancel()
-        transfer, abend = _guarded(cics, handler, asra=False)
+    work is committed at the end, rolled back when the task ends abended. Without a handler a Python error (or a
+    RuntimeRefusal) propagates, after the task has ended as an abended one: browses closed, locks released, rolled
+    back."""
+    try:
+        transfer, abend = _guarded(cics, make_program(cics).run, asra=True)
+        handler = cics._abend_handler
+        if abend is not None and handler is not None:
+            cics.handle_abend_cancel()
+            transfer, abend = _guarded(cics, handler, asra=False)
+    except BaseException:
+        cics.end_task("ASRA")
+        raise
     cics.end_task(abend)
     return cics.result(transfer, abend)

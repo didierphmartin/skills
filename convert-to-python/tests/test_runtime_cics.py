@@ -435,6 +435,22 @@ def test_task_end_releases_locks_and_browse():
     assert not st.any_locked() and st._browse is None
 
 
+def test_task_end_runs_when_a_refusal_or_python_error_propagates():
+    # no HANDLE ABEND: the refusal (or error) propagates, but the task still ends, rolled back as for an abend
+    for fail, raised in ((lambda x: x.send_map("COSGN0A", "COSGN00", Area.of(42), cursor=5), NotImplementedError),
+                         (lambda x: 1 / 0, ZeroDivisionError)):
+        st, k = store("K1", "K2"), Commit()
+
+        def body(x):
+            x.read(st, into=Area.of(10), ridfld=key("K1"), update=True)
+            x.startbr(st, ridfld=key("K2"))
+            fail(x)
+
+        with pytest.raises(raised):
+            run(cics(commit=k), body)
+        assert not st.any_locked() and st._browse is None and k.log == ["rollback"]
+
+
 def test_handle_abend_runs_label():
     seen = []
 
