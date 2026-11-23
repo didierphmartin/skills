@@ -65,3 +65,49 @@ def test_no_later_branch_no_rebase(repo):
     git(repo, "branch", "-q", "-D", "convert/step-2")
     made = core_finish.run_git(None, repo, plan_for(repo), [])
     assert made == ["convert/step-1: convert C (u)"]
+
+
+def add_step3(repo, name, text):
+    git(repo, "checkout", "-q", "-b", "convert/step-3", "convert/step-2")
+    commit(repo, name, text, "convert D (u)")
+    git(repo, "checkout", "-q", "main")
+
+
+def heads(repo):
+    return {b: git(repo, "rev-parse", b) for b in ("convert/step-1", "convert/step-2", "convert/step-3")}
+
+
+def test_second_restack_conflicts_after_first_succeeded_restores_both(repo):
+    add_step3(repo, "c.txt", "from step 3\n")
+    git(repo, "checkout", "-q", "convert/step-2")
+    before = heads(repo)
+    with pytest.raises(Refused) as e:
+        core_finish.run_git(None, repo, plan_for(repo, "from step 1\n"), [])
+    assert "convert/step-3 conflicts with convert/step-2" in str(e.value)
+    after = heads(repo)
+    assert after["convert/step-2"] == before["convert/step-2"] and after["convert/step-3"] == before["convert/step-3"]
+    assert git(repo, "symbolic-ref", "--short", "HEAD") == "convert/step-2"
+    assert git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+    assert not (repo / ".git" / "rebase-merge").exists() and not (repo / ".git" / "rebase-apply").exists()
+
+
+def test_dirty_working_tree_refuses_without_touching(repo):
+    (repo / "base.txt").write_text("my edit\n")
+    with pytest.raises(Refused) as e:
+        core_finish.run_git(None, repo, plan_for(repo), [])
+    assert str(e.value) == ("step branches not restacked: the working tree has uncommitted changes; "
+                            "commit or stash them and run finish again")
+    assert git(repo, "log", "--format=%s", "convert/step-2").splitlines() == ["convert B (u)", "convert A (u)", "base"]
+    assert (repo / "base.txt").read_text() == "my edit\n"
+
+
+def test_script_aborts_a_conflicting_rebase_and_checks_out_last_branch(tmp_path):
+    class T:
+        SKILL = "convert-to-x"
+    r = tmp_path / "s"
+    r.mkdir()
+    (r / ".convert").mkdir()
+    plan = [("convert/step-1", [("m1", "b", ["a"])]), ("convert/step-2", [("m2", "b", ["b"])])]
+    text = core_finish.write_script(T, r, plan, ["z"]).read_text()
+    assert "git rebase --abort" in text and "step branches not restacked: convert/step-2 conflicts with convert/step-1" in text
+    assert text.index("git rebase") < text.rindex("git checkout convert/step-2") < text.rindex("git commit")

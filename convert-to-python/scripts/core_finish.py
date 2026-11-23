@@ -6,7 +6,7 @@
   (only when absent: recorded cases are never overwritten) and the target's equivalence test, which replays the
   recorded cases and is skipped while there are none.
 - Git: stacked branches convert/step-<n>, a scaffold commit, then one commit per item in conversion order; when an earlier step gets commits, the later
-  existing step branches are rebased onto the one before (a conflict aborts and changes nothing). Runs git
+  existing step branches are rebased onto the one before (a conflict is refused and nothing moves). Runs git
   when it is available and the repository is a Git working copy; otherwise writes .convert/git-steps.sh.
 - Build: the target's test command when its tools are available.
 Exit 0 · 1 refused or build failed · 2 unreadable.
@@ -190,29 +190,57 @@ def step_branches(repo):
     return sorted(steps)
 
 
+def rebasing(repo):
+    """A rebase is in progress (stopped on a conflict)."""
+    return any((repo / git(repo, "rev-parse", "--git-path", d).stdout.strip()).exists()
+               for d in ("rebase-merge", "rebase-apply"))
+
+
 def restack(repo, first, origin):
     """Rebase every existing step branch after step `first` onto the branch before it, so each stays stacked on its
-    predecessor. On a conflict: abort, put every branch back where it was before this restack, check the branch
-    `origin` (the one checked out before finish ran) out again and refuse (the user resolves it by hand). Never forced, never reset."""
+    predecessor. Nothing is touched when the working tree has uncommitted changes (refused). When a rebase fails:
+    abort it, detach HEAD (so no checked-out branch is moved under its working tree), put every branch back where it
+    was before this restack, check `origin` (the branch checked out before finish ran) out again and refuse. Never
+    forced, never reset."""
     steps = step_branches(repo)
+    def behind(below, b):
+        return git(repo, "merge-base", "--is-ancestor", below, b, check=False).returncode != 0
+
+    todo = [(below, b) for (_, below), (n, b) in zip(steps, steps[1:]) if n > first]
+    if not any(behind(below, b) for below, b in todo):
+        return []
+    if git(repo, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        raise Refused("step branches not restacked: the working tree has uncommitted changes; "
+                      "commit or stash them and run finish again")
     start = {b: git(repo, "rev-parse", f"refs/heads/{b}").stdout.strip() for _, b in steps}
-    head = git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip()
+    here = git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip()
     made = []
-    for (_, below), (n, b) in zip(steps, steps[1:]):
-        if n <= first or git(repo, "merge-base", "--is-ancestor", below, b, check=False).returncode == 0:
+    for below, b in todo:
+        if not behind(below, b):  # asked again: an earlier rebase moves the branch before this one
             continue
-        if git(repo, "rebase", "-q", below, b, check=False).returncode != 0:
-            git(repo, "rebase", "--abort", check=False)
-            if origin:
-                git(repo, "checkout", "-q", origin, check=False)
-            for _, other in steps:
-                if git(repo, "rev-parse", f"refs/heads/{other}").stdout.strip() != start[other]:
-                    git(repo, "update-ref", f"refs/heads/{other}", start[other])
-            raise Refused(f"step branches not restacked: {b} conflicts with {below}; run: "
-                          f"git checkout {b} && git rebase {below}")
+        p = git(repo, "rebase", "-q", below, b, check=False)
+        if p.returncode != 0:
+            conflict = rebasing(repo)
+            if conflict:
+                git(repo, "rebase", "--abort", check=False)
+            git(repo, "checkout", "-q", "--detach", check=False)
+            failed = []
+            for other, sha in start.items():
+                r = git(repo, "update-ref", f"refs/heads/{other}", sha, check=False)
+                if r.returncode != 0:
+                    failed.append(f"{other}: {r.stderr.strip()}")
+            if origin or here:
+                git(repo, "checkout", "-q", origin or here, check=False)
+            if failed:
+                raise Refused("step branches not restacked and not restored: " + "; ".join(failed))
+            if conflict:
+                raise Refused(f"step branches not restacked: {b} conflicts with {below}; run: "
+                              f"git checkout {b} && git rebase {below}")
+            raise Refused(f"step branches not restacked: git rebase {below} {b} failed: "
+                          f"{p.stderr.strip() or p.stdout.strip()}")
         made.append(f"restacked {b} onto {below}")
-    if head and git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip() != head:
-        git(repo, "checkout", "-q", head)
+    if here and git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip() != here:
+        git(repo, "checkout", "-q", here)
     return made
 
 
@@ -266,6 +294,7 @@ def q(s):
 
 def write_script(T, repo, plan, final_paths):
     lines = ["#!/bin/sh", f"# {T.SKILL}: one branch per step, one commit per work item. Run in the repository.",
+             "# A rebase conflict while restacking is aborted and the script stops; branches already restacked stay so.",
              "set -e", "cd \"$(dirname \"$0\")/..\"", "[ -d .git ] || git init -q"]
     prev = None
     for branch, commits in plan:
@@ -278,7 +307,10 @@ def write_script(T, repo, plan, final_paths):
     # an earlier step that got commits leaves the later ones behind: put each back on its predecessor
     names = [b for b, _ in plan]
     for below, b in zip(names, names[1:]):
-        lines.append(f"git merge-base --is-ancestor {below} {b} || git rebase {below} {b}")
+        lines.append(f"git merge-base --is-ancestor {below} {b} || git rebase -q {below} {b} || "
+                     f"{{ git rebase --abort; echo {q(f'step branches not restacked: {b} conflicts with {below}; run: git checkout {b} && git rebase {below}')} >&2; exit 1; }}")
+    if names:
+        lines.append(f"git checkout -q {names[-1]}")
     if plan and final_paths:
         lines += [f"git add -- {' '.join(q(p) for p in final_paths)} 2>/dev/null || true",
                   f"git diff --cached --quiet || git commit -q -m {q(final_msg(T))}"]
