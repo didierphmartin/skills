@@ -63,8 +63,9 @@ def equivalence(T, model, st, repo, done):
 
 
 def wire(T, model, st, repo, done, start):
-    """Start wiring for the started units that have their start method; files from an earlier run that are no
-    longer wired are removed (the stores file stays: it is the user's)."""
+    """Start wiring for the started units that have their start method, the batch launcher, and the target's
+    request handlers (units run once per request: never start-wired); files from an earlier run that are no longer
+    wired are removed (the stores file stays: it is the user's)."""
     sd = common.state_dir(repo)
     prev = common.read_json_file(sd / "wired.json", [])
     wired, notes = [], []
@@ -72,6 +73,8 @@ def wire(T, model, st, repo, done, start):
         ready = []
         for x in model.starts()[0]:
             items = model.unit_items(x["unit"])
+            if common.command_unit(model.units[x["unit"]]):
+                continue        # run per request: the request handlers below
             if not items or any(i not in done for i in items):
                 continue
             sigs = [norm(s) for led in done.values() for s in (led.get("signatures") or {}).get(x["unit"], [])]
@@ -105,7 +108,7 @@ def wire(T, model, st, repo, done, start):
             entries = {x["unit"] for x in model.starts()[0] if "batch" in x["kinds"]}
             for d in sorted(Path(root).iterdir()) if Path(root).is_dir() else []:
                 uid = names.get(d.name)
-                if d.is_dir() and uid and uid not in entries:
+                if d.is_dir() and uid and uid not in entries and not common.command_unit(model.units[uid]):
                     notes.append(f"{d.name}: its oracle cases are not run: the model gives it no batch entry point "
                                  f"(a model request)")
             for x in batch:
@@ -113,6 +116,11 @@ def wire(T, model, st, repo, done, start):
                 if not (Path(root) / name).is_dir():
                     notes.append(f"{name}: no oracle case (no folder {name} in the cases): checked by compiling and "
                                  f"its generated tests only")
+    if getattr(T, "handlers", None):
+        hdr = f"{T.COMMENT} {T.SKILL}: generated request handlers; model {st['index_id']}@{st['index_version']}"
+        made, more = T.handlers(repo, st, model, done, T.make_ctx(st["package"], model), hdr, common.cases(repo))
+        wired = wired + made
+        notes += more
     kept = [p for p in prev if p.endswith(T.STORES_FILE) and (repo / p).exists()]
     for p in prev:
         if p not in wired and p not in kept and (repo / p).is_file():
@@ -348,7 +356,7 @@ def main(T, argv=None):
     for i, r in common.reported_items(repo).items():
         summary.append(f"Item given up ({i}): {r.get('why')}")
     summary.append(f"Tests: {n_covers} obligation test(s); equivalence files: "
-                   f"{', '.join(x for x in eq if x.endswith('.json')) or 'none yet'} (fill `cases` with recordings "
+                   f"{', '.join(x for x in eq if x.endswith('.json') and not x.startswith(common.STATE)) or 'none yet'} (fill `cases` with recordings "
                    f"from the old system)")
     if start != "none":
         summary.append(f"Start ({start}): " + (", ".join(wired) if wired else "nothing wired yet"))

@@ -97,8 +97,54 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   through a `Field`, as the source stores them (signs, packing, padding, truncation on assignment). An item that
   overlays another reads the same bytes. `area()` gives the bytes, `to_bytes()`/`from_bytes(b)` copy them, `copy()`
   gives a record with its own bytes; assigning a group copies bytes (a group move); a table is a sequence
-  (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states.
+  (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states. An elementary
+  item's bytes are `<item>_area()` (`self.ws.ws_resp_cd_area()`), a group's or record's `.area()`; an item that
+  overlays a record is a view over the same bytes.
 - Arithmetic results go through the runtime (`store` / `store_on_size_error` with the target item's description from the runtime), output
   through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
   verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
   `program.StopRun` / `program.set_return_code`. The `api` file named in `runtime` lists every signature.
+
+## Platform commands and request handlers (`commands`, schema 0.6)
+
+A unit the platform runs once per request (the model gives it `transactions`, or its routines issue `commands`),
+when the bundle has `runtime`:
+
+- **Entry.** Its `<category>-entry:<unit>` obligation replaces `entry`: write the `def` line it gives (no `start`)
+  and list it in `signatures`. The skeleton's first `__init__` parameter is the runtime's platform object (the
+  obligation names it and the areas it holds for the task: the request's data area, the interface block); the
+  unit's storage item of the same name is not the request's.
+- **Commands.** One obligation `<category>:<routine>:<line>` per command (one that is also a call to another program
+  stays that call's obligation). "write exactly: `<call>`": write that call unchanged where the command stands in
+  the routine's method; line breaks and a trailing comma may differ, nothing else: `place` refuses an answer that
+  leaves it out or changes it. The call names its operands as the generated code does: an item's bytes
+  (`self.ws.<item>_area()`, `self.ws.<group>.area()`), a store through its collaborator, a handler routine as its
+  bound method (`self.<method>`: the runtime calls it later, never call it there); a length the runtime takes from
+  the area is left out. "write this command from its source text": write the call yourself on the runtime's API
+  (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`": report it.
+- **What a command does to control.** A transfer of control and the end of the task raise the runtime's transfer
+  exception: nothing after them runs; never catch it, never write code after it (the handler records where control
+  goes next). An abend raises the runtime's abend; a handler routine set for it runs instead of the rest of the
+  task. A condition goes to the command's response field when the command names one (the code then tests that
+  field where the source does); without one the runtime abends or branches as the platform does: never test for it
+  yourself.
+- **Platform values.** The bundle's `platform_values` lists each platform value the routines compare against, with
+  the runtime constant to write for it (`write`): write the constant, never its number or character; a value with
+  `write: null` has no constant: report it.
+- **Stores.** The kinds of store the platform object reaches (its screens and queues) are not collaborators; a
+  `store` obligation on them is answered by the command obligations that use them.
+- **What the runtime's task does instead.** The task commits at its end (rolled back on an abend): no `commit`
+  collaborator and no `transaction` obligation. The stores the commands name hold bytes (keys and records): no
+  `binding` is asked for them. No equivalence adapter is asked: the unit is checked by its request cases.
+- **Request handlers (finish).** finish generates `<package>/screen_layouts.py` (`LAYOUTS`: each screen document's
+  map, with the byte offsets of its fields in the symbolic records; a screen whose records the model does not hold
+  is left out and named in the summary), `<package>/handlers.py` (`PROGRAMS`: program name → class, for the units
+  placed with the entry `def` line; `KNOWN_PROGRAMS`: every program the model knows, its program units and the programs its transactions start: a transfer to one of them goes through, translated or not, any other name is the platform's unknown-program condition; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
+  platform profile, its text encoding and key collation; `run(program, *, ...)`: one request as one task, the entry
+  a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
+  (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the
+  runtime's `oracle_case` (API.md: `run_cics`, `compare_cics`, `check_cics`, and the case format in the module's
+  description): the request (its data area as hex, the attention key, the screen input), the clock, each store's
+  rows before and after (fields named as the model names them, `key`: the field holding the record key) and what
+  is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
+  listed (null: not sent), text without trailing spaces.

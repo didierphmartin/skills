@@ -158,6 +158,21 @@ def test_replanning_the_same_export_keeps_placed_items_quietly(tmp_path):
     assert "resumed=" not in p.stdout and led.exists()
 
 
+def test_replanning_an_export_whose_facts_changed_under_the_same_version_uses_the_new_facts(tmp_path):
+    repo = tmp_path / "repo"
+    led = _placed(tmp_path, repo)
+    d = copy_export(JAVA, tmp_path / "same-version")           # exported again: index_version (source hash) unchanged
+    rel = read_json(d / "model.json")["files"]["items"]["item:java-transfer:1"]
+    it = read_json(d / rel)
+    it["source"][0]["text"] += "\n// a fact changed"
+    (d / rel).write_text(json.dumps(it))
+    p = run("plan.py", "--model", d, "--repo", repo, "--mode", "chat", check=0)
+    assert p.returncode == 0
+    assert "Model files changed" in p.stdout and "1 to convert again: item:java-transfer:1" in p.stdout
+    assert read_json(common.state_dir(repo) / "model" / rel) == it and not led.exists()
+    assert "resumed=" not in plan(d, repo).stdout            # the new copy is current: quiet again
+
+
 def test_a_repository_planned_with_an_invalid_package_is_refused(tmp_path):
     repo = tmp_path / "repo"
     plan(JAVA, repo)

@@ -75,6 +75,7 @@ class _Class:
         self.scope = scope or _Scope(name)
         self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH"}
         self.consts, self.props, self.nested, self.init, self.api, self.fields = [], [], [], [], [], []
+        self.paths = {}     # field id -> {"area": expression of its bytes, "value": of its value | None}, from the owner
 
     def field_const(self, n):
         c = self.scope.take("_F_" + py_ident(n.name).upper())
@@ -129,8 +130,11 @@ class _Class:
                        "    @property", f"    def {ident}(self) -> {ann}:", f"        return self.{c}.{get}({v})",
                        f"    @{ident}.setter", f"    def {ident}(self, v) -> None:", f"        self.{c}.set({v}, v)",
                        f"    def display_{ident}(self) -> str:", f"        return self.{c}.display({v})"]
+        aname = self.scope.take_extra(f"{ident}_area")
+        self.props += [f"    def {aname}(self) -> Area:", f"        return self.{c}.area({v})"]
         self.api += [f"{ident}: {ann}" + (" (a number assigned to it moves its digits, or edits them)" if k == "text" else ""),
-                     f"display_{ident}() -> str"]
+                     f"display_{ident}() -> str", f"{aname}() -> Area (its bytes)"]
+        self.paths[n.id] = {"area": f"{aname}()", "value": ident}
         self.fields.append(ident)
         if n.source.get("initial") is not None:
             self.initial(n, f"self.{c}.area({v})", n.source["initial"], c, k)
@@ -184,6 +188,7 @@ class _Class:
         self.props += [f"    # {n.name}: {n.type.get('source_type') or n.type.get('t')} — raw bytes",
                        f"    def {ident}_area(self) -> Area:", f"        return {self.var}.slice({n.offset}, {n.length})"]
         self.api.append(f"{ident}_area() -> Area (offset {n.offset}, {n.length} bytes)")
+        self.paths[n.id] = {"area": f"{ident}_area()", "value": None}
 
     def group(self, n):
         cname = self.scope.take(py_class(n.name))
@@ -212,6 +217,9 @@ class _Class:
                            f"        {v}.slice({n.offset}, {n.length}).move_from(x.area())"]
             self.api.append(f"{ident}: {cname} (a view of its bytes; assignment copies the bytes)")
             self.fields.append(ident)
+            self.paths[n.id] = {"area": f"{ident}.area()", "value": None}
+            for fid, x in sub.paths.items():
+                self.paths[fid] = {"area": f"{ident}.{x['area']}", "value": x["value"] and f"{ident}.{x['value']}"}
             if sub.init:
                 self.init.append(f"        {self.owner()}.{cname}({v}.slice({n.offset}, {n.length}))._init()")
         elif n.kind == "array":
@@ -262,7 +270,8 @@ class _Class:
                     self.init.append(f"        {v}.slice({n.offset}, {n.length}).fill(0x{lit[1]:02X})")
         self.fields.append(ident)
 
-    def named(self, n):
+    def named(self, n, view=False):
+        """A field of a named type: a view at its offset (or, `view`, over the item it overlays), else its own."""
         try:
             ann = py_type(n.type, self.ctx, self.imp)
         except Unmapped as e:
@@ -270,7 +279,8 @@ class _Class:
             return None
         ident = self.scope.take(py_ident(n.name))
         v = self.var
-        if n.source.get("offset") is not None:
+        self.paths[n.id] = {"area": f"{ident}.area()", "value": None, "type": n.type.get("ref")}
+        if n.source.get("offset") is not None or view:
             self.props += [f"    # {n.name}: {n.type.get('source_type', '')} (offset {n.offset})", "    @property",
                            f"    def {ident}(self) -> {ann}:", f"        return {ann}({v}.slice({n.offset}, {ann}.LENGTH))",
                            f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
@@ -286,6 +296,7 @@ class _Class:
         return ident
 
     def members(self, nodes):
+        self.scope.reserve(nodes)
         for n in nodes:
             self.member(n)
 
@@ -320,30 +331,50 @@ class _Class:
         return "\n".join(out)
 
 
+def _type_length(ctx, n):
+    """Bytes of an item: its layout length, else (a named type) the type's length in the model."""
+    if n.length is not None:
+        return n.length
+    if n.kind == "named":
+        return (ctx.model.types.get(n.type.get("ref")) or {}).get("length")
+    return None
+
+
+def _fits(ctx, n, s) -> bool:
+    """An overlay of a named type fits the bytes of the item it overlays."""
+    mine, base = _type_length(ctx, n), _type_length(ctx, s.base)
+    return mine is not None and base is not None and mine <= base
+
+
 def _module(header, imp, runtime, code):
     lines = [header, "from __future__ import annotations", ""] + imp.render() + \
         [f"from {runtime} import Area, Field, Table"]
     return "\n".join(lines) + "\n\n\n" + code + "\n"
 
 
-def record_class(name, t, module, header, ctx, runtime):
-    """A record type as a byte view. Returns (source, api, notes)."""
+def record_class(name, t, module, header, ctx, runtime, paths=None):
+    """A record type as a byte view. Returns (source, api, notes); `paths` (a dict) gets each field's expressions."""
     notes, imp = [], Imports()
     c = _Class(name, ctx, notes, imp)
     nodes = [L.node(f) for f in t.get("fields") or []]
     c.members(nodes)
+    if paths is not None:
+        paths.update(c.paths)
     code = c.render(t.get("length") or L._extent(nodes))
     imp.lines.discard(f"from {module} import {name}")
     return _module(header, imp, runtime, code), c.api, notes
 
 
-def storage_class(name, fields, module, header, ctx, runtime):
-    """A unit's storage: one Area per top-level item; the items that overlay it are views over the same bytes."""
+def storage_class(name, fields, module, header, ctx, runtime, paths=None):
+    """A unit's storage: one Area per top-level item; the items that overlay it are views over the same bytes.
+    `paths` (a dict) gets each field's expressions from the storage object (field_paths)."""
     notes, imp = [], Imports()
     scope = _Scope(name)
     scope.used |= {name}
     consts, props, nested, init, api, slots = [], [], [], [], [], []
-    for s in L.storage(fields):
+    storage = L.storage(fields)
+    scope.reserve([n for s in storage for n in [s.base] + s.overlays])
+    for s in storage:
         var = None
         if s.length is not None and s.base.kind not in ("named", "ref"):
             var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
@@ -356,10 +387,18 @@ def storage_class(name, fields, module, header, ctx, runtime):
                 var = f"self._{ident}.area()" if ident and n.source.get("offset") is None else None
             elif var is None:
                 c.raw(n, scope.take(py_ident(n.name)))
+            elif n.kind == "named":
+                if _fits(ctx, n, s):
+                    c.named(n, view=True)
+                else:
+                    notes.append(f"field {n.id}: overlays {s.base.id} but is longer (or of no known length): "
+                                 f"not generated")
             else:
                 c.member(n)
             consts += c.consts
             props += c.props
+            if paths is not None:
+                paths.update(c.paths)
             nested += c.nested
             api += c.api
             if n is s.base:
@@ -372,3 +411,15 @@ def storage_class(name, fields, module, header, ctx, runtime):
     api.append(f"{name}() -> new storage")
     imp.lines.discard(f"from {module} import {name}")
     return _module(header, imp, runtime, "\n".join(out)), api, notes
+
+
+def field_paths(ctx, fields=None, t=None) -> dict:
+    """{field id: {"area": ..., "value": ... | None[, "type": type id]}}: how generated code reaches each item of a
+    unit's storage (`fields`) or of a record type (`t`), relative to the storage or record object: the expression of
+    its bytes (an Area) and, for an elementary item, of its value. The same names the generated classes have."""
+    out = {}
+    if t is not None:
+        record_class("X", t, "m", "", ctx, "rt", out)
+    else:
+        storage_class("X", fields or [], "m", "", ctx, "rt", out)
+    return out

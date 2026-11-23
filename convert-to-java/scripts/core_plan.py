@@ -22,6 +22,20 @@ def header(T, ids, evidence, st):
             f"model {st['index_id']}@{st['index_version']}")
 
 
+def files_hash(d: Path) -> str:
+    """sha256 over the files of a model folder (their relative paths and bytes): what the facts are, whatever the
+    index version says. Hidden files (.DS_Store, ...) are not facts."""
+    import hashlib
+    h = hashlib.sha256()
+    d = Path(d)
+    hidden = lambda p: any(x.startswith(".") for x in p.relative_to(d).parts)  # noqa: E731
+    for f in sorted(p for p in d.rglob("*") if p.is_file() and not hidden(p)):
+        h.update(f.relative_to(d).as_posix().encode("utf-8") + b"\0")
+        h.update(f.read_bytes())
+        h.update(b"\0")
+    return h.hexdigest()
+
+
 def resume(T, m, st, repo, old_version) -> list:
     """After re-planning with a new export of the same system: a placed item stays placed when its bundle has the
     same hash as when it was placed; any other is dropped (its ledger, parts and files) and is converted again.
@@ -113,12 +127,21 @@ def main(T, argv=None):
                            f"which is not a valid {T.NAME} package, so its code cannot build.",
                            "Use a new output repository, or remove its .convert folder (and the code it generated) "
                            "to start over."])
+    # the kept copy of the model differs from this export although the version is the same: the export was made
+    # again from the same sources (same index version, the source hash) by a model builder that found other facts
+    facts_changed = bool(st) and st["index_version"] == mm["index_version"] \
+        and (sd / "model" / "model.json").exists() and Path(m.dir).resolve() != (sd / "model").resolve() \
+        and files_hash(m.dir) != files_hash(sd / "model")
     if st and (st["index_version"] != mm["index_version"] or st.get("schema_version") != mm["schema_version"]
-               or any(not led.get("bundle_hash") for led in common.done_items(repo).values())):
-        # the same system exported again, a new schema, or items placed by an older converter: re-plan, keeping
-        # the items whose bundle did not change
+               or facts_changed or any(not led.get("bundle_hash") for led in common.done_items(repo).values())):
+        # the same system exported again, a new schema, changed facts, or items placed by an older converter:
+        # re-plan, keeping the items whose bundle did not change
         resumed_from = st["index_version"] + ("" if st.get("schema_version") == mm["schema_version"]
                                               else f" (schema {st.get('schema_version')})")
+        if facts_changed:
+            warnings = warnings + [f"Model files changed: this export of {mm['index_id']}@{mm['index_version']} "
+                                   f"differs from the copy kept in {sd / 'model'} although its version is the same; "
+                                   "the copy is replaced and every placed item checked against the new facts."]
         shutil.rmtree(sd / "model", ignore_errors=True)
         st["index_version"] = mm["index_version"]
         st["schema_version"] = mm["schema_version"]
@@ -141,7 +164,9 @@ def main(T, argv=None):
     old = common.read_json_file(sd / "generated.json", {})
     hdr = lambda ids, ev: header(T, ids, ev, st)  # noqa: E731
     gen, notes = T.generate(repo, m, st, hdr)
-    gen.update(T.start_points(repo, st, m, T.make_ctx(st["package"], m), starts if start != "none" else [], hdr))
+    # a unit run once per request is started by its request handler (finish), not by a start point
+    started = [x for x in starts if not common.command_unit(m.units[x["unit"]])] if start != "none" else []
+    gen.update(T.start_points(repo, st, m, T.make_ctx(st["package"], m), started, hdr))
     keep = {f for g in gen.values() for f in g.get("files", [])}
     for g in old.values():
         for f in g.get("files", []):

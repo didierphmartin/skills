@@ -27,6 +27,8 @@ def api(src: Path) -> list:
     for n in tree.body:
         if isinstance(n, ast.FunctionDef) and not n.name.startswith("_"):
             out.append(f"- `{sig(n)}`" + (f" — {first_line(n)}" if first_line(n) else ""))
+        elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and not n.target.id.startswith("_"):
+            out.append(f"- `{n.target.id}: {ast.unparse(n.annotation)}`")
         elif isinstance(n, ast.ClassDef) and not n.name.startswith("_"):
             bases = ", ".join(ast.unparse(b) for b in n.bases)
             out.append(f"- class `{n.name}{'(' + bases + ')' if bases else ''}`" + (f" — {first_line(n)}" if first_line(n) else ""))

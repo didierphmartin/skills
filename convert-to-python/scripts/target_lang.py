@@ -3,6 +3,7 @@
 The core (core_*.py, identical in every convert-to-<target> skill) calls only the names below.
 """
 import ast
+import json
 import os
 import re
 import subprocess
@@ -91,6 +92,198 @@ def key_type(model, record_id: str, key_field: str):
         return pygen.py_type(f["type"], make_ctx("x", model))
     except pygen.Unmapped:
         return None
+
+
+# --------------------------------------------------------------------------- platform commands
+
+
+def _command_tables() -> dict:
+    """{language: the runtime pack's commands table} for every language whose runtime pack has one."""
+    out = {}
+    for d in sorted(RUNTIMES.iterdir()) if RUNTIMES.is_dir() else []:
+        t = pygen.platform_commands(d.name)
+        if t:
+            out[d.name] = t
+    return out
+
+
+def _table_for(form):
+    """(language, table) of the runtime pack that writes the command form, else (None, None)."""
+    for lang, t in _command_tables().items():
+        if form in (t.get("commands") or {}):
+            return lang, t
+    return None, None
+
+
+def _any_table():
+    tables = _command_tables()
+    return next(iter(tables.values()), None)
+
+
+def cics_text(key: str, **values) -> str:
+    """A sentence of the runtime pack's commands table (`texts`), with its {placeholders} filled."""
+    t = _any_table() or {}
+    if key == "signature":
+        return t.get("signature", "")
+    return (t.get("texts") or {}).get(key, "").format(**values)
+
+
+def cics_stores(unit) -> set:
+    """Store kinds the platform collaborator of a request-run unit reaches itself (no collaborator, no binding)."""
+    plat = pygen.platform_collaborator(unit)
+    return set(plat[0].get("stores") or []) if plat else set()
+
+
+def _operand(val, kind: str, names):
+    """The Python text of one command operand for a parameter of `kind`, or None when it cannot be written."""
+    if isinstance(val, dict) and val.get("unresolved"):
+        return None
+    if kind == "bool":
+        return "True" if val is True else None
+    if not isinstance(val, dict):
+        return None
+    if "field" in val and "(" in str(val.get("text") or ""):
+        return None                                 # a subscript or reference modification: not a plain item
+    if kind == "area":
+        return names(val["field"], "area") if "field" in val else None
+    if kind == "str":
+        if "literal" in val:
+            return json.dumps(str(val["literal"]), ensure_ascii=False)
+        return names(val["field"], "value") if "field" in val else None
+    if kind == "int":
+        if "length_of" in val:
+            return str(val["bytes"]) if isinstance(val.get("bytes"), int) else None
+        if "literal" in val:
+            return str(val["literal"]) if re.fullmatch(r"-?\d+", str(val["literal"])) else None
+        return names(val["field"], "value") if "field" in val else None
+    if kind == "label":
+        return names(val["label"], "label") if "label" in val else None
+    return None
+
+
+def render_cics(command: dict, names) -> str | None:
+    """The exact call of one platform command on the runtime's collaborator, e.g. `self.<collaborator>.read(
+    self.acctdat, into=self.ws.acct_record.area(), ridfld=self.ws.ws_acct_id_area(), update=True, resp=...)`, from
+    the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
+    an option with no parameter that is not a derived length, a store or label with no name). names(id, kind):
+    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
+    routine: its bound method), "named" (a storage item given by its name: an option the command leaves out
+    that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
+    collaborator."""
+    lang, table = _table_for(command.get("command"))
+    if table is None or command.get("supported") is False or command.get("unsupported"):
+        return None
+    opts = command.get("options") or {}
+    variants = table["commands"][command["command"]]
+    v = next((x for x in variants if x.get("when") and x["when"] in opts), None) \
+        or next((x for x in variants if not x.get("when")), None)
+    if v is None:
+        return None
+    used, args = ({v["when"]} if v.get("when") else set()), []
+    if v.get("store"):
+        used |= set(v["store"])
+        store = names(command["target"], "area") if command.get("target") else None
+        if not store:
+            return None
+        args.append(store)
+    for opt, kind in v.get("args") or []:
+        x = _operand(opts[opt], kind, names) if opt in opts else None
+        if x is None:
+            return None
+        args.append(x)
+        used.add(opt)
+    for opt, pattern in (v.get("defaults") or {}).items():
+        if opt in opts:
+            continue                                # given: written below like any option
+        literals = {k: str(x["literal"]) for k, x in opts.items() if isinstance(x, dict) and "literal" in x}
+        try:
+            item = pattern.format(**literals)       # the item the platform takes when the option is left out
+        except KeyError:
+            return None                             # the name depends on an operand that is not a literal
+        x = names(item, "named")
+        if x is None:
+            return None
+        args.append(f"{v['options'][opt][0]}={x}")
+    for opt, val in opts.items():
+        if opt in used:
+            continue
+        spec = (v.get("options") or {}).get(opt)
+        if spec is None:
+            return None
+        param, kind = spec
+        if kind == "derived":
+            if isinstance(val, dict) and "length_of" in val:
+                continue
+            return None
+        x = _operand(val, kind, names)
+        if x is None:
+            return None
+        args.append(f"{param}={x}")
+    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args)})"
+
+
+def cics_names(model, unit):
+    """names(id, kind) for render_cics, as the generated code names them: a storage item through `self.ws` (its
+    bytes, or its value), an item of a record type through the one storage item of that type, the task's areas
+    (the commands table's `areas`), a store through its skeleton collaborator, a routine through its method. None
+    for an id it cannot name (the storage is not a byte layout of the runtime, or the item is ambiguous)."""
+    lang = unit.get("language")
+    table = pygen.platform_commands(lang) or {}
+    ctx = make_ctx("x", model)
+    fields = unit.get("fields") or []
+    paths = {}
+    if lang in runtime_languages(model) and core_layout.has_layout(fields):
+        own = pybytes.field_paths(ctx, fields)
+        paths.update(own)
+        by_type = {}
+        for fid, x in own.items():
+            if x.get("type") and x["area"].count(".") == 1:     # a storage item of a record type
+                by_type.setdefault(x["type"], []).append(x)
+        for tid, holders in by_type.items():
+            if len(holders) != 1 or tid not in model.types:
+                continue
+            prefix = holders[0]["area"][:-len(".area()")]
+            for fid, x in pybytes.field_paths(ctx, t=model.types[tid]).items():
+                paths.setdefault(fid, {"area": f"{prefix}.{x['area']}",
+                                       "value": x["value"] and f"{prefix}.{x['value']}"})
+    sk = pygen.skeleton(model, unit, ctx, {}) or {}
+    stores = {c["store"]: c["name"] for c in sk.get("collaborators", []) if c.get("store")}
+    rids = [r["id"] for r in unit.get("routines") or []]
+    methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
+    areas = table.get("areas") or {}
+    by_name = {f.get("id"): f.get("name") for f in fields}
+    ids_by_name = {}
+    for fid, n in by_name.items():
+        ids_by_name.setdefault(n, []).append(fid)
+
+    def names(ident, kind="area"):
+        if kind == "named":                         # a storage item by its name (one item of that name only)
+            ids = ids_by_name.get(ident) or []
+            return names(ids[0], "area") if len(ids) == 1 else None
+        if kind == "label":
+            return f"self.{methods[ident]}" if ident in methods else None
+        if ident in stores:
+            return f"self.{stores[ident]}"
+        if by_name.get(ident) in areas:
+            return areas[by_name[ident]] if kind == "area" else None
+        x = paths.get(ident)
+        return f"self.ws.{x[kind]}" if x and x.get(kind) else None
+    return names
+
+
+def cics_value(entry: dict) -> str | None:
+    """The runtime constant a platform value (routine `platform_values`) is written as, e.g. `dfh.RESP["NOTFND"]`
+    for DFHRESP(NOTFND); None when the runtime has none (the value has no number or character in the model, or the
+    name is not a constant the runtime lists)."""
+    if entry.get("value") is None:
+        return None
+    for lang, t in _command_tables().items():
+        consts = set().union(*common.runtime_platform_at(RUNTIMES, [lang])["constants"].values() or [set()])
+        for rule in t.get("values") or []:
+            m = re.match(rule["match"], str(entry.get("name", "")))
+            if m and (not rule.get("constant") or entry["name"] in consts):
+                return m.expand(rule["write"])
+    return None
 
 
 # --------------------------------------------------------------------------- answers
@@ -186,17 +379,19 @@ def support_api(base):
         "ref.Ref(value): .value, get(), set(value)  (out / inout parameters)",
         "keyed_store.KeyedStore[K, R] (Protocol): read(key), read_for_update(key) (locks), rewrite(key, record) "
         "(needs and releases the lock), write(key, record), delete(key) -> StoreResult; unlock(key) (does nothing when the "
-        "key is not locked: safe at the end of a task on every path)",
-        "keyed_store.StoreResult(resp: Resp, record: R | None): .normal",
-        "keyed_store.Resp: NORMAL, NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR (an enum: a numeric response field "
+        "key is not locked: safe at the end of a task on every path); browse (one per store): "
+        "startbr(key, gteq=True), readnext(), readprev() (StoreResult with key), endbr()",
+        "keyed_store.StoreResult(resp: Resp, record: R | None, key): .normal (key: of the record a browse returned)",
+        "keyed_store.Resp: NORMAL, NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR, ENDFILE, INVREQ, LENGERR (an enum: a numeric response field "
         "of the source keeps the member's position, list(Resp).index(r.resp); NORMAL is 0)",
         "commit.Commit (Protocol): commit(), rollback()",
         "blocker_error.BlockerError(blocker: str, evidence: str)",
         "equivalence.EquivalenceCase(name, inputs: dict, outputs: dict, stores: {store id: {'before': rows, "
         "'after': rows}}, raises: str | None)",
         "equivalence.EquivalenceResult(outputs: dict, stores_after: {store id: rows}, raised: str | None)",
-        "tests and default wiring: keyed_store.InMemoryKeyedStore(copy=None) (copy: how records are copied in and "
-        "out, default deepcopy): put(key, record), get(key), is_locked(key), any_locked(), end_of_task(), .records "
+        "tests and default wiring: keyed_store.InMemoryKeyedStore(copy=None, collation=None) (copy: how records are "
+        "copied in and out, default deepcopy; collation: a code page whose byte order a browse follows, default the "
+        "keys' own order): put(key, record), get(key), is_locked(key), any_locked(), end_of_task(), .records "
         "(dict key -> record); commit.InMemoryCommit(): .points (list of 'commit' / 'rollback'), on_end(f)",
         "per blocker, in its module: Recording<Name> (.calls: list of argument lists)"]}
 
@@ -522,6 +717,220 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
                      .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
     return paths, list(w.problems)
+
+
+# --------------------------------------------------------------------------- request handlers (finish)
+
+
+def _elementary(t: dict):
+    """(name -> (offset, length)) of the elementary items of a record type, at absolute offsets; an item inside a
+    table, or a name used twice, is left out (it has no one offset)."""
+    out, dup = {}, set()
+
+    def walk(nodes, base):
+        for n in nodes:
+            if n.kind == "group":
+                walk(n.children, base + n.offset)
+            elif n.kind == "elementary" and n.length is not None:
+                if n.name in out or n.name in dup:
+                    dup.add(n.name)
+                    out.pop(n.name, None)
+                else:
+                    out[n.name] = (base + n.offset, n.length)
+    walk([core_layout.node(f) for f in t.get("fields") or []], 0)
+    return out
+
+
+def screen_layouts(model, suffixes: dict) -> tuple:
+    """([(map, mapset, input length, output length, [(name, length_at, attr_at, data_at, length, out_at, color_at)])],
+    notes): one layout per screen document, from its symbolic records' byte offsets; a screen whose records the model
+    does not hold, or a named field without its symbolic items, is left out and named in the notes."""
+    out, notes = [], []
+    for sid, sc in sorted(model.screens.items()):
+        sym = sc.get("symbolic") or {}
+        tin, tout = model.types.get(sym.get("input")), model.types.get(sym.get("output"))
+        if not tin or not tout:
+            notes.append(f"{sid}: no symbolic record type document ({sym.get('input')}, {sym.get('output')}): left "
+                         f"out of the screen layouts")
+            continue
+        flat = [t for t in (tin, tout) if not core_layout.has_layout(t.get("fields") or [])
+                or any(f.get("offset") is None for f in t.get("fields") or [])]
+        if flat:
+            notes.append(f"{sid}: the model gives {', '.join(t['id'] for t in flat)} no byte layout (offsets and "
+                         f"lengths): left out of the screen layouts")
+            continue
+        ins, outs = _elementary(tin), _elementary(tout)
+        fields, missing = [], []
+        for f in sc.get("fields") or []:
+            name = f.get("name")
+            if not name:
+                continue
+            ln, data, o = ins.get(name + suffixes["length"]), ins.get(name + suffixes["input"]), \
+                outs.get(name + suffixes["output"])
+            attr = ins.get(name + suffixes["attr"]) or ins.get(name + suffixes["flag"])
+            color = outs.get(name + suffixes["color"])
+            if None in (ln, data, o, attr):
+                missing.append(name)
+                continue
+            fields.append((name, ln[0], attr[0], data[0], data[1], o[0], color[0] if color else None))
+        if missing:
+            notes.append(f"{sid}: field(s) {', '.join(missing)} have no symbolic items in {sym.get('input')} / "
+                         f"{sym.get('output')}: left out of the screen layouts")
+            continue
+        lengths = [t.get("length") or core_layout._extent([core_layout.node(x) for x in t.get("fields") or []])
+                   for t in (tin, tout)]
+        out.append((sc["map"], sc["mapset"], lengths[0], lengths[1], fields))
+    return out, notes
+
+
+def _row_fields(ctx, t: dict) -> tuple:
+    """(name -> (value path, area path), numbers, overlays) of a record type's elementary items, for rows.Record."""
+    paths = pybytes.field_paths(ctx, t=t)
+    found, dup, numbers, overlays = {}, set(), set(), set()
+
+    def walk(nodes, over):
+        for n in nodes:
+            o = over or bool(n.overlays)
+            if n.kind == "group":
+                walk(n.children, o)
+                continue
+            p = paths.get(n.id) or {}
+            if n.kind != "elementary" or n.type.get("t") not in ("text", "int", "decimal") or not p.get("value"):
+                continue
+            if n.name in found or n.name in dup:
+                dup.add(n.name)
+                found.pop(n.name, None)
+                continue
+            found[n.name] = (p["value"], p["area"])
+            if n.type.get("t") != "text":
+                numbers.add(n.name)
+            if o:
+                overlays.add(n.name)
+    walk([core_layout.node(f) for f in t.get("fields") or []], False)
+    return found, numbers & set(found), overlays & set(found)
+
+
+def known_programs(model) -> list:
+    """The names of every program the model knows: its program units (modules) and the programs its transactions
+    start (model.json `transactions`: transaction id -> unit id), sorted."""
+    names = {u["name"] for u in model.units.values() if u.get("kind") == "module" and u.get("name")}
+    for uid in (model.model.get("transactions") or {}).values():
+        names.add((model.units.get(uid) or {}).get("name") or str(uid).rsplit(":", 1)[-1])
+    return sorted(names)
+
+
+def _sig(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _template(lang: str, name: str) -> str:
+    return (RUNTIMES / lang / "python" / "templates" / name).read_text(encoding="utf-8")
+
+
+def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
+    """The programs run per request (their runtime pack's commands table has `handlers`): <package>/screen_layouts.py
+    (the map layouts), <package>/handlers.py (PROGRAMS, RECORDS, run: the request entry) and, with oracle cases, the
+    test running each request case. Returns (written paths, notes)."""
+    units = {uid: u for uid, u in model.units.items() if common.command_unit(u)
+             and (pygen.platform_commands(u.get("language")) or {}).get("handlers")}
+    if not units:
+        return [], []
+    lang = next(iter(units.values()))["language"]
+    table = pygen.platform_commands(lang)
+    spec = table["handlers"]
+    pkg, rt = st["package"], runtime_package(st["package"], lang)
+    written, notes = [], []
+    layouts, more = screen_layouts(model, spec["map_suffixes"])
+    notes += more
+    rows = []
+    for mp, ms, n_in, n_out, fields in layouts:
+        fs = "".join(f"\n        MapField({nm!r}, length_at={a}, attr_at={b}, data_at={c}, length={d}, out_at={e}, "
+                     f"color_at={g}),"for nm, a, b, c, d, e, g in fields)
+        rows.append(f"    ({mp!r}, {ms!r}): MapLayout({mp!r}, {ms!r}, input_record_length={n_in}, "
+                    f"output_record_length={n_out}, fields=({fs}\n    )),")
+    mod, tmpl = spec["layouts"]
+    write(repo, f"{pkg}/{mod}.py", header + "\n" + _template(lang, tmpl).replace("@RT@", rt)
+          .replace("@LAYOUTS@", "\n".join(rows)))
+    written.append(f"src/{pkg}/{mod}.py")
+
+    w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
+    sig = _sig(table["signature"])
+    progs, build, store_ids, lengths = [], [], [], []
+    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
+        items = model.unit_items(uid)
+        if not items or any(i not in done for i in items):
+            continue
+        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
+            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
+            continue
+        sk = pygen.skeleton(model, u, ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
+        args = []
+        for c in sk.get("collaborators") or []:
+            if c.get("platform"):
+                args.append("t")
+            elif c.get("store"):
+                args.append(f"_store(stores, {c['store']!r})")
+                if c["store"] not in store_ids:
+                    store_ids.append(c["store"])
+            else:
+                before = set(w.stores)
+                expr = w.build(c["unit"]) if c.get("unit") else None
+                if c.get("blocker"):
+                    bmod, bcls = ctx.blocker_fqn(c["blocker"]).rsplit(".", 1)
+                    kind = "Provided" if pygen.provided_args(model, c["blocker"], ctx) is not None else "Stub"
+                    w.imports.add(f"from {bmod} import {bcls}{kind}")
+                    expr = f"{bcls}{kind}()"
+                if expr is None or set(w.stores) != before:
+                    notes.append(f"{uid}: its collaborator {c['name']} ({c['type']}) is not built by the request "
+                                 f"handlers: build it by hand")
+                    expr = f"_missing({c['name']!r})"
+                args.append(expr)
+        progs.append((u["name"], w.cls(uid)))
+        area = next((f for f in u.get("fields") or [] if f.get("name") == spec.get("request_area")), None)
+        if area is not None:
+            n = core_layout.node(area).length
+            if n is None:
+                notes.append(f"{uid}: {area['id']} has no byte length: read only as far as EIBCALEN")
+            else:
+                lengths.append(f"    {u['name']!r}: {n},")
+        build.append(f"    {u['name']!r}: lambda t, stores: {w.cls(uid)}({', '.join(args)}),")
+    if not progs:
+        return written, notes
+    records = []
+    binds = model.store_bindings()
+    for sid in store_ids:
+        tid = (binds.get(sid) or {}).get("record")
+        t = model.types.get(tid)
+        if not t or not core_layout.has_layout(t.get("fields") or []):
+            notes.append(f"{sid}: the model gives it no record type with a byte layout: its rows cannot be read")
+            continue
+        fields, numbers, overlays = _row_fields(ctx, t)
+        cls = w.cls(tid)
+        fs = "".join(f"\n        {n!r}: {v!r}," for n, v in fields.items())
+        records.append(f"    {sid!r}: Record({cls}, {{{fs}\n    }}, numbers=frozenset({sorted(numbers)!r}), "
+                       f"overlays=frozenset({sorted(overlays)!r})),")
+    mod, tmpl = spec["module"]
+    prof = dict(spec["profile"])
+    src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
+           .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
+           .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
+           .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
+           .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
+           .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
+           .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))
+    write(repo, f"{pkg}/{mod}.py", header + "\n" + src)
+    written.append(f"src/{pkg}/{mod}.py")
+    if cases_root:
+        name, tmpl = spec["cases_test"]
+        t = Path(repo) / TEST_ROOT / name
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_text(header + "\n" + _template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg), encoding="utf-8")
+        written.append(f"{TEST_ROOT}/{name}")
+        for n, _ in progs:
+            if not (Path(cases_root) / n).is_dir():
+                notes.append(f"{n}: no request case (no folder {n} in the cases): checked by compiling and its "
+                             f"generated tests only")
+    return written, notes
 
 
 def build(repo, skip=False, env=None) -> tuple:

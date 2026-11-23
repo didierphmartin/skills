@@ -29,6 +29,75 @@ Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as Gn
 - `store(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement without ON SIZE ERROR: the target gets the truncated value; returns the size error.
 - `store_on_size_error(a: Area, p: Pic, v, rounded: bool=False) -> bool` — Statement with ON SIZE ERROR: on a size error the target keeps its value; returns the size error.
 
+### module `cics`
+EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens (RECEIVE MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition (EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's character). Result.attributes give the code of each attribute and colour character on the application's platform: its byte in the task's encoding (default code page 037, the IBM EBCDIC one) in hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00' (LOW-VALUES) is left out.
+- `EIB: dict[str, Field]`
+- `EIB_LENGTH: int`
+- `ABEND_CODES: dict[str, str]`
+- class `RuntimeRefusal(Exception)` — Marker: the runtime refuses a request it cannot honour (bad argument, missing layout, unsupported option). It is a gap or a mistake of the caller, not a task failure: run_task never turns it into an abend.
+- class `RefusedValue(RuntimeRefusal, ValueError)`
+- class `RefusedLookup(RuntimeRefusal, LookupError)`
+- class `RefusedUnsupported(RuntimeRefusal, NotImplementedError)`
+- `new_eib() -> Area` — A DFHEIBLK area with every byte X'00'.
+- class `Transfer(Exception)` — XCTL or RETURN: ends the program's run; the handler result names what runs next and the commarea it gets.
+  - `__init__(self, program: str | None=None, transid: str | None=None, commarea: bytes=b'')`
+- class `Abend(Exception)` — The task abends with `code` (an ABCODE, or the name of a condition no RESP handled).
+  - `__init__(self, code: str)`
+- class `MapField(NamedTuple)` — A field of a BMS map, as byte offsets in its symbolic records: NAMEL (halfword length), NAMEA (attribute, redefining NAMEF), NAMEI (input data) in the input record; NAMEO and NAMEC (colour, when the map has it) in the output record, which redefines the input one (offsets from the start of either).
+  - `name: str`
+  - `length_at: int`
+  - `attr_at: int`
+  - `data_at: int`
+  - `length: int`
+  - `out_at: int`
+  - `color_at: int | None`
+- class `MapLayout(NamedTuple)`
+  - `map: str`
+  - `mapset: str`
+  - `input_record_length: int`
+  - `output_record_length: int`
+  - `fields: tuple[MapField, ...]`
+- class `Result(NamedTuple)` — What a handler run gives back. screen: "<MAPSET>.<MAP>" or "TERMINAL" for the last send (None without one); map_output, attributes and cursor: of that SEND MAP; message: of that SEND TEXT / SEND; next: {"program": ...} after XCTL, {"transid": ...} after RETURN TRANSID, None otherwise; sends: every send of the run, in order.
+  - `screen: str | None`
+  - `map_output: dict[str, str]`
+  - `attributes: dict[str, dict[str, str]]`
+  - `cursor: str | None`
+  - `message: str | None`
+  - `next: dict | None`
+  - `commarea: bytes`
+  - `abend: str | None`
+  - `queues: dict[str, list[bytes]]`
+  - `sends: list`
+- class `Cics` — One CICS task: the request's commarea, attention key (aid: "ENTER", "CLEAR", "PF1".."PF24", "PA1".."PA3", or another dfh.AID name), screen input (map_input: field name -> text, the fields the terminal sent, named as the screen document names them) and transaction id. layouts: (map, mapset) -> MapLayout. clock: a callable giving the task's datetime (default: the runtime clock). commit: an object with commit() and rollback(), or None. commarea_length: the length the program declares its DFHCOMMAREA with: the area is the passed bytes then X'00' up to that length (the program reads LOW-VALUES beyond EIBCALEN, never an error); EIBCALEN stays the passed length, and RETURN / XCTL pass only what their COMMAREA and LENGTH say. encoding: the platform's code page (a Python codec name) the attribute codes of Result are given in: "cp037" (z/OS, EBCDIC) by default, "latin-1" or "ascii" for an ASCII platform.
+  - `__init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str, layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str='', sysid: str='', programs: frozenset[str]=frozenset(), commit=None, encoding: str='cp037', commarea_length: int=0)`
+  - `receive_map(self, map: str, mapset: str, into: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — RECEIVE MAP INTO: the input record from map_input. A field sent gets its text (cut or padded with spaces to the field), its length without trailing spaces and a X'00' flag; a field not sent gets length 0 and LOW-VALUES. MAPFAIL (INTO unchanged) when CLEAR or a PA key was pressed, or no field was sent.
+  - `send_map(self, map: str, mapset: str, from_: Area | None=None, *, erase=False, freekb=False, cursor: int | bool | None=None, maponly=False, dataonly=False, eraseaup=False, alarm=False, resp: Area | None=None) -> None` — SEND MAP [FROM]: records the output record's fields (those not all LOW-VALUES, trailing LOW-VALUES dropped), their attribute and colour characters (those not X'00', as hex codes in the task's encoding) and the cursor. cursor=True is the bare CURSOR option (symbolic positioning: the first field whose length holds -1); CURSOR(position) needs screen positions the layout does not carry and is refused. MAPONLY sends the map's own constants only.
+  - `send_text(self, from_: Area | bytes, length: int | None=None, *, erase=False, freekb=False) -> None` — SEND TEXT FROM [LENGTH]: a terminal message (right-trimmed of spaces and LOW-VALUES).
+  - `send(self, from_: Area | bytes, length: int | None=None, *, erase=False, nohandle=False) -> None` — Plain SEND FROM [LENGTH]: a terminal message, as SEND TEXT; it raises no condition here, so NOHANDLE changes nothing.
+  - `xctl(self, program: str, commarea: Area | None=None, length: int | None=None) -> None` — XCTL PROGRAM [COMMAREA [LENGTH]]: control passes to program; raises Transfer. A program the handlers do not know (when `programs` is not empty) is the condition PGMIDERR (HANDLE CONDITION label, else abend AEI0).
+  - `return_(self, transid: str | None=None, commarea: Area | None=None, length: int | None=None) -> None` — RETURN [TRANSID [COMMAREA [LENGTH]]]: the task ends; the terminal's next input starts transid. Raises Transfer.
+  - `read(self, store, *, into: Area, ridfld: Area, update=False, resp: Area | None=None, resp2: Area | None=None) -> None` — READ FILE INTO RIDFLD [UPDATE]: the record under the key RIDFLD holds; UPDATE locks it for REWRITE or DELETE. INTO is left unchanged unless the record is found; LENGERR when it does not fit (cut to INTO).
+  - `startbr(self, store, *, ridfld: Area, gteq=True, resp: Area | None=None, resp2: Area | None=None) -> None` — STARTBR FILE RIDFLD [GTEQ | EQUAL]: opens the store's browse (one at a time).
+  - `readnext(self, store, *, into: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — READNEXT FILE INTO RIDFLD: the next record of the browse; its key goes to RIDFLD. ENDFILE past the last.
+  - `readprev(self, store, *, into: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — READPREV FILE INTO RIDFLD: the previous record of the browse; its key goes to RIDFLD.
+  - `endbr(self, store) -> None` — ENDBR FILE: closes the browse; INVREQ (abend AEIP) when none is open.
+  - `write(self, store, *, from_: Area, ridfld: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — WRITE FILE FROM RIDFLD: a new record; DUPREC when the key exists.
+  - `rewrite(self, store, *, from_: Area, resp: Area | None=None, resp2: Area | None=None) -> None` — REWRITE FILE FROM: replaces the record last READ UPDATE; INVREQ when there is none.
+  - `delete(self, store, *, ridfld: Area | None=None, resp: Area | None=None, resp2: Area | None=None) -> None` — DELETE FILE [RIDFLD]: the record under RIDFLD, or (without it) the one last READ UPDATE (INVREQ if none).
+  - `handle_abend(self, label: Callable[[], None]) -> None` — HANDLE ABEND LABEL: label runs, once, when the task abends.
+  - `handle_abend_cancel(self) -> None` — HANDLE ABEND CANCEL.
+  - `abend(self, abcode: str) -> None` — ABEND ABCODE: raises Abend.
+  - `handle_condition(self, pgmiderr: Callable[[], None]) -> None` — HANDLE CONDITION PGMIDERR(label): a PGMIDERR without RESP continues at label instead of abending.
+  - `assign(self, *, applid: Area | None=None, sysid: Area | None=None) -> None` — ASSIGN APPLID SYSID: from the runtime's configuration.
+  - `inquire_program(self, name: str) -> int` — INQUIRE PROGRAM: RESP NORMAL when the program is one the handlers know, else PGMIDERR (no abend: the number is the answer). Sets EIBRESP.
+  - `asktime(self, abstime: Area) -> None` — ASKTIME ABSTIME: milliseconds since 1900-01-01 00:00 of the runtime clock.
+  - `formattime(self, abstime: Area, *, yyyymmdd: Area | None=None, datesep: str='', time: Area | None=None, timesep: str='') -> None` — FORMATTIME ABSTIME [YYYYMMDD [DATESEP]] [TIME [TIMESEP]]: YYYY<sep>MM<sep>DD and HH<sep>MM<sep>SS.
+  - `writeq_td(self, queue: str, from_: Area, length: int | None=None, resp: Area | None=None, resp2: Area | None=None) -> None` — WRITEQ TD QUEUE FROM [LENGTH]: appends the bytes to the queue of that name (Result.queues).
+  - `syncpoint(self, rollback: bool=False) -> None` — SYNCPOINT [ROLLBACK]: commits (or rolls back) the task's work so far.
+  - `result(self, transfer: Transfer | None, abend: str | None) -> Result` — The Result of the task as it ended: by `transfer` (None: the program returned), or abended with `abend`.
+  - `end_task(self, abend: str | None) -> None` — The end of the task: browses closed and locks released, its work committed, or rolled back on an abend.
+- `run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result` — Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it. An abend (or, with a HANDLE ABEND handler active, any Python error: ASRA) cancels the handler and runs it once: a Transfer from it ends the task normally, an abend in it ends the task with that code (a Python error there propagates). The task's work is committed at the end, rolled back when the task ends abended. Without a handler a Python error (or a RuntimeRefusal) propagates, after the task has ended as an abended one: browses closed, locks released, rolled back.
+
 ### module `clock`
 The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and CEELOCT read. Frozen by RUNTIME_CLOCK (or COB_CURRENT_DATE, as the oracle sets it) = "YYYY/MM/DD HH:MM:SS": hundredths 00, offset +0000.
 - `now() -> _dt.datetime`
@@ -39,6 +108,7 @@ The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and C
 - `day8() -> str`
 - `time() -> str` — ACCEPT FROM TIME: HHMMSShh.
 - `day_of_week() -> str` — ACCEPT FROM DAY-OF-WEEK: 1 = Monday ... 7 = Sunday.
+- `frozen(at: _dt.datetime)` — The clock frozen at `at` (to the second) inside the block, as RUNTIME_CLOCK freezes it; as it was after.
 
 ### module `cobol_file`
 A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status). Physical forms: sequential = fixed records with no line ends (variable: a 4-byte header, length big-endian then two zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the primary-key order the oracle compares); relative = 8-byte slot number then the record. The file name comes from DD_<assign> (then dd_<assign>), else the assign name itself.
@@ -77,6 +147,12 @@ DISPLAY: each item's bytes in order, then a line end, on stdout (or stderr: UPON
 - `display(*items) -> None`
 - `display_err(*items) -> None`
 
+### module `dfh`
+CICS values the CICS translator replaces with numbers or characters: DFHRESP(name) condition numbers (RESP), the DFHAID attention identifiers and the DFHBMSCA attribute, colour and highlight characters. Each DFHAID / DFHBMSCA name is a module constant without its DFH prefix (DFHENTER = ENTER, DFHPF3 = PF3, DFHBMPRF = BMPRF, DFHRED = RED): the one character the copybook declares, as the runtime stores text (latin-1 Areas) — the IBM (EBCDIC) byte of codemap-java's cobol catalog (plugins/cobol/platform.json) read as code page 037, so DFHENTER X'7D' is "'" and DFHRED X'F2' is "2". AID and BMSCA map the same names to the same characters; they are platform.constant's table, not a second one. A name the catalog gives no value has no constant (nothing is guessed). RESP numbers are those of the catalog's DFHRESP entry (CICS API reference).
+- `AID: dict[str, str]`
+- `BMSCA: dict[str, str]`
+- `RESP: dict[str, int]`
+
 ### module `edited`
 Numeric-edited pictures: formatting a value (MOVE to an edited item) and reading one back (de-editing).
 - `format_edited(p: Pic, v) -> str`
@@ -87,6 +163,8 @@ The environment the program sees: the process environment, overridden in-process
 - `get(name: str)`
 - `override(values: dict) -> None`
 - `clear() -> None`
+- `unset(name: str) -> None` — Removes an in-process override (the process environment shows through again).
+- `overrides() -> dict` — A copy of the in-process overrides.
 
 ### module `field`
 An elementary item at an offset of a record or storage area, described by its source text: what generated record classes read and write through. Writing follows MOVE (truncation, padding, editing).
@@ -116,7 +194,7 @@ Numeric items: read and write a value in its storage (display with an EBCDIC ove
 - `display(a: Area, p: Pic) -> str` — What DISPLAY prints for a numeric item, as GnuCOBOL does: display storage shows its digits with a trailing sign when signed; packed shows a leading sign when signed; binary shows the digits a value of its byte size can have (5, 10 or 20) with a leading sign when signed. No decimal point is shown.
 
 ### module `oracle_case`
-Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock.
+Runs a converted program on a recorded case of the original (case.json, in/, out/ as the oracle records them) and compares: exit status, stdout, stderr and each output file byte for byte (indexed files in unloaded form). Each file's DD resolves to a work path through DD_<dd>; the clock is frozen at the case's clock. A request case (case.json `kind: cics`, written from the source or recorded) runs one task through the request handlers' run (run_cics) and is compared with its `expect` (compare_cics): {"kind": "cics", "origin": "written" | "recorded", "program", "source" (the program's source file), "transid", "request": {"commarea": hex, "aid", "map_input": {field: text}}, "clock": ISO date-time, "stores": {store id: {"key": the field holding the record key, "before": [rows], "after": [rows]}}, "expect": {"screen", "map_output" (only the fields listed; null: not sent), "attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend", "queues": {name: [hex]}}, "notes": the source lines the case walks, "profile" (optional): {"encoding", "collation"}}. Rows map the record's field names (as the model names them, "ACCT-ID") to values: text, numbers as exact decimal strings.
 - class `Result(NamedTuple)`
   - `rc: int`
   - `stdout: bytes`
@@ -125,6 +203,13 @@ Runs a converted program on a recorded case of the original (case.json, in/, out
 - `records(data: bytes, length: int, form: str='lines') -> list` — Text cut into records: "lines" (a CR before LF dropped, short lines padded with spaces) or "unloaded" (each record exactly `length` bytes then a LF).
 - `run(case_dir, entry) -> Result` — Runs entry(parm) -> RETURN-CODE on the case in case_dir, in a fresh work folder.
 - `compare(case_dir, r: Result) -> list` — The differences from the recorded run (empty when identical).
+- class `CicsRun(NamedTuple)` — A request case run: the task's Result (cics.Result), each store's records after it ({key: record bytes}), and the record types of the stores (rows.Record), to read the rows back.
+  - `result: object`
+  - `stores: dict`
+  - `records: dict`
+- `check_cics(c: dict) -> list` — The problems of a request case's shape (empty when it can run): its keys, the request, stores and expect.
+- `run_cics(case_dir, run, records: dict, new_store, profile: dict | None=None) -> CicsRun` — Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=, stores=, transid=, clock=, encoding=) (the handlers' run), the runtime clock frozen at the case's clock for the run (as the batch runner freezes it). profile: the application's platform profile ({encoding, collation}; default z/OS), the case's `profile` over it.
+- `compare_cics(case_dir, r: CicsRun) -> list` — The differences from the case's `expect` (empty when equal). Only the keys `expect` lists are compared (an abend always is: none expected when not listed); map_output and attributes compare only the fields listed (null: not sent), text without its trailing spaces; each listed store's records after the run against its `after` rows (its `before` rows when it has none): the same keys, and the fields each row lists; a store the case does not list must stay empty.
 
 ### module `pic`
 A COBOL elementary item's description, parsed from its source text ("PIC S9(9)V99 COMP-3").
@@ -150,7 +235,7 @@ The vendor run-time routines and system copybooks of the platform catalog (runti
 - `CBL_DELETE_FILE(name: Area) -> int` — 0 when deleted; 35 (file not found) otherwise, also put in RETURN-CODE.
 - `DSNTIAC(eib: Area, commarea: Area, sqlca: Area, message: Area, lrecl: Area) -> int` — The SQLCA formatted as text lines of lrecl characters into message (a halfword length, then the text). The wording is this runtime's, not Db2's message catalog: SQLCODE, SQLSTATE and SQLERRM.
 - `constant(copybook: str, name: str) -> str` — A constant of a platform copybook, read as platform:<COPYBOOK>#<NAME>: the character the copybook declares. A name with no known value fails loudly (report it; never guess a byte).
-- `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero).
+- `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero), laid out as cics.EIB; a CICS task's own block is Cics.eib.
 
 ### module `program`
 RETURN-CODE, STOP RUN, and running a program's entry the way a run unit ends: RETURN-CODE starts at 0, STOP RUN ends it, every file still open is closed (GnuCOBOL's implicit CLOSE).
@@ -164,6 +249,19 @@ RETURN-CODE, STOP RUN, and running a program's entry the way a run unit ends: RE
 ### module `provided`
 Routines with no source in the application, written by hand from their documented behaviour (the oracle runs the same behaviour as oracle/provided/<NAME>/<NAME>.cbl). platform.json lists them under "provided".
 - `COBDATFT(rec: Area) -> None` — COBDATFT (CardDemo's assembler date routine), on the 80-byte CODATECN-REC: type X(1), input date X(20), output type X(1), output date X(20), error message X(38). Type '1' (YYYYMMDD in), output type not '2': output bytes 1-10 = YYYY-MM-DD, bytes 11-20 unchanged. Type '2' (YYYY-MM-DD in), output type not '1': output bytes 1-8 = YYYYMMDD, bytes 9-20 unchanged. Anything else: the message is 'INVALID INPUT' padded with spaces, nothing else changes. A '-' in input byte 5 is not checked. RETURN-CODE is 0 on every path.
+
+### module `rows`
+A store's records as rows of named fields: a row ({"ACCT-ID": "00000000001", "ACCT-BALANCE": "100.00"}, the model's field names) becomes the record's bytes through its generated record class, and back. Text is padded with spaces as MOVE pads it; numbers are exact decimal strings (or ints). What a row does not name is spaces (text) or zero (numbers), fields that share bytes with an earlier one (REDEFINES) aside.
+- class `Record(NamedTuple)` — A record type for rows: make (the generated record class), fields (model name -> (value path, area path) on an instance), numbers (the names whose values are numbers), overlays (the names that share bytes with an earlier field: not blanked).
+  - `make: type`
+  - `fields: dict[str, tuple[str, str]]`
+  - `numbers: frozenset[str]`
+  - `overlays: frozenset[str]`
+  - `new(self, row: dict | None=None)` — A record object: every field blank, then the row's values.
+  - `to_bytes(self, row: dict) -> bytes`
+  - `key(self, row: dict, name: str) -> bytes` — The bytes of field `name` in the record the row makes (a store's key).
+  - `value(self, record: bytes, name: str)` — Field `name` of the record's bytes: str (text) or Decimal (numbers).
+  - `same(self, record: bytes, name: str, want) -> bool` — The field holds `want`: numbers compared as decimals, text with trailing spaces ignored.
 
 ### module `sort`
 SORT and MERGE: stable (ties keep their input order), keys compared as bytes or, with a Pic, by value.

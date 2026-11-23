@@ -115,6 +115,25 @@ def item_notes(model, item) -> dict:
     return notes
 
 
+def platform_values(T, model, st, item):
+    """The platform values the item's routines compare against (routine `platform_values`, schema 0.6), each with the
+    runtime constant to write for it (`write`; null when the runtime has none): {note, values}, or None."""
+    from core_obligations import routines_in_scope
+    if T is None or not getattr(T, "cics_value", None):
+        return None
+    seen = {}
+    for _, r in routines_in_scope(model, item):
+        for x in r.get("platform_values") or []:
+            e = seen.setdefault(x.get("name"), {"name": x.get("name"), "value": x.get("value"), "lines": [],
+                                                "write": T.cics_value(x)})
+            if x.get("line") not in e["lines"]:
+                e["lines"].append(x.get("line"))
+    if not seen:
+        return None
+    runtime = ", ".join(r["package"] for r in T.runtime_info(st["package"], model)) or "the runtime"
+    return {"note": T.cics_text("values", runtime=runtime), "values": list(seen.values())}
+
+
 def bundle_hash(bundle) -> str:
     """sha256 of the bundle as compact JSON, without its status, step numbers and hash: what the answer depends on."""
     import hashlib
@@ -146,6 +165,9 @@ def make_bundle(T, model, st, repo, item, steps=None) -> dict:
     runtime = T.runtime_info(st["package"], model)
     if runtime:
         bundle["runtime"] = runtime
+    values = platform_values(T, model, st, item)
+    if values:
+        bundle["platform_values"] = values
     bundle["hash"] = bundle_hash(bundle)
     return bundle
 
