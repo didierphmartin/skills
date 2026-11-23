@@ -29,7 +29,10 @@ Every generated module starts with `from __future__ import annotations`; write y
 | `param` | a `TypeVar` | |
 | `unknown` | report it | |
 
-Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; `overlays` → generated properties over
+Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; on a group (byte layout) they compare
+and write the group's whole bytes (a literal padded with spaces, a figurative constant filling it); on a table they
+take the 0-based occurrence (`is_<cond>(i)`); a range, a number on a group, or an item with no byte layout (value
+classes) gets a `condition <name> on ...: write it by hand` note, never silence; `overlays` → generated properties over
 the overlaid field (when not generated, the plan said `Not generated`: report it); `initial` → the initial value.
 
 ## Behavior (`behavior`)

@@ -66,6 +66,25 @@ def _value_bytes(value, length: int):
     return str(v).encode("latin-1")[:length].ljust(length, b" ")
 
 
+def _is_range(v) -> bool:
+    return any(w in str(v).upper().split() for w in ("THRU", "THROUGH"))
+
+
+def _group_value_bytes(value, length: int):
+    """The bytes a whole group of `length` bytes holds for a condition value: an alphanumeric literal (quoted, or as
+    the model gives it raw) padded with spaces, a figurative constant filling the group. None for a range, a number
+    (a group is alphanumeric) or a value that does not fit."""
+    if _is_range(value):
+        return None
+    lit = _literal(value)
+    if lit is None:
+        raw = str(value)
+        return raw.encode("latin-1").ljust(length, b" ") if len(raw) <= length else None
+    if lit[0] == "number" or (lit[0] in ("text", "hex") and len(lit[1]) > length):
+        return None
+    return _value_bytes(value, length)
+
+
 class _Class:
     """One generated class body; `var` is the expression holding its bytes (self._area, or a storage slot)."""
 
@@ -159,7 +178,7 @@ class _Class:
                                f"        self.{c}.area({self.var}).set_bytes({bs[0]!r})"]
                 self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
                 continue
-            if k == "text":
+            if k == "text" and not any(_is_range(v) for v in vals):
                 lits = [_pstr(str(v)[:n.length].ljust(n.length)) for v in vals]
                 first = _pstr(vals[0])
             elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
@@ -176,7 +195,65 @@ class _Class:
                            f"    def set_{cid}(self) -> None:", f"        self.{ident} = {first}"]
             self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
 
+    def dropped_conditions(self, n, why):
+        for cnd in n.source.get("conditions") or []:
+            self.notes.append(f"condition {cnd['name']} on {n.id}: {why}: write it by hand")
+
+    def whole_conditions(self, n, area, length, sig="", arg="", where="group"):
+        """is_/set_ for the conditions of a group (or of each occurrence of a table of groups) from its whole bytes."""
+        for cnd in n.source.get("conditions") or []:
+            vals = cnd.get("values") or []
+            if not vals:
+                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+                continue
+            bs = [_group_value_bytes(v, length) for v in vals]
+            if any(b is None for b in bs):
+                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
+                                  f"type (a range?): write it by hand")
+                continue
+            cid = self.scope.take(py_ident(cnd["name"]))
+            self.props += [f"    # condition {cnd['name']} on {where} {n.name}: {', '.join(map(str, vals))} "
+                           f"(compared as its {length} bytes)",
+                           f"    def is_{cid}(self{sig}) -> bool:",
+                           f"        return {area}.bytes() in ({', '.join(repr(b) for b in bs)},)",
+                           f"    def set_{cid}(self{sig}) -> None:",
+                           f"        {area}.set_bytes({bs[0]!r})"]
+            self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
+
+    def table_conditions(self, n, ident, el):
+        """Conditions on a table's item hold for each occurrence: is_/set_ take the 0-based occurrence."""
+        conds = n.source.get("conditions") or []
+        if not conds:
+            return
+        sig, arg = ", i: int", "i"
+        if el.kind == "group":
+            self.whole_conditions(n, f"self.{ident}[i].area()", el.length, sig, arg, "table")
+            return
+        k = el.type.get("t")
+        for cnd in conds:
+            vals = cnd.get("values") or []
+            if not vals:
+                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+                continue
+            if k == "text" and not any(_is_range(v) for v in vals):
+                lits = [_pstr(str(v)[:el.length].ljust(el.length)) for v in vals]
+                first = _pstr(vals[0])
+            elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
+                self.imp.need("decimal", "Decimal")
+                lits = [f"Decimal({_pstr(v)})" for v in vals] if k == "decimal" else [str(int(v)) for v in vals]
+                first = lits[0]
+            else:
+                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
+                                  f"type (a range?): write it by hand")
+                continue
+            cid = self.scope.take(py_ident(cnd["name"]))
+            self.props += [f"    # condition {cnd['name']} on table {n.name}: {', '.join(map(str, vals))}",
+                           f"    def is_{cid}(self{sig}) -> bool:", f"        return self.{ident}[i] in ({', '.join(lits)},)",
+                           f"    def set_{cid}(self{sig}) -> None:", f"        self.{ident}[i] = {first}"]
+            self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
+
     def raw(self, n, ident):
+        self.dropped_conditions(n, "no typed view of this item")
         if n.length is None:
             if n.kind == "ref":
                 self.init.append(f"        self.{ident}: object = None")
@@ -216,6 +293,7 @@ class _Class:
                            f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
                            f"        {v}.slice({n.offset}, {n.length}).move_from(x.area())"]
             self.api.append(f"{ident}: {cname} (a view of its bytes; assignment copies the bytes)")
+            self.whole_conditions(n, f"{v}.slice({n.offset}, {n.length})", n.length)
             self.fields.append(ident)
             self.paths[n.id] = {"area": f"{ident}.area()", "value": None}
             for fid, x in sub.paths.items():
@@ -242,6 +320,7 @@ class _Class:
                            f"    def {ident}(self) -> Table:",
                            f"        return Table({v}, {n.offset}, {cnt}, {el.length}, view={self.owner()}.{cname})"]
             self.api.append(f"{ident}: Table of {cname} ({cnt}, 0-based; [i] is a view, [i] = x copies)")
+            self.table_conditions(n, ident, el)
             if sub.init:
                 self.init.append(f"        for _e in self.{ident}:")
                 self.init.append(f"            _e._init()")
@@ -256,6 +335,7 @@ class _Class:
                            f"    def {ident}(self) -> Table:",
                            f"        return Table({v}, {n.offset}, {cnt}, {el.length}, field=self.{c}, kind={kind!r})"]
             self.api.append(f"{ident}: Table of {kind} ({cnt}, 0-based)")
+            self.table_conditions(n, ident, el)
             init = el.source.get("initial") or n.source.get("initial")
             if init is not None:
                 lit = _literal(init)
@@ -279,6 +359,7 @@ class _Class:
             return None
         ident = self.scope.take(py_ident(n.name))
         v = self.var
+        self.dropped_conditions(n, "a field of a named type has no literal view")
         self.paths[n.id] = {"area": f"{ident}.area()", "value": None, "type": n.type.get("ref")}
         if n.source.get("offset") is not None or view:
             self.props += [f"    # {n.name}: {n.type.get('source_type', '')} (offset {n.offset})", "    @property",
