@@ -1,4 +1,6 @@
-"""Replays the shared vectors (vectors/*.json, checked against GnuCOBOL by tools/verify_vectors.py)."""
+"""Replays the shared vectors (vectors/*.json, checked against GnuCOBOL by tools/verify_vectors.py). The P1b files
+were generated as the oracle compiles (-std=ibm -fsign=EBCDIC, binary-truncate no: TRUNC(BIN)) and replay under that
+number storage; a numbers.json vector replays under its own `numbers` (sign, trunc)."""
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -6,15 +8,25 @@ from pathlib import Path
 import pytest
 
 from rt.runtime.cobol import Area, Pic, fit, get, move, set_value
-from rt.runtime.cobol import edited
+from rt.runtime.cobol import edited, profiles
 
 VECTORS = Path(__file__).resolve().parent / "vectors"
 ITEMS = ("zoned", "packed", "binary", "edited", "arith", "move")
-CASES = [(f, i, v) for f in ITEMS for i, v in enumerate(json.loads((VECTORS / f"{f}.json").read_text()))]
+CASES = [(f, i, v) for f in (*ITEMS, "numbers") for i, v in enumerate(json.loads((VECTORS / f"{f}.json").read_text()))]
+ORACLE = {"sign": "ebcdic", "trunc": "bin"}
+
+
+def profile(v) -> dict:
+    return {**profiles.builtin("zos"), "numbers": {**v.get("numbers", ORACLE), "comp5": "native"}}
 
 
 @pytest.mark.parametrize("name,i,v", CASES, ids=[f"{n}#{i}" for n, i, _ in CASES])
 def test_vector(name, i, v):
+    with profiles.use(profile(v)):
+        replay(v)
+
+
+def replay(v):
     op = v["op"]
     if op == "set":
         p = Pic.of(v["pic"])

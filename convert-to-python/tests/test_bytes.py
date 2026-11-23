@@ -40,8 +40,10 @@ from {pkg}.types.account_record import AccountRecord
 
 s = Cbact01cStorage()
 assert s.end_of_file == "N" and s.two_bytes_binary == 0
-s.two_bytes_binary = 0x4142
-assert (s.two_bytes_alpha.two_bytes_left, s.two_bytes_alpha.two_bytes_right) == ("A", "B")
+s.two_bytes_alpha.two_bytes_left, s.two_bytes_alpha.two_bytes_right = "A", "B"
+assert s.two_bytes_binary == 0x4142  # PIC 9(4) BINARY read whole (16706: more digits than its PICTURE)
+s.two_bytes_binary = 0x0D0A  # 3338, within the PICTURE: stored alike under every TRUNC mode
+assert (s.two_bytes_alpha.two_bytes_left, s.two_bytes_alpha.two_bytes_right) == (chr(13), chr(10))
 s.ws_reissue_date = "2022-07-18"
 assert s.ws_acct_reissue_date.area().string() == "2022-07-18"
 a = AccountRecord()

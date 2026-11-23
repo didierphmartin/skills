@@ -1,4 +1,7 @@
-"""Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does."""
+"""Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does. A BINARY
+target's size error follows the platform profile's trunc (num): std, the value has more digits than its PICTURE
+(GnuCOBOL -fbinary-truncate); bin, it does not fit its bytes (GnuCOBOL -fno-binary-truncate); opt, a value beyond the
+PICTURE is refused. COMP-5 targets: their bytes, whatever trunc says."""
 from __future__ import annotations
 
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal

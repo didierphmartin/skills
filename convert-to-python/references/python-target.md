@@ -106,6 +106,11 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states. An elementary
   item's bytes are `<item>_area()` (`self.ws.ws_resp_cd_area()`), a group's or record's `.area()`; an item that
   overlays a record is a view over the same bytes.
+- Number storage is the run's platform profile's (`platform_profile.numbers`), applied by the runtime's number codec
+  (`num`), never by generated code: the sign byte of signed character-digit numbers (`sign`), how far a binary
+  receiver keeps a value (`trunc`) and the byte order of native binary items (`comp5`). The runtime's API entry for
+  `num` states each value's rule and its source. Generated code assigns values; it never writes a sign byte or masks
+  a binary value itself.
 - Arithmetic results go through the runtime (`store` / `store_on_size_error` with the target item's description from the runtime), output
   through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
   verb returns), text operations through `strings`, the clock through `clock`, the end of the run through

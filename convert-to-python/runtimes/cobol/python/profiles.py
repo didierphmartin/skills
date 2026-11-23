@@ -2,7 +2,7 @@
 key collation, CICS flavour, COBOL dialect, number storage, locale, ARITH). The built-in profiles `zos` and `aix` and
 the TXSeries command data are profiles.json's (a copy of codemap-java's). The request handlers and the batch launcher
 run each program under their PROFILE (use); the runtime's COBOL rules read current(): intrinsic's locale, arith and
-dialect defaults, and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile,
+dialect defaults, num's number storage (numbers: sign, trunc, comp5), and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile,
 marked `"source": "default"` so a default never passes unnoticed."""
 from __future__ import annotations
 

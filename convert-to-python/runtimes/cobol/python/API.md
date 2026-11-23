@@ -3,7 +3,7 @@
 Generated from the sources by tools/runtime_api.py. Converted code calls these; it never re-implements
 them. Package: `<package>.runtime.cobol` (import names from it, e.g. `from <package>.runtime.cobol import Area, Field`).
 
-COBOL runtime: storage, numeric codecs, arithmetic, MOVE and editing, CICS and the intrinsic functions. Its rules are IBM COBOL's (COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4 where a function is marked), checked against GnuCOBOL (-std=ibm -fsign=EBCDIC) as the oracle the recorded cases run on; Micro Focus COBOL's where the platform profile's dialect is "mf" and a function says so. The platform profile of a run (profiles: code page, CICS flavour, locale, ARITH) is the application's, from model.json.
+COBOL runtime: storage, numeric codecs, arithmetic, MOVE and editing, CICS and the intrinsic functions. Its rules are IBM COBOL's (COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4 where a function is marked), checked against GnuCOBOL (-std=ibm -fsign=EBCDIC) as the oracle the recorded cases run on; Micro Focus COBOL's where the platform profile's dialect is "mf" and a function says so. The platform profile of a run (profiles: code page, CICS flavour, locale, ARITH, number storage) is the application's, from model.json; numbers are stored as its `numbers` say (num: sign, TRUNC, COMP-5), checked against GnuCOBOL's matching modes (vectors/numbers.json).
 
 ### module `area`
 Bytes of storage: a whole record or a view of part of one. Views share the bytes (REDEFINES, groups).
@@ -23,7 +23,7 @@ Bytes of storage: a whole record or a view of part of one. Views share the bytes
   - `string(self) -> str`
 
 ### module `arith`
-Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does.
+Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does. A BINARY target's size error follows the platform profile's trunc (num): std, the value has more digits than its PICTURE (GnuCOBOL -fbinary-truncate); bin, it does not fit its bytes (GnuCOBOL -fno-binary-truncate); opt, a value beyond the PICTURE is refused. COMP-5 targets: their bytes, whatever trunc says.
 - class `Result(NamedTuple)` — The value the target holds after the statement, and whether the result did not fit (a size error).
   - `value: Decimal`
   - `size_error: bool`
@@ -227,7 +227,8 @@ MOVE between elementary items, by the categories of source and target (group mov
 - `move_text(s: str, dst: Area, dp: Pic) -> None` — MOVE of a text literal.
 
 ### module `num`
-Numeric items: read and write a value in its storage (display with an EBCDIC overpunch sign, packed, binary big-endian, native little-endian). Writing truncates as MOVE does: the fraction past the scale, the high-order digits past the PICTURE (binary: past its bytes, as GnuCOBOL -std=ibm does).
+Numeric items: read and write a value in its storage as the run's platform profile stores numbers (profiles.current()["numbers"]). sign: "ebcdic" (default, z/OS): signed display digits carry the EBCDIC overpunch sign as GnuCOBOL -fsign=EBCDIC stores it ("{A".."I" positive, "}J".."R" negative); "ascii-ibm" (IBM COBOL for AIX 5.1, CHAR(NATIVE): Programming Guide SC27-5404-00 p. 48): zone X'3' positive, X'7' negative, read back as positive for zones 0-3, 8, 9, A, B and negative for 4-7, C-F, and unsigned packed items get sign C; "ascii-mf" (Micro Focus' ASCII convention, as GnuCOBOL -std=mf -fsign=ASCII stores it): X'3n' positive, X'7n' negative, any other sign byte is refused (Micro Focus' rule for reading it could not be read). trunc (AIX PG "TRUNC", p. 307-309), for BINARY / COMP receivers only: "std" keeps the PICTURE's digits, "bin" the halfword, fullword or doubleword, "opt" stores a value within the PICTURE and refuses one beyond it (IBM: unpredictable). comp5 "native": COMP-5 in the byte order of the machine the program runs on, truncated at its bytes whatever trunc says. Packed and binary are otherwise stored as before (binary big-endian). Writing truncates as MOVE does: the fraction past the scale, the high-order digits past the PICTURE.
+- `numbers() -> dict` — The number storage of the run: profiles.current()["numbers"] ({"sign", "trunc", "comp5"}).
 - `get(a: Area, p: Pic) -> Decimal`
 - `set_value(a: Area, p: Pic, v) -> None`
 - `fits(p: Pic, u: int) -> bool`
@@ -279,7 +280,7 @@ The vendor run-time routines and system copybooks of the platform catalog (runti
 - `dfheiblk() -> Area` — DFHEIBLK: the EXEC interface block the CICS translator passes implicitly (fields zero), laid out as cics.EIB; a CICS task's own block is Cics.eib.
 
 ### module `profiles`
-The platform profile of a run: the application's platform as model.json's `platform_profile` states it (code page, key collation, CICS flavour, COBOL dialect, number storage, locale, ARITH). The built-in profiles `zos` and `aix` and the TXSeries command data are profiles.json's (a copy of codemap-java's). The request handlers and the batch launcher run each program under their PROFILE (use); the runtime's COBOL rules read current(): intrinsic's locale, arith and dialect defaults, and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile, marked `"source": "default"` so a default never passes unnoticed.
+The platform profile of a run: the application's platform as model.json's `platform_profile` states it (code page, key collation, CICS flavour, COBOL dialect, number storage, locale, ARITH). The built-in profiles `zos` and `aix` and the TXSeries command data are profiles.json's (a copy of codemap-java's). The request handlers and the batch launcher run each program under their PROFILE (use); the runtime's COBOL rules read current(): intrinsic's locale, arith and dialect defaults, num's number storage (numbers: sign, trunc, comp5), and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile, marked `"source": "default"` so a default never passes unnoticed.
 - `DATA: dict`
 - `builtin(name: str) -> dict` — The built-in profile `name` ("zos" or "aix"), as a new dict with `"source": "default"`.
 - `resolve(profile) -> dict` — A profile given by name (a built-in) or as model.json's `platform_profile` dict, checked: every key present, no other, each value one the schema allows. Anything else is refused, naming the key.
