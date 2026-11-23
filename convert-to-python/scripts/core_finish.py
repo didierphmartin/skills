@@ -5,7 +5,8 @@
 - For every unit whose items are all placed and whose observable is not empty: writes <cases dir>/<unit>.cases.json
   (only when absent: recorded cases are never overwritten) and the target's equivalence test, which replays the
   recorded cases and is skipped while there are none.
-- Git: stacked branches convert/step-<n>, a scaffold commit, then one commit per item in conversion order. Runs git
+- Git: stacked branches convert/step-<n>, a scaffold commit, then one commit per item in conversion order; when an earlier step gets commits, the later
+  existing step branches are rebased onto the one before (a conflict aborts and changes nothing). Runs git
   when it is available and the repository is a Git working copy; otherwise writes .convert/git-steps.sh.
 - Build: the target's test command when its tools are available.
 Exit 0 · 1 refused or build failed · 2 unreadable.
@@ -182,6 +183,39 @@ def git(repo, *args, check=True):
     return p
 
 
+def step_branches(repo):
+    """[(n, branch)] of the existing convert/step-<n> branches, in step order."""
+    out = git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads/convert/", check=False).stdout.split()
+    steps = [(int(b.rsplit("-", 1)[1]), b) for b in out if b.startswith("convert/step-") and b.rsplit("-", 1)[1].isdigit()]
+    return sorted(steps)
+
+
+def restack(repo, first, origin):
+    """Rebase every existing step branch after step `first` onto the branch before it, so each stays stacked on its
+    predecessor. On a conflict: abort, put every branch back where it was before this restack, check the branch
+    `origin` (the one checked out before finish ran) out again and refuse (the user resolves it by hand). Never forced, never reset."""
+    steps = step_branches(repo)
+    start = {b: git(repo, "rev-parse", f"refs/heads/{b}").stdout.strip() for _, b in steps}
+    head = git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip()
+    made = []
+    for (_, below), (n, b) in zip(steps, steps[1:]):
+        if n <= first or git(repo, "merge-base", "--is-ancestor", below, b, check=False).returncode == 0:
+            continue
+        if git(repo, "rebase", "-q", below, b, check=False).returncode != 0:
+            git(repo, "rebase", "--abort", check=False)
+            if origin:
+                git(repo, "checkout", "-q", origin, check=False)
+            for _, other in steps:
+                if git(repo, "rev-parse", f"refs/heads/{other}").stdout.strip() != start[other]:
+                    git(repo, "update-ref", f"refs/heads/{other}", start[other])
+            raise Refused(f"step branches not restacked: {b} conflicts with {below}; run: "
+                          f"git checkout {b} && git rebase {below}")
+        made.append(f"restacked {b} onto {below}")
+    if head and git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip() != head:
+        git(repo, "checkout", "-q", head)
+    return made
+
+
 def run_git(T, repo, plan, final_paths):
     """Commit what is not committed yet. Only the listed paths are added (never `git add -A`: the user's other
     work stays out), and a step branch is checked out only when it gets new commits."""
@@ -189,6 +223,7 @@ def run_git(T, repo, plan, final_paths):
     head = git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip()
     born = git(repo, "rev-parse", "--verify", "-q", "HEAD", check=False).returncode == 0
     prev = head if born else None
+    changed = []
     for branch, commits in plan:
         exists = git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False).returncode == 0
         subjects = set(git(repo, "log", "--format=%s", branch, check=False).stdout.splitlines()) if exists else set()
@@ -207,6 +242,7 @@ def run_git(T, repo, plan, final_paths):
                 if git(repo, "diff", "--cached", "--quiet", check=False).returncode != 0:
                     git(repo, "commit", "-q", "-m", msg, "-m", body)
                     made.append(f"{branch}: {msg}")
+                    changed.append(branch)
         prev = branch
     if plan and final_paths:
         last = plan[-1][0]
@@ -218,6 +254,9 @@ def run_git(T, repo, plan, final_paths):
         if git(repo, "diff", "--cached", "--quiet", check=False).returncode != 0:
             git(repo, "commit", "-q", "-m", final_msg(T))
             made.append(f"{last}: {final_msg(T)}")
+            changed.append(last)
+    if changed:
+        made += restack(repo, min(int(b.rsplit("-", 1)[1]) for b in changed), head)
     return made
 
 
@@ -236,6 +275,10 @@ def write_script(T, repo, plan, final_paths):
             lines.append(f"git add -- {' '.join(q(p) for p in paths)} 2>/dev/null || true")
             lines.append(f"git diff --cached --quiet || git commit -q -m {q(msg)} -m {q(body)}")
         prev = branch
+    # an earlier step that got commits leaves the later ones behind: put each back on its predecessor
+    names = [b for b, _ in plan]
+    for below, b in zip(names, names[1:]):
+        lines.append(f"git merge-base --is-ancestor {below} {b} || git rebase {below} {b}")
     if plan and final_paths:
         lines += [f"git add -- {' '.join(q(p) for p in final_paths)} 2>/dev/null || true",
                   f"git diff --cached --quiet || git commit -q -m {q(final_msg(T))}"]
@@ -320,6 +363,8 @@ def main(T, argv=None):
                 git_line, git_state = f"git: {len(made)} commit(s) on {', '.join(b for b, _ in plan)}", "ok"
                 for m in made:
                     log.event("git", commit=m)
+            except Refused as e:
+                fail(EXIT_CHECKS, f"REFUSED: {e}")
             except RuntimeError as e:
                 git_line, git_state = f"git failed: {e}", "failed"
                 log.event("git", error=str(e))
