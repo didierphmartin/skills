@@ -871,3 +871,28 @@ def compile_check(repo) -> tuple:
         line_no = int(m.group(2)) - shift
         errs.append(f"{rel}:{line_no}: {m.group(3)}" + (f" ({'; '.join(detail)})" if detail else ""))
     return "failed", errs or [x for x in lines if x.strip()][:20]
+
+
+_JAVA_TOKEN = re.compile(r"""
+    //[^\n]*|/\*.*?(?:\*/|\Z)                      # comments
+  | (?P<text>\"\"\".*?(?:\"\"\"|\Z))                # text block
+  | (?P<str>\"(?:\\.|[^\"\\\n])*(?:\"|$))           # string
+  | (?P<chr>'(?:\\.|[^'\\\n])*(?:'|$))               # char
+  | (?P<word>[A-Za-z_$][\w$]*|\d[\w.]*)
+  | (?P<op>->|::|==|!=|<=|>=|&&|\|\||\+\+|--|[-+*/%&|^]=|\S)
+""", re.X | re.S | re.M)
+
+
+def code_tokens(text: str) -> list:
+    """The code's tokens without comments and layout; a string, a text block or a char literal is one token, and a
+    comma right before `)` is dropped. A fragment that stops early (an unclosed literal or comment) gives the
+    tokens read so far."""
+    out = []
+    for m in _JAVA_TOKEN.finditer(text):
+        if m.lastgroup is None:
+            continue
+        t = m.group()
+        if t == ")" and out and out[-1] == ",":
+            out.pop()
+        out.append(t)
+    return out

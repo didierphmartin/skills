@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import tokenize
 from pathlib import Path
 
 import core_common as common
@@ -1045,3 +1046,30 @@ def compile_check(repo) -> tuple:
     if p.returncode != 0 and not bad:
         bad = [f"import check: {x}" for x in p.stderr.strip().splitlines()[-5:]]
     return ("failed", bad) if bad else ("ok", [])
+
+
+def code_tokens(text: str) -> list:
+    """The code's tokens without comments and layout; a string (an f-string whole) is one token, and a comma right
+    before `)` is dropped. A fragment that does not tokenize to the end gives the tokens read so far."""
+    out, depth, f = [], 0, []
+    try:
+        for t in tokenize.generate_tokens(iter(text.splitlines(True)).__next__):
+            if t.type == getattr(tokenize, "FSTRING_START", -1):
+                depth += 1
+            if depth:
+                f.append(t.string)
+                if t.type == getattr(tokenize, "FSTRING_END", -1):
+                    depth -= 1
+                    if not depth:
+                        out.append("".join(f))
+                        f = []
+                continue
+            if t.type in (tokenize.COMMENT, tokenize.NEWLINE, tokenize.NL, tokenize.INDENT, tokenize.DEDENT,
+                          tokenize.ENDMARKER):
+                continue
+            if t.string == ")" and out and out[-1] == ",":
+                out.pop()
+            out.append(t.string)
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        pass
+    return out
