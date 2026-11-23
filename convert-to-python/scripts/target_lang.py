@@ -1048,12 +1048,15 @@ def compile_check(repo) -> tuple:
     return ("failed", bad) if bad else ("ok", [])
 
 
-def code_tokens(text: str) -> list:
+def code_tokens(text: str, stop: list | None = None) -> list:
     """The code's tokens without comments and layout; a string (an f-string whole) is one token, and a comma right
-    before `)` is dropped. A fragment that does not tokenize to the end gives the tokens read so far."""
-    out, depth, f = [], 0, []
+    before `)` is dropped. A fragment that does not tokenize to the end gives the tokens read so far, and appends to
+    `stop` (when given) the line of the last token read."""
+    out, depth, f, line = [], 0, [], 0
     try:
         for t in tokenize.generate_tokens(iter(text.splitlines(True)).__next__):
+            if t.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER):
+                line = t.start[0]
             if t.type == getattr(tokenize, "FSTRING_START", -1):
                 depth += 1
             if depth:
@@ -1071,5 +1074,6 @@ def code_tokens(text: str) -> list:
                 out.pop()
             out.append(t.string)
     except (tokenize.TokenError, IndentationError, SyntaxError):
-        pass
+        if stop is not None:
+            stop.append(line)
     return out

@@ -170,3 +170,24 @@ def test_java_signature_in_comment_does_not_count(tmp_path):
         a["code"][0].update(text=a["code"][0]["text"] + "\n// public void ghost()\n"),
         a["signatures"].append("public void ghost()"))), check=1).stdout
     assert "'public void ghost()' does not occur" in out
+
+
+def test_java_tokenizing_reports_where_it_stopped():
+    import target_lang as T
+    stop = []
+    assert T.code_tokens("a = 1;\nb /* open\nc();", stop) == ["a", "=", "1", ";", "b"] and stop == [2]
+    stop = []
+    T.code_tokens('a = """\nx', stop)
+    assert stop == [1]
+    stop = []
+    T.code_tokens("a(); /* closed */ b();", stop)
+    assert stop == []
+
+
+def test_java_one_unreadable_text_does_not_hide_calls_in_the_others():
+    import target_lang as T
+    from core_place import contains, read_main
+    texts = [("A.java", "int x;\n/* never closed\n", True), ("B.java", "cics.xctl(\"A\", area);\n", True)]
+    tokens, errs = read_main(T, texts)
+    assert contains(T, tokens, 'cics.xctl("A", area)')
+    assert errs == ["A.java: code not readable after line 2"]

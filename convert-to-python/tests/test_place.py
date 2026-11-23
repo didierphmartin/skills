@@ -107,3 +107,23 @@ def test_signature_in_comment_does_not_count(tmp_path):
         a.update(members=a["members"] + "\n# def ghost(self) -> None:\n"),
         a["signatures"].append("def ghost(self) -> None:")), check=1)
     assert "'def ghost(self) -> None:' does not occur" in out
+
+
+def test_tokenizing_reports_where_it_stopped():
+    import target_lang as T
+    stop = []
+    assert T.code_tokens("a = 1\nb = (2\n", stop) == ["a", "=", "1", "b", "=", "(", "2"] and stop == [2]
+    stop = []
+    T.code_tokens("a = 1\n", stop)
+    assert stop == []
+
+
+def test_one_unreadable_text_does_not_hide_calls_in_the_others():
+    """Each main text is read on its own: a later file's call is still seen, and the unreadable one is named."""
+    import target_lang as T
+    from core_place import read_main
+    texts = [("a.py", "x = (1\ny = 2\n", True), ("b.py", "self.cics.return_()\n", True), ("t.py", "(", False)]
+    tokens, errs = read_main(T, texts)
+    from core_place import contains
+    assert contains(T, tokens, CALL)
+    assert errs == ["a.py: code not readable after line 2"]

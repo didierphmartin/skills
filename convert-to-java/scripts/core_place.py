@@ -179,8 +179,8 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         reported = any((r.get("id") or r.get("what")) == oid for r in ans.get("reported") or [])
         if o["test_required"] and not reported and covers(T, oid) not in test_text:
             errs.append(f"tests: no test contains `{covers(T, oid)}`")
-    main_text = "\n".join(t for _, t, main in texts if main)
-    main_tokens = T.code_tokens(main_text)
+    main_tokens, unread = read_main(T, texts)
+    errs += unread
     sigs = ans.get("signatures")
     if not isinstance(sigs, list):
         errs.append("signatures: must be a list (empty when nothing can be called)")
@@ -212,6 +212,19 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         if sid in binds and binds[sid] != b:
             errs.append(f"bindings: {sid} is already bound to {binds[sid]}; use the same")
     return errs
+
+
+def read_main(T, texts):
+    """(tokens, errors) of the main texts, each tokenized on its own (one unreadable text does not hide the calls of
+    the others): `<where>: code not readable after line <n>` for each text that stops early."""
+    tokens, errs = [], []
+    for where, t, main in texts:
+        if main:
+            stop = []
+            tokens += T.code_tokens(t, stop)
+            if stop:
+                errs.append(f"{where}: code not readable after line {stop[0]}")
+    return tokens, errs
 
 
 def members_by_unit(ans, tgt, errs):

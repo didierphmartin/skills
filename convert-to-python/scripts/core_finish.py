@@ -6,7 +6,8 @@
   (only when absent: recorded cases are never overwritten) and the target's equivalence test, which replays the
   recorded cases and is skipped while there are none.
 - Git: stacked branches convert/step-<n>, a scaffold commit, then one commit per item in conversion order; when an earlier step gets commits, the later
-  existing step branches are rebased onto the one before (a conflict is refused and nothing moves). Runs git
+  existing step branches are rebased onto the one before (on a conflict the later step branches stay where they
+  were; the earlier step keeps its new commits). Runs git
   when it is available and the repository is a Git working copy; otherwise writes .convert/git-steps.sh.
 - Build: the target's test command when its tools are available.
 Exit 0 · 1 refused or build failed · 2 unreadable.
@@ -308,7 +309,7 @@ def write_script(T, repo, plan, final_paths):
     names = [b for b, _ in plan]
     for below, b in zip(names, names[1:]):
         lines.append(f"git merge-base --is-ancestor {below} {b} || git rebase -q {below} {b} || "
-                     f"{{ git rebase --abort; echo {q(f'step branches not restacked: {b} conflicts with {below}; run: git checkout {b} && git rebase {below}')} >&2; exit 1; }}")
+                     f"{{ git rebase --abort 2>/dev/null || true; echo {q(f'step branches not restacked: {b} conflicts with {below}; run: git checkout {b} && git rebase {below}')} >&2; exit 1; }}")
     if names:
         lines.append(f"git checkout -q {names[-1]}")
     if plan and final_paths:

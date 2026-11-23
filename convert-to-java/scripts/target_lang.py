@@ -883,15 +883,18 @@ _JAVA_TOKEN = re.compile(r"""
 """, re.X | re.S | re.M)
 
 
-def code_tokens(text: str) -> list:
+def code_tokens(text: str, stop: list | None = None) -> list:
     """The code's tokens without comments and layout; a string, a text block or a char literal is one token, and a
-    comma right before `)` is dropped. A fragment that stops early (an unclosed literal or comment) gives the
-    tokens read so far."""
+    comma right before `)` is dropped. A fragment that stops early (an unclosed block comment or text block, which
+    runs to the end) gives the tokens read so far, and appends to `stop` (when given) the line where it opens."""
     out = []
     for m in _JAVA_TOKEN.finditer(text):
+        t = m.group()
+        if stop is not None and ((t.startswith("/*") and (len(t) < 4 or not t.endswith("*/")))
+                                 or (m.lastgroup == "text" and (len(t) < 6 or not t.endswith('"""')))):
+            stop.append(text.count("\n", 0, m.start()) + 1)
         if m.lastgroup is None:
             continue
-        t = m.group()
         if t == ")" and out and out[-1] == ",":
             out.pop()
         out.append(t)

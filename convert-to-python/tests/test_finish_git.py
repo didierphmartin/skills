@@ -111,3 +111,24 @@ def test_script_aborts_a_conflicting_rebase_and_checks_out_last_branch(tmp_path)
     text = core_finish.write_script(T, r, plan, ["z"]).read_text()
     assert "git rebase --abort" in text and "step branches not restacked: convert/step-2 conflicts with convert/step-1" in text
     assert text.index("git rebase") < text.rindex("git checkout convert/step-2") < text.rindex("git commit")
+
+
+def test_script_says_why_when_the_rebase_never_started(tmp_path):
+    """A rebase that fails before it starts leaves nothing to abort: `git rebase --abort` fails too, and under
+    set -e the script must still print the message (not exit silently)."""
+    class T:
+        SKILL = "convert-to-x"
+    r = tmp_path / "s"
+    (r / ".convert").mkdir(parents=True)
+    plan = [("convert/step-1", [("m1", "b", ["a"])]), ("convert/step-2", [("m2", "b", ["b"])])]
+    text = core_finish.write_script(T, r, plan, []).read_text()
+    line = next(x for x in text.splitlines() if "git rebase -q" in x)
+    assert "git rebase --abort 2>/dev/null || true;" in line
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "git").write_text("#!/bin/sh\nexit 1\n")
+    (fake / "git").chmod(0o755)
+    p = subprocess.run(["/bin/sh", "-c", "set -e\n" + line], capture_output=True, text=True,
+                       env={"PATH": f"{fake}:/usr/bin:/bin"})
+    assert p.returncode == 1
+    assert "step branches not restacked: convert/step-2 conflicts with convert/step-1" in p.stderr

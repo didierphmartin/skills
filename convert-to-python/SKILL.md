@@ -103,7 +103,7 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
      nothing after a transfer of control or the end of the task (`references/python-target.md`, "Platform
      commands and request handlers"). A program it calls is a collaborator like any converted unit.
 3. **Finish.** `{"script": "scripts/finish.py", "argv": ["--repo", "<dir>"]}` → equivalence tests, branches
-   `convert/step-<n>` (later steps are restacked onto earlier ones; a conflict is refused and nothing moves) (or `.convert/git-steps.sh` to run), the start wiring (`wiring.py`, and `stores.py` once: the place to plug real data in), the build when pytest and the
+   `convert/step-<n>` (later steps are restacked onto earlier ones; on a conflict the later step branches stay where they were; the earlier step keeps its new commits) (or `.convert/git-steps.sh` to run), the start wiring (`wiring.py`, and `stores.py` once: the place to plug real data in), the build when pytest and the
    project's libraries are there (`build: not run (...)` names what is missing), the summary. When the model has
    programs run once per request, finish also writes `<package>/handlers.py`: `handlers.run(program, *, ...)` (the
    request's data area, attention key, screen input, stores, transaction id, clock) runs one request as one task (the entry a REST backend calls;
