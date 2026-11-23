@@ -110,8 +110,12 @@ def _alnum_edited(f: Field, a: Area, s: str) -> None:
     set_text(f.area(a), "".join(out))
 
 
-def _number(v) -> Decimal:
-    return Decimal(str(v)) if isinstance(v, float) else Decimal(v)
+def _number(v, where: str) -> Decimal:
+    """A REPLACING number: an int or a finite Decimal only, as the intrinsic functions take them (a float is binary,
+    never expanded; NaN, infinity, a bool or None have no COBOL value)."""
+    if isinstance(v, bool) or not isinstance(v, (int, Decimal)) or (isinstance(v, Decimal) and not v.is_finite()):
+        raise RuntimeRefusal(f"{where}: the value must be text, a figurative constant, an int or a finite Decimal")
+    return Decimal(v)
 
 
 def _sending(cat: str, v):
@@ -129,10 +133,10 @@ def _sending(cat: str, v):
             if not _DIGITS.fullmatch(v):
                 raise RuntimeRefusal(f"{where}: text moved to a numeric item must be an unsigned integer; pass a number")
             return Decimal(v)
-        return _number(v)
+        return _number(v, where)
     if isinstance(v, str):
         return v
-    d = _number(v)
+    d = _number(v, where)
     if d != d.to_integral_value():
         raise RuntimeRefusal(f"{where}: a non-integer number is not a valid MOVE to an alphanumeric item")
     return str(abs(int(d)))   # an integer moved to an alphanumeric item: its digits, unsigned
@@ -190,9 +194,10 @@ def initialize(area: Area, items: Sequence[Field], replacing: dict[str, object] 
     generated class's _INIT_ITEMS already leaves out elementary FILLER, every item under a REDEFINES, and holds each
     occurrence of a table). Without `replacing`: SPACE to alphabetic, alphanumeric and alphanumeric-edited items,
     ZERO to numeric and numeric-edited ones (MOVE, so editing applies). With `replacing` ({category: value}, keys of
-    CATEGORIES, values a str, a number, ZERO or SPACE): only items of those categories change, by MOVE of the value;
-    a floating-point item counts as numeric. Index data items, pointers and object references are never touched.
-    Everything `check` refuses (national, DBCS and floating-point receivers, a value that is not a valid MOVE, an
-    unknown category, a Refused entry) raises RuntimeRefusal before any byte changes."""
+    CATEGORIES, values a str, an int or a finite Decimal (never a float), ZERO or SPACE): only items of those
+    categories change, by MOVE of the value; a floating-point item counts as numeric. Index data items, pointers and
+    object references are never touched. Everything `check` refuses (national, DBCS and floating-point receivers, a
+    value that is not a valid MOVE, an unknown category, a Refused entry) raises RuntimeRefusal before any byte
+    changes."""
     for f, cat, v in check(items, replacing):
         _move(f, area, cat, v)

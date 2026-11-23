@@ -171,9 +171,15 @@ def test_case_and_reverse():
     for fn, name in ((F.upper_case, "UPPER-CASE"), (F.lower_case, "LOWER-CASE")):
         with pytest.raises(RuntimeRefusal, match=name + ".*fr_FR"):
             fn("abc", locale="fr_FR")
+
+
+def test_case_and_reverse_of_a_zero_length_value_is_empty():
+    """Ruling R10: a zero-length value (TRIM of all spaces) has no character to convert: the result is "" (IBM's
+    "at least one character" is a rule on the declared operand). GnuCOBOL 3.2 prints [] for
+    UPPER-CASE(TRIM(all spaces)), LOWER-CASE and REVERSE alike, with LENGTH 0."""
     for fn in (F.upper_case, F.lower_case, F.reverse):
-        with pytest.raises(RuntimeRefusal):
-            fn("")
+        assert fn("") == ""
+        assert fn(F.trim("     ")) == ""
 
 
 # --- MOD / REM -------------------------------------------------------------------------------------------------------

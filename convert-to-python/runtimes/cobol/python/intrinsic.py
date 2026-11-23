@@ -5,8 +5,8 @@ https://publibfp.dhe.ibm.com/epubs/pdf/c2754030.pdf, chapter 22; "AIX PG": the P
 https://publibfp.dhe.ibm.com/epubs/pdf/c2754040.pdf). TRIM, TEST-NUMVAL, TEST-NUMVAL-C and TEST-DATE-YYYYMMDD are not in
 COBOL for AIX 5.1: they follow Enterprise COBOL for z/OS 6.4 (Micro Focus has them too). A result IBM leaves undefined
 raises RuntimeRefusal naming the function and the argument. Converted code calls these; it never re-implements them.
-These are IBM COBOL rules (COBOL for AIX 5.1; z/OS 6.4 where marked); Micro Focus COBOL rules differ and are not
-covered."""
+These are IBM COBOL rules (COBOL for AIX 5.1; z/OS 6.4 where marked); GnuCOBOL is the oracle the recorded cases
+run on; Micro Focus COBOL rules differ and are not covered."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -246,12 +246,6 @@ _UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ
 _LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
-def _text(function: str, s: str) -> str:
-    if not s:
-        _refuse(function, s, "the argument must be at least one character long")
-    return s
-
-
 def _c_locale(function: str, locale: str) -> None:
     if locale != "C":
         _refuse(function, locale, 'only the C locale is implemented (a-z/A-Z); the runtime locale changes the mapping')
@@ -261,23 +255,25 @@ def upper_case(s: str, *, locale: str = "C") -> str:
     """FUNCTION UPPER-CASE: a-z become A-Z, every other character is kept. AIX LR p. 532: the conversion "is based on
     the specification of character attributes in the applicable runtime locale"; the C locale (a-z only) is the
     documented assumption here, as Enterprise COBOL for z/OS 6.4 does "regardless of the code page"
-    (https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-upper-case). Any other locale is refused, as is an
-    empty argument (IBM: at least one character)."""
+    (https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-upper-case). Any other locale is refused. A
+    zero-length value (TRIM of all spaces) gives "": it has no character to convert (IBM's "at least one character
+    position" is a rule on the declared operand; GnuCOBOL, the oracle, gives the empty result too)."""
     _c_locale("UPPER-CASE", locale)
-    return _text("UPPER-CASE", s).translate(_UPPER)
+    return s.translate(_UPPER)
 
 
 def lower_case(s: str, *, locale: str = "C") -> str:
     """FUNCTION LOWER-CASE: A-Z become a-z, every other character is kept (AIX LR p. 516: by the runtime locale; the
-    C locale is the documented assumption, as for upper_case). Any other locale, or an empty argument, is refused."""
+    C locale is the documented assumption, as for upper_case). Any other locale is refused. A zero-length value gives
+    "" (as for upper_case)."""
     _c_locale("LOWER-CASE", locale)
-    return _text("LOWER-CASE", s).translate(_LOWER)
+    return s.translate(_LOWER)
 
 
 def reverse(s: str) -> str:
-    """FUNCTION REVERSE (AIX LR p. 529): the characters of `s` in reverse order ("ABC" -> "CBA"). An empty argument
-    (IBM: at least one character) is refused."""
-    return _text("REVERSE", s)[::-1]
+    """FUNCTION REVERSE (AIX LR p. 529): the characters of `s` in reverse order ("ABC" -> "CBA"). A zero-length value
+    gives "" (as for upper_case)."""
+    return s[::-1]
 
 
 def _number(function: str, a, b) -> tuple[Decimal, Decimal]:

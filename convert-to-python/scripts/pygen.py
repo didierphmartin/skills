@@ -201,6 +201,19 @@ def _pstr(v):
     return json.dumps(str(v), ensure_ascii=False)
 
 
+_FIGURATIVE = {"SPACE", "SPACES", "ZERO", "ZEROS", "ZEROES", "LOW-VALUE", "LOW-VALUES", "HIGH-VALUE", "HIGH-VALUES",
+               "QUOTE", "QUOTES"}
+
+
+def _not_text(v) -> bool:
+    """A condition value that is not plain text of the item: a figurative constant, ALL '<x>' (a fill) or a
+    hexadecimal/national literal. Text code would pad it as characters, so such a value is a note there.
+    (The model cannot yet tell 'SPACES' quoted from SPACES figurative, nor '000' from 000: P1c, value kind in
+    export 0.7; until then a bare SPACES is taken as the figurative constant, as the byte generator does.)"""
+    s = str(v).strip()
+    return s.upper() in _FIGURATIVE or bool(re.match(r"^(?:[XxNnGgZz]|ALL\s+)['\"]", s))
+
+
 def _is_digit_overlay_part(t):
     if t.get("t") == "text" and t.get("fixed"):
         return True
@@ -362,6 +375,11 @@ class _Gen:
                 vals = c.get("values", [])
                 if not vals:
                     self.notes.append(f"condition {c['name']} on {f.get('id')} has no values: not generated")
+                    continue
+                if any(_not_text(v) for v in vals):
+                    self.notes.append(f"condition {c['name']} on {f.get('id')}: values {vals} are not plain "
+                                      f"literals of its type (a figurative constant, ALL or X'..' needs the item's "
+                                      f"bytes): write it by hand")
                     continue
                 if k == "text" and not any(w in str(v).upper().split() for v in vals for w in ("THRU", "THROUGH")):
                     ln = t.get("length")

@@ -256,17 +256,17 @@ def test_national_and_dbcs_usage_are_refused():
 def test_non_integer_number_to_alphanumeric_is_refused():
     a = Area.wrap(b"\xff" * 4)
     X4 = Field("PIC X(4)", 0, 4)
-    for v in (1.5, Decimal("1.5")):
+    for v in (Decimal("1.5"),):
         with pytest.raises(RuntimeRefusal, match="integer"):
             initialize(a, [X4], {"alphanumeric": v})
     assert a.bytes() == b"\xff" * 4
-    initialize(a, [X4], {"alphanumeric": 3.0})
+    initialize(a, [X4], {"alphanumeric": 3})
     assert X4.text(a) == "3   "
     initialize(a, [X4], {"alphanumeric": Decimal("12")})
     assert X4.text(a) == "12  "
     AE = Field("PIC XX/X", 0, 4)
     with pytest.raises(RuntimeRefusal, match="integer"):
-        initialize(a, [AE], {"alphanumeric-edited": 0.5})
+        initialize(a, [AE], {"alphanumeric-edited": Decimal("0.5")})
 
 
 def test_floating_point_under_replacing_numeric_is_refused():
@@ -325,3 +325,49 @@ def test_named_member_refusal_leaves_every_byte_unchanged(tmp_path):
                            "try:\n    r.initialize()\nexcept RuntimeRefusal as e:\n    print('refused')\n"
                            "print(r.to_bytes(), r.in_.to_bytes())")
     assert out.split("\n")[:2] == ["refused", repr(b"\xff\xff") + " " + repr(b"\xff" * 5)]
+
+
+# ----------------------------------------------------------------------------------------------- final review
+
+
+def test_record_and_group_classes_initialize_each_elementary_member(tmp_path):
+    """INITIALIZE of an elementary item inside a record or group: a generated initialize_<item>() on its class, as
+    storage has for its top-level items (no private _F_ constant needed); FILLER has none."""
+    g = group("G", [X("K", 2, offset=5), N9("M", 2, offset=7), X("FILLER", 1, offset=9)], offset=5)
+    src, api, notes = bytes_module(tmp_path, [X("A", 2, offset=0), N9("B", 3, offset=2), g])
+    assert "initialize_filler" not in src
+    names = {x.split(" (")[0] for x in api}
+    assert {"initialize_a(replacing=None) -> None", "initialize_b(replacing=None) -> None",
+            "G: initialize_k(replacing=None) -> None", "G: initialize_m(replacing=None) -> None"} <= names
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().fill(0xFF)\n"
+                           "r.initialize_a(); print(r.to_bytes())\n"
+                           "r.initialize_b({'numeric': 7}); print(r.to_bytes())\n"
+                           "r.g.initialize_k({'numeric': 1}); r.g.initialize_m(); print(r.to_bytes())\n"
+                           "r.g.initialize_k({'alphanumeric': 'Q'}); print(r.to_bytes())")
+    assert out.split("\n")[:4] == [repr(b"  " + b"\xff" * 8), repr(b"  007" + b"\xff" * 5),
+                                   repr(b"  007\xff\xff00\xff"), repr(b"  007Q 00\xff")]
+
+
+def test_storage_group_members_have_their_initialize(tmp_path):
+    shutil.copytree(RUNTIME, tmp_path / "rt")
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    src, api, notes = pybytes.storage_class("Ws", [group("G", [X("K", 1), N9("M", 2)])], "b.ws", "# h", ctx, "rt")
+    (tmp_path / "ws.py").write_text(src)
+    assert "initialize_g(" not in src
+    out = run_py(tmp_path, "from ws import Ws\ns = Ws(); s.g.area().fill(0xFF); s.g.initialize_m()\n"
+                           "print(s.g.area().bytes())")
+    assert out.strip() == repr(b"\xff00")
+
+
+def test_float_bool_and_non_finite_replacing_values_are_refused():
+    """A REPLACING number is an int or a finite Decimal (as intrinsic takes them): a float (binary, NaN, inf), a
+    bool or None is refused before any byte changes, never expanded."""
+    a = Area.wrap(b"\xff" * 7)
+    items = [Field("PIC X(4)", 0, 4), Field("PIC 9(3)", 4, 3)]
+    for cat in ("numeric", "alphanumeric"):
+        for v in (1.0, 1.5, float("nan"), float("inf"), Decimal("NaN"), Decimal("Infinity"), True, None):
+            with pytest.raises(RuntimeRefusal, match="int or a finite Decimal"):
+                initialize(a, items, {cat: v})
+    assert a.bytes() == b"\xff" * 7
+    initialize(a, items, {"numeric": Decimal("12"), "alphanumeric": 7})
+    assert a.bytes() == b"7   012"

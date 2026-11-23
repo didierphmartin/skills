@@ -111,3 +111,95 @@ def test_every_condition_is_generated_or_noted_bytes(tmp_path):
     src, notes = bytes_module(tmp_path, fixture_fields())
     for n in NAMES:
         assert f"def is_{n.lower().replace('-', '_')}(" in src or any(f"condition {n} " in x for x in notes), n
+
+
+def test_table_condition_figurative_compares_bytes(tmp_path):
+    """SPACES, LOW-VALUES and X'..' on a table of text items are bytes of each occurrence, not the word as text."""
+    t = table("T", X("E", 6)["type"], 2,
+              conditions=[cond("T-EMPTY", "SPACES"), cond("T-LOW", "LOW-VALUES"), cond("T-NUL", "X'00'")])
+    src, notes = bytes_module(tmp_path, [t])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().fill(0x20)\n"
+                           "print(r.is_t_empty(0), r.is_t_low(0), r.is_t_nul(0))\n"
+                           "r.set_t_low(1); print(r.to_bytes(), r.is_t_low(1), r.is_t_nul(1), r.is_t_empty(0))\n"
+                           "r.set_t_nul(0); print(r.to_bytes())\n"
+                           "r.set_t_empty(1); print(r.to_bytes())\n"
+                           "try:\n    r.is_t_empty(2)\nexcept IndexError:\n    print('IndexError')")
+    assert out.split("\n")[:5] == ["True False False",
+                                   "b'      \\x00\\x00\\x00\\x00\\x00\\x00' True False True",
+                                   "b'\\x00     \\x00\\x00\\x00\\x00\\x00\\x00'",
+                                   "b'\\x00           '", "IndexError"]
+
+
+def test_group_condition_bad_hex_or_unencodable_value_is_noted(tmp_path):
+    """A malformed X'..' or a value with no single-byte encoding has no determined bytes: a note, not a guess."""
+    g = group("G", [X("A", 3)], conditions=[cond("G-X", "X'ZZ'"), cond("G-E", "é€")])
+    src, notes = bytes_module(tmp_path, [g])
+    assert "is_g_x" not in src and "is_g_e" not in src
+    assert any("condition G-X " in n for n in notes) and any("condition G-E " in n for n in notes)
+
+
+def test_condition_value_all_fills_item_and_group(tmp_path):
+    """VALUE ALL '<x>' (as the model now exports it) fills the whole item or group, never padded text."""
+    e = X("E", 5, offset=0, conditions=[cond("E-STARS", "ALL '*'")])
+    g = group("G", [X("A", 2, offset=5), X("B", 2, offset=7)], offset=5, length=4,
+              conditions=[cond("G-DASH", "ALL '-='")])
+    t = table("T", X("TE", 3)["type"], 2, offset=9, length=6, conditions=[cond("T-STARS", "ALL '*'")])
+    src, notes = bytes_module(tmp_path, [e, g, t])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().fill(0x20)\n"
+                           "print(r.is_e_stars(), r.is_g_dash(), r.is_t_stars(1))\n"
+                           "r.set_e_stars(); r.set_g_dash(); r.set_t_stars(1); print(r.to_bytes())\n"
+                           "print(r.is_e_stars(), r.is_g_dash(), r.is_t_stars(0), r.is_t_stars(1))")
+    assert out.split("\n")[:3] == ["False False False", "b'*****-=-=   ***'", "True True False True"]
+
+
+def test_condition_value_all_or_figurative_on_pygen_is_noted():
+    """Without a byte layout a figurative constant, ALL '<x>' or X'..' is not text: a note, never padded text."""
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    e = X("E", 5, conditions=[cond("E-STARS", "ALL '*'"), cond("E-SP", "SPACES"), cond("E-HX", "X'00'"),
+                              cond("E-OK", "Y")])
+    src, _, notes = pygen.record_class("Rec", [e], "b.rec", "# h", ctx)
+    assert "is_e_ok" in src
+    for n in ("E-STARS", "E-SP", "E-HX"):
+        assert f"is_{n.lower().replace('-', '_')}" not in src
+        assert any(f"condition {n} " in x for x in notes), n
+
+
+def test_elementary_condition_malformed_hex_is_noted(tmp_path):
+    """X'ZZ' on an elementary item or a table has no determined bytes: a note, not the text X'ZZ'."""
+    e = X("E", 5, offset=0, conditions=[cond("E-X", "X'ZZ'")])
+    t = table("T", X("TE", 3)["type"], 2, offset=5, length=6, conditions=[cond("T-X", "X'ZZ'")])
+    src, notes = bytes_module(tmp_path, [e, t])
+    assert "is_e_x" not in src and "is_t_x" not in src
+    assert any("condition E-X " in n for n in notes) and any("condition T-X " in n for n in notes)
+
+
+def test_zero_condition_on_packed_item_is_its_value(tmp_path):
+    """ZERO on a numeric item is the value 0 in the item's encoding (packed here), not the characters '0'."""
+    p = {"id": "u#P", "name": "P", "offset": 0, "length": 2, "conditions": [cond("P-NONE", "ZERO")],
+         "type": {"t": "decimal", "precision": 3, "scale": 0, "storage": "packed",
+                  "source_type": "PIC S9(3) COMP-3"}}
+    t = table("T", {"t": "decimal", "precision": 3, "scale": 0, "storage": "packed",
+                  "source_type": "PIC S9(3) COMP-3"}, 2,
+              offset=2, length=4, conditions=[cond("T-NONE", "ZEROES")])
+    src, notes = bytes_module(tmp_path, [p, t])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().fill(0x30)\n"
+                           "r.set_p_none(); r.set_t_none(1); print(r.to_bytes()[:2], r.to_bytes()[4:])\n"
+                           "print(r.is_p_none(), r.is_t_none(1))")
+    assert out.split("\n")[:2] == ["b'\\x00\\x0c' b'\\x00\\x0c'", "True True"]
+
+
+def test_condition_mixing_text_and_figurative_compares_bytes(tmp_path):
+    """88 X VALUES '0' ' ' LOW-VALUES (raw text and a figurative constant together): each value's bytes, on an
+    item and on a table occurrence; LOW-VALUES is X'00', never the letter L."""
+    e = X("E", 1, offset=0, conditions=[cond("E-OK", "0", " ", "LOW-VALUES")])
+    t = table("T", X("TE", 1)["type"], 2, offset=1, length=2, conditions=[cond("T-BLANK", " ", "LOW-VALUES")])
+    src, notes = bytes_module(tmp_path, [e, t])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().set_bytes(b'L L')\n"
+                           "print(r.is_e_ok(), r.is_t_blank(0), r.is_t_blank(1))\n"
+                           "r.area().set_bytes(b'\\x00\\x00 '); print(r.is_e_ok(), r.is_t_blank(0), r.is_t_blank(1))\n"
+                           "r.set_e_ok(); r.set_t_blank(0); print(r.to_bytes())")
+    assert out.split("\n")[:3] == ["False True False", "True True True", "b'0  '"]

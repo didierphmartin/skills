@@ -4,9 +4,10 @@ moves and the bytes of a file record are exact. Used when the model gives a byte
 pack for the source language; pygen's value classes otherwise. Same property names and Python types as pygen,
 plus area(), to_bytes(), from_bytes(b) and copy(); tables are sequences (rec.table[i])."""
 import json
+import re
 
 import core_layout as L
-from pygen import _Scope, _is_number, py_class, py_ident, py_type, Imports, Unmapped
+from pygen import _Scope, _is_number, _not_text, py_class, py_ident, py_type, Imports, Unmapped
 
 
 def _pstr(v) -> str:
@@ -47,7 +48,15 @@ def _kind(t) -> str:
 
 
 def _value_bytes(value, length: int):
-    """The bytes an item of `length` holds for a condition value (None when the value is not a known literal)."""
+    """The bytes an item of `length` holds for a condition value (None when the value is not a known literal, or has
+    a character with no single byte)."""
+    try:
+        return _value_bytes_of(value, length)
+    except UnicodeEncodeError:
+        return None
+
+
+def _value_bytes_of(value, length: int):
     lit = _literal(value)
     if lit is None:
         return None
@@ -66,6 +75,9 @@ def _value_bytes(value, length: int):
     return str(v).encode("latin-1")[:length].ljust(length, b" ")
 
 
+_LITERAL_PREFIX = re.compile(r"^(?:[XNGZ]|ALL\s)\s*['\"]", re.I)
+
+
 def _is_range(v) -> bool:
     return any(w in str(v).upper().split() for w in ("THRU", "THROUGH"))
 
@@ -79,10 +91,36 @@ def _group_value_bytes(value, length: int):
     lit = _literal(value)
     if lit is None:
         raw = str(value)
-        return raw.encode("latin-1").ljust(length, b" ") if len(raw) <= length else None
+        if _LITERAL_PREFIX.match(raw) or len(raw) > length:
+            return None   # a malformed X'..' (or N'..', G'..', Z'..'): its bytes are not determined
+        try:
+            return raw.encode("latin-1").ljust(length, b" ")
+        except UnicodeEncodeError:
+            return None   # a character with no single byte: not guessed
     if lit[0] == "number" or (lit[0] in ("text", "hex") and len(lit[1]) > length):
         return None
     return _value_bytes(value, length)
+
+
+def _has_fill(vals) -> bool:
+    """A value that is bytes, not characters: a figurative constant, X'..' or ALL '<x>'."""
+    return any((_literal(v) or ("?",))[0] in ("fill", "zero", "hex", "all") for v in vals)
+
+
+def _cond_bytes(vals, length: int, k: str):
+    """The bytes of each condition value of an elementary item of kind `k`, or None when one has no determined bytes:
+    figurative constants, X'..' and ALL fill the item; on a text item a literal (quoted or raw, as the model gives
+    it) is its characters padded with spaces. A number or text on a numeric item is a value, not bytes: None."""
+    out = []
+    for v in vals:
+        lit = _literal(v)
+        if k != "text" and (lit is None or lit[0] in ("text", "number")):
+            return None
+        b = _value_bytes(v, length) if lit is not None else _group_value_bytes(v, length)
+        if b is None:
+            return None
+        out.append(b)
+    return out
 
 
 def _filler(n) -> bool:
@@ -103,6 +141,7 @@ class _Class:
         self.init_calls = []  # initialize() of members with their own storage (a named type without an offset)
         self.init_checks = []  # their _initialize_check(), run before any byte is written
         self.own_term = None  # the last elementary item's own _INIT_ITEMS term, as a method reads it
+        self.member_init = True  # each elementary member gets initialize_<item>() (storage_class does its own)
         self.paths = {}     # field id -> {"area": expression of its bytes, "value": of its value | None}, from the owner
 
     def field_const(self, n):
@@ -175,12 +214,13 @@ class _Class:
     def conditions(self, n, ident, k):
         for cnd in n.source.get("conditions") or []:
             vals = cnd.get("values") or []
+            if k in ("decimal", "int"):
+                vals = ["0" if (_literal(v) or ("?",))[0] == "zero" else v for v in vals]  # ZERO: the value 0
             if not vals:
                 self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
                 continue
-            plain = all((_literal(v) or ("?",))[0] in ("text", "number") for v in vals)
-            if not plain and all(_value_bytes(v, n.length) is not None for v in vals):
-                bs = [_value_bytes(v, n.length) for v in vals]
+            bs = _cond_bytes(vals, n.length, k) if _has_fill(vals) else None
+            if bs is not None:
                 cid = self.scope.take(py_ident(cnd["name"]))
                 c = self.cond_const
                 self.props += [f"    # condition {cnd['name']}: {', '.join(map(str, vals))} (compared as bytes)",
@@ -190,7 +230,7 @@ class _Class:
                                f"        self.{c}.area({self.var}).set_bytes({bs[0]!r})"]
                 self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
                 continue
-            if k == "text" and not any(_is_range(v) for v in vals):
+            if k == "text" and not any(_is_range(v) or _not_text(v) for v in vals):
                 lits = [_pstr(str(v)[:n.length].ljust(n.length)) for v in vals]
                 first = _pstr(vals[0])
             elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
@@ -232,8 +272,9 @@ class _Class:
                            f"        {area}.set_bytes({bs[0]!r})"]
             self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
 
-    def table_conditions(self, n, ident, el):
-        """Conditions on a table's item hold for each occurrence: is_/set_ take the 0-based occurrence."""
+    def table_conditions(self, n, ident, el, const=None):
+        """Conditions on a table's item hold for each occurrence: is_/set_ take the 0-based occurrence. A figurative
+        constant or X'..' value compares and writes the occurrence's bytes (as conditions() does for one item)."""
         conds = n.source.get("conditions") or []
         if not conds:
             return
@@ -244,10 +285,24 @@ class _Class:
         k = el.type.get("t")
         for cnd in conds:
             vals = cnd.get("values") or []
+            if k in ("decimal", "int"):
+                vals = ["0" if (_literal(v) or ("?",))[0] == "zero" else v for v in vals]  # ZERO: the value 0
             if not vals:
                 self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
                 continue
-            if k == "text" and not any(_is_range(v) for v in vals):
+            bs = _cond_bytes(vals, el.length, k) if const and _has_fill(vals) else None
+            if bs is not None:
+                cid = self.scope.take(py_ident(cnd["name"]))
+                occ = f"self.{const}.at({el.length} * self.{ident}._check(i)).area({self.var})"
+                self.props += [f"    # condition {cnd['name']} on table {n.name}: {', '.join(map(str, vals))} "
+                               f"(compared as the occurrence's bytes)",
+                               f"    def is_{cid}(self{sig}) -> bool:",
+                               f"        return {occ}.bytes() in ({', '.join(repr(b) for b in bs)},)",
+                               f"    def set_{cid}(self{sig}) -> None:",
+                               f"        {occ}.set_bytes({bs[0]!r})"]
+                self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
+                continue
+            if k == "text" and not any(_is_range(v) or _not_text(v) for v in vals):
                 lits = [_pstr(str(v)[:el.length].ljust(el.length)) for v in vals]
                 first = _pstr(vals[0])
             elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
@@ -296,12 +351,23 @@ class _Class:
         self.api += [f"{cname}: {x}" for x in sub.api]
         return cname, sub
 
+    def initialize_member(self, n):
+        """initialize_<item>(): INITIALIZE of one elementary member through this class's bytes (IBM's rules)."""
+        m = self.scope.take_extra(f"initialize_{py_ident(n.name)}")
+        self.props += [f"    def {m}(self, replacing: dict | None = None) -> None:",
+                       f'        """INITIALIZE {n.name} (runtime initialize, IBM\'s rules)."""',
+                       f"        _initialize({self.var}, {self.own_term}, replacing)"]
+        self.api.append(f"{m}(replacing=None) -> None (INITIALIZE of {n.name})")
+
     def owner(self) -> str:
         return f"type(self)"
 
     def member(self, n):
         mark = len(self.items)
+        self.own_term = None
         self._member(n)
+        if self.member_init and n.kind == "elementary" and self.own_term:
+            self.initialize_member(n)
         if n.overlays:
             del self.items[mark:]   # IBM: an item overlaying another, and everything under it, is not a receiver
 
@@ -368,7 +434,7 @@ class _Class:
                            f"    def {ident}(self) -> Table:",
                            f"        return Table({v}, {n.offset}, {cnt}, {el.length}, field=self.{c}, kind={kind!r})"]
             self.api.append(f"{ident}: Table of {kind} ({cnt}, 0-based)")
-            self.table_conditions(n, ident, el)
+            self.table_conditions(n, ident, el, c)
             init = el.source.get("initial") or n.source.get("initial")
             if init is not None:
                 lit = _literal(init)
@@ -517,6 +583,7 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
         for n in [s.base] + s.overlays:
             c = _Class(name, ctx, notes, imp, var=var or "self._area", scope=scope)
             c.owner = lambda: name
+            c.member_init = False
             if n is s.base and n.kind == "named":
                 ident = c.named(n)
                 var = f"self._{ident}.area()" if ident and n.source.get("offset") is None else None
@@ -531,11 +598,7 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
             else:
                 c.member(n)
                 if n.kind == "elementary" and c.own_term:
-                    m = scope.take_extra(f"initialize_{py_ident(n.name)}")
-                    c.props += [f"    def {m}(self, replacing: dict | None = None) -> None:",
-                                f'        """INITIALIZE {n.name} (runtime initialize, IBM\'s rules)."""',
-                                f"        _initialize({var}, {c.own_term}, replacing)"]
-                    c.api.append(f"{m}(replacing=None) -> None (INITIALIZE of {n.name})")
+                    c.initialize_member(n)
             consts += c.consts
             props += c.props
             if paths is not None:
