@@ -22,10 +22,11 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def squash(s: str) -> str:
-    """Code without its layout: no whitespace, no trailing comma before a closing parenthesis (a call written over
-    several lines compares equal to the same call on one)."""
-    return re.sub(r",\)", ")", re.sub(r"\s+", "", s))
+def contains(T, code_tokens: list, needle: str) -> bool:
+    """The needle's tokens occur contiguously in the code's tokens (comments and layout are not tokens; a string is
+    one token, so a call written in a comment or inside a string does not count)."""
+    n = T.code_tokens(needle)
+    return bool(n) and any(code_tokens[i:i + len(n)] == n for i in range(len(code_tokens) - len(n) + 1))
 
 
 def mark(T):
@@ -178,13 +179,14 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         reported = any((r.get("id") or r.get("what")) == oid for r in ans.get("reported") or [])
         if o["test_required"] and not reported and covers(T, oid) not in test_text:
             errs.append(f"tests: no test contains `{covers(T, oid)}`")
-    main_text = norm("\n".join(t for _, t, main in texts if main))
+    main_tokens, unread = read_main(T, texts)
+    errs += unread
     sigs = ans.get("signatures")
     if not isinstance(sigs, list):
         errs.append("signatures: must be a list (empty when nothing can be called)")
         sigs = []
     for s in sigs:
-        if norm(s) not in main_text:
+        if not contains(T, main_tokens, s):
             errs.append(f"signatures: {s!r} does not occur in the code as written")
     for o in obls:
         reported = any((r.get("id") or r.get("what")) == o["id"] for r in ans.get("reported") or [])
@@ -195,9 +197,8 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
             errs.append(f"{o['id']}: write `{T.BATCH_SIGNATURE}` and list it in `signatures`")
         if o.get("signature") and not reported and not any(norm(x) == norm(o["signature"]) for x in sigs):
             errs.append(f"{o['id']}: write `{o['signature']}` and list it in `signatures`")
-    code = squash("\n".join(t for _, t, main in texts if main))
     for o in obls:
-        if o.get("call") and squash(o["call"]) not in code:
+        if o.get("call") and not contains(T, main_tokens, o["call"]):
             errs.append(f"obligations: {o['id']} call missing or changed (write exactly `{o['call']}`)")
     binds = common.bindings(repo, model, T)
     for o in obls:
@@ -211,6 +212,19 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         if sid in binds and binds[sid] != b:
             errs.append(f"bindings: {sid} is already bound to {binds[sid]}; use the same")
     return errs
+
+
+def read_main(T, texts):
+    """(tokens, errors) of the main texts, each tokenized on its own (one unreadable text does not hide the calls of
+    the others): `<where>: code not readable after line <n>` for each text that stops early."""
+    tokens, errs = [], []
+    for where, t, main in texts:
+        if main:
+            stop = []
+            tokens += T.code_tokens(t, stop)
+            if stop:
+                errs.append(f"{where}: code not readable after line {stop[0]}")
+    return tokens, errs
 
 
 def members_by_unit(ans, tgt, errs):

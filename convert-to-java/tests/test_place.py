@@ -131,3 +131,63 @@ def test_place_parallel_disjoint(tmp_path):
 def test_place_unreadable(tmp_path):
     repo = setup(tmp_path, JAVA)
     assert "UNREADABLE" in place(repo, tmp_path / "none.json", check=2).stdout
+
+
+def _has(code, call):
+    import target_lang as T
+    from core_place import contains
+    return contains(T, T.code_tokens(code), call)
+
+
+CALL = "cics.returnTask()"
+
+
+def test_java_call_in_comment_or_string_does_not_count():
+    assert not _has("// cics.returnTask();\n", CALL)
+    assert not _has("/* cics.returnTask(); */ int x;", CALL)
+    assert not _has('String s = "cics.returnTask()";', CALL)
+    assert not _has('String s = """\n  cics.returnTask()\n  """;', CALL)
+    assert not _has("char c = '\"'; // cics.returnTask()\n", CALL)
+    assert _has("cics.returnTask();", CALL)
+    assert _has("x();\n  cics . returnTask ( ) ;", CALL)
+
+
+def test_java_call_over_lines_with_trailing_comma_counts():
+    code = "cics.xctl(\n    \"A\",\n    area,\n);"
+    assert _has(code, 'cics.xctl("A", area)')
+    assert not _has(code, 'cics.xctl("B", area)')
+
+
+def test_java_unclosed_fragment_does_not_raise():
+    import target_lang as T
+    assert T.code_tokens('a = "oops') == ["a", "=", '"oops']
+    assert T.code_tokens("a /* open") == ["a"]
+
+
+def test_java_signature_in_comment_does_not_count(tmp_path):
+    repo = setup(tmp_path, JAVA)
+    out = place(repo, build_answer("item_java-transfer_2", tmp_path, lambda a: (
+        a["code"][0].update(text=a["code"][0]["text"] + "\n// public void ghost()\n"),
+        a["signatures"].append("public void ghost()"))), check=1).stdout
+    assert "'public void ghost()' does not occur" in out
+
+
+def test_java_tokenizing_reports_where_it_stopped():
+    import target_lang as T
+    stop = []
+    assert T.code_tokens("a = 1;\nb /* open\nc();", stop) == ["a", "=", "1", ";", "b"] and stop == [2]
+    stop = []
+    T.code_tokens('a = """\nx', stop)
+    assert stop == [1]
+    stop = []
+    T.code_tokens("a(); /* closed */ b();", stop)
+    assert stop == []
+
+
+def test_java_one_unreadable_text_does_not_hide_calls_in_the_others():
+    import target_lang as T
+    from core_place import contains, read_main
+    texts = [("A.java", "int x;\n/* never closed\n", True), ("B.java", "cics.xctl(\"A\", area);\n", True)]
+    tokens, errs = read_main(T, texts)
+    assert contains(T, tokens, 'cics.xctl("A", area)')
+    assert errs == ["A.java: code not readable after line 2"]

@@ -96,7 +96,7 @@ Every call: `run_skill_script` with `dir_name: "convert-to-java"`, the script, a
    3. `{"script": "scripts/place.py", "argv": ["--repo", "<dir>", "-i", "/scratch/answer.json"],
       "input_files": {"/scratch/answer.json": "<the answer JSON>"}}` → `✓`/`PLACED`, or `INVALID` (rule 6).
 3. **Finish.** `{"script": "scripts/finish.py", "argv": ["--repo", "<dir>"]}` → equivalence tests, branches
-   `convert/step-<n>` (or `.convert/git-steps.sh` to run), the build when Maven is there, the summary. Exit 1
+   `convert/step-<n>` (later steps are restacked onto earlier ones; on a conflict the later step branches stay where they were; the earlier step keeps its new commits) (or `.convert/git-steps.sh` to run), the build when Maven is there, the summary. Exit 1
    with `build: mvn test FAILED`: read the lines, fix the items whose files fail (their ids are in each file's
    first line) by telling the user what failed; never edit files by hand outside an answer.
 

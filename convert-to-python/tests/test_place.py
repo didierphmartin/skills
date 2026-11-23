@@ -66,3 +66,64 @@ def test_whole_item_must_define_its_class(tmp_path):
         a["code"][0]["text"] = "class Other:\n    pass\n"
     out = place(repo, tmp_path, "item_java-transfer_1", wrong, check=1)
     assert "must define `class Account`" in out
+
+
+def _has(code, call):
+    import target_lang as T
+    from core_place import contains
+    return contains(T, T.code_tokens(code), call)
+
+
+CALL = "self.cics.return_()"
+
+
+def test_call_in_comment_does_not_count():
+    assert not _has("# self.cics.return_()\n", CALL)
+    assert not _has("x = 1  # self.cics.return_()\n", CALL)
+
+
+def test_call_inside_fstring_or_string_does_not_count():
+    assert not _has('x = "self.cics.return_()"\n', CALL)
+    assert not _has('x = f"{self.cics.return_()}"\n', CALL)
+    assert not _has('x = """\nself.cics.return_()\n"""\n', CALL)
+
+
+def test_call_over_lines_with_trailing_comma_counts():
+    code = "def f(self):\n    self.cics.xctl(\n        'A',\n        commarea=self.c,\n    )\n"
+    assert _has(code, "self.cics.xctl('A', commarea=self.c)")
+    assert _has("    self.cics.return_()\n", CALL)  # members at any indentation
+    assert not _has(code, "self.cics.xctl('B', commarea=self.c)")
+
+
+def test_fragment_tokenizes_as_far_as_it_can():
+    import target_lang as T
+    assert T.code_tokens("x = foo(\n") == ["x", "=", "foo", "("]
+    assert T.code_tokens("  x = (1\n y = 2") [:2] == ["x", "="]
+
+
+def test_signature_in_comment_does_not_count(tmp_path):
+    repo = setup(tmp_path)
+    out = place(repo, tmp_path, "item_cobol-interest_2", lambda a: (
+        a.update(members=a["members"] + "\n# def ghost(self) -> None:\n"),
+        a["signatures"].append("def ghost(self) -> None:")), check=1)
+    assert "'def ghost(self) -> None:' does not occur" in out
+
+
+def test_tokenizing_reports_where_it_stopped():
+    import target_lang as T
+    stop = []
+    assert T.code_tokens("a = 1\nb = (2\n", stop) == ["a", "=", "1", "b", "=", "(", "2"] and stop == [2]
+    stop = []
+    T.code_tokens("a = 1\n", stop)
+    assert stop == []
+
+
+def test_one_unreadable_text_does_not_hide_calls_in_the_others():
+    """Each main text is read on its own: a later file's call is still seen, and the unreadable one is named."""
+    import target_lang as T
+    from core_place import read_main
+    texts = [("a.py", "x = (1\ny = 2\n", True), ("b.py", "self.cics.return_()\n", True), ("t.py", "(", False)]
+    tokens, errs = read_main(T, texts)
+    from core_place import contains
+    assert contains(T, tokens, CALL)
+    assert errs == ["a.py: code not readable after line 2"]

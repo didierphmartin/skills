@@ -29,7 +29,10 @@ Every generated module starts with `from __future__ import annotations`; write y
 | `param` | a `TypeVar` | |
 | `unknown` | report it | |
 
-Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; `overlays` → generated properties over
+Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; on a group (byte layout) they compare
+and write the group's whole bytes (a literal padded with spaces, a figurative constant filling it); on a table they
+take the 0-based occurrence (`is_<cond>(i)`); a range, a number on a group, or an item with no byte layout (value
+classes) gets a `condition <name> on ...: write it by hand` note, never silence; `overlays` → generated properties over
 the overlaid field (when not generated, the plan said `Not generated`: report it); `initial` → the initial value.
 
 ## Behavior (`behavior`)
@@ -104,6 +107,41 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
   verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
   `program.StopRun` / `program.set_return_code`. The `api` file named in `runtime` lists every signature.
+- Intrinsic functions: a `FUNCTION` call is a call to the runtime's `intrinsic` module — `numval`, `numval_c`,
+  `test_numval`, `test_numval_c`, `integer_of_date`, `date_of_integer`, `integer_of_day`, `day_of_integer`,
+  `test_date_yyyymmdd`, `trim`, `upper_case`, `lower_case`, `reverse`, `mod`, `rem`, `current_date` — never a helper
+  written in the program (no hand-made NUMVAL, date arithmetic, TRIM or case mapping). Import the module and call
+  through it (`from <runtime package> import intrinsic`, then `intrinsic.test_numval(x)`), never the names
+  (`from ...intrinsic import test_numval` puts a `test_*` function in a test module's namespace, and pytest collects
+  it as a test). Whose rules the module follows is stated at the top of its API entry: one vendor's compiler and
+  release (a later release of the same vendor where a function is marked), with the open-source compiler the
+  recorded cases run on as the oracle; another vendor's compiler is not covered. `upper_case`, `lower_case` and
+  `reverse` of a zero-length value (`trim` of all spaces) return "": there is no character to convert (the vendor's
+  "at least one character" is a rule on the declared operand; the oracle gives the same). FUNCTION CURRENT-DATE is
+  `intrinsic.current_date()` only: it is the same function as `clock.current_date` (frozen: hundredths 00, offset
+  +0000; real clock: the local offset), so there is one route, never a date built from `clock.now()`. `upper_case` /
+  `lower_case` implement the C locale only (a-z/A-Z) and refuse any other `locale`. Pass `decimal_comma=True` when
+  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`, and
+  `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
+  (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function
+  the module does not have is a note, not a helper.
+- INITIALIZE: call the generated `initialize()` of the record or group (`self.ws.acct_rec.initialize()`, an
+  occurrence: `rec.table[i].initialize()`); a REPLACING phrase is `replacing={"numeric": 0, "alphanumeric": "N"}`
+  (keys: the category names `alphabetic`, `alphanumeric`, `alphanumeric-edited`, `numeric`, `numeric-edited`;
+  values a str, an int or a finite Decimal (a float is refused), or the runtime's `initialize.ZERO` / `initialize.SPACE` for a figurative constant). An
+  elementary item has its own generated method, `initialize_<item>(replacing=None)`, on the class that holds it: the
+  storage class for a top-level item (`self.ws.initialize_ws_resp_cd()`), the record or group class for a member
+  (`self.ws.ws_misc_storage.initialize_ws_message()`, `mi.initialize_monthlyi()`); never the classes' private `_F_*`
+  constants. Elementary FILLER items have none; one occurrence of a table of elementary items has no method yet
+  (a note, not a hand-made reset).
+  Never hand-write it (no filling with spaces, no fields set to 0 one by one): the runtime applies IBM's rules —
+  spaces to alphabetic, alphanumeric and alphanumeric-edited items, zero (through the editing) to numeric and
+  numeric-edited ones; elementary FILLER items, items that overlay another and index or pointer items untouched;
+  every occurrence of a table set. A `RuntimeRefusal` (a variable-length table, an item with no typed view, a
+  national or floating-point item, a REPLACING value that is not a valid MOVE such as `Decimal("1.5")` to an alphanumeric item
+  or `"1A"` to a numeric one) is a gap to report, never replaced by a hand-made reset; it comes before any byte
+  changes. Known over-refusal: an item with no typed view (raw bytes: floating-point, unknown) refuses even under a
+  REPLACING phrase that names only other categories.
 
 ## Platform commands and request handlers (`commands`, schema 0.6)
 
