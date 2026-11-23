@@ -121,13 +121,18 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
 - INITIALIZE: call the generated `initialize()` of the record or group (`self.ws.acct_rec.initialize()`, an
   occurrence: `rec.table[i].initialize()`); a REPLACING phrase is `replacing={"numeric": 0, "alphanumeric": "N"}`
   (keys: the category names `alphabetic`, `alphanumeric`, `alphanumeric-edited`, `numeric`, `numeric-edited`;
-  values a str, a number, or the runtime's `initialize.ZERO` / `initialize.SPACE` for a figurative constant). For an
-  elementary item, call the runtime's `initialize.initialize(area, [field], replacing)` with its `Field` constant.
+  values a str, a number, or the runtime's `initialize.ZERO` / `initialize.SPACE` for a figurative constant). A
+  top-level elementary item of the unit's storage has its own generated method, `initialize_<item>(replacing=None)`
+  on the storage class (`self.ws.initialize_ws_resp_cd()`); an elementary item inside a record or group is
+  initialized through its group's `initialize()` or the runtime's `initialize.initialize(area, [field], replacing)`.
   Never hand-write it (no filling with spaces, no fields set to 0 one by one): the runtime applies IBM's rules —
   spaces to alphabetic, alphanumeric and alphanumeric-edited items, zero (through the editing) to numeric and
   numeric-edited ones; elementary FILLER items, items that overlay another and index or pointer items untouched;
   every occurrence of a table set. A `RuntimeRefusal` (a variable-length table, an item with no typed view, a
-  national or floating-point item) is a gap to report, never replaced by a hand-made reset.
+  national or floating-point item, a REPLACING value that is not a valid MOVE such as `1.5` to an alphanumeric item
+  or `"1A"` to a numeric one) is a gap to report, never replaced by a hand-made reset; it comes before any byte
+  changes. Known over-refusal: an item with no typed view (raw bytes: floating-point, unknown) refuses even under a
+  REPLACING phrase that names only other categories.
 
 ## Platform commands and request handlers (`commands`, schema 0.6)
 

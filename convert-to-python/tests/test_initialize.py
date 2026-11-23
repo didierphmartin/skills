@@ -235,3 +235,93 @@ def test_a_field_named_initialize_does_not_hide_the_method(tmp_path):
     out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.area().fill(0xFF); r.initialize(); "
                            "print(r.to_bytes(), [n for n in Rec._FIELDS])")
     assert out.strip() == "b'  ' ['initialize_2']"
+
+
+# ----------------------------------------------------------------------------------------------- fix round 1
+
+
+def test_national_and_dbcs_usage_are_refused():
+    """USAGE NATIONAL / DISPLAY-1 come from the description, not only the picture: refused, no byte changed."""
+    a = Area.wrap(b"\xff" * 6)
+    with pytest.raises(RuntimeRefusal, match="national"):
+        initialize(a, [Field("PIC 9(3) USAGE NATIONAL", 0, 6)])
+    with pytest.raises(RuntimeRefusal, match="dbcs"):
+        initialize(a, [Field("PIC X(4) USAGE DISPLAY-1", 0, 4)])
+    assert a.bytes() == b"\xff" * 6
+    # a national numeric item is of category numeric: REPLACING ALPHANUMERIC does not make it a receiver
+    initialize(a, [Field("PIC 9(3) USAGE NATIONAL", 0, 6)], {"alphanumeric": "A"})
+    assert a.bytes() == b"\xff" * 6
+
+
+def test_non_integer_number_to_alphanumeric_is_refused():
+    a = Area.wrap(b"\xff" * 4)
+    X4 = Field("PIC X(4)", 0, 4)
+    for v in (1.5, Decimal("1.5")):
+        with pytest.raises(RuntimeRefusal, match="integer"):
+            initialize(a, [X4], {"alphanumeric": v})
+    assert a.bytes() == b"\xff" * 4
+    initialize(a, [X4], {"alphanumeric": 3.0})
+    assert X4.text(a) == "3   "
+    initialize(a, [X4], {"alphanumeric": Decimal("12")})
+    assert X4.text(a) == "12  "
+    AE = Field("PIC XX/X", 0, 4)
+    with pytest.raises(RuntimeRefusal, match="integer"):
+        initialize(a, [AE], {"alphanumeric-edited": 0.5})
+
+
+def test_floating_point_under_replacing_numeric_is_refused():
+    a = Area.wrap(b"\xff" * 6)
+    items = [Field("PIC X(2)", 0, 2), Field("COMP-1", 2, 4)]
+    with pytest.raises(RuntimeRefusal, match="floating-point"):
+        initialize(a, items, {"numeric": 1})
+    assert a.bytes() == b"\xff" * 6
+    initialize(a, items, {"alphanumeric": "Q"})
+    assert a.bytes() == b"Q " + b"\xff" * 4
+
+
+def test_invalid_numeric_text_is_refused():
+    a = Area.wrap(b"\xff" * 3)
+    N = Field("PIC 9(3)", 0, 3)
+    for v in ("1A", "", "1.5", "-2"):
+        with pytest.raises(RuntimeRefusal, match="numeric"):
+            initialize(a, [N], {"numeric": v})
+    assert a.bytes() == b"\xff" * 3
+    initialize(a, [N], {"numeric": "12"})
+    assert N.number(a) == 12
+
+
+def test_storage_class_initializes_each_top_level_elementary_item(tmp_path):
+    shutil.copytree(RUNTIME, tmp_path / "rt")
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    fields = [X("A", 2), N9("B", 3), X("BR", 3, overlays="u#B"), X("FILLER", 1), group("G", [X("K", 1)])]
+    src, api, notes = pybytes.storage_class("Ws", fields, "b.ws", "# h", ctx, "rt")
+    (tmp_path / "ws.py").write_text(src)
+    assert "initialize_filler" not in src
+    assert {"initialize_a(replacing=None) -> None", "initialize_b(replacing=None) -> None",
+            "initialize_br(replacing=None) -> None"} <= {x.split(" (")[0] for x in api}
+    out = run_py(tmp_path, "from ws import Ws\ns = Ws()\nfor a in (s._a_bytes, s._b_bytes): a.fill(0xFF)\n"
+                           "s.initialize_a(); s.initialize_b({'alphanumeric': 'Z'}); print(s.a, s._b_bytes.bytes())\n"
+                           "s.initialize_b(); print(s._b_bytes.bytes()); s.initialize_br(); print(s._b_bytes.bytes())\n"
+                           "s.g.initialize(); print(s.g.k == ' ')")
+    assert out.split("\n")[:4] == ["   b'\\xff\\xff\\xff'", "b'000'", "b'   '", "True"]
+
+
+def test_named_member_refusal_leaves_every_byte_unchanged(tmp_path):
+    shutil.copytree(RUNTIME, tmp_path / "rt")
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    ctx.names["t:INNER"] = "inner.Inner"
+    fl = {"id": "u#F", "name": "F", "type": {"t": "float", "bits": 32, "source_type": "COMP-1"}, "length": 4,
+          "offset": 1}
+    isrc, _, _ = pybytes.record_class("Inner", {"t": "record", "fields": [X("I", 1, offset=0), fl]}, "inner", "# h",
+                                      ctx, "rt")
+    (tmp_path / "inner.py").write_text(isrc)
+    named = {"id": "u#IN", "name": "IN", "type": {"t": "named", "ref": "t:INNER"}}
+    src, _, _ = pybytes.record_class("Rec", {"t": "record", "fields": [X("A", 2, offset=0), named]}, "rec", "# h",
+                                     ctx, "rt")
+    (tmp_path / "rec.py").write_text(src)
+    assert "\n\n    def area(self) -> Area:" in src
+    out = run_py(tmp_path, "from rec import Rec\nfrom rt.cics import RuntimeRefusal\nr = Rec(); r.area().fill(0xFF)\n"
+                           "r.in_.area().fill(0xFF)\n"
+                           "try:\n    r.initialize()\nexcept RuntimeRefusal as e:\n    print('refused')\n"
+                           "print(r.to_bytes(), r.in_.to_bytes())")
+    assert out.split("\n")[:2] == ["refused", repr(b"\xff\xff") + " " + repr(b"\xff" * 5)]

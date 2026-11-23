@@ -22,6 +22,10 @@ CATEGORIES: tuple = ("alphabetic", "alphanumeric", "alphanumeric-edited", "natio
 _SPACE_CATEGORIES = ("alphabetic", "alphanumeric", "alphanumeric-edited")
 _NOT_RECEIVERS = re.compile(r"\b(INDEX|POINTER|FUNCTION-POINTER|PROCEDURE-POINTER|OBJECT\s+REFERENCE)\b", re.I)
 _FLOAT = re.compile(r"\b(COMP-1|COMP-2|COMPUTATIONAL-1|COMPUTATIONAL-2)\b", re.I)
+_NATIONAL = re.compile(r"\bNATIONAL\b", re.I)
+_DBCS = re.compile(r"\bDISPLAY-1\b", re.I)
+_SUPPORTED = ("alphabetic", "alphanumeric", "alphanumeric-edited", "numeric", "numeric-edited")
+_DIGITS = re.compile(r"[0-9]+")
 
 
 class Figurative:
@@ -58,10 +62,10 @@ def occurrences(items: Sequence, offset: int, count: int, step: int) -> tuple:
 
 
 def category(f: Field) -> str | None:
-    """The IBM category of an elementary item, from its description (never its name): "alphabetic", "alphanumeric",
+    """The IBM category of an elementary item, from its picture (never its name): "alphabetic", "alphanumeric",
     "alphanumeric-edited" (an edited picture with A or X), "numeric", "numeric-edited", "national",
     "national-edited", "dbcs", "floating-point"; None for an index data item, a pointer or an object reference,
-    which INITIALIZE never touches."""
+    which INITIALIZE never touches. A numeric item of USAGE NATIONAL is of category numeric (see `unsupported`)."""
     src = f.pic.source or ""
     if _NOT_RECEIVERS.search(src):
         return None
@@ -83,6 +87,16 @@ def category(f: Field) -> str | None:
     return "alphanumeric-edited" if ("A" in p or "X" in p) else "numeric-edited"
 
 
+def _unsupported(f: Field, cat: str) -> str | None:
+    """Why this runtime cannot be the MOVE to `f` (it has no national, DBCS or floating-point codec), else None."""
+    src = f.pic.source or ""
+    if _NATIONAL.search(src):
+        return "national"
+    if _DBCS.search(src):
+        return "dbcs"
+    return None if cat in _SUPPORTED else cat
+
+
 def _alnum_edited(f: Field, a: Area, s: str) -> None:
     """MOVE of alphanumeric text to an alphanumeric-edited item: its characters fill the A, X and 9 positions left to
     right (spaces after the end), B inserts a space, 0 and / insert themselves."""
@@ -96,40 +110,52 @@ def _alnum_edited(f: Field, a: Area, s: str) -> None:
     set_text(f.area(a), "".join(out))
 
 
-def _text(v) -> str:
+def _number(v) -> Decimal:
+    return Decimal(str(v)) if isinstance(v, float) else Decimal(v)
+
+
+def _sending(cat: str, v):
+    """The REPLACING value as MOVE sends it to an item of `cat`; RuntimeRefusal when that MOVE is not valid (AIX:
+    the value must be "valid as a sending operand in a MOVE statement" to the category): a non-integer number to an
+    alphanumeric item, SPACE to a numeric one, text that is not an unsigned integer to a numeric one."""
+    where = f"INITIALIZE REPLACING {cat.upper()} BY {v!r}"
+    if isinstance(v, Figurative):
+        if cat in ("numeric", "numeric-edited") and v is not ZERO:
+            raise RuntimeRefusal(f"{where}: not a valid MOVE to a {cat} item")
+        return v
+    if cat in ("numeric", "numeric-edited"):
+        if isinstance(v, str):
+            # an alphanumeric sender to a numeric item is an unsigned integer
+            if not _DIGITS.fullmatch(v):
+                raise RuntimeRefusal(f"{where}: text moved to a numeric item must be an unsigned integer; pass a number")
+            return Decimal(v)
+        return _number(v)
     if isinstance(v, str):
         return v
-    return str(abs(int(Decimal(v))))   # a numeric literal moved to an alphanumeric item: its integer digits
+    d = _number(v)
+    if d != d.to_integral_value():
+        raise RuntimeRefusal(f"{where}: a non-integer number is not a valid MOVE to an alphanumeric item")
+    return str(abs(int(d)))   # an integer moved to an alphanumeric item: its digits, unsigned
 
 
 def _move(f: Field, a: Area, cat: str, v) -> None:
     if isinstance(v, Figurative):
         if cat in ("numeric", "numeric-edited"):
-            if v is not ZERO:
-                raise RuntimeRefusal(f"INITIALIZE REPLACING {cat.upper()} BY {v.name}: not a valid MOVE to a {cat} item")
             f.set(a, 0)
         elif cat == "alphanumeric-edited":
             _alnum_edited(f, a, v.char * f.length)
         else:
             f.area(a).fill(ord(v.char))
-        return
-    if cat == "alphanumeric-edited":
-        _alnum_edited(f, a, _text(v))
-    elif cat in ("alphabetic", "alphanumeric"):
-        f.set(a, _text(v))
+    elif cat == "alphanumeric-edited":
+        _alnum_edited(f, a, v)
     else:
         f.set(a, v)
 
 
-def initialize(area: Area, items: Sequence[Field], replacing: dict[str, object] | None = None) -> None:
-    """INITIALIZE (AIX: https://www.ibm.com/docs/en/cobol-aix/5.1.0?topic=statement-initialize-rules): an implicit
-    MOVE to each of `items` (elementary items, offsets relative to `area`, in the order of their definition; a
-    generated class's _INIT_ITEMS already leaves out elementary FILLER, every item under a REDEFINES, and holds each
-    occurrence of a table). Without `replacing`: SPACE to alphabetic, alphanumeric and alphanumeric-edited items,
-    ZERO to numeric and numeric-edited ones (MOVE, so editing applies). With `replacing` ({category: value}, keys of
-    CATEGORIES, values a str, a number, ZERO or SPACE): only items of those categories change, by MOVE of the value.
-    Index data items, pointers and object references are never touched. National, DBCS and floating-point receivers,
-    an unknown category and a Refused entry raise RuntimeRefusal before any byte changes."""
+def check(items: Sequence[Field], replacing: dict[str, object] | None = None) -> list:
+    """What initialize would do, without writing: [(item, category, sending value)], or RuntimeRefusal (an unknown
+    REPLACING key, a Refused entry, a receiver this runtime cannot move to, a value that is not a valid MOVE to its
+    category). A generated initialize() checks every part first, so a refusal leaves every byte unchanged."""
     if replacing is not None:
         bad = [k for k in replacing if k not in CATEGORIES]
         if bad:
@@ -140,17 +166,33 @@ def initialize(area: Area, items: Sequence[Field], replacing: dict[str, object] 
         if isinstance(f, Refused):
             raise RuntimeRefusal(f"INITIALIZE: {f.reason}")
         cat = category(f)
-        if cat is None or (replacing is not None and cat not in replacing):
+        if cat is None:
             continue
-        if cat not in ("alphabetic", "alphanumeric", "alphanumeric-edited", "numeric", "numeric-edited"):
-            raise RuntimeRefusal(f"INITIALIZE of a {cat} item ({f.pic.source!r} at offset {f.offset}): "
+        # AIX: under REPLACING, a floating-point item "is treated as if it were in the NUMERIC category"
+        key = "numeric" if cat == "floating-point" else cat
+        if replacing is not None and key not in replacing:
+            continue
+        why = _unsupported(f, cat)
+        if why:
+            raise RuntimeRefusal(f"INITIALIZE of a {why} item ({f.pic.source!r} at offset {f.offset}): "
                                  f"not supported by this runtime")
-        plan.append((f, cat))
-    for f, cat in plan:
         if replacing is not None:
-            _move(f, area, cat, replacing[cat])
-        elif cat in _SPACE_CATEGORIES:
-            _move(f, area, cat, SPACE)
+            v = _sending(cat, replacing[key])
         else:
-            f.set(area, 0)
+            v = SPACE if cat in _SPACE_CATEGORIES else ZERO
+        plan.append((f, cat, v))
+    return plan
 
+
+def initialize(area: Area, items: Sequence[Field], replacing: dict[str, object] | None = None) -> None:
+    """INITIALIZE (AIX: https://www.ibm.com/docs/en/cobol-aix/5.1.0?topic=statement-initialize-rules): an implicit
+    MOVE to each of `items` (elementary items, offsets relative to `area`, in the order of their definition; a
+    generated class's _INIT_ITEMS already leaves out elementary FILLER, every item under a REDEFINES, and holds each
+    occurrence of a table). Without `replacing`: SPACE to alphabetic, alphanumeric and alphanumeric-edited items,
+    ZERO to numeric and numeric-edited ones (MOVE, so editing applies). With `replacing` ({category: value}, keys of
+    CATEGORIES, values a str, a number, ZERO or SPACE): only items of those categories change, by MOVE of the value;
+    a floating-point item counts as numeric. Index data items, pointers and object references are never touched.
+    Everything `check` refuses (national, DBCS and floating-point receivers, a value that is not a valid MOVE, an
+    unknown category, a Refused entry) raises RuntimeRefusal before any byte changes."""
+    for f, cat, v in check(items, replacing):
+        _move(f, area, cat, v)

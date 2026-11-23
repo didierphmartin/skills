@@ -97,10 +97,12 @@ class _Class:
         self.name, self.ctx, self.notes, self.imp, self.var = name, ctx, notes, imp, var
         self.enclosing = set(enclosing) | {name}
         self.scope = scope or _Scope(name)
-        self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH", "initialize"}
+        self.scope.used |= self.enclosing | {"area", "to_bytes", "from_bytes", "LENGTH", "initialize", "_initialize_check"}
         self.consts, self.props, self.nested, self.init, self.api, self.fields = [], [], [], [], [], []
         self.items = []      # terms of _INIT_ITEMS: INITIALIZE's receiving items, in the order of definition
         self.init_calls = []  # initialize() of members with their own storage (a named type without an offset)
+        self.init_checks = []  # their _initialize_check(), run before any byte is written
+        self.own_term = None  # the last elementary item's own _INIT_ITEMS term, as a method reads it
         self.paths = {}     # field id -> {"area": expression of its bytes, "value": of its value | None}, from the owner
 
     def field_const(self, n):
@@ -139,6 +141,7 @@ class _Class:
         c = self.field_const(n)
         if not _filler(n):
             self.items.append(f"({c},)")
+            self.own_term = f"(self.{c},)"
         up = ident.upper()
         if k == "decimal" and t.get("precision") is not None:
             self.consts += [f"    {up}_PRECISION = {t['precision']}", f"    {up}_SCALE = {t.get('scale') or 0}"]
@@ -263,7 +266,8 @@ class _Class:
 
     def refuse_init(self, n, why):
         """An item INITIALIZE would set but this class cannot: initialize() refuses (a Refused entry)."""
-        self.items.append(f"(_Refused({_pstr(f'{n.name} ({n.id}): {why}')}),)")
+        self.own_term = f"(_Refused({_pstr(f'{n.name} ({n.id}): {why}')}),)"
+        self.items.append(self.own_term)
 
     def raw(self, n, ident):
         self.dropped_conditions(n, "no typed view of this item")
@@ -379,8 +383,9 @@ class _Class:
                     self.init.append(f"        {v}.slice({n.offset}, {n.length}).fill(0x{lit[1]:02X})")
         if n.type.get("count") is None and n.type.get("max") is not None:
             del self.items[mark:]
-            self.refuse_init(n, "a variable-length table (its count is another item's value): IBM's INITIALIZE cannot initialize a "
-                                   "variable-length item")
+            self.refuse_init(n, "a variable-length table (its count is another item's value): IBM's text is ambiguous "
+                                   "here (identifier-1 'can contain the DEPENDING phrase', yet INITIALIZE cannot "
+                                   "'initialize a variable-length item'), so it is refused")
         self.fields.append(ident)
 
     def named(self, n, view=False):
@@ -404,6 +409,7 @@ class _Class:
         else:
             self.init.append(f"        self._{ident} = {ann}()")
             self.init_calls.append(f"        self._{ident}.initialize(replacing)")
+            self.init_checks.append(f"        self._{ident}._initialize_check(replacing)")
             self.props += [f"    # {n.name}: {n.type.get('source_type', '')}", "    @property",
                            f"    def {ident}(self) -> {ann}:", f"        return self._{ident}",
                            f"    @{ident}.setter", f"    def {ident}(self, x) -> None:",
@@ -435,10 +441,14 @@ class _Class:
                 "            setattr(self, k, v)", "",
                 "    def _init(self) -> None:", '        """The initial values, as the model states them."""'] + \
             (self.init or ["        pass"]) + [
-                "", "    def initialize(self, replacing: dict | None = None) -> None:",
-                '        """INITIALIZE of this item by IBM\'s rules (runtime initialize over _INIT_ITEMS)."""',
-                "        _initialize(self._area, self._INIT_ITEMS, replacing)"] + self.init_calls + [
-                "    def area(self) -> Area:", "        return self._area",
+                "", "    def _initialize_check(self, replacing: dict | None = None) -> None:",
+                "        _check(self._INIT_ITEMS, replacing)"] + self.init_checks + [
+                "    def initialize(self, replacing: dict | None = None) -> None:",
+                '        """INITIALIZE of this item by IBM\'s rules (runtime initialize over _INIT_ITEMS); a refusal comes '
+                'before any byte changes."""'] + \
+            (["        self._initialize_check(replacing)"] if self.init_calls else []) + \
+            ["        _initialize(self._area, self._INIT_ITEMS, replacing)"] + self.init_calls + [
+                "", "    def area(self) -> Area:", "        return self._area",
                 "    def to_bytes(self) -> bytes:", "        return self._area.bytes()",
                 "    def from_bytes(self, b: bytes) -> None:",
                 "        self._area.set_bytes(bytes(b[:len(self._area)]).ljust(len(self._area), b'\\0'))",
@@ -472,7 +482,8 @@ def _fits(ctx, n, s) -> bool:
 def _module(header, imp, runtime, code):
     lines = [header, "from __future__ import annotations", ""] + imp.render() + \
         [f"from {runtime} import Area, Field, Table",
-         f"from {runtime}.initialize import Refused as _Refused, initialize as _initialize, occurrences as _occurs"]
+         f"from {runtime}.initialize import Refused as _Refused, check as _check, initialize as _initialize, "
+         f"occurrences as _occurs"]
     return "\n".join(lines) + "\n\n\n" + code + "\n"
 
 
@@ -519,6 +530,12 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
                                  f"not generated")
             else:
                 c.member(n)
+                if n.kind == "elementary" and c.own_term:
+                    m = scope.take_extra(f"initialize_{py_ident(n.name)}")
+                    c.props += [f"    def {m}(self, replacing: dict | None = None) -> None:",
+                                f'        """INITIALIZE {n.name} (runtime initialize, IBM\'s rules)."""',
+                                f"        _initialize({var}, {c.own_term}, replacing)"]
+                    c.api.append(f"{m}(replacing=None) -> None (INITIALIZE of {n.name})")
             consts += c.consts
             props += c.props
             if paths is not None:
