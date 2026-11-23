@@ -1,0 +1,297 @@
+"""COBOL intrinsic functions (FUNCTION NUMVAL, NUMVAL-C, TEST-NUMVAL, TEST-NUMVAL-C, INTEGER-OF-DATE, DATE-OF-INTEGER,
+INTEGER-OF-DAY, DAY-OF-INTEGER, TEST-DATE-YYYYMMDD, TRIM, UPPER-CASE, LOWER-CASE, REVERSE, MOD, REM, CURRENT-DATE) as
+IBM COBOL for AIX 5.1 defines them ("AIX LR": COBOL for AIX V5.1 Language Reference SC27-5403-00,
+https://publibfp.dhe.ibm.com/epubs/pdf/c2754030.pdf, chapter 22; "AIX PG": the Programming Guide SC27-5404-00,
+https://publibfp.dhe.ibm.com/epubs/pdf/c2754040.pdf). TRIM, TEST-NUMVAL, TEST-NUMVAL-C and TEST-DATE-YYYYMMDD are not in
+COBOL for AIX 5.1: they follow Enterprise COBOL for z/OS 6.4 (Micro Focus has them too). A result IBM leaves undefined
+raises RuntimeRefusal naming the function and the argument. Converted code calls these; it never re-implements them."""
+from __future__ import annotations
+
+import datetime as _dt
+from decimal import ROUND_DOWN, ROUND_FLOOR, Context, Decimal
+
+from . import clock as _clock
+from .cics import RuntimeRefusal
+
+_WIDE = Context(prec=200)
+_DAY_ZERO = _dt.date(1600, 12, 31).toordinal()  # integer date 1 is 1601-01-01
+_LAST_DAY = 3067671  # 9999-12-31
+_DIGITS = "0123456789"  # ASCII only: str.isdigit() would take "²" or "٣"
+_MAX_DIGITS = {"compat": 18, "extend": 31}
+
+
+def _refuse(function: str, argument, why: str):
+    raise RuntimeRefusal(f"FUNCTION {function}({argument!r}): {why}")
+
+
+def _max_digits(function: str, arith: str) -> int:
+    if arith not in _MAX_DIGITS:
+        _refuse(function, arith, 'arith must be "compat" or "extend" (the ARITH compiler option)')
+    return _MAX_DIGITS[arith]
+
+
+def _scan(s: str, currency: str | None, decimal_comma: bool, max_digits: int):
+    """(position of the first character in error, 0 when none, or len + 1 when the text is incomplete; sign; digits;
+    count of fraction digits) for the NUMVAL (currency None) or NUMVAL-C argument formats of AIX LR."""
+    point, group = (",", ".") if decimal_comma else (".", ",")
+    n, i = len(s), 0
+    sign = 0           # 0 none, 1 leading, 2 trailing
+    negative = False
+    cs_seen = False
+    digits, frac, ndig = [], None, 0  # frac: count of digits after the point, None before a point
+    state = "before"   # before: ahead of the number; int, comma, point, frac: in it; after: behind it
+    while i < n:
+        c = s[i]
+        if c == " ":
+            if state == "comma" or (state == "point" and not digits):
+                return i + 1, 0, "", 0
+            if state in ("int", "point", "frac"):
+                state = "after"
+            i += 1
+            continue
+        if state == "before":
+            if c in "+-" and sign == 0 and not cs_seen:
+                sign, negative = 1, c == "-"
+                i += 1
+                continue
+            if currency and not cs_seen and s.startswith(currency, i):
+                cs_seen = True
+                i += len(currency)
+                continue
+        if c in _DIGITS:
+            if state in ("after", "signed"):
+                return i + 1, 0, "", 0
+            ndig += 1
+            if ndig > max_digits:
+                return i + 1, 0, "", 0
+            digits.append(c)
+            if state == "point":
+                state, frac = "frac", 1
+            elif state == "frac":
+                frac += 1
+            else:
+                state = "int"
+            i += 1
+            continue
+        if c == point and state in ("before", "int"):
+            state, frac = "point", 0
+            i += 1
+            continue
+        if c == group and currency is not None and state == "int":
+            state = "comma"
+            i += 1
+            continue
+        if state in ("int", "point", "frac", "after") and sign == 0 and (state != "point" or digits):
+            if c in "+-":
+                sign, negative = 2, c == "-"
+                state = "signed"
+                i += 1
+                continue
+            if c in "CD":
+                if i + 1 == n:
+                    return n + 1, 0, "", 0
+                if s[i + 1] != ("R" if c == "C" else "B"):
+                    return i + 2, 0, "", 0
+                sign, negative = 2, True
+                state = "signed"
+                i += 2
+                continue
+        return i + 1, 0, "", 0
+    if not digits or state == "comma":
+        return n + 1, 0, "", 0
+    return 0, negative, "".join(digits), frac or 0
+
+
+def _value(function: str, s: str, currency: str | None, decimal_comma: bool, arith: str) -> Decimal:
+    err, negative, digits, frac = _scan(s, currency, decimal_comma, _max_digits(function, arith))
+    if err:
+        _refuse(function, s, f"not a valid argument (first character in error at position {err})")
+    v = Decimal(int(digits)).scaleb(-frac, context=_WIDE)
+    return -v if negative and v else v
+
+
+def _currency(currency: str) -> str:
+    if currency != currency.strip(" ") or any(c in currency for c in "0123456789+-.,"):
+        _refuse("NUMVAL-C", currency, "the currency string must not hold digits, + - . , or leading/trailing spaces")
+    return currency
+
+
+def numval(s: str, *, decimal_comma: bool = False, arith: str = "compat") -> Decimal:
+    """FUNCTION NUMVAL: the exact Decimal value of `s` (AIX LR p. 522). Format 1 [sp][+|-][sp]number[sp], format 2
+    [sp]number[sp][+|-|CR|DB][sp]; number is digits[.[digits]] or .digits; digits ASCII 0-9 only; CR/DB upper case as
+    AIX LR shows them; decimal_comma: DECIMAL-POINT IS COMMA. At most 18 digits (arith="compat", IBM's default ARITH
+    option) or 31 ("extend"). IBM returns a floating-point approximation (AIX PG p. 104: long float under COMPAT, exact
+    to 15 digits only; 128-bit under EXTEND); this returns the exact value, which differs from IBM's above 15 digits
+    under COMPAT. Text in no valid format (embedded spaces, all spaces, other characters) has no result defined:
+    RuntimeRefusal."""
+    return _value("NUMVAL", s, None, decimal_comma, arith)
+
+
+def numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str = "compat") -> Decimal:
+    """FUNCTION NUMVAL-C: the exact Decimal value of `s` (AIX LR p. 523-524). As NUMVAL, plus at most one currency
+    string (case sensitive; argument-2, default "$" the program's default currency sign) after a leading sign or at
+    the start, and grouping commas between integer digits (periods under decimal_comma). Same floating-point note and
+    RuntimeRefusal as numval; a currency string IBM forbids (digits, + - . , or edge spaces) is refused too."""
+    return _value("NUMVAL-C", s, _currency(currency), decimal_comma, arith)
+
+
+def test_numval(s: str, *, decimal_comma: bool = False, arith: str = "compat") -> int:
+    """FUNCTION TEST-NUMVAL (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
+    https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-test-numval): 0 when `s` is a valid NUMVAL argument;
+    else the 1-based position of the first character in error (after embedded spaces: the next non-space, "0 1" -> 3;
+    the 19th digit under arith="compat", the 32nd under "extend"); len(s) + 1 when `s` is empty, all spaces or
+    incomplete (" +.")."""
+    return _scan(s, None, decimal_comma, _max_digits("TEST-NUMVAL", arith))[0]
+
+
+def test_numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str = "compat") -> int:
+    """FUNCTION TEST-NUMVAL-C (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
+    https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-test-numval-c): as test_numval, for the NUMVAL-C
+    argument formats."""
+    return _scan(s, _currency(currency), decimal_comma, _max_digits("TEST-NUMVAL-C", arith))[0]
+
+
+def _date(function: str, yyyymmdd: int) -> _dt.date:
+    y, md = divmod(int(yyyymmdd), 10000)
+    m, d = divmod(md, 100)
+    if not (1600 < y <= 9999 and 0 < m < 13):
+        _refuse(function, yyyymmdd, "not a date YYYYMMDD with year 1601-9999 and month 01-12")
+    try:
+        return _dt.date(y, m, d)
+    except ValueError:
+        _refuse(function, yyyymmdd, "the day is not valid for the month and year")
+
+
+def _from_integer(function: str, n: int) -> _dt.date:
+    if not 1 <= int(n) <= _LAST_DAY:
+        _refuse(function, n, f"the integer date must be 1 to {_LAST_DAY} (1601-01-01 to 9999-12-31)")
+    return _dt.date.fromordinal(_DAY_ZERO + int(n))
+
+
+def integer_of_date(yyyymmdd: int) -> int:
+    """FUNCTION INTEGER-OF-DATE (AIX LR p. 512-513): days since 1600-12-31 of the date YYYYMMDD. AIX LR defines no
+    result for a year outside 1601-9999, a month outside 1-12 or a day not in the month: RuntimeRefusal."""
+    return _date("INTEGER-OF-DATE", yyyymmdd).toordinal() - _DAY_ZERO
+
+
+def date_of_integer(n: int) -> int:
+    """FUNCTION DATE-OF-INTEGER (AIX LR p. 506-507): the date YYYYMMDD of integer date n (1 = 1601-01-01). AIX LR's
+    valid range is 1 to 3,067,671; outside it: RuntimeRefusal."""
+    t = _from_integer("DATE-OF-INTEGER", n)
+    return t.year * 10000 + t.month * 100 + t.day
+
+
+def integer_of_day(yyyyddd: int) -> int:
+    """FUNCTION INTEGER-OF-DAY (AIX LR p. 513): days since 1600-12-31 of the Julian date YYYYDDD. A year outside
+    1601-9999 or a day not in the year has no result defined: RuntimeRefusal."""
+    y, ddd = divmod(int(yyyyddd), 1000)
+    if not 1600 < y <= 9999 or not 0 < ddd <= (366 if _leap(y) else 365):
+        _refuse("INTEGER-OF-DAY", yyyyddd, "not a date YYYYDDD with year 1601-9999 and a day of that year")
+    return _dt.date(y, 1, 1).toordinal() + ddd - 1 - _DAY_ZERO
+
+
+def day_of_integer(n: int) -> int:
+    """FUNCTION DAY-OF-INTEGER (AIX LR p. 509): the Julian date YYYYDDD of integer date n (1 = 1601-01-01). AIX LR's
+    valid range is 1 to 3,067,671; outside it: RuntimeRefusal."""
+    t = _from_integer("DAY-OF-INTEGER", n)
+    return t.year * 1000 + t.timetuple().tm_yday
+
+
+def _leap(y: int) -> bool:
+    return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+
+
+def test_date_yyyymmdd(v: int) -> int:
+    """FUNCTION TEST-DATE-YYYYMMDD (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
+    https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-test-date-yyyymmdd): 0 valid; 1 when v < 16010000 or
+    v > 99999999 (year); 2 when MOD(v, 10000) < 100 or > 1299 (month); 3 when the day is 0 or past the month's end."""
+    v = int(v)
+    if v < 16010000 or v > 99999999:
+        return 1
+    if not 100 <= v % 10000 <= 1299:
+        return 2
+    y, m, d = v // 10000, v // 100 % 100, v % 100
+    last = (31, 29 if _leap(y) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[m - 1]
+    return 0 if 1 <= d <= last else 3
+
+
+def trim(s: str, mode: str = "both") -> str:
+    """FUNCTION TRIM [LEADING | TRAILING] (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
+    https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-trim): `s` without its leading and/or trailing spaces
+    (only spaces, not tabs); all spaces or empty -> "". mode: "both", "leading" or "trailing"."""
+    if mode == "both":
+        return s.strip(" ")
+    if mode == "leading":
+        return s.lstrip(" ")
+    if mode == "trailing":
+        return s.rstrip(" ")
+    _refuse("TRIM", mode, 'mode must be "both", "leading" or "trailing"')
+
+
+_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _text(function: str, s: str) -> str:
+    if not s:
+        _refuse(function, s, "the argument must be at least one character long")
+    return s
+
+
+def upper_case(s: str) -> str:
+    """FUNCTION UPPER-CASE: a-z become A-Z, every other character is kept. AIX LR p. 532 converts by "the character
+    attributes in the applicable runtime locale"; this is its result in the C/POSIX locale, and Enterprise COBOL for
+    z/OS 6.4 (https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-upper-case) converts only a-z "regardless of
+    the code page". A program run on AIX under another locale (e.g. ISO8859-1) would change accented letters too. An
+    empty argument (IBM: at least one character) is refused."""
+    return _text("UPPER-CASE", s).translate(_UPPER)
+
+
+def lower_case(s: str) -> str:
+    """FUNCTION LOWER-CASE: A-Z become a-z, every other character is kept (AIX LR p. 516; the same locale note as
+    upper_case). An empty argument is refused."""
+    return _text("LOWER-CASE", s).translate(_LOWER)
+
+
+def reverse(s: str) -> str:
+    """FUNCTION REVERSE (AIX LR p. 529): the characters of `s` in reverse order ("ABC" -> "CBA"). An empty argument
+    (IBM: at least one character) is refused."""
+    return _text("REVERSE", s)[::-1]
+
+
+def _number(function: str, a, b) -> tuple[Decimal, Decimal]:
+    a, b = Decimal(a), Decimal(b)
+    if b == 0:
+        _refuse(function, (a, b), "argument-2 must not be zero")
+    return a, b
+
+
+def mod(a, b) -> Decimal:
+    """FUNCTION MOD (AIX LR p. 520): a - b * INTEGER(a / b), INTEGER the greatest integer not above (floor):
+    MOD(-11, 5) = 4, MOD(11, -5) = -4. Both arguments must be integers and b not zero, else RuntimeRefusal."""
+    a, b = _number("MOD", a, b)
+    if a != a.to_integral_value() or b != b.to_integral_value():
+        _refuse("MOD", (a, b), "both arguments must be integers")
+    q = _WIDE.divide(a, b).to_integral_value(rounding=ROUND_FLOOR, context=_WIDE)
+    return _WIDE.subtract(a, _WIDE.multiply(b, q))
+
+
+def rem(a, b) -> Decimal:
+    """FUNCTION REM (AIX LR p. 528): a - b * INTEGER-PART(a / b), INTEGER-PART truncating toward zero:
+    REM(-11, 5) = -1. b zero: RuntimeRefusal."""
+    a, b = _number("REM", a, b)
+    q = _WIDE.divide(a, b).to_integral_value(rounding=ROUND_DOWN, context=_WIDE)
+    return _WIDE.subtract(a, _WIDE.multiply(b, q))
+
+
+def current_date() -> str:
+    """FUNCTION CURRENT-DATE (AIX LR p. 505-506): YYYYMMDDhhmmsscc±hhmm (21 characters) from clock.now(). cc is the
+    hundredths (00 under a frozen clock, which holds whole seconds). A naive time (no UTC offset known) gives "00000"
+    in positions 17-21, IBM's "0" for no time differential then 00 and 00; an aware time gives its offset."""
+    t = _clock.now()
+    head = t.strftime("%Y%m%d%H%M%S") + f"{t.microsecond // 10000:02d}"
+    off = t.utcoffset()
+    if off is None:
+        return head + "00000"
+    minutes = int(off.total_seconds()) // 60
+    return head + ("-" if minutes < 0 else "+") + f"{abs(minutes) // 60:02d}{abs(minutes) % 60:02d}"

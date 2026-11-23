@@ -107,6 +107,14 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
   verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
   `program.StopRun` / `program.set_return_code`. The `api` file named in `runtime` lists every signature.
+- Intrinsic functions: a `FUNCTION` call is a call to the runtime's `intrinsic` module — `numval`, `numval_c`,
+  `test_numval`, `test_numval_c`, `integer_of_date`, `date_of_integer`, `integer_of_day`, `day_of_integer`,
+  `test_date_yyyymmdd`, `trim`, `upper_case`, `lower_case`, `reverse`, `mod`, `rem`, `current_date` — never a helper
+  written in the program (no hand-made NUMVAL, date arithmetic, TRIM or case mapping). Pass `decimal_comma=True` when
+  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`, and
+  `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
+  (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function
+  the module does not have is a note, not a helper.
 
 ## Platform commands and request handlers (`commands`, schema 0.6)
 
