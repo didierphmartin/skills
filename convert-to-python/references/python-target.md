@@ -110,7 +110,10 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
 - Intrinsic functions: a `FUNCTION` call is a call to the runtime's `intrinsic` module — `numval`, `numval_c`,
   `test_numval`, `test_numval_c`, `integer_of_date`, `date_of_integer`, `integer_of_day`, `day_of_integer`,
   `test_date_yyyymmdd`, `trim`, `upper_case`, `lower_case`, `reverse`, `mod`, `rem`, `current_date` — never a helper
-  written in the program (no hand-made NUMVAL, date arithmetic, TRIM or case mapping). Pass `decimal_comma=True` when
+  written in the program (no hand-made NUMVAL, date arithmetic, TRIM or case mapping). FUNCTION CURRENT-DATE is
+  `intrinsic.current_date()` only: it is the same function as `clock.current_date` (frozen: hundredths 00, offset
+  +0000; real clock: the local offset), so there is one route, never a date built from `clock.now()`. `upper_case` /
+  `lower_case` implement the C locale only (a-z/A-Z) and refuse any other `locale`. Pass `decimal_comma=True` when
   the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`, and
   `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
   (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function

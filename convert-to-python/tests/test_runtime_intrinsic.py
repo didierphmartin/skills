@@ -81,7 +81,8 @@ def test_numval_c(text, value):
 def test_numval_c_currency_string():
     assert F.numval_c("CHF 1.234,50", currency="CHF", decimal_comma=True) == Decimal("1234.50")
     assert F.test_numval_c("chf 1", currency="CHF") == 1  # matching is case sensitive
-    assert F.numval_c("1", currency="") == Decimal("1")
+    with pytest.raises(RuntimeRefusal, match="NUMVAL-C"):
+        F.numval_c("1", currency="")
 
 
 @pytest.mark.parametrize("text", ["$$1", "1,", ",1", "1,.5", "$", "1 $", "1.2,3"])
@@ -135,6 +136,19 @@ def test_test_date_yyyymmdd(v, code):
     assert F.test_date_yyyymmdd(v) == code
 
 
+@pytest.mark.parametrize("call", ["integer_of_date", "date_of_integer", "integer_of_day", "day_of_integer",
+                                  "test_date_yyyymmdd"])
+@pytest.mark.parametrize("arg", [Decimal("20240101.7"), 20240101.0, "20240101", Decimal("NaN"), True])
+def test_dates_refuse_a_non_integer_argument(call, arg):
+    with pytest.raises(RuntimeRefusal, match=call.upper().replace("_", "-")):
+        getattr(F, call)(arg)
+
+
+def test_dates_take_an_integral_decimal():
+    assert F.integer_of_date(Decimal("16010101")) == 1
+    assert F.date_of_integer(Decimal("1.0")) == 16010101
+
+
 # --- Text ------------------------------------------------------------------------------------------------------------
 
 def test_trim():
@@ -153,6 +167,10 @@ def test_case_and_reverse():
     assert F.lower_case("AÉ1Z") == "aÉ1z"
     assert F.reverse("ABC") == "CBA"  # IBM's example
     assert F.reverse("JOHNSON   ") == "   NOSNHOJ"
+    assert F.upper_case("aé1z", locale="C") == "Aé1Z"
+    for fn, name in ((F.upper_case, "UPPER-CASE"), (F.lower_case, "LOWER-CASE")):
+        with pytest.raises(RuntimeRefusal, match=name + ".*fr_FR"):
+            fn("abc", locale="fr_FR")
     for fn in (F.upper_case, F.lower_case, F.reverse):
         with pytest.raises(RuntimeRefusal):
             fn("")
@@ -172,6 +190,13 @@ def test_mod_refuses():
         F.mod(Decimal("1.5"), 1)
 
 
+@pytest.mark.parametrize("a, b", [(1.5, 1), (7, 2.0), ("7", 2), ("x", 2), (7, None), (Decimal("Inf"), 2), (True, 1)])
+def test_mod_and_rem_refuse_floats_and_text(a, b):
+    for fn, name in ((F.mod, "MOD"), (F.rem, "REM")):
+        with pytest.raises(RuntimeRefusal, match=name):
+            fn(a, b)
+
+
 def test_rem():
     assert F.rem(-11, 5) == -1
     assert F.rem(11, -5) == 1
@@ -183,17 +208,16 @@ def test_rem():
 
 # --- CURRENT-DATE ----------------------------------------------------------------------------------------------------
 
-def test_current_date_naive_time_has_no_offset(monkeypatch):
-    monkeypatch.setattr(clock, "now", lambda: dt.datetime(2026, 11, 23, 10, 20, 30, 450000))
-    assert F.current_date() == "2026112310203045" + "00000"
-
-
-def test_current_date_aware_time_gives_its_offset(monkeypatch):
-    tz = dt.timezone(-dt.timedelta(hours=5, minutes=30))
-    monkeypatch.setattr(clock, "now", lambda: dt.datetime(2026, 11, 23, 10, 20, 30, 450000, tzinfo=tz))
-    assert F.current_date() == "2026112310203045-0530"
-
-
-def test_current_date_frozen_clock_has_hundredths_00():
+def test_current_date_is_clock_current_date_frozen():
     with clock.frozen(dt.datetime(2026, 11, 23, 10, 20, 30, 450000)):
-        assert F.current_date() == "2026112310203000" + "00000"
+        assert F.current_date() == "2026112310203000+0000" == clock.current_date()
+
+
+def test_current_date_real_clock_gives_hundredths_and_offset(monkeypatch):
+    monkeypatch.delenv("RUNTIME_CLOCK", raising=False)
+    monkeypatch.delenv("COB_CURRENT_DATE", raising=False)
+    monkeypatch.setattr(rt.env, "_OVERRIDES", {})
+    v = F.current_date()
+    assert len(v) == 21 and v[:16].isascii() and v[:16].isdecimal()
+    assert v[16] in "+-" and v[17:].isascii() and v[17:].isdecimal()
+    assert v[:8] == dt.date.today().strftime("%Y%m%d") or v[:8] == (dt.date.today() - dt.timedelta(days=1)).strftime("%Y%m%d")
