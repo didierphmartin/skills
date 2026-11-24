@@ -345,6 +345,7 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
         assert any("row action Update opens users/read_for_update with the row's key and reads it" in n
                    for n in names)
         assert any("a 401 on any call but the sign-on shows the login form" in n for n in names)
+        assert any("a screen starts with its own fields empty" in n for n in names)
         assert any("sign_on.test.ts" in n and "userid required gives its message" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]

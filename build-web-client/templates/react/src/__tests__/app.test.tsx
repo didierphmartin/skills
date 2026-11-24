@@ -231,3 +231,26 @@ describe.skipIf(listForms.length === 0)('a list form', () => {
     }
   }
 });
+
+// Two screens of one form with an input field of the same name (a form merging several maps).
+const shared = model.forms.flatMap((form) => {
+  const tabs = form.screens.filter((s) => s.primary);
+  return tabs.flatMap((a) => tabs.filter((b) => b !== a).flatMap((b) => a.fields
+    .filter((x) => x.input && b.fields.some((y) => y.input && y.name === x.name))
+    .map((x) => ({ form, a, b, field: x.name }))));
+});
+
+describe.skipIf(shared.length === 0)('the screens of a merged form', () => {
+  it('a screen starts with its own fields empty: a value typed on another screen is not carried', async () => {
+    const { form, a, b, field } = shared[0];
+    if (model.login) signIn(jwt(claimsOf(form.name)), null);
+    mockFetch(200, { message: null, rows: [], next_cursor: null, previous_cursor: null });
+    show(routeOf(form.name, a.primary));
+    const input = () => document.getElementById(`${form.name}-${field}`) as HTMLInputElement;
+    fireEvent.change(input(), { target: { value: 'TYPED' } });
+    expect(input().value).toBe('TYPED');
+    fireEvent.click(screen.getByRole('link', { name: b.label }));
+    await waitFor(() => expect(screen.getByRole('link', { name: b.label }).getAttribute('aria-current')).toBe('page'));
+    expect(input().value).toBe('');
+  });
+});

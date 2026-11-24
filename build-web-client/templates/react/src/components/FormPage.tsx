@@ -107,9 +107,10 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     }
   };
 
-  // Opening a screen: a new screen starts without the last one's messages, errors and version token; a row
-  // action's fields are filled and its entry run; a list runs on opening (the program's first show sends its
-  // first page). Once per visit (location.key), StrictMode included.
+  // Opening a screen: a new screen starts empty, as its map is sent fresh (each map's fields are its own: a value
+  // typed on another screen of the form, a password included, is not carried, nor its list, messages, errors or
+  // version token); a row action's fields are filled and its entry run; a list runs on opening (the program's
+  // first show sends its first page). Once per visit (location.key), StrictMode included.
   const visit = useRef<{ key: string | null; screen: string | null | undefined }>({ key: null, screen: undefined });
   useEffect(() => {
     if (visit.current.key === location.key) return;
@@ -117,7 +118,10 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     const changed = !first && visit.current.screen !== screen.id;
     visit.current = { key: location.key, screen: screen.id };
     let s = current.current;
-    if (changed) s = { ...s, message: null, error: null, errors: {}, version: null };
+    if (changed) {
+      s = emptyState();
+      setTouched(new Set());
+    }
     if (arrival?.fill) s = { ...s, fields: { ...s.fields, ...arrival.fill } };
     if (s !== current.current) {
       current.current = s;

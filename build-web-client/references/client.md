@@ -66,8 +66,10 @@ routes built from the design.
   one button per action (its label). A button opens the action's `entry` of its `form` with the row's `key_from`
   value in the field that entry's route key is typed in, and runs it, as the target program's first show reads the
   selected record. build.py refuses an action whose entry takes no such input.
-- **Screens and state.** The fields' values stay across the screens of a merged form; the message, the errors and
-  the version token start empty when the screen changes.
+- **Screens and state.** Each screen's fields are its own, as each map is: when the screen changes (a tab, a key
+  that navigates, a row action) the new screen starts empty (fields, list, message, errors, version token), so a
+  value typed on another screen of a merged form (a password included) is never carried into it or sent; a row
+  action brings only the row's key.
 - **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
   ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
   `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
