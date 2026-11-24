@@ -168,7 +168,13 @@ script = [
     [('startbr', k('ADMIN001'), False), ('next',), ('delete', k('USER0002')), ('next',), ('next',), ('next',),
      ('prev',), ('end',)],
     [('startbr', LOW, True)] + [('prev',)] * 2 + [('next',)] + [('end',)],
-    [('rfu', k('USER0001')), ('rfu', k('USER0001')), ('rewrite', k('ADMIN001')), ('rewrite', k('USER0001'))],
+    # a record deleted at the position: READPREV gives the one before it, never the one after (in either order)
+    [('startbr', k('USER0001'), True), ('delete', k('USER0001')), ('prev',), ('prev',), ('next',), ('end',)],
+    [('startbr', k('ADMIN001'), True), ('next',), ('delete', k('B')), ('prev',), ('next',), ('next',), ('end',)],
+    [('startbr', k('ADMIN001'), True), ('next',), ('next',), ('delete', k('USER0002')), ('delete', k('B')),
+     ('prev',), ('prev',), ('end',)],
+    [('startbr', k('Z9999999'), True), ('prev',), ('delete', k('Z9999999')), ('next',), ('end',)],
+    [('rfu', k('ADMIN001')), ('rfu', k('ADMIN001')), ('rewrite', k('a0000000')), ('rewrite', k('ADMIN001'))],
 ]
 def play(st):
     trace = []
@@ -290,6 +296,70 @@ with Session(eng) as s:
     assert got["none"] == [False, False]
 
 
+def test_a_failed_sign_on_value_is_never_hashed_as_a_new_password(venv, data_built, database):
+    got = run(venv, data_built["zos"], """
+eng = fresh(None)
+with Session(eng) as s:
+    SqlKeyedStore(s, E).write(k('USER0001'), user('USER0001', pwd='SECRET1'))
+    st = SqlKeyedStore(s, E)
+    st.sign_on(k('USER0001'), st.placeholder)                   # shows a variant of the placeholder
+    shown = st.read_for_update(k('USER0001')).record
+    out['variant'] = R.value(shown, 'SEC-USR-PWD') != st.placeholder
+    st.rewrite(k('USER0001'), shown)                             # the program writes back what it read
+    out['still'] = SqlKeyedStore(s, E).sign_on(k('USER0001'), 'SECRET1')
+""", database)
+    assert got == {"variant": True, "still": True}
+
+
+def test_a_concurrent_insert_of_the_same_key_is_duplicate(venv, data_built, database):
+    got = run(venv, data_built["zos"], """
+eng = fresh(None)
+with Session(eng) as s:
+    st = SqlKeyedStore(s, E)
+    st.write(k('USER0001'), user('USER0001'))
+    st._row = lambda key, lock=False: None                     # another request inserted it after the check
+    out['dup'] = st.write(k('USER0001'), user('USER0001', fname='Other')).resp.name
+    del st._row
+    out['after'] = [st.write(k('USER0002'), user('USER0002')).resp.name,
+                    R.value(st.read(k('USER0001')).record, 'SEC-USR-FNAME').rstrip()]
+    s.commit()
+""", database)
+    assert got == {"dup": "DUPLICATE", "after": ["NORMAL", "Ada"]}
+
+
+def test_a_text_field_holding_nul_is_refused_on_every_database(venv, data_built, database):
+    """Postgres cannot hold X'00' in text: the record is refused everywhere (R23), a 422 online (a runtime
+    refusal by its class ancestry), unless entities.json stores the field as bytes."""
+    got = run(venv, data_built["zos"], """
+eng = fresh(None)
+bad = user('USER0001')[:8] + b'Ad\\x00' + user('USER0001')[11:]
+with Session(eng) as s:
+    st = SqlKeyedStore(s, E)
+    try:
+        st.write(k('USER0001'), bad)
+        out['write'] = 'stored'
+    except Exception as e:
+        out['write'] = [type(e).__name__, [c.__name__ for c in type(e).__mro__], str(e)]
+    out['nothing'] = st.read(k('USER0001')).resp.name
+    import json as _j
+    doc = schema.entities_doc()
+    for c in doc['entities'][0]['columns']:
+        if c['name'] == 'sec_usr_fname':
+            c['type'] = {'sql': 'bytes', 'length': 20}
+    B = schema.entities(doc)['file:USRSEC']
+    s.rollback()                                             # its read holds the table: let the drop through
+    md = sa.MetaData(); schema._table(md, B.plan); md.drop_all(eng); md.create_all(eng)
+    sb = SqlKeyedStore(s, B)
+    sb.write(k('USER0001'), bad)
+    back = sb.read(k('USER0001')).record
+    out['bytes'] = back[:48] == bad[:48]
+""", database)
+    name, mro, msg = got["write"]
+    assert name == "RefusedStore" and "RuntimeRefusal" in mro
+    assert "sec_usr_fname" in msg and "X'00'" in msg and "bytes" in msg
+    assert got["nothing"] == "NOT_FOUND" and got["bytes"] is True
+
+
 def test_numbers_and_text_go_through_the_record_codec(venv, data_built, tmp_path):
     """A record with zoned signed decimals and a numeric key: row values as the program sees them, and back to
     the same bytes."""
@@ -387,6 +457,9 @@ open({str(tmp_path / 'short.dat')!r}, 'wb').write(user('USER0001')[:79])
         (0, "LOADED: file:USRSEC 2 records into usrsec")
     code, out = load("load", "--store", "file:USRSEC", "--file", str(tmp_path / "short.dat"))
     assert code == 1 and "79 bytes is not a whole number of 80-byte records" in out
+    (tmp_path / "nul.dat").write_bytes(b"USER0009Ad\x00" + b" " * 69)
+    code, out = load("load", "--store", "file:USRSEC", "--file", str(tmp_path / "nul.dat"))
+    assert code == 1 and out.startswith("record 1: key 'USER0009': ") and "X'00'" in out
     assert load("load", "--store", "file:NOPE", "--file", "x")[0] == 2
     assert load("load", "--file", "x") == (2, "NEED_SETTINGS: --store")
     code, _ = load("export", "--store", "file:USRSEC", "--file", str(tmp_path / "u.txt"), "--form", "unloaded")

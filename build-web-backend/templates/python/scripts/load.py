@@ -11,7 +11,8 @@ as the record's pictures store them), each the record codec's length: `fixed` ba
 (a CR before LF dropped, a short line padded with spaces), `unloaded` each followed by a LF (the converted
 runtime's oracle_case.records forms). Each record's key is its key field; each goes through the store's
 `write` (data/keyed_store.py), so the password field is hashed (Argon2id) as it is loaded. One transaction: a
-record that cannot be loaded (a key already loaded, a short record) loads nothing.
+record that cannot be loaded (a key already loaded, a short record, X'00' in a text field) loads
+nothing.
 
 `export` writes the table's records in key order (the profile's collation): byte for byte the records loaded,
 except the password field, which holds the placeholder (the clear passwords are not kept).
@@ -70,7 +71,11 @@ def load(session, entity, records: list[bytes]) -> list[str]:
     problems = []
     for n, r in enumerate(records, 1):
         key = key_of(entity, r)
-        res = store.write(key, r)
+        try:
+            res = store.write(key, r)
+        except schema.RefusedStore as e:
+            problems.append(f"record {n}: key {key.decode('latin-1')!r}: {e}")
+            continue
         if not res.normal:
             problems.append(f"record {n}: key {key.decode('latin-1')!r}: {res.resp.name}")
     return problems

@@ -146,6 +146,10 @@ text columns its characters (latin-1, one per byte; the trailing spaces a CHAR c
 `bytes` and the key their bytes. Record bytes no column holds are rebuilt blank, as the codec makes them; a column
 whose field the codec does not have, a numeric column for a text field, or a date/time column (no codec yet) stops
 `entities()` naming it. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
+Text columns stay text: a text field holding a byte a text column cannot hold on every database (X'00',
+LOW-VALUES: Postgres refuses it) refuses the record on every database (`data.schema.RefusedStore`, a runtime
+refusal by its class ancestry: 422 online; the loader reports it as a refused record, exit 1), naming the table,
+column and field. A field entities.json types `bytes` (a design decision at review) is stored byte for byte.
 
 **`SqlKeyedStore(session, entity, collation)`** (`data/keyed_store.py`) is the converted project's `KeyedStore`
 (`<package>/support/keyed_store.py`; it returns that module's `Resp` / `StoreResult`, which the runtime's `Cics` maps
@@ -156,10 +160,10 @@ to RESP conditions):
 | `read(key)` | NORMAL + record; NOT_FOUND (NOTFND) |
 | `read_for_update(key)` | `SELECT … FOR UPDATE` (the row stays locked until the transaction ends; another transaction's read for update waits; SQLite has no row lock); LOCKED when this store already holds the key; NOT_FOUND |
 | `rewrite(key, record)` | needs the hold (NOT_LOCKED otherwise → INVREQ) and releases it |
-| `write(key, record)` | DUPLICATE (DUPREC) when the key exists |
+| `write(key, record)` | DUPLICATE (DUPREC) when the key exists; the insert runs in a savepoint, so a concurrent insert of the same key is DUPLICATE too and the transaction goes on |
 | `delete(key)` | NOT_FOUND when absent |
 | `unlock(key)` | releases the hold (the database lock ends with the transaction) |
-| `startbr(key, gteq)` / `readnext()` / `readprev()` / `endbr()` | the key order in the profile's collation; step for step the runtime's `InMemoryKeyedStore`: GTEQ positions at the first key >= the key (NOT_FOUND when none), EQUAL at the key (NOT_FOUND when absent), all X'FF' after the last record; a change of direction returns the record just returned again; ENDFILE past either end; INVREQ for a second browse or a step without one. Each step reads the rows as they are (a record deleted meanwhile is skipped) |
+| `startbr(key, gteq)` / `readnext()` / `readprev()` / `endbr()` | the key order in the profile's collation; step for step the runtime's `InMemoryKeyedStore`: GTEQ positions at the first key >= the key (NOT_FOUND when none), EQUAL at the key (NOT_FOUND when absent), all X'FF' after the last record; a change of direction returns the record just returned again; ENDFILE past either end; INVREQ for a second browse or a step without one. The position is the record's order value where the in-memory store's index stands: a record deleted at the position is skipped in the direction of travel (READPREV never returns one after it). Each step reads the rows as they are: **the SQL browse is live**, it also sees rows inserted ahead of the position, as CICS over VSAM does, where the in-memory store browses the keys of its STARTBR (a snapshot) |
 
 `collation` must be the one the tables were built for (`data/config.py`), else ValueError. The store never commits:
 the caller's session is the request's unit of work. Also `put` / `get` (cases, loader), `is_locked`, `any_locked`,
@@ -171,7 +175,13 @@ field (`store.placeholder`: X'FF' in every byte). `store.sign_on(key, typed) -> 
 true → the store's next reads show the typed value (the program's own comparison matches); false → they show a
 value other than the typed one (the placeholder, changed when the typed value is the placeholder). A rewrite whose
 field still holds the placeholder keeps the stored hash (an update form's empty password, passed as the
-placeholder); any other value is hashed. A write with the placeholder stores no usable password (`!`).
+placeholder) or the value a failed sign-on showed keeps the stored hash; any other value is hashed. A write with
+the placeholder stores no usable password (`!`).
+
+For the adapter (Task 8): a `SqlKeyedStore` is made per request (its holds, shown passwords and browse are the
+task's), over the request's session. `sign_on` gets the typed value as the program will compare it: when the
+program transforms the typed input before its comparison (e.g. upper-cases it), the same transformation is
+applied first, derived from the program (its statements on the input field), never assumed for one application.
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
 with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
@@ -191,8 +201,8 @@ records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` fir
 digits translate, packed and binary fields do not); the loader does not do it yet.
 
 **MySQL 8 / Postgres 16.** `compose.yaml` starts a MySQL 8 (`docker compose up -d`, user/password/database `app`);
-`requirements.txt` pins PyMySQL (+ cryptography for MySQL 8's authentication); Postgres takes `pip install
-'psycopg[binary]'` and `DATABASE_URL=postgresql+psycopg://...`. SQLite (the default) is for a first run and the
+`requirements.txt` pins PyMySQL (+ cryptography for MySQL 8's authentication) and psycopg 3 for Postgres
+(`DATABASE_URL=postgresql+psycopg://...`). SQLite (the default) is for a first run and the
 unit tests: it has no row lock and stores decimals as floating point (exact to 15 digits).
 The skill's tests (`tests/test_data_layer.py`) run on SQLite, and on the `DATABASE_URL` database too when that is
 set (`docker compose -f templates/python/compose.yaml up -d`, then

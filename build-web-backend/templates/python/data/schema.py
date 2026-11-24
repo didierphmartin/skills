@@ -26,6 +26,14 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTITIES = ROOT / "design" / "entities.json"
 
 
+class RuntimeRefusal(Exception):
+    """Named as the converted runtime's refusals are, so app/errors.py answers it 422 (its class ancestry)."""
+
+
+class RefusedStore(RuntimeRefusal, ValueError):
+    """A record a table cannot hold the same way on every database (e.g. X'00' in a text field)."""
+
+
 def entities_doc() -> dict:
     return json.loads(ENTITIES.read_text(encoding="utf-8"))
 
@@ -121,7 +129,13 @@ class Entity:
             elif c.kind == "bytes":
                 out[c.name] = _walk(rec, area).bytes()
             else:
-                out[c.name] = _walk(rec, area).string()
+                text = _walk(rec, area).string()
+                if "\x00" in text and c.role != "password_hash":
+                    raise RefusedStore(
+                        f"{self.plan.table}.{c.name}: the field {c.field} holds X'00' (LOW-VALUES), which a text "
+                        "column cannot hold on every database (Postgres refuses it): the record is refused; "
+                        "entities.json can store the field as bytes (a design decision) to keep it byte for byte")
+                out[c.name] = text
         if self.sort is not None:
             out[self.sort.name] = self.order(bytes(key))
         return out

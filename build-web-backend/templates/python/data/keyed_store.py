@@ -17,11 +17,16 @@ INVREQ, ENDFILE, INVREQ):
   step, and follows the converted runtime's in-memory store step for step: `startbr` positions at the first key
   >= the key (GTEQ) or at the key (EQUAL; NOT_FOUND when absent, or when no key >= it), a key of all X'FF'
   (HIGH-VALUES) after the last record; `readnext` / `readprev` return the record and its key and move on (a change
-  of direction returns the record just returned once more); ENDFILE past either end.
+  of direction returns the record just returned once more); ENDFILE past either end. A record deleted at the
+  position is skipped in the direction of travel (READPREV never returns a record after the position). Rows
+  inserted ahead of the position are seen, as CICS over VSAM sees them (the in-memory store browses a snapshot).
+- `write` inserts in a savepoint: a concurrent insert of the same key is DUPLICATE, the transaction goes on.
+- A text field holding a byte a text column cannot hold on every database (X'00') refuses the record
+  (data/schema.py `RefusedStore`, a runtime refusal: 422 online).
 - The password column (role `password_hash`) holds an Argon2id hash (data/passwords.py): a read gives the program
   `placeholder` in the field, or, after `sign_on(key, typed)` verified it, the typed value; a rewrite that leaves
   the placeholder keeps the stored hash, any other value is hashed; a write that gives the placeholder stores no
-  usable password.
+  usable password; nor is the value a failed sign-on showed ever hashed as a new password.
 
 The session's transaction is the caller's (one request = one transaction: commit at the end of the task, rollback
 on an abend for recoverable stores); the store never commits.
@@ -50,6 +55,7 @@ class SqlKeyedStore:
         self.Resp, self.Result = _results()
         self.locks: set[bytes] = set()
         self._shown: dict[bytes, str] = {}
+        self._failed: set[bytes] = set()         # keys whose shown value is a failed sign-on's (never a password)
         self._browse: dict | None = None
         self.placeholder = passwords.placeholder(entity.password_length) if entity.password else None
 
@@ -74,7 +80,10 @@ class SqlKeyedStore:
         if p:
             text = values.pop(p.name)
             n = self.entity.password_length
-            if passwords.normal(text, n) == passwords.normal(self.placeholder, n):
+            shown = {passwords.normal(self.placeholder, n)}
+            if key in self._failed:
+                shown.add(passwords.normal(self._shown[key], n))
+            if passwords.normal(text, n) in shown:
                 if not keep_hash:
                     values[p.name] = passwords.NO_PASSWORD
             else:
@@ -110,13 +119,19 @@ class SqlKeyedStore:
         if done.rowcount == 0:
             return self.Result(self.Resp.NOT_FOUND)
         self._shown.pop(key, None)
+        self._failed.discard(key)
         return self._ok(bytes(record))
 
     def write(self, key: bytes, record: bytes):
         key = bytes(key)
         if self._row(key) is not None:
             return self.Result(self.Resp.DUPLICATE)
-        self.session.execute(sa.insert(self.entity.table).values(**self._values(key, record, keep_hash=False)))
+        values = self._values(key, record, keep_hash=False)
+        try:
+            with self.session.begin_nested():        # a concurrent insert of the key fails alone
+                self.session.execute(sa.insert(self.entity.table).values(**values))
+        except sa.exc.IntegrityError:
+            return self.Result(self.Resp.DUPLICATE)
         return self._ok(bytes(record))
 
     def delete(self, key: bytes):
@@ -126,6 +141,7 @@ class SqlKeyedStore:
             return self.Result(self.Resp.NOT_FOUND)
         self.locks.discard(key)
         self._shown.pop(key, None)
+        self._failed.discard(key)
         return self._ok()
 
     def unlock(self, key: bytes) -> None:
@@ -142,20 +158,16 @@ class SqlKeyedStore:
         return self.session.execute(q).mappings().first()
 
     def _locate(self, at, forward: bool):
-        """The row a step from position `at` returns (the in-memory store's index walk, on live rows)."""
-        tag, v = at
+        """The row a step from position `at` returns. A position is the in-memory store's index into the keys at
+        STARTBR, held as the order value of the record there when it was resolved (`("p", v)`), or past either end:
+        forward gives the record there or the first after it, backward the record there or the last before it."""
         col = self.entity.order_column
-        if tag in ("end", "before"):
-            return None if forward or tag == "before" else self._edge(None, False)
-        if forward:
-            if tag == "ge":
-                return self._edge(col >= v, True)
-            if tag == "gt":
-                return self._edge(col > v, True)
-            return self._edge(col < v, False) or self._edge(col > v, True)          # lt
-        if tag in ("ge", "gt"):
-            return self._edge(col >= v if tag == "ge" else col > v, True) or self._edge(col < v, False)
-        return self._edge(col < v, False)                                             # lt
+        if at[0] == "before":
+            return None
+        if at[0] == "end":
+            return None if forward else self._edge(None, False)
+        v = at[1]
+        return self._edge(col >= v, True) if forward else self._edge(col <= v, False)
 
     def startbr(self, key: bytes, gteq: bool = True):
         if self._browse is not None:
@@ -166,10 +178,17 @@ class SqlKeyedStore:
         if not gteq:
             if self._row(key) is None:
                 return self.Result(self.Resp.NOT_FOUND)
-        elif not high and self._edge(self.entity.order_column >= o, True) is None:
-            return self.Result(self.Resp.NOT_FOUND)
-        self._browse = {"at": ("ge", o), "last": None}
+            at = ("p", o)
+        else:
+            first = self._edge(self.entity.order_column >= o, True)
+            if first is None and not high:
+                return self.Result(self.Resp.NOT_FOUND)
+            at = ("end", None) if first is None else ("p", self._order_of(first))
+        self._browse = {"at": at, "last": None}
         return self._ok()
+
+    def _order_of(self, row) -> bytes:
+        return self.entity.order(bytes(row[self.entity.key.name]))
 
     def _step(self, forward: bool):
         if self._browse is None:
@@ -185,7 +204,11 @@ class SqlKeyedStore:
             return self.Result(self.Resp.ENDFILE)
         key = bytes(row[self.entity.key.name])
         o = self.entity.order(key)
-        self._browse = {"at": ("gt", o) if forward else ("lt", o), "last": (o, forward)}
+        col = self.entity.order_column
+        # the next position: the record after (or before) this one, as the keys stand now
+        nxt = self._edge(col > o, True) if forward else self._edge(col < o, False)
+        at = ("p", self._order_of(nxt)) if nxt is not None else ("end", None) if forward else ("before", None)
+        self._browse = {"at": at, "last": (o, forward)}
         return self._ok(self._record(row), key)
 
     def readnext(self):
@@ -210,7 +233,9 @@ class SqlKeyedStore:
         ok = row is not None and passwords.verify(row[self.entity.password.name], typed, n)
         if ok:
             self._shown[key] = typed[:n]
+            self._failed.discard(key)
         else:
+            self._failed.add(key)
             other = self.placeholder
             if passwords.normal(typed, n) == passwords.normal(other, n):
                 other = "\xfe" + other[1:]
@@ -241,3 +266,4 @@ class SqlKeyedStore:
         self.locks.clear()
         self._browse = None
         self._shown.clear()
+        self._failed.clear()

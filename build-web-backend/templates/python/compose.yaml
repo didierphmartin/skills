@@ -2,7 +2,7 @@
 #   docker compose up -d
 #   export DATABASE_URL='mysql+pymysql://app:app@127.0.0.1:3306/app'
 #   .venv/bin/alembic upgrade head
-# Postgres 16 is the same backend with DATABASE_URL='postgresql+psycopg://...' (pip install 'psycopg[binary]').
+# Postgres 16 is the same backend with DATABASE_URL='postgresql+psycopg://...' (psycopg is in requirements.txt).
 services:
   mysql:
     image: mysql:8.0
