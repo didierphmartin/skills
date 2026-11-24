@@ -1,5 +1,5 @@
 {
- "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo (tests/fixtures/answers/carddemo: slice 1's user programs, slice 2's account programs), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
+ "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo (tests/fixtures/answers/carddemo: slice 1's user programs, slice 2's account and card programs), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
  "approved": true,
  "answers": {
   "access_roles": true,
@@ -26,9 +26,6 @@
   },
   "application_name": "CardDemo",
   "bytes_usrsec_sec_usr_filler": true,
-  "menu_option_comen01c_3": true,
-  "menu_option_comen01c_4": true,
-  "menu_option_comen01c_5": true,
   "menu_option_comen01c_8": true,
   "path_ccxref_cxacaix": true,
   "path_unique_ccxref_cxacaix": true,
@@ -40,12 +37,15 @@
   "message_accounts_opnyear": true,
   "message_accounts_expyear": true,
   "message_accounts_risyear": true,
-  "message_accounts_dobyear": true
+  "message_accounts_dobyear": true,
+  "repeat_cocrdlic_crdstp": true,
+  "path_carddat_cardaix": true,
+  "path_unique_carddat_cardaix": true
  },
  "why": {
   "access_roles": {
    "judgment": false,
-   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's options 1 and 2 to the account view and update (the accounts form)."
+   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's options 1 and 2 to the account view and update (the accounts form), its options 3, 4 and 5 to the card list, view and update (the cards, card_view and card_update forms; the list's row actions open the other two)."
   },
   "login_form": {
    "judgment": false,
@@ -75,21 +75,9 @@
    "judgment": false,
    "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
   },
-  "menu_option_comen01c_3": {
-   "judgment": false,
-   "text": "Option 3 (Credit Card List) transfers to COCRDLIC, which is in the model but not judged in this design (the fixture project lists the judged programs only; the card programs are judged in a later step): it has no form, so the main menu does not offer it until its program is judged."
-  },
-  "menu_option_comen01c_4": {
-   "judgment": false,
-   "text": "Option 4 (Credit Card View) transfers to COCRDSLC, which is in the model but not judged in this design (the fixture project lists the judged programs only; the card programs are judged in a later step): it has no form, so the main menu does not offer it until its program is judged."
-  },
-  "menu_option_comen01c_5": {
-   "judgment": false,
-   "text": "Option 5 (Credit Card Update) transfers to COCRDUPC, which is in the model but not judged in this design (the fixture project lists the judged programs only; the card programs are judged in a later step): it has no form, so the main menu does not offer it until its program is judged."
-  },
   "menu_option_comen01c_8": {
    "judgment": false,
-   "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the card programs are judged in a later step): it has no form, so the main menu does not offer it until its program is judged."
+   "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction programs are later slices): it has no form, so the main menu does not offer it until its program is judged."
   },
   "path_ccxref_cxacaix": {
    "judgment": false,
@@ -134,6 +122,18 @@
   "message_accounts_dobyear": {
    "judgment": false,
    "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "repeat_cocrdlic_crdstp": {
+   "judgment": false,
+   "text": "CRDSTP2..7 (COCRDLI.bms, ATTRB=(ASKIP,DRK,FSET), length 1 after each row's selection field from row 2 on) are dark autoskip stoppers: COCRDLIC never moves to or reads them, so they are no column of the list; kept as the drafted separate fields (shown only, no label)."
+  },
+  "path_carddat_cardaix": {
+   "judgment": false,
+   "text": "COCRDLIC, COCRDSLC and COCRDUPC read CARD-RECORD (CVACT02Y) through CARDDAT by the card number (its first field); COCRDSLC 9150-GETCARD-BYACCT reads the same record through CARDAIX by WS-CARD-RID-ACCT-ID (11 bytes: CARD-ACCT-ID, the record's one field of that length); the CSD defines CARDAIX on AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH: an alternate-index path over CARDDAT. (That read is in a paragraph no paragraph performs: the path is declared by the region, no operation of the design runs it.)"
+  },
+  "path_unique_carddat_cardaix": {
+   "judgment": false,
+   "text": "Not unique, as proposed. The model export carries no JCL evidence, so it is cited here: CardDemo's app/jcl/CARDFILE.jcl lines 83-86 (sources/carddemo, outside the converted folder the model was made from) define the alternate index AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX over the CARDDATA KSDS with KEYS(11 16) (CARD-ACCT-ID) and NONUNIQUEKEY: an account may have several cards."
   }
  }
 }

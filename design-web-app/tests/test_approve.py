@@ -28,7 +28,7 @@ import report  # noqa: E402
 import validate  # noqa: E402
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
-USERS = 1       # the CardDemo users resource's index (the accounts resource comes first)
+USERS = 2       # the CardDemo users resource's index (the accounts and cards resources come first)
 
 
 def model(app):
@@ -427,7 +427,8 @@ def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
     assert not any(f["name"] in ("admin_menu", "main_menu") for f in S["forms"])
     sign_on = next(f for f in S["forms"] if f["kind"] == "login")
     assert [n["to"] for n in sign_on["navigation"]] == ["menus"]
-    assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == ["menus", "accounts"]
+    assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == [
+        "menus", "accounts", "cards", "card_view", "card_update"]
 
 
 def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
@@ -460,7 +461,8 @@ def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
     assert ("prog:COMEN01C", True) in [(x["program"], x["reason"].startswith("left out at review"))
                                        for x in R["left_out"]]
     assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
-    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts"]   # its pages stay the role's
+    # its pages stay the role's
+    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts", "cards", "card_view", "card_update"]
     na = next(n for n in R["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["forms"] == [] and "options" not in na          # the menu's options went with it (R30)
     validate_openapi(api_of(design))
@@ -609,6 +611,10 @@ def test_openapi_is_resource_shaped(approved):
         ("put", "/users/{key}"): "users_update",
         ("delete", "/users/{key}"): "users_delete",
         ("get", "/users/{key}/read_for_delete"): "users_read_for_delete",     # R36: the delete program's own read
+        ("get", "/cards"): "cards_list",
+        ("get", "/cards/{key}"): "cards_read",
+        ("put", "/cards/{key}"): "cards_update",
+        ("get", "/cards/{key}/read_for_update"): "cards_read_for_update",
     }
     read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
@@ -967,7 +973,7 @@ def test_account_resource_from_view_and_update_programs(approved):
         "read": ("read", "prog:COACTVWC"), "read_for_update": ("read", "prog:COACTUPC"),
         "update": ("update", "prog:COACTUPC")}
     assert not any(o.get("merged") for o in ops.values())                  # R36: reads by two programs stay apart
-    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:USRSEC"}
+    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
     tables = {e["store"]: e for e in load(design, "entities.json")["entities"]}
     assert {"file:ACCTDAT", "file:CUSTDAT", "file:CCXREF"} <= set(tables)
     assert [p["store"] for p in tables["file:CCXREF"]["paths"]] == ["file:CXACAIX"]
@@ -980,7 +986,7 @@ def test_account_resource_from_view_and_update_programs(approved):
         ("ENTER", "entry"), ("PF3", "back"), ("PF5", "entry"), ("PF12", "entry")]
     assert [k["aid"] for k in form["keys"] if k["screen"] == "screen:COACTVW.CACTVWA"] == ["ENTER", "PF3"]
     menu = next(f for f in load(design, "screens.json")["forms"] if f["name"] == "main_menu")
-    assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
+    assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"] in ("1", "2")] == [
         ("1", "accounts", "read"), ("2", "accounts", "read_for_update")]
     paths = api_of(design)["paths"]
     assert set(paths["/accounts/{key}"]) >= {"get", "put"}
@@ -1159,3 +1165,201 @@ def test_the_information_line_is_returned(approved):
     assert {"message", "info_message"} <= set(ok_of(put)["properties"])
     users = api_of(approved["carddemo"])["paths"]["/users/{key}"]["put"]
     assert "info_message" not in ok_of(users)["properties"]      # the user programs have no information line
+
+
+# --------------------------------------------------------------------------- slice 2: cards (Task 5)
+
+def card_ops(design):
+    R = load(design, "resources.json")
+    res = next(r for r in R["resources"] if r["name"] == "cards")
+    return R, res, {o["name"]: o for o in res["operations"]}
+
+
+def card_form(design, name):
+    return next(f for f in load(design, "screens.json")["forms"] if f["name"] == name)
+
+
+def test_card_resource_and_its_three_forms(approved):
+    """The card list, view and update programs act on one resource on the card file, keyed by the card number; three
+    forms (not merged: their screens differ), each opened from the main menu's card options."""
+    design = approved["carddemo"]
+    _, res, ops = card_ops(design)
+    assert (res["store"], res["record"], res["key"]) == ("file:CARDDAT", "cpy:CVACT02Y", "cpy:CVACT02Y#CARD-NUM")
+    assert {n: (o["kind"], o["program"]) for n, o in ops.items()} == {
+        "list": ("list", "prog:COCRDLIC"), "read": ("read", "prog:COCRDSLC"),
+        "read_for_update": ("read", "prog:COCRDUPC"), "update": ("update", "prog:COCRDUPC")}
+    assert not any(o.get("merged") for o in ops.values())                  # R36
+    assert {f["name"]: f["programs"] for f in load(design, "screens.json")["forms"] if f["resource"] == "cards"} == {
+        "cards": ["prog:COCRDLIC"], "card_view": ["prog:COCRDSLC"], "card_update": ["prog:COCRDUPC"]}
+    menu = card_form(design, "main_menu")
+    assert [(n["option"], n["label"], n["to"]) for n in menu["navigation"] if n["option"] in ("3", "4", "5")] == [
+        ("3", "Credit Card List", "cards"), ("4", "Credit Card View", "card_view"),
+        ("5", "Credit Card Update", "card_update")]
+    na = next(n for n in load(design, "resources.json")["not_available"] if n["program"] == "prog:COMEN01C")
+    assert not {"3", "4", "5"} & {o["option"] for o in na["options"]}
+    carddat = next(e for e in load(design, "entities.json")["entities"] if e["store"] == "file:CARDDAT")
+    assert carddat["paths"] == [{**carddat["paths"][0], "store": "file:CARDAIX", "index": "carddat_cardaix",
+                                 "unique": False}]
+    user = next(a for a in load(design, "auth.json")["access"] if a["role"] == "user")
+    assert {"cards", "card_view", "card_update"} <= set(user["forms"])
+    assert {"cards.list", "cards.read", "cards.read_for_update", "cards.update"} <= set(user["operations"])
+
+
+def test_card_list_filters_are_query_parameters(approved):
+    """C4: the account and card numbers typed on the list's screen are the list's filters: optional query
+    parameters of GET /cards, checked by the form's rules first; COCRDLIC compares each record read with them
+    (9500-FILTER-RECORDS)."""
+    design = approved["carddemo"]
+    _, _, ops = card_ops(design)
+    lst = card_form(design, "cards")["lists"][0]
+    assert [(f["field"], f["query"], f["lines"]) for f in lst["filters"]] == [
+        ("acctsid", "acctsid", {"unit": "prog:COCRDLIC", "from": 1385, "to": 1394}),
+        ("cardsid", "cardsid", {"unit": "prog:COCRDLIC", "from": 1396, "to": 1405})]
+    assert source_line("prog:COCRDLIC", 1386).strip() == "IF  CARD-ACCT-ID = CC-ACCT-ID"
+    first = ops["list"]["conversation"]["exchanges"][0]
+    assert {"map_field": "ACCTSID", "from": "request.acctsid"} in first["fields_from"]
+    rules = {r["field"]: r for r in card_form(design, "cards")["rules"] if r["origin"] == "program"}
+    assert rules["acctsid"]["params"] == {"regex": "^[0-9]{11}$", "allow_blank": True}
+    assert rules["cardsid"]["operations"] == ["cards.list"]
+    get = api_of(design)["paths"]["/cards"]["get"]
+    params = {p["name"]: p for p in get["parameters"] if "name" in p}
+    assert set(params) == {"acctsid", "cardsid"}
+    assert all(p["in"] == "query" and p["required"] is False for p in params.values())
+    assert params["acctsid"]["x-filter"] == {"form": "cards", "list": "rows", "field": "acctsid"}
+    assert {"$ref": "#/components/parameters/cursor"} in get["parameters"]
+    users = api_of(design)["paths"]["/users"]["get"]       # the user list's typed id is where it starts, no filter
+    assert not any("x-filter" in p for p in users["parameters"] if "name" in p)
+
+
+def test_end_of_list_flag_from_the_program(approved):
+    """C5: COCRDLIC sets CA-NEXT-PAGE-NOT-EXISTS (WS-CA-NEXT-PAGE-IND LOW-VALUES) when its browse reaches the end of
+    the card file: the list's end_when; the cursor keys hold the filters, so a filtered list pages both ways."""
+    design = approved["carddemo"]
+    _, _, ops = card_ops(design)
+    paging = ops["list"]["paging"]
+    end = paging["end_when"]
+    assert (end["field"], end["values"]) == ("prog:COCRDLIC#WS-CA-NEXT-PAGE-IND", ["\u0000"])
+    flag = discover.Export(model("carddemo")).fields[end["field"]]
+    assert {"name": "CA-NEXT-PAGE-NOT-EXISTS", "values": [{"text": "LOW-VALUES", "kind": "figurative"}]} in \
+        flag["conditions"]
+    assert source_line("prog:COCRDLIC", 1235).strip() == "SET CA-NEXT-PAGE-NOT-EXISTS     TO TRUE"
+    assert end["evidence"] and end["model_ids"]
+    assert paging["page_size"] == 7
+    keys = {k["name"]: k["field"] for k in paging["cursor_keys"]}
+    assert keys["account_filter"] == "cpy:COCOM01Y#CDEMO-ACCT-ID" and keys["card_filter"] == "cpy:COCOM01Y#CDEMO-CARD-NUM"
+    for side, aid in (("next_exchange", "PF8"), ("previous_exchange", "PF7")):
+        x = paging[side]
+        assert x["aid"] == aid
+        assert {"map_field": "ACCTSID", "from": "cursor.account_filter"} in x["fields_from"]
+        assert {"map_field": "CARDSID", "from": "cursor.card_filter"} in x["fields_from"]
+    assert {k["key"] for k in paging["previous_from"]} == set(keys) == {k["key"] for k in paging["next_from"]}
+    get = api_of(design)["paths"]["/cards"]["get"]
+    assert get["x-paging"]["end_when"] == {"field": end["field"], "values": ["\u0000"]}
+    assert {"next_cursor", "previous_cursor"} <= set(ok_of(get)["properties"])
+    users = api_of(design)["paths"]["/users"]["get"]
+    assert "end_when" not in users["x-paging"]                  # slice 1's short-page rule stays
+
+
+def test_row_actions_open_other_forms(approved):
+    """R31/R32: S and U on a row transfer to the view and the update programs with the row's account and card
+    numbers in the COMMAREA: buttons opening the view form's read and the update form's read for update, the card
+    number as the key and the account number typed into the target's account field."""
+    design = approved["carddemo"]
+    lst = card_form(design, "cards")["lists"][0]
+    sel = next(c for c in lst["columns"] if c["name"] == "crdsel")
+    assert sel["input"] is True                    # PROT in the map, unprotected (DFHBMFSE) and read by the program
+    got = [(a["values"], a["label"], a["form"], a["entry"], a["key_from"], a.get("fill"), a["lines"]["from"],
+            a["lines"]["to"]) for a in lst["actions"]]
+    fill = [{"column": "acctno", "field": "acctsid"}]
+    assert got == [(["S"], "View", "card_view", "read", "crdnum", fill, 517, 541),
+                   (["U"], "Update", "card_update", "read_for_update", "crdnum", fill, 545, 569)]
+    for a, target in zip(lst["actions"], ("card_view", "card_update")):
+        entry = next(e for e in card_form(design, target)["entries"] if e["name"] == a["entry"])
+        op = card_ops(design)[2][entry["operation"].split(".")[1]]
+        assert op["kind"] == "read"
+        assert any(f["name"] == "acctsid" and f["input"] for f in card_form(design, target)["fields"])
+    assert source_line("prog:COCRDLIC", 531).strip() == "MOVE WS-ROW-ACCTNO (I-SELECTED)"
+    assert not [q for q in load(design, "decisions.json")["questions"] if q["id"].startswith("row_action_cocrdlic")]
+
+
+def test_selection_checks_replaced_by_row_actions_are_reported(approved):
+    """COCRDLIC's 'select only one' and 'invalid action' checks (2250-EDIT-ARRAY) cannot fail once the selection
+    column is the rows' buttons: their messages are dropped in the judgment record with why (replaced by row
+    actions) and evidence; no rule stands for them."""
+    design = approved["carddemo"]
+    rec = json.loads((design / "judgment" / "prog_COCRDLIC.json").read_text())
+    dropped = {m["id"]: m for m in rec["answer"]["messages"] if m["keep"] is False}
+    routine = unit_routines("prog:COCRDLIC")["2250-EDIT-ARRAY"]
+    for mid, text in (("cocrdlic_7", "PLEASE SELECT ONLY ONE RECORD TO VIEW OR UPDATE"),
+                      ("cocrdlic_8", "INVALID ACTION CODE")):
+        assert dropped[mid]["why"].startswith("replaced by row actions")
+        assert routine["evidence"][0] in dropped[mid]["evidence"]
+        assert not any(m["text"] == text for m in load(design, "resources.json")["messages"])
+    assert not [r for r in card_form(design, "cards")["rules"] if r["field"] == "crdsel" and r["origin"] == "program"]
+    # every value the program accepts (88 SELECT-OK VALUES 'S', 'U') is a row action
+    select = discover.Export(model("carddemo")).fields["prog:COCRDLIC#WS-EDIT-SELECT"]["conditions"]
+    assert next(c for c in select if c["name"] == "SELECT-OK")["values"] == [
+        {"text": "S", "kind": "literal"}, {"text": "U", "kind": "literal"}]
+    assert sorted(v for a in card_form(design, "cards")["lists"][0]["actions"] for v in a["values"]) == ["S", "U"]
+
+
+def test_card_update_conversation_and_version(approved):
+    """COCRDUPC as COACTUPC: read for update (the version: the state and every CCUP-OLD-* value 9300 compares before
+    the REWRITE), then changes + ENTER (confirms: 'Changes validated.Press F5 to save'), then PF5. The account
+    number and the expiry day, protected while the card is changed, come back from the version."""
+    design = approved["carddemo"]
+    R, _, ops = card_ops(design)
+    rfu, upd = ops["read_for_update"], ops["update"]
+    version = {v["field"]: v["name"] for v in rfu["version"]}
+    lines = unit_routines("prog:COCRDUPC")["9300-CHECK-CHANGE-IN-REC"]["lines"]
+    text = " ".join(source_line("prog:COCRDUPC", n) for n in range(lines[0], lines[1] + 1))
+    compared = {f"prog:COCRDUPC#{n}" for n in re.findall(r"CCUP-OLD-[A-Z0-9-]+", text)}
+    assert compared and compared <= set(version)
+    assert "prog:COCRDUPC#CCUP-CHANGE-ACTION" in version
+    assert upd["uses_version"] == "cards.read_for_update"
+    xs = upd["conversation"]["exchanges"]
+    assert [(x["aid"], x.get("confirms", False)) for x in xs] == [("ENTER", True), ("PF5", False)]
+    msg = next(m for m in R["messages"] if m["id"] == xs[0]["confirm_message"]["id"])
+    assert (msg["text"], xs[0]["confirm_message"]["map_field"]) == ("Changes validated.Press F5 to save", "INFOMSG")
+    put_back = {s["from"]: s["field"] for s in xs[0]["state_from"] if s["from"].startswith("version.")}
+    assert put_back == {f"version.{n}": f for f, n in version.items()}
+    for x in xs:
+        typed = {f["map_field"]: f["from"] for f in x["fields_from"]}
+        assert typed["ACCTSID"] == "version.old_account" and typed["EXPDAY"] == "version.old_expiry_day"
+        assert typed["CRDNAME"] == "request.crdname"
+    assert {r["conversation"]["result"]["info_message"] for r in (rfu, upd, ops["read"], ops["list"])} == {"INFOMSG"}
+    rules = [(r["field"], r["kind"], r["params"], r["operations"]) for r in card_form(design, "card_update")["rules"]
+             if r["origin"] == "program"]
+    assert ("expmon", "range", {"min": 1, "max": 12}, ["cards.update"]) in rules
+    assert ("expyear", "range", {"min": 1950, "max": 2099}, ["cards.update"]) in rules
+    assert ("crdstcd", "in", {"values": ["Y", "N"]}, ["cards.update"]) in rules
+    assert ("acctsid", "pattern", {"regex": "^[0-9]{11}$"}, ["cards.read_for_update"]) in rules
+    assert card_form(design, "card_update")["first_failure_only"] == ["prog:COCRDUPC"]
+    for mid in ("Record changed by some one else. Please review", "Could not lock record for update"):
+        assert "cards.update" in next(m for m in R["messages"] if m["text"] == mid
+                                      and m["program"] == "prog:COCRDUPC")["operations"]
+
+
+def test_card_routes(approved):
+    """The card routes: GET /cards (filters and cursor), GET /cards/{key} (the view program's read, the account
+    number as a query parameter), GET /cards/{key}/read_for_update (its version), PUT /cards/{key} (the version
+    required, x-confirm; no account number in the body: it comes back from the version)."""
+    design = approved["carddemo"]
+    paths = api_of(design)["paths"]
+    assert {p for p in paths if p.startswith("/cards")} == {"/cards", "/cards/{key}", "/cards/{key}/read_for_update"}
+    assert set(paths["/cards"]) == {"get"} and set(paths["/cards/{key}"]) == {"get", "put"}
+    get = paths["/cards/{key}"]["get"]
+    assert get["x-program"] == "prog:COCRDSLC"
+    assert [(p["name"], p["in"]) for p in get["parameters"] if "name" in p] == [("key", "path"), ("acctsid", "query")]
+    assert {"embossed_name", "expiry_month", "expiry_year", "active_status", "message", "info_message"} <= set(
+        ok_of(get)["properties"])
+    rfu = paths["/cards/{key}/read_for_update"]["get"]
+    assert rfu["x-program"] == "prog:COCRDUPC" and "version" in ok_of(rfu)["properties"]
+    put = paths["/cards/{key}"]["put"]
+    body = body_of(put)
+    assert "version" in body["required"] and "acctsid" not in body["properties"]
+    assert set(body["properties"]) == {"crdname", "crdstcd", "expmon", "expyear", "version"}
+    assert put["x-confirm"]["text"] == "Changes validated.Press F5 to save"
+    assert {(s["store"], s["access"]) for s in put["x-stores"]} == {("file:CARDDAT", "read"), ("file:CARDDAT", "rewrite")}
+    assert "409" in put["responses"] and "not_confirmed" in put["responses"]["422"]["description"]
+    assert paths["/cards"]["get"]["x-roles"] == ["user"]

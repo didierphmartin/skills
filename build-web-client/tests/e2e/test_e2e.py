@@ -163,7 +163,7 @@ def carddemo_scenario():
     rows = [users[k] for k in sorted(users)]
     screens = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
     page = next(li["rows"] for f in screens["forms"] if any(e["kind"] == "list" for e in f["entries"])
-                for li in f["lists"])                                       # the users list's page size
+                and f["resource"] == "users" for li in f["lists"])         # the users list's page size
     assert len(rows) > page, "the scenario pages forward: more users than one page"
     deleting = case(CARDDEMO_CASES, "COUSR03C", "first-entry-selected")  # the delete screen opened from the list
     edited = update["request"]["map_input"]

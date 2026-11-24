@@ -1,0 +1,23 @@
+{
+ "why": "the end-of-list flag is a field of the model",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/end_when",
+   "value": {
+    "field": "prog:PDLIST#NO-SUCH-FLAG",
+    "values": [
+     "\u0000"
+    ],
+    "model_ids": [
+     "prog:PDLIST"
+    ],
+    "evidence": [
+     "ev:a0000000003a"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/end_when/field: unknown model id prog:PDLIST#NO-SUCH-FLAG"
+}

@@ -179,8 +179,13 @@ function claimsOf(form: string): Record<string, string> {
 
 function rowsOf(form: (typeof model.forms)[number]) {
   const e = form.entries[form.default_entry!];
-  // short values: a row's key goes into a field its map length bounds
-  return [Object.fromEntries(Object.keys(e.rows!.columns).map((to, i) => [to, `K${i}`]))];
+  const columns = form.screens.flatMap((s) => s.lists).flatMap((l) => l.columns);
+  // a row's values fill the target's fields (a key, the values passed with it): one digit repeated to the column's
+  // length, distinct per column, so the field's length and digit checks pass
+  return [Object.fromEntries(Object.entries(e.rows!.columns).map(([to, column], i) => {
+    const length = columns.find((c) => c.name === column)?.length || 2;
+    return [to, String((i + 1) % 10).repeat(length)];
+  }))];
 }
 
 describe.skipIf(listForms.length === 0)('a list form', () => {
@@ -190,9 +195,10 @@ describe.skipIf(listForms.length === 0)('a list form', () => {
 
     it(`opening ${form.name} calls its list operation and renders its rows (the first show)`, async () => {
       if (model.login) signIn(jwt(claimsOf(form.name)), null);
-      const fetch = mockFetch(200, { message: null, rows: rowsOf(form), next_cursor: null, previous_cursor: null });
+      const rows = rowsOf(form);
+      const fetch = mockFetch(200, { message: null, rows, next_cursor: null, previous_cursor: null });
       show(routeOf(form.name));
-      expect(await screen.findByText('K0')).toBeTruthy();
+      expect((await screen.findAllByText(Object.values(rows[0])[0])).length).toBeGreaterThan(0);
       const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
       expect(new URL(url, 'http://x').pathname.endsWith(op.path)).toBe(true);
       expect(init.method).toBe(op.method);
@@ -217,6 +223,12 @@ describe.skipIf(listForms.length === 0)('a list form', () => {
         const field = model.forms.find((f) => f.name === a.form)!.screens.find((s) => s.id === target.screen)!
           .fields.find((f) => f.name === a.field)!;
         expect((screen.getByLabelText(field.label) as HTMLInputElement).value).toBe(rows[0][keyTo]);
+        for (const x of a.fill) {
+          const to = Object.entries(entry.rows!.columns).find(([, column]) => column === x.column)![0];
+          const filled = model.forms.find((f) => f.name === a.form)!.screens.find((s) => s.id === target.screen)!
+            .fields.find((f) => f.name === x.field)!;
+          expect((screen.getByLabelText(filled.label) as HTMLInputElement).value).toBe(rows[0][to]);
+        }
         expect(await screen.findByText('read')).toBeTruthy();
       });
     }

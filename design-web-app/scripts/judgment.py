@@ -36,8 +36,8 @@ RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range",
 SERVER_ONLY = "server only, message shown as returned"     # a custom rule: the program's own check, not the client's
 KEY_DOES = ["submit", "entry", "navigate", "back", "exit", "clear", "page_next", "page_previous"]
 QUESTION_KINDS = ["grouping", "name", "login", "rule", "condition", "conversation", "access", "other"]
-ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "questions",
-               "review", "login"}
+ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "filters",
+               "questions", "review", "login"}
 # how a login program may transform the typed password before comparing it (auth.json login.compare_as), and the
 # intrinsic function its lines must name for it
 COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim_right": "TRIM", "trim_left": "TRIM",
@@ -401,6 +401,8 @@ class Design:
         if form is not None and any(c["input"] for lst in form["lists"] if lst["screen"] in set(self.screens_of(p))
                                     for c in lst["columns"]):
             a["row_actions"] = []
+        if form is not None and form["lists"] and any(o["kind"] == "list" and o["request"] for _, o in ops):
+            a["filters"] = []
         a["questions"] = []
         a["review"] = []
         login = self.A.get("login")
@@ -653,6 +655,7 @@ class Placement:
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
         rules = self.check_rules(a.get("rules", []), kept)
         actions = self.check_row_actions(a.get("row_actions", []))
+        filters = self.check_filters(a.get("filters", []))
         questions = self.check_questions(a.get("questions", []))
         login = self.check_login(a.get("login"))
         for q, role in self.mine:
@@ -671,6 +674,7 @@ class Placement:
             self.apply_messages(msgs)
         made = self.apply_rules(rules)
         self.apply_row_actions(actions)
+        self.apply_filters(filters)
         if login:
             self.d.A["login"]["compare_as"] = login
         self.rename()
@@ -800,6 +804,14 @@ class Placement:
                 self.bad(w + "/paging", f"only a list has paging ({ref} is {kind})")
             if kind != "read" and x.get("version") is not None:
                 self.bad(w + "/version", f"only a read has a version ({ref} is {kind})")
+            end = (x.get("paging") or {}).get("end_when") if isinstance(x.get("paging"), dict) else None
+            if end is not None:
+                if not (isinstance(end, dict) and isinstance(end.get("field"), str)
+                        and isinstance(end.get("values"), list) and end["values"]):
+                    self.bad(w + "/paging/end_when", "needs {field, values, model_ids, evidence}: the COMMAREA field "
+                                                     "the program sets at the end of the store and its values")
+                else:
+                    self.evidence(w + "/paging/end_when/evidence", end.get("evidence"), self.p)
             uses = None
             if x.get("uses_version") is not None:
                 if kind != "update":
@@ -1185,7 +1197,8 @@ class Placement:
             if not isinstance(x, dict):
                 self.bad(w, "is not an object")
                 continue
-            extra = sorted(set(x) - {"list", "column", "values", "label", "program", "key_from", "lines", "evidence"})
+            extra = sorted(set(x) - {"list", "column", "values", "label", "program", "key_from", "fill", "lines",
+                                     "evidence"})
             if extra:
                 self.bad(w, f"unknown keys {', '.join(extra)}")
             li = next((li for li in lists if li["name"] == x.get("list")), None)
@@ -1223,6 +1236,14 @@ class Placement:
             if entry is None:
                 self.bad(w + "/program", f"{target} offers no entry on its form {tform['name']}")
                 continue
+            fill = x.get("fill", [])
+            tfields = {f["name"] for f in tform["fields"] if f["input"]}
+            if not isinstance(fill, list) or not all(
+                    isinstance(fl, dict) and set(fl) == {"column", "field"} and fl["column"] in cols
+                    and fl["column"] not in (x["column"], x["key_from"]) and fl["field"] in tfields for fl in fill):
+                self.bad(w + "/fill", f"is not a list of {{column, field}}: another column of the list {li['name']} "
+                                      f"and an input field of the form {tform['name']}")
+                continue
             lines = x.get("lines")
             if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
@@ -1245,9 +1266,56 @@ class Placement:
             li.setdefault("actions", []).append({
                 "column": x["column"], "values": list(x["values"]), "label": x["label"].strip(),
                 "form": form, "entry": entry, "key_from": x["key_from"],      # names as drafted; renamed below
+                **({"fill": [dict(fl) for fl in x["fill"]]} if x.get("fill") else {}),
                 "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
                 "model_ids": dedupe(([r["id"]] if r else [self.p]) + [x["program"]]),
                 "evidence": dedupe(x["evidence"]), "decided_by": "judgment"})
+
+    def check_filters(self, items):
+        """List filters (screens.json lists[].filters, C4): an input field of this program's screens outside the
+        list whose value the program's list operation takes as a request field and compares each record with."""
+        out = []
+        if not isinstance(items, list):
+            self.bad("answer/filters", "is not a list")
+            return out
+        screens = set(self.d.screens_of(self.p))
+        lists = [li for li in (self.form or {}).get("lists") or [] if li["screen"] in screens]
+        fields = {f["name"] for f in (self.form or {}).get("fields") or [] if f["screen"] in screens and f["input"]}
+        requests = {q["name"] for _, o in self.own_ops if o["kind"] == "list" for q in o["request"]}
+        span = self.d.ex.units[self.p].get("lines") or [1, 10 ** 9]
+        for i, x in enumerate(items):
+            w = f"answer/filters/{i}"
+            if not isinstance(x, dict) or set(x) - {"list", "field", "query", "lines", "evidence"}:
+                self.bad(w, "is not {list, field, query, lines, evidence}")
+                continue
+            li = next((li for li in lists if li["name"] == x.get("list")), None)
+            if li is None:
+                self.bad(w + "/list", f"{x.get('list')} is no list of the form on {self.p}'s screens")
+                continue
+            if x.get("field") not in fields:
+                self.bad(w + "/field", f"{x.get('field')} is no input field of {self.p}'s screens outside its lists")
+                continue
+            if x.get("query") not in requests:
+                self.bad(w + "/query", f"{x.get('query')} is no request field of {self.p}'s list operation")
+                continue
+            lines = x.get("lines")
+            if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
+                    and span[0] <= lines["from"] <= lines["to"] <= span[1]):
+                self.bad(w + "/lines", f"needs the lines {{from, to}} where {self.p} compares each record with the "
+                                       f"value, inside {self.p} ({span[0]}-{span[1]})")
+                continue
+            self.evidence(w + "/evidence", x.get("evidence"), self.p)
+            out.append((x, li))
+        return out
+
+    def apply_filters(self, filters):
+        for x, li in filters:
+            r = self.d.program(self.p).routine_at(x["lines"]["from"])
+            li.setdefault("filters", []).append({
+                "field": x["field"], "query": x["query"],
+                "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
+                "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
+                "decided_by": "judgment"})
 
     def ask_unmapped_selections(self, actions):
         """A value the program's rules accept in a selection column but no row action maps: a question."""

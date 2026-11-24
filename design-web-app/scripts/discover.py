@@ -131,6 +131,27 @@ class Export:
             if isinstance(t.get("of"), dict):
                 self._index(t["of"].get("fields"), fid)
 
+    def typable_constants(self):
+        """The names of the platform's attribute constants (model.json `platform`, copybook fields with a `value`
+        X'hh') whose byte, as a 3270 field attribute, leaves the field unprotected: an attribute character (bit
+        X'40' set) with the protection bit X'20' clear (IBM 3270 Data Stream Programmer's Reference, the field
+        attribute byte; e.g. DFHBMFSE X'C1', DFHBMUNP X'40'; DFHBMPRF X'61' is protected). They count only where
+        a program moves them into a map field's attribute byte (Program.unprotected)."""
+        out = set()
+        for p in self.root.get("platform") or []:
+            if p.get("kind") != "copybook":
+                continue
+            for f in p.get("fields") or []:
+                v = str(f.get("value") or "")
+                if len(v) == 5 and v[:2].upper() == "X'" and v[-1] == "'":
+                    try:
+                        byte = int(v[2:4], 16)
+                    except ValueError:
+                        continue
+                    if byte & 0x40 and not byte & 0x20:
+                        out.add(f["name"].upper())
+        return out
+
     def record_of(self, fid):
         """The record a unit field holds: its named type when it is one, else the field itself."""
         f = self.fields.get(fid) or {}
@@ -293,6 +314,37 @@ class Program:
         self.map_screens = [s["screen"] for s in self.u.get("screens") or []
                             if s.get("layout") == "map" and s.get("screen") in ex.screens]
 
+    def unprotected(self):
+        """{map field name: evidence} of the fields of the program's maps that the map protects but the program
+        makes typable at run time: it MOVEs an attribute constant that leaves a field unprotected
+        (Export.typable_constants, e.g. DFHBMFSE) into the field's attribute byte (the symbolic map's `<name>A`),
+        and it MOVEs the field's input (`<name>I`) somewhere (it reads what is typed). The evidence is the MOVEs'
+        routines'."""
+        if hasattr(self, "_unprotected"):
+            return self._unprotected
+        typable = self.ex.typable_constants()
+        read = {s[1] for _, s, _ in self.scan.moves if s[0] == "id" and s[1]}
+        out = {}
+        for sid in self.map_screens:
+            s = self.ex.screens[sid]
+            rec = (s.get("symbolic") or {}).get("input")
+            ids = {}
+            for c in (self.ex.all_fields(rec) if rec else ()):
+                ids.setdefault(self.ex.fields[c]["name"].upper(), set()).add(c)
+            for f in s.get("fields") or []:
+                name = f.get("name")
+                if not name or f.get("input") or not (ids.get(name.upper() + "I", set()) & read):
+                    continue
+                attr = ids.get(name.upper() + "A", set())
+                ev = []
+                for line, src, targets in self.scan.moves:
+                    if src[0] in ("unknown", "id") and str(src[1]).upper() in typable and attr & set(targets):
+                        ev += (self.routine_at(line) or {}).get("evidence") or []
+                if ev:
+                    out[name] = sorted(set(ev))
+        self._unprotected = out
+        return out
+
     def resolve(self, name, quals):
         cands = self._names.get(name, [])
         if quals:
@@ -390,6 +442,14 @@ class Discovery:
         """force_login: the program a review chose as the login form (approve.py); None: discovery decides."""
         self.ex, self.pr, self.force_login = ex, project, force_login
         self.progs = {uid: Program(ex, uid) for uid in ex.units}
+        # a field the map protects but a program of the map makes typable and reads is an input (with the MOVEs'
+        # evidence): computed for every program first, then marked on the screens
+        typable = {(sid, name): ev for p in self.progs.values() for name, ev in p.unprotected().items()
+                   for sid in p.map_screens}
+        for (sid, name), ev in typable.items():
+            for f in self.ex.screens[sid].get("fields") or []:
+                if f.get("name") == name:
+                    f["input"], f["_typable"] = True, ev
         self.outside = {}   # menu program -> the options whose program is not in the model
         self.questions = []
         self.blockers = {}
@@ -953,7 +1013,8 @@ class Discovery:
                 fields.append({"name": field_name, "screen": sid, "map_field": f["name"], "label": self._label(s, f),
                                "length": f["length"], "type": "numeric" if "NUM" in (f.get("attrb") or []) else "text",
                                "input": bool(f.get("input")), "row": f["row"], "col": f["col"], "section": None,
-                               "model_ids": [sid], "evidence": _ev(f.get("evidence") or s.get("evidence"))})
+                               "model_ids": [sid], "evidence": _ev([*(f.get("evidence") or s.get("evidence") or []),
+                                                                    *(f.get("_typable") or [])])})
                 if f.get("input"):
                     rules += self._map_rules(field_name, f, sid, s)
                 if layout is not None and f["name"] not in layout:
@@ -969,7 +1030,8 @@ class Discovery:
                         self.ask(f"repeat_{name}_{name_of(c['stem'])}", "other", "screens.json", "",
                                  f"The repeated fields {c['stem']} of {sid} stand on rows {c.get('rows')}, not on "
                                  f"every row of the list ({rep.get('rows')}): they are drafted as separate fields. "
-                                 f"Are they a column of the list?", "separate fields", [sid], s.get("evidence"))
+                                 f"Are they a column of the list?", "separate fields", [sid, p.id],
+                                 [*(s.get("evidence") or []), *(p.u.get("evidence") or [])])
                         continue
                     first = next((f for f in s["fields"] if f.get("name") == c["names"][0]), {})
                     cname = unique(name_of(c["stem"]), taken)
@@ -979,7 +1041,11 @@ class Discovery:
                     if first.get("input"):
                         rules += self._map_rules(cname, first, sid, s)
                 lists.append({"name": list_name, "screen": sid, "rows": len(rep.get("rows") or []), "columns": cols,
-                              "model_ids": [sid], "evidence": _ev(s.get("evidence"))})
+                              "model_ids": [sid],
+                              "evidence": _ev([*(s.get("evidence") or []),
+                                               *(ev for c in rep.get("columns") or [] for n in c.get("names") or []
+                                                 for f in s.get("fields") or [] if f.get("name") == n
+                                                 for ev in f.get("_typable") or [])])})
         entries = [{"name": o["name"], "kind": ENTRY_KIND[o["kind"]], "operation": f"{r['name']}.{o['name']}"}
                    for o in ops] if r else []
         title = self._title(screens)

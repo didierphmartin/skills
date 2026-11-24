@@ -1,0 +1,29 @@
+{
+ "why": "a list filter is an input field of the form outside the list",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/filters",
+   "value": [
+    {
+     "field": "name_of_nothing",
+     "query": "start",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/filters/0/field: name_of_nothing is no input field of form parts (outside the list)"
+}

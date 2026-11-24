@@ -113,15 +113,15 @@ def test_saved_answers_place(carddemo, capsys):
     code, b = bundle(CARDDEMO, design, capsys)
     assert code == 0 and b["status"] == "ALL_DONE"
     placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
-    assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COMEN01C.json",
-                      "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json",
+    assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COCRDLIC.json",
+                      "prog_COCRDSLC.json", "prog_COCRDUPC.json", "prog_COMEN01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json",
                       "prog_COUSR03C.json"]
 
 
 def test_judged_carddemo_users_resource_and_form(carddemo):
     R = carddemo["resources.json"]
-    assert [r["name"] for r in R["resources"]] == ["accounts", "users"]
-    users = R["resources"][1]
+    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "users"]
+    users = R["resources"][2]
     assert users["decided_by"] == "judgment"
     assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read_for_update",
                                                        "read_for_delete", "update", "delete"]
@@ -138,7 +138,7 @@ def test_judged_carddemo_users_resource_and_form(carddemo):
     pf5 = [(k["screen"], k["target"]) for k in f["keys"] if k["aid"] == "PF5"]
     assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
     names = [x["name"] for x in carddemo["screens.json"]["forms"]]
-    assert names == ["accounts", "admin_menu", "main_menu", "sign_on", "users"]
+    assert names == ["accounts", "admin_menu", "cards", "card_view", "card_update", "main_menu", "sign_on", "users"]
     menu = form(carddemo, "admin_menu")
     assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
         ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"), ("4", "users", "read_for_delete")]
@@ -157,7 +157,8 @@ def test_judged_carddemo_references_follow_the_renames(carddemo):
     assert A["login"]["form"] == "sign_on" and A["login"]["operation"] == "users.sign_on"
     admin = next(a for a in A["access"] if a["role"] == "admin")
     assert admin["forms"] == ["admin_menu", "users"]
-    assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu", "accounts"]
+    assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu", "accounts", "cards",
+                                                                                   "card_view", "card_update"]
     assert "users.read_for_delete" in admin["operations"]
     access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
     assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
@@ -184,14 +185,15 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
     assert ids == ["access_roles", "application_name", "bytes_usrsec_sec_usr_filler", "key_custdat",
-                   "login_form", *[f"menu_option_comen01c_{n}" for n in (3, 4, 5, 8)],
+                   "login_form", "menu_option_comen01c_8",
                    *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
                    "not_available_coadm01c",
-                   "not_available_comen01c", "path_ccxref_cxacaix", "path_unique_ccxref_cxacaix",
+                   "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
+                   "path_unique_carddat_cardaix", "path_unique_ccxref_cxacaix", "repeat_cocrdlic_crdstp",
                    "rule_accounts_acsph1a", "rule_accounts_acsph2a", "rule_accounts_acszipc", "rule_accounts_dobyear",
                    "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
-    assert q["path"] == "/resources/1/operations/5" and q["document"] == "resources.json"
+    assert q["path"] == "/resources/2/operations/5" and q["document"] == "resources.json"
 
 
 def test_saved_answer_places_for_the_order_list(tmp_path, capsys):
@@ -431,8 +433,8 @@ REFUSALS = {
     "lines_outside": (_lines_outside, "answer/rules/0/lines: needs the check's lines {from, to} inside prog:COUSR01C (1-299)"),
     "unknown_answer_key": (_unknown_key_in_answer, "answer/notes: is not a key of the answer (references/answer.md)"),
     "rename_named_form": (_rename_named_form, "answer/form/name: the form is already named users"),
-    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/1/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
-    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/1/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
+    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
+    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
     "unknown_operation": (_unknown_operation, "answer/operations/0/operation: users.nosuch is no operation of prog:COUSR01C"),
     "question_cites_no_evidence": (_question_without_evidence, "answer/questions/0/evidence: cites no evidence"),
     "question_about_nothing": (_question_about_nothing, "answer/questions/0/about: names one operation, resource, message or form of the program (or a rule of the answer by its index)"),
@@ -893,3 +895,53 @@ def test_a_message_value_off_the_checks_path_is_refused(tmp_path, capsys):
     ans["rules"][k]["message_values"][0].update({"value": "Account State", "line": 1472})
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and any("moves no 'Account State' into WS-EDIT-VARIABLE-NAME at line 1472" in x for x in out), out
+
+
+# --------------------------------------------------------------------------- cards (Task 5): filters, fill
+
+
+@pytest.fixture(scope="module")
+def before_cocrdlic(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-cocrdlic")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "COCRDLIC":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_the_bundle_of_a_list_with_typed_inputs_asks_for_filters(before_cocrdlic, capsys):
+    code, b = bundle(CARDDEMO, before_cocrdlic, capsys, "prog:COCRDLIC")
+    assert code == 0 and b["answer_template"]["filters"] == [] and b["answer_template"]["row_actions"] == []
+    assert "kind_carddat_list" not in {q["id"] for q in b["questions"]}       # the selection column is an input
+
+
+@pytest.mark.parametrize("edit, expect", [
+    (lambda a: a["filters"][0].update(field="pageno"),
+     "answer/filters/0/field: pageno is no input field of prog:COCRDLIC's screens outside its lists"),
+    (lambda a: a["filters"][0].update(query="nothing"),
+     "answer/filters/0/query: nothing is no request field of prog:COCRDLIC's list operation"),
+    (lambda a: a["filters"][0].update(lines={"from": 1385, "to": 99999}),
+     "answer/filters/0/lines: needs the lines {from, to} where prog:COCRDLIC compares each record with the value, "
+     "inside prog:COCRDLIC (1-1459)"),
+    (lambda a: a["filters"][0].update(list="other"), "answer/filters/0/list: other is no list of the form on "
+                                                       "prog:COCRDLIC's screens"),
+    (lambda a: a["row_actions"][0].update(fill=[{"column": "crdnum", "field": "acctsid"}]),
+     "answer/row_actions/0/fill: is not a list of {column, field}: another column of the list rows and an input "
+     "field of the form cocrdslc"),
+    (lambda a: a["row_actions"][0].update(fill=[{"column": "acctno", "field": "crdname"}]),
+     "answer/row_actions/0/fill: is not a list of {column, field}: another column of the list rows and an input "
+     "field of the form cocrdslc"),
+    (lambda a: a["operations"][0]["paging"]["end_when"].update(evidence=["ev:2019c04d1c75"]),
+     "answer/operations/0/paging/end_when/evidence/0: ev:2019c04d1c75 is no evidence of prog:COCRDLIC"),
+])
+def test_a_filter_and_a_fill_are_checked(edit, expect, before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    before = digest(design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    edit(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in out, "\n".join(out)
+    assert digest(design) == before

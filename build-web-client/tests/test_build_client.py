@@ -200,7 +200,8 @@ def test_routes_and_the_login(built):
     assert L["next_when"] == [{"claim": "role", "values": ["A"], "unknown": False, "form": "admin_menu"},
                               {"claim": None, "values": None, "unknown": False, "form": "main_menu"}]
     assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
-    assert L["access"] == {"admin": ["admin_menu", "users"], "user": ["main_menu", "accounts"]}
+    assert L["access"] == {"admin": ["admin_menu", "users"],
+                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update"]}
     ops = m["operations"]
     assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
         ("POST", "/session")
@@ -209,7 +210,9 @@ def test_routes_and_the_login(built):
         "users.update": ("PUT", "/users/{key}"), "users.delete": ("DELETE", "/users/{key}"),
         "users.read_for_delete": ("GET", "/users/{key}/read_for_delete"),    # R36: the delete program's own read
         "accounts.read": ("GET", "/accounts/{key}"), "accounts.update": ("PUT", "/accounts/{key}"),
-        "accounts.read_for_update": ("GET", "/accounts/{key}/read_for_update")}
+        "accounts.read_for_update": ("GET", "/accounts/{key}/read_for_update"),
+        "cards.list": ("GET", "/cards"), "cards.read": ("GET", "/cards/{key}"), "cards.update": ("PUT", "/cards/{key}"),
+        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update")}
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -280,9 +283,14 @@ def test_row_actions_replace_the_selection_column(built):
     assert [c["name"] for c in lst["columns"]] == ["usrid", "fname", "lname", "utype"]
     assert lst["actions"] == [
         {"label": "Update", "values": ["U", "u"], "form": "users", "entry": "read_for_update", "key_from": "usrid",
-         "field": "usridin"},
+         "field": "usridin", "fill": []},
         {"label": "Delete", "values": ["D", "d"], "form": "users", "entry": "read_for_delete", "key_from": "usrid",
-         "field": "usridin"}]
+         "field": "usridin", "fill": []}]
+    cards = next(li for s in form(app_model(built["carddemo"]), "cards")["screens"] for li in s["lists"])
+    assert [c["name"] for c in cards["columns"]] == ["acctno", "crdnum", "crdsts"]
+    assert [(a["label"], a["form"], a["entry"], a["key_from"], a["field"], a["fill"]) for a in cards["actions"]] == [
+        ("View", "card_view", "read", "crdnum", "cardsid", [{"column": "acctno", "field": "acctsid"}]),
+        ("Update", "card_update", "read_for_update", "crdnum", "cardsid", [{"column": "acctno", "field": "acctsid"}])]
 
 
 def test_refuses_a_required_input_no_field_fills(tmp_path, capsys):
@@ -372,7 +380,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 10
+    assert text.count('as unknown as Call,') == 14
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -423,6 +431,7 @@ def fixture_names():
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
+               "cards",                            # English word (the client shows a list as cards on phones)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update",                  # the converted runtime's KeyedStore call
                "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)

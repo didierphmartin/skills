@@ -411,9 +411,15 @@ class Report:
             if lst.get("actions"):
                 parts.append("<p>Row actions: " + "; ".join(
                     f"{e(a['column'])} {e(' / '.join(a['values']))} → <b>{e(a['label'])}</b> (opens "
-                    f"{e(a['form'])} / {e(a['entry'])} with the row's {e(a['key_from'])}; "
-                    f"<code>{e(a['lines']['unit'])}</code> lines {a['lines']['from']}-{a['lines']['to']})"
+                    f"{e(a['form'])} / {e(a['entry'])} with the row's {e(a['key_from'])}"
+                    + "".join(f", its {e(x['column'])} in {e(x['field'])}" for x in a.get("fill") or [])
+                    + f"; <code>{e(a['lines']['unit'])}</code> lines {a['lines']['from']}-{a['lines']['to']})"
                     for a in lst["actions"]) + "</p>")
+            if lst.get("filters"):
+                parts.append("<p>Filters: " + "; ".join(
+                    f"{e(x['field'])} → query <code>{e(x['query'])}</code> (the program filters: "
+                    f"<code>{e(x['lines']['unit'])}</code> lines {x['lines']['from']}-{x['lines']['to']})"
+                    for x in lst["filters"]) + "</p>")
         keys = "".join(f'<button disabled title="{e(k["aid"])}: {e(k["does"])}'
                        f'{(" " + e(k["target"])) if k.get("target") else ""}'
                        f'{(" on " + e(k["screen"])) if k.get("screen") else ""}">{e(k["label"])}</button>'
@@ -547,6 +553,8 @@ class Report:
             parts.append(f"<p>Paging: {p['page_size']} rows, order "
                          + ", ".join(f"{e(x['field'])} {e(x['direction'])}" for x in p["order"])
                          + "; cursor " + ", ".join(f"{e(x['name'])} = {e(x['field'])}" for x in p["cursor_keys"])
+                         + (f"; the list ends when {e(p['end_when']['field'])} holds "
+                            + ", ".join(e(repr(v)) for v in p["end_when"]["values"]) if p.get("end_when") else "")
                          + "</p>")
         if o.get("version"):
             parts.append("<p>Version token: " + ", ".join(f"{e(x['name'])} = {e(x['field'])}" for x in o["version"])

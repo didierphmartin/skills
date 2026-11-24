@@ -1,0 +1,505 @@
+{
+ "program": "prog:COCRDSLC",
+ "operations": [
+  {
+   "operation": "cards.read_cocrdslc",
+   "name": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       },
+       {
+        "map_field": "CARDSID",
+        "from": "request.cardsid"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "ACCTSID",
+       "to": "account_number"
+      },
+      {
+       "map_field": "CARDSID",
+       "to": "card_number"
+      },
+      {
+       "map_field": "CRDNAME",
+       "to": "embossed_name"
+      },
+      {
+       "map_field": "CRDSTCD",
+       "to": "active_status"
+      },
+      {
+       "map_field": "EXPMON",
+       "to": "expiry_month"
+      },
+      {
+       "map_field": "EXPYEAR",
+       "to": "expiry_year"
+      }
+     ],
+     "message": "ERRMSG",
+     "info_message": "INFOMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:d7731e7ed298",
+    "ev:aa753f90e0f1",
+    "ev:b406dff2578f",
+    "ev:4b46e05ea2f8"
+   ]
+  }
+ ],
+ "form": {
+  "name": "card_view",
+  "title": "View Credit Card Detail",
+  "labels": {
+   "trnname": "Tran",
+   "title01": null,
+   "curdate": "Date",
+   "pgmname": "Prog",
+   "title02": null,
+   "curtime": "Time",
+   "acctsid": "Account Number",
+   "cardsid": "Card Number",
+   "crdname": "Name on card",
+   "crdstcd": "Card Active (Y/N)",
+   "expmon": "Expiry (month)",
+   "expyear": "year",
+   "infomsg": null,
+   "errmsg": null,
+   "fkeys": null
+  },
+  "keys": {
+   "ENTER": {
+    "label": "View",
+    "does": "entry",
+    "target": "read_cocrdslc"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF15": {
+    "label": "PF15",
+    "does": null,
+    "target": null
+   },
+   "CLEAR": {
+    "label": "CLEAR",
+    "does": null,
+    "target": null
+   },
+   "PA1": {
+    "label": "PA1",
+    "does": null,
+    "target": null
+   },
+   "PA2": {
+    "label": "PA2",
+    "does": null,
+    "target": null
+   },
+   "PF1": {
+    "label": "PF1",
+    "does": null,
+    "target": null
+   },
+   "PF2": {
+    "label": "PF2",
+    "does": null,
+    "target": null
+   },
+   "PF4": {
+    "label": "PF4",
+    "does": null,
+    "target": null
+   },
+   "PF5": {
+    "label": "PF5",
+    "does": null,
+    "target": null
+   },
+   "PF6": {
+    "label": "PF6",
+    "does": null,
+    "target": null
+   },
+   "PF7": {
+    "label": "PF7",
+    "does": null,
+    "target": null
+   },
+   "PF8": {
+    "label": "PF8",
+    "does": null,
+    "target": null
+   },
+   "PF9": {
+    "label": "PF9",
+    "does": null,
+    "target": null
+   },
+   "PF10": {
+    "label": "PF10",
+    "does": null,
+    "target": null
+   },
+   "PF11": {
+    "label": "PF11",
+    "does": null,
+    "target": null
+   },
+   "PF12": {
+    "label": "PF12",
+    "does": null,
+    "target": null
+   },
+   "PF13": {
+    "label": "PF13",
+    "does": null,
+    "target": null
+   },
+   "PF14": {
+    "label": "PF14",
+    "does": null,
+    "target": null
+   },
+   "PF16": {
+    "label": "PF16",
+    "does": null,
+    "target": null
+   },
+   "PF17": {
+    "label": "PF17",
+    "does": null,
+    "target": null
+   },
+   "PF18": {
+    "label": "PF18",
+    "does": null,
+    "target": null
+   },
+   "PF19": {
+    "label": "PF19",
+    "does": null,
+    "target": null
+   },
+   "PF20": {
+    "label": "PF20",
+    "does": null,
+    "target": null
+   },
+   "PF21": {
+    "label": "PF21",
+    "does": null,
+    "target": null
+   },
+   "PF22": {
+    "label": "PF22",
+    "does": null,
+    "target": null
+   },
+   "PF23": {
+    "label": "PF23",
+    "does": null,
+    "target": null
+   },
+   "PF24": {
+    "label": "PF24",
+    "does": null,
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:d7731e7ed298",
+   "ev:a40a26c2eb7f"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cocrdslc_1",
+   "keep": false,
+   "why": "moved before PERFORM SEND-PLAIN-TEXT (WHEN OTHER, lines 373-380): sent by SEND TEXT, not on the map",
+   "evidence": [
+    "ev:d7731e7ed298",
+    "ev:10b6b0634b04"
+   ]
+  },
+  {
+   "id": "cocrdslc_2",
+   "keep": true,
+   "condition": "the information line when no card is shown (a key missing or wrong, or no card found)",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:e38f2e4ae8a7"
+   ]
+  },
+  {
+   "id": "cocrdslc_3",
+   "keep": true,
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:545dd786fc23"
+   ]
+  },
+  {
+   "id": "cocrdslc_4",
+   "keep": true,
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ]
+  },
+  {
+   "id": "cocrdslc_5",
+   "keep": true,
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ]
+  },
+  {
+   "id": "cocrdslc_6",
+   "keep": true,
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ]
+  },
+  {
+   "id": "cocrdslc_7",
+   "keep": true,
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ]
+  },
+  {
+   "id": "cocrdslc_8",
+   "keep": true,
+   "condition": "the card is found and shown (READ NORMAL)",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ]
+  },
+  {
+   "id": "cocrdslc_9",
+   "keep": true,
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read_cocrdslc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ]
+  },
+  {
+   "id": "cocrdslc_10",
+   "keep": false,
+   "why": "moved only in 9150-GETCARD-BYACCT (the read through CARDAIX), which no paragraph performs: 9000-READ-DATA performs 9100-GETCARD-BYACCTCARD only (line 728)",
+   "evidence": [
+    "ev:4fdb41a03dc8",
+    "ev:5a399f6fe319"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "acctsid",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdslc_4",
+   "lines": {
+    "from": 651,
+    "to": 660
+   },
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:6945c8f77240"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{11}$).*$"
+   },
+   "message": "cocrdslc_4",
+   "lines": {
+    "from": 651,
+    "to": 660
+   },
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:6945c8f77240"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{11}$"
+   },
+   "message": "cocrdslc_5",
+   "lines": {
+    "from": 665,
+    "to": 674
+   },
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:6945c8f77240"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdslc_6",
+   "lines": {
+    "from": 691,
+    "to": 701
+   },
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:3d4a7dbab989"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{16}$).*$"
+   },
+   "message": "cocrdslc_6",
+   "lines": {
+    "from": 691,
+    "to": 701
+   },
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:3d4a7dbab989"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{16}$"
+   },
+   "message": "cocrdslc_7",
+   "lines": {
+    "from": 706,
+    "to": 715
+   },
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdslc",
+     "evidence": [
+      "ev:aa753f90e0f1",
+      "ev:81a78408004d",
+      "ev:3d4a7dbab989"
+     ]
+    }
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

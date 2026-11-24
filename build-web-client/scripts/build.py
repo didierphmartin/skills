@@ -378,7 +378,9 @@ def list_model(li):
             "columns": [{"name": c["name"], "label": c["label"] or humanize(c["name"]), "length": c["length"],
                          "type": c["type"], "input": c["input"]} for c in li["columns"] if c["name"] not in hidden],
             "actions": [{"label": a["label"], "values": a["values"], "form": a["form"], "entry": a["entry"],
-                         "key_from": a["key_from"], "field": None} for a in actions]}
+                         "key_from": a["key_from"], "field": None,
+                         "fill": [{"column": x["column"], "field": x["field"]} for x in a.get("fill") or []]}
+                        for a in actions]}
 
 
 def link_row_actions(forms, problems):

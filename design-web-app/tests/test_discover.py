@@ -114,7 +114,8 @@ def test_every_screen_program_is_accounted_for(app, tmp_path, capsys):
 def test_carddemo_one_users_resource_with_crud(carddemo):
     res = carddemo["resources.json"]["resources"]
     assert [(r["store"], r["record"], r["key"]) for r in res] == [
-        ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID"), ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
+        ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID"), ("file:CARDDAT", "cpy:CVACT02Y", "cpy:CVACT02Y#CARD-NUM"),
+        ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
     res = [r for r in res if r["store"] == "file:USRSEC"]
     ops = sorted((o["kind"], o["program"]) for o in res[0]["operations"])
     # list: browse + a selection column; update: READ UPDATE + REWRITE; the delete program reads too
@@ -176,21 +177,23 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 def test_carddemo_regular_users_menu(carddemo):
     """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
     user type) lead to programs outside the model (one not_available entry) or to programs of the model that have
-    no form here (left out of the judged slice: one question each). Options to the judged account programs are
-    menu items."""
+    no form here (left out of the judged slice: one question each). Options to the judged account and card programs
+    are menu items."""
     menu = form(carddemo, "comen01c")
     assert menu["kind"] == "menu" and [(n["option"], n["label"], n["to"]) for n in menu["navigation"]] == [
-        ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), (None, "Sign on", "cosgn00c")]
-    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"] in ("menu_option_comen01c_1",
-                                                                              "menu_option_comen01c_2")]
+        ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), ("3", "Credit Card List", "cocrdlic"),
+        ("4", "Credit Card View", "cocrdslc"), ("5", "Credit Card Update", "cocrdupc"), (None, "Sign on", "cosgn00c")]
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"] in (
+        "menu_option_comen01c_1", "menu_option_comen01c_2", "menu_option_comen01c_3", "menu_option_comen01c_4",
+        "menu_option_comen01c_5")]
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["reason"].count(" -> ") == 5 and "6 (Transaction List) -> COTRN00C" in na["reason"]
     assert [o["option"] for o in na["options"]] == ["6", "7", "9", "10", "11"]
     assert na["options"][0] == {"option": "6", "label": "Transaction List", "program": "COTRN00C",
                                 "evidence": na["evidence"]}
-    q = question(carddemo, "menu_option_comen01c_3")
+    q = question(carddemo, "menu_option_comen01c_8")
     assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
-    assert "Option 3 (Credit Card List) of the menu of prog:COMEN01C transfers to prog:COCRDLIC" in q["question"]
+    assert "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C" in q["question"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -198,8 +201,11 @@ def test_carddemo_access_follows_the_login_branches(carddemo):
     assert access["admin"]["forms"] == ["coadm01c", "cousr00c", "cousr01c", "cousr02c", "cousr03c"]
     assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
                                                      "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
-    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc"]   # the regular users' menu, its pages
-    assert sorted(access["user"]["operations"]) == ["acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.update"]
+    # the regular users' menu and its pages
+    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc", "cocrdlic", "cocrdslc", "cocrdupc"]
+    assert sorted(access["user"]["operations"]) == [
+        "acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.update", "carddat.list", "carddat.read_cocrdslc",
+        "carddat.read_cocrdupc", "carddat.update"]
     assert question(carddemo, "access_roles")["kind"] == "access"
 
 
@@ -404,7 +410,7 @@ def test_program_missing_from_the_converted_project_is_left_out(tmp_path, capsys
     assert code == 0, "\n".join(out)
     assert [(x["program"], x["reason"]) for x in docs["resources.json"]["left_out"]] == [
         (f"prog:{p}", "not in the converted project (handlers.py PROGRAMS)")
-        for p in ("COCRDLIC", "COCRDSLC", "COCRDUPC", "COTRN02C", "COUSR03C")]
+        for p in ("COTRN02C", "COUSR03C")]
     assert not any(o["kind"] == "delete" for r in docs["resources.json"]["resources"] for o in r["operations"])
 
 
@@ -845,13 +851,14 @@ def test_two_stores_with_different_records_are_never_a_path(carddemo_full, tmp_p
 
 def test_carddemo_judged_slice_has_the_account_path(carddemo):
     """With the judged programs only (project/), the account programs reach the cross-reference through its
-    account path beside their own store: a table with the path (no resource), and the path's questions; no card
-    table (the card programs are not judged yet)."""
+    account path beside their own store: a table with the path (no resource), and the path's questions; the card
+    programs read the card file through its account path (the card table has it)."""
     assert [e["store"] for e in carddemo["entities.json"]["entities"]] == [
-        "file:ACCTDAT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
+        "file:ACCTDAT", "file:CARDDAT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
     assert [p["store"] for p in entity(carddemo, "file:CCXREF")["paths"]] == ["file:CXACAIX"]
+    assert [p["store"] for p in entity(carddemo, "file:CARDDAT")["paths"]] == ["file:CARDAIX"]
     assert sorted(q["id"] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")) == [
-        "path_ccxref_cxacaix", "path_unique_ccxref_cxacaix"]
+        "path_carddat_cardaix", "path_ccxref_cxacaix", "path_unique_carddat_cardaix", "path_unique_ccxref_cxacaix"]
 
 
 def test_a_request_field_reaching_a_path_key_is_the_paths_key_field():
@@ -931,7 +938,7 @@ def test_a_programs_own_store_and_the_stores_it_reaches_beside(carddemo):
     account path and the customer by the id the cross-reference gives: one resource on the account store, the
     other stores in the operations' stores[] and as tables with no resource (a key question on the table)."""
     res = {r["store"]: r for r in carddemo["resources.json"]["resources"]}
-    assert set(res) == {"file:ACCTDAT", "file:USRSEC"}
+    assert set(res) == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
     acct = res["file:ACCTDAT"]
     assert sorted((o["name"], o["program"]) for o in acct["operations"]) == [
         ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"), ("update", "prog:COACTUPC")]
@@ -951,3 +958,29 @@ def test_a_programs_own_store_and_the_stores_it_reaches_beside(carddemo):
     assert (q["document"], q["path"], q["proposal"]) == ("entities.json", f"/entities/{i}/primary_key",
                                                          "cpy:CVCUS01Y#CUST-ID")
     assert [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COACTUPC" in f["programs"]] == ["coactupc"]
+
+
+# --------------------------------------------------------------------------- slice 2: cards
+
+def test_a_protected_field_the_program_unprotects_and_reads_is_an_input(carddemo):
+    """COCRDLI's selection fields CRDSEL1..7 are PROT in the map; COCRDLIC moves DFHBMFSE (X'C1': the 3270
+    attribute byte's protection bit X'20' clear, as the model's platform DFHBMSCA gives it) into CRDSELnA and moves
+    CRDSELnI into its selection flags: the column is an input, so the list has a selection (no kind question).
+    COCRDUP's ACCTSID is PROT too and COCRDUPC unprotects and reads it. COCRDUPC also moves DFHBMDAR into INFOMSGA
+    but never reads INFOMSGI: that field stays shown only."""
+    forms = {f["programs"][0]: f for f in carddemo["screens.json"]["forms"]}
+    lst = forms["prog:COCRDLIC"]["lists"][0]
+    sel = next(c for c in lst["columns"] if c["name"] == "crdsel")
+    assert sel["input"] is True
+    assert all(not c["input"] for c in lst["columns"] if c["name"] != "crdsel")
+    assert "kind_carddat_list" not in {q["id"] for q in carddemo["decisions.json"]["questions"]}
+    upc = {f["name"]: f for f in forms["prog:COCRDUPC"]["fields"]}
+    assert upc["acctsid"]["input"] is True and upc["infomsg"]["input"] is False
+    assert upc["expday"]["input"] is False                  # read, but never unprotected: the program shows it only
+    ev = discover.Export(CARDDEMO / "model")
+    p = discover.Program(ev, "prog:COCRDUPC")
+    assert sorted(p.unprotected()) == ["ACCTSID"]           # the others are UNPROT in the map already
+    assert all(p.unprotected()[n] for n in p.unprotected())           # each with the MOVE's evidence
+    res = next(r for r in carddemo["resources.json"]["resources"] if r["store"] == "file:CARDDAT")
+    rfu = next(o for o in res["operations"] if o["program"] == "prog:COCRDUPC" and o["kind"] == "read")
+    assert [q["name"] for q in rfu["request"]][:2] == ["acctsid", "cardsid"]

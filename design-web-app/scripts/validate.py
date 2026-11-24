@@ -502,6 +502,8 @@ class Cross:
                         if kv["key"] not in cursor:
                             self.bad(f"{op}/paging/{side}/{k}/key", f"no cursor key named {kv['key']}")
                         self.anyid(f"{op}/paging/{side}/{k}/field", kv["field"])
+                if paging.get("end_when"):
+                    self.anyid(f"{op}/paging/end_when/field", paging["end_when"]["field"])
             versions = set()
             for k, v in enumerate(o.get("version") or []):
                 self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
@@ -817,6 +819,7 @@ class Cross:
         for i, f in enumerate(S["forms"]):
             for j, lst in enumerate(f["lists"]):
                 self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
+                self.filters(f"screens.json/forms/{i}/lists/{j}", lst, f)
             for j, n in enumerate(f["navigation"]):
                 if n["to"] not in self.form_names:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
@@ -845,6 +848,40 @@ class Cross:
                 self.bad(ap + "/form", f"no form named {a['form']}")
             elif a["entry"] not in {e["name"] for e in target["entries"]}:
                 self.bad(ap + "/entry", f"no entry named {a['entry']} in form {a['form']}")
+            for n, fl in enumerate(a.get("fill") or []):
+                if fl["column"] not in cols or fl["column"] in (a["column"], a["key_from"]):
+                    self.bad(f"{ap}/fill/{n}/column", f"{fl['column']} is no other column of the list {lst['name']}")
+                if target is not None and not any(x["name"] == fl["field"] and x["input"] for x in target["fields"]):
+                    self.bad(f"{ap}/fill/{n}/field", f"{fl['field']} is no input field of form {a['form']}")
+
+    def filters(self, lp, lst, form):
+        """A list's filters (C4): an input field of the form outside the list, filling a request field of the
+        list's operation (the one whose rows are this list) that its first exchange types into that field; lines
+        of one of the form's programs."""
+        fields = {x["name"]: x for x in form["fields"]}
+        ops = [self.ops[e["operation"]][1] for e in form["entries"] if e["operation"] in self.ops
+               and ((self.ops[e["operation"]][1].get("conversation") or {}).get("result") or {}).get("rows", {})
+               .get("list") == lst["name"]]
+        seen = set()
+        for k, flt in enumerate(lst.get("filters") or []):
+            fp = f"{lp}/filters/{k}"
+            self.dup(seen, fp + "/field", "filter", flt["field"], f" in list {lst['name']}")
+            fl = fields.get(flt["field"])
+            if fl is None or not fl["input"]:
+                self.bad(fp + "/field", f"{flt['field']} is no input field of form {form['name']} (outside the list)")
+            if not ops:
+                self.bad(fp, f"no operation of form {form['name']} lists the rows of {lst['name']}")
+            for o in ops:
+                if flt["query"] not in {q["name"] for q in o["request"]}:
+                    self.bad(fp + "/query", f"{flt['query']} is no request field of the list operation {o['name']}")
+                    continue
+                first = ((o.get("conversation") or {}).get("exchanges") or [None])[0]
+                if first is not None and fl is not None and {"map_field": fl["map_field"],
+                                                             "from": f"request.{flt['query']}"} not in [
+                        {"map_field": x["map_field"], "from": x["from"]} for x in first["fields_from"]]:
+                    self.bad(fp + "/query", f"the first exchange of {o['name']} does not type request.{flt['query']} "
+                                            f"into {fl['map_field']}")
+            self.rule_lines(fp + "/lines", flt["lines"], form)
 
     def rule_lines(self, path, lines, form):
         unit = lines["unit"]

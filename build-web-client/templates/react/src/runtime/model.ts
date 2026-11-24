@@ -61,8 +61,12 @@ export type Field = {
 };
 
 export type Column = { name: string; label: string; length: number; type: string; input: boolean };
-/** A row action (R31): a button on every row opening `entry` of `form` with the row's `key_from` value in `field`. */
-export type RowAction = { label: string; values: string[]; form: string; entry: string; key_from: string; field: string };
+/** A row action (R31): a button on every row opening `entry` of `form` with the row's `key_from` value in `field`,
+ * and each `fill` column's value in its field (the other row values the program passes along with the key). */
+export type RowAction = {
+  label: string; values: string[]; form: string; entry: string; key_from: string; field: string;
+  fill: { column: string; field: string }[];
+};
 export type List = { name: string; rows: number; columns: Column[]; actions: RowAction[] };
 
 export type Key = {

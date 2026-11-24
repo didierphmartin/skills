@@ -362,6 +362,43 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "end_when": {
+                      "description": "the program's own end-of-list flag (C5): the COMMAREA field it sets when its browse reaches the end of the store, and the values meaning so; after an exchange the next cursor is null exactly when the field holds one of them. A value is the field's text, a byte X'00' (LOW-VALUES) written U+0000. Null or absent: a page shorter than page_size ends the list",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "field",
+                            "values",
+                            "model_ids",
+                            "evidence"
+                          ],
+                          "properties": {
+                            "field": {
+                              "$ref": "common.schema.json#/$defs/modelId"
+                            },
+                            "values": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "uniqueItems": true
+                            },
+                            "model_ids": {
+                              "$ref": "common.schema.json#/$defs/modelIds"
+                            },
+                            "evidence": {
+                              "$ref": "common.schema.json#/$defs/evidence"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,

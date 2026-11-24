@@ -111,7 +111,7 @@ out['cols'] = sorted(md.tables['usrsec'].c.keys())
 out['kind'] = {s: type(e).__name__ for s, e in ENTS.items()}
 out['base'] = ENTS['file:USRLNAM'].base.store
 """, f"sqlite:///{tmp_path / 'x.db'}")
-    assert got["tables"] == ["acctdat", "ccxref", "custdat", "usrsec"]    # a path has no table
+    assert got["tables"] == ["acctdat", "carddat", "ccxref", "custdat", "usrsec"]    # a path has no table
     assert {"usrsec_usrlnam_key", "usrsec_usrlnam_seq", "usrsec_usrfnam_key"} <= set(got["cols"])
     assert "usrsec_usrfnam_seq" not in got["cols"]                  # a unique path needs no write order
     assert {s: k for s, k in got["kind"].items() if s in ("file:USRSEC", PATH, UNIQUE)} == {
@@ -289,7 +289,7 @@ with schema.engine().connect() as c:
     out['diff'] = [str(d) for d in compare_metadata(MigrationContext.configure(c), schema.metadata())]
     out['tables'] = sorted(sa.inspect(c).get_table_names())
 """, database)
-    assert got["tables"] == ["acctdat", "alembic_version", "ccxref", "custdat", "usrsec"]
+    assert got["tables"] == ["acctdat", "alembic_version", "carddat", "ccxref", "custdat", "usrsec"]
     assert got["diff"] == [], got["diff"]
 
 

@@ -222,6 +222,18 @@ class Api:
             s.update({"format": "password", "writeOnly": True})
         return name, s
 
+    def filter_of(self, ref, request):
+        """{form, list, field} of the list filter (screens.json lists[].filters) the request field of the list
+        operation `ref` fills, or None."""
+        for f in self.S["forms"]:
+            if not any(e["operation"] == ref for e in f["entries"]):
+                continue
+            for lst in f["lists"]:
+                for x in lst.get("filters") or []:
+                    if x["query"] == request:
+                        return {"form": f["name"], "list": lst["name"], "field": x["field"]}
+        return None
+
     def key_field(self, r, o):
         """The request field that carries the resource's key, or None."""
         return next((x for x in o["request"] if r["key"] and x["field"] == r["key"]), None)
@@ -267,7 +279,9 @@ class Api:
         if o["kind"] == "list":
             paging = o.get("paging") or {}
             props["next_cursor"] = {"type": ["string", "null"],
-                                    "description": "the cursor of the next page; null at the end of the store"}
+                                    "description": "the cursor of the next page; null at the end of the store"
+                                                   + (" (when the program's end-of-list flag says so: x-paging "
+                                                      "end_when)" if paging.get("end_when") else "")}
             if paging.get("previous_from") or paging.get("previous_exchange"):
                 props["previous_cursor"] = {"type": ["string", "null"],
                                             "description": "the cursor of the previous page; null at the start"}
@@ -377,10 +391,20 @@ class Api:
                 if used is not None and x["name"] not in used:
                     continue
                 name, s = self.value(ref, r, o, x)
-                params.append({"name": name, "in": "query", "required": False, "schema": s,
-                               "x-request-field": x["name"]})
+                param = {"name": name, "in": "query", "required": False, "schema": s, "x-request-field": x["name"]}
+                flt = self.filter_of(ref, x["name"]) if o["kind"] == "list" else None
+                if flt is not None:
+                    param["description"] = ("optional filter: the program lists only the records matching it (its "
+                                            "own filtering runs on the server; the form's rules check it first)")
+                    param["x-filter"] = flt
+                params.append(param)
         else:
+            # an update's body: the request fields its exchanges take a value from (a field the program shows
+            # protected while it updates comes back from the version, e.g. a key of the record it does not change)
+            used = used_request_fields(o) if o["kind"] == "update" else None
             for x in others:
+                if used is not None and x["name"] not in used:
+                    continue
                 name, s = self.value(ref, r, o, x)
                 props[name] = s
         if params:
@@ -449,6 +473,9 @@ class Api:
                                     if x["map_field"] in state]
         if o.get("paging"):
             op["x-paging"] = {"page_size": o["paging"]["page_size"], "order": o["paging"]["order"]}
+            if o["paging"].get("end_when"):
+                op["x-paging"]["end_when"] = {"field": o["paging"]["end_when"]["field"],
+                                              "values": list(o["paging"]["end_when"]["values"])}
         return op
 
 

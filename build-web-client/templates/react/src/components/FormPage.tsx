@@ -203,7 +203,9 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       `${column}.${row}`));
   };
   const rowAction = (a: RowAction, row: Row) => {
-    navigate(routeOf(a.form, a.entry), { state: { fill: { [a.field]: row[a.key_from] ?? '' }, run: a.entry } });
+    const fill: Record<string, string> = { [a.field]: row[a.key_from] ?? '' };
+    for (const x of a.fill ?? []) fill[x.field] = row[x.column] ?? '';
+    navigate(routeOf(a.form, a.entry), { state: { fill, run: a.entry } });
   };
 
   const disabled = (k: Key) =>

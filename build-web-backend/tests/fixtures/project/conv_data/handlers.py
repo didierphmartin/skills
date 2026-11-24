@@ -1,4 +1,4 @@
-# A converted package for the data layer's tests: the record types are convert-to-python's output for four record
+# A converted package for the data layer's tests: the record types are convert-to-python's output for five record
 # layouts (copied, imports made relative); runtime/ and support/keyed_store.py are copied from convert-to-python at
 # test time (tests/conftest.py, data_package).
 """PROFILE and RECORDS as convert-to-python's handlers.py states them."""
@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from .runtime.cobol.rows import Record
 from .types.account_record import AccountRecord
+from .types.card_record import CardRecord
 from .types.card_xref_record import CardXrefRecord
 from .types.customer_record_2 import CustomerRecord2
 from .types.sec_user_data import SecUserData
@@ -30,6 +31,24 @@ RECORDS: dict[str, Record] = {
         'ACCT-GROUP-ID': ('acct_group_id', 'acct_group_id_area()'),
         'FILLER': ('filler', 'filler_area()'),
     }, numbers=frozenset(['ACCT-CASH-CREDIT-LIMIT', 'ACCT-CREDIT-LIMIT', 'ACCT-CURR-BAL', 'ACCT-CURR-CYC-CREDIT', 'ACCT-CURR-CYC-DEBIT', 'ACCT-ID']), overlays=frozenset([])),
+    'file:CARDDAT': Record(CardRecord, {
+        'CARD-NUM': ('card_num', 'card_num_area()'),
+        'CARD-ACCT-ID': ('card_acct_id', 'card_acct_id_area()'),
+        'CARD-CVV-CD': ('card_cvv_cd', 'card_cvv_cd_area()'),
+        'CARD-EMBOSSED-NAME': ('card_embossed_name', 'card_embossed_name_area()'),
+        'CARD-EXPIRAION-DATE': ('card_expiraion_date', 'card_expiraion_date_area()'),
+        'CARD-ACTIVE-STATUS': ('card_active_status', 'card_active_status_area()'),
+        'FILLER': ('filler', 'filler_area()'),
+    }, numbers=frozenset(['CARD-ACCT-ID', 'CARD-CVV-CD']), overlays=frozenset([])),
+    'file:CARDAIX': Record(CardRecord, {
+        'CARD-NUM': ('card_num', 'card_num_area()'),
+        'CARD-ACCT-ID': ('card_acct_id', 'card_acct_id_area()'),
+        'CARD-CVV-CD': ('card_cvv_cd', 'card_cvv_cd_area()'),
+        'CARD-EMBOSSED-NAME': ('card_embossed_name', 'card_embossed_name_area()'),
+        'CARD-EXPIRAION-DATE': ('card_expiraion_date', 'card_expiraion_date_area()'),
+        'CARD-ACTIVE-STATUS': ('card_active_status', 'card_active_status_area()'),
+        'FILLER': ('filler', 'filler_area()'),
+    }, numbers=frozenset(['CARD-ACCT-ID', 'CARD-CVV-CD']), overlays=frozenset([])),
     'file:USRSEC': Record(SecUserData, {
         'SEC-USR-ID': ('sec_usr_id', 'sec_usr_id_area()'),
         'SEC-USR-FNAME': ('sec_usr_fname', 'sec_usr_fname_area()'),

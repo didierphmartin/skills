@@ -1,0 +1,29 @@
+{
+ "why": "a list filter fills a request field of the list's operation",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/filters",
+   "value": [
+    {
+     "field": "start",
+     "query": "nothing",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/filters/0/query: nothing is no request field of the list operation list"
+}
