@@ -1,0 +1,260 @@
+{
+ "program": "prog:COUSR01C",
+ "operations": [
+  {
+   "operation": "users.create",
+   "name": "create",
+   "kind": "create",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "FNAME",
+        "from": "request.fname"
+       },
+       {
+        "map_field": "LNAME",
+        "from": "request.lname"
+       },
+       {
+        "map_field": "USERID",
+        "from": "request.userid"
+       },
+       {
+        "map_field": "PASSWD",
+        "from": "request.passwd"
+       },
+       {
+        "map_field": "USRTYPE",
+        "from": "request.usrtype"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program writes the user and says so, or sends a message why not"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:16affd2bc144",
+    "ev:608f8b1d3ad1",
+    "ev:176710275bd8"
+   ]
+  }
+ ],
+ "form": {
+  "labels": {
+   "userid": "User ID",
+   "usrtype": "User Type (A=Admin, U=User)"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Add user",
+    "does": "entry",
+    "target": "create"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "navigate",
+    "target": "admin_menu"
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:16affd2bc144",
+   "ev:c4210444513a",
+   "ev:777f2e391c7f"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cousr01c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:9ebd3b0fb02b"
+   ]
+  },
+  {
+   "id": "cousr01c_2",
+   "keep": true,
+   "condition": "the first name is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "id": "cousr01c_3",
+   "keep": true,
+   "condition": "the last name is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "id": "cousr01c_4",
+   "keep": true,
+   "condition": "the user id is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "id": "cousr01c_5",
+   "keep": true,
+   "condition": "the password is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "id": "cousr01c_6",
+   "keep": true,
+   "condition": "the user type is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "id": "cousr01c_7",
+   "keep": true,
+   "condition": "the user record was written",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:549891892d94"
+   ]
+  },
+  {
+   "id": "cousr01c_8",
+   "keep": true,
+   "condition": "a user with that id already exists (WRITE DUPKEY or DUPREC)",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:549891892d94"
+   ]
+  },
+  {
+   "id": "cousr01c_9",
+   "keep": true,
+   "condition": "the WRITE fails with another response",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:549891892d94"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "fname",
+   "kind": "required",
+   "params": {},
+   "message": "cousr01c_2",
+   "lines": {
+    "from": 118,
+    "to": 123
+   },
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "field": "lname",
+   "kind": "required",
+   "params": {},
+   "message": "cousr01c_3",
+   "lines": {
+    "from": 124,
+    "to": 129
+   },
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "field": "userid",
+   "kind": "required",
+   "params": {},
+   "message": "cousr01c_4",
+   "lines": {
+    "from": 130,
+    "to": 135
+   },
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "field": "passwd",
+   "kind": "required",
+   "params": {},
+   "message": "cousr01c_5",
+   "lines": {
+    "from": 136,
+    "to": 141
+   },
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  },
+  {
+   "field": "usrtype",
+   "kind": "required",
+   "params": {},
+   "message": "cousr01c_6",
+   "lines": {
+    "from": 142,
+    "to": 147
+   },
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

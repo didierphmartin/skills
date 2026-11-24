@@ -1,0 +1,12 @@
+{
+ "why": "the next-page exchange's sources resolve",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/next_exchange/state_from/0/from",
+   "value": "cursor.nope"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/next_exchange/state_from/0/from: cursor.nope names no cursor key of parts.list"
+}

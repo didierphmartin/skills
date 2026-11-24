@@ -1,0 +1,11 @@
+{
+ "why": "a program rule cites its COBOL lines",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "delete",
+   "path": "/forms/2/rules/1/lines"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1: missing 'lines'"
+}

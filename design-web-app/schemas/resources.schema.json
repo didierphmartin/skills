@@ -116,61 +116,7 @@
                     "exchanges": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "required": [
-                          "aid",
-                          "fields_from",
-                          "state_from",
-                          "ends_when"
-                        ],
-                        "properties": {
-                          "aid": {
-                            "$ref": "common.schema.json#/$defs/aid"
-                          },
-                          "fields_from": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "map_field",
-                                "from"
-                              ],
-                              "properties": {
-                                "map_field": {
-                                  "$ref": "common.schema.json#/$defs/mapField"
-                                },
-                                "from": {
-                                  "$ref": "common.schema.json#/$defs/source"
-                                }
-                              },
-                              "additionalProperties": false
-                            }
-                          },
-                          "state_from": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "field",
-                                "from"
-                              ],
-                              "properties": {
-                                "field": {
-                                  "$ref": "common.schema.json#/$defs/modelId"
-                                },
-                                "from": {
-                                  "$ref": "common.schema.json#/$defs/source"
-                                }
-                              },
-                              "additionalProperties": false
-                            }
-                          },
-                          "ends_when": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "additionalProperties": false
+                        "$ref": "#/$defs/exchange"
                       },
                       "minItems": 1
                     },
@@ -371,6 +317,28 @@
                         },
                         "additionalProperties": false
                       }
+                    },
+                    "next_exchange": {
+                      "description": "the exchange that gives the next page (its sources may take cursor.<k>); null or absent: the operation's own exchanges with the cursor's values",
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/exchange"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "previous_exchange": {
+                      "description": "the exchange that gives the previous page (its sources may take cursor.<k>); null or absent: the operation's own exchanges with the cursor's values",
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/exchange"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -674,5 +642,64 @@
       }
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "exchange": {
+      "type": "object",
+      "required": [
+        "aid",
+        "fields_from",
+        "state_from",
+        "ends_when"
+      ],
+      "properties": {
+        "aid": {
+          "$ref": "common.schema.json#/$defs/aid"
+        },
+        "fields_from": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "map_field",
+              "from"
+            ],
+            "properties": {
+              "map_field": {
+                "$ref": "common.schema.json#/$defs/mapField"
+              },
+              "from": {
+                "$ref": "common.schema.json#/$defs/source"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "state_from": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "field",
+              "from"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "common.schema.json#/$defs/modelId"
+              },
+              "from": {
+                "$ref": "common.schema.json#/$defs/source"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ends_when": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

@@ -1,0 +1,91 @@
+# The answer: what you write for one judgment bundle
+
+A bundle (`next.py`) is one screen program: its source text (`source`), the evidence ids of its unit with the lines
+each names (`evidence`), its screens' fields (`screens`), its COMMAREA fields (`commarea`), its draft entries
+(`drafts`: the resources of its operations with those operations, its form, its messages, the login when it is
+the login program, the JWT claims, its blocked commands), the questions the answer settles (`questions`, each with
+`settles`) and those that stay for the person (`for_review`, shown for context). Judge from the bundle only.
+
+Write one JSON object, starting from the bundle's `answer_template`, and give it to `place.py -i`. **References
+use the names the bundle shows** (an opRef `users.read_x`, a form name, a message id, an entry name); `name` keys
+give the new names. Every decision cites `evidence`: ev ids of the model (the bundle's `evidence` lists the
+program's; a rule must cite those of its own program).
+
+| key | when | content |
+|---|---|---|
+| `program` | always | the bundle's program |
+| `resources[]` | a `resource_name` or `key` question | `{resource, name, key?, evidence}`: `name` the resource's name (from what the records are, e.g. `orders`), `key` (only when a `key` question asks) a field of the record |
+| `operations[]` | always: every operation of the program, once | `{operation, name, kind?, conversation, paging?, version?, uses_version?, evidence}` (below) |
+| `merge` | a `merge` question | `{question, merge: true \| false, name, title, why, evidence}`: whether the programs of the grouping act on the same resource and become one form (`name`, `title` of the merged form) |
+| `form` | a `form` question | `{name?, title?, labels?, keys?, evidence}`: the form's name and title (a form an earlier answer or this answer's merge named keeps that name and title: give the same or leave them out); `labels` `{field: text or null}` for fields and list columns of this program's screens; `keys` `{aid: {label, does, target}}` for this program's keys: `does` is `submit`, `entry` (target: an entry name of the form), `navigate` (target: a form name), `back`, `exit`, `clear`, `page_next`, `page_previous` |
+| `messages[]` | a `messages` question: every message of the program, once | kept: `{id, keep: true, condition, operations, forms, evidence}`: `condition` says when the program sends it; `operations` (opRefs of this program's operations) and `forms` (this program's form) it comes back from, at least one. Dropped: `{id, keep: false, why, evidence}` (e.g. sent by SEND TEXT, or only for a key the form does not offer) |
+| `rules[]` | optional | the program's data-entry checks: `{field, kind, params, message, lines: {from, to}, evidence}`; `field` a field or list column of this program's screens; `kind` and `params` as `documents.md` says (`required {}`, `length {max, min?}`, `numeric {}`, `decimal {precision, scale}`, `date {format}`, `in {values}`, `range {min, max}`, `pattern {regex}`, `custom {description}`); `message` the id of a kept message of the program (the text it moves when the check fails) or null; `lines` the check's first and last line in the program's file |
+| `questions[]` | optional | new questions for the review: `{id, kind, about, question, proposal, model_ids, evidence}`; `about` names one `{operation}`, `{resource}`, `{message}`, `{form}` of the program, or `{rule: <index in rules>}`; `kind` one of `grouping`, `name`, `login`, `rule`, `condition`, `conversation`, `access`, `other` |
+| `review[]` | optional | `{question, why, proposal?}`: a bundle question you cannot decide from the source: it stays for the person, with your reason (and your proposal, when given). Leave out the part that would settle it |
+
+## An operation
+
+- `name`: its name in its resource (`list`, `create`, `read`, `update`, `delete`, or what the action does).
+- `kind`: only when a `kind` question asks (e.g. a browse that returns no rows to the caller is an `action`).
+- `conversation`: how one request runs the program. `exchanges[]` in order, each `{aid, fields_from[] {map_field,
+  from}, state_from[] {field, from}, ends_when}`: the key pressed, what is typed into which map field, what the
+  program must find in its COMMAREA (fields of the bundle's `commarea`; e.g. the "re-entered" flag so the program
+  receives its map, written `literal:<value>`), and what ends the step. Sources: `request.<f>` (a field of the
+  operation's `request`), `cursor.<k>` (a cursor key of the paging), `version.<v>`, `claim.<n>` (a claim of
+  `drafts.claims`), `session.id`, `literal:<text>`. The COMMAREA fields the claims fill are given by the backend;
+  do not repeat them. `result {fields[] {map_field, to}, message (the map field of the message, or null), next
+  (the unit it transfers to, or null), state_to[] {field, to}}`; a list adds `rows {list, columns[] {column,
+  to}}` (a list of the form; the columns the response carries).
+- `paging` (a list): `{page_size (the list's rows), order[] {field, direction}, cursor_keys[] {name, field},
+  next_from[] / previous_from[] {key, field}, next_exchange?, previous_exchange?}`: the program's own paging keys
+  in its COMMAREA, and, when the program pages with other keys than the first page's (PF8 / PF7), the exchange
+  that gives each page.
+- `version` (a read): the values the program keeps between its show and its update exchange (null when it keeps
+  none); `uses_version` (an update): the opRef of that read.
+
+## What place.py refuses
+
+Every problem is listed at once (`path: problem`; fix them all, then place again); the drafts are unchanged. It
+refuses: a key outside this table; a program that is not asked about or already placed; a question neither
+settled nor left for review, or both; a part whose question is not asked (a kind, a key, a form, messages); an
+operation, message, field, key, entry or form the bundle does not have (unknown); an operation without its
+conversation, a list without its paging, a version or paging on the wrong kind; a decision that cites no evidence,
+or a rule citing another program's; a rule without lines inside its program; a renamed resource or form already
+named; **a rule whose check reads a store or depends on stored data** (its lines run a file command, or name a
+field of a record a file command reads or writes or a file command's response field, or the program sends its
+message only after a file command): such a check is business logic and stays on the server, so leave it out (the
+program still runs it); and anything that leaves the drafts invalid (`after placing, the drafts do not validate:
+...`, e.g. a source naming no request field, a map field of another screen).
+
+## Example (an add program, shortened)
+
+```json
+{
+  "program": "prog:ADDPART",
+  "operations": [{
+    "operation": "parts.create", "name": "create",
+    "conversation": {
+      "exchanges": [{"aid": "ENTER",
+                     "fields_from": [{"map_field": "PARTID", "from": "request.partid"},
+                                     {"map_field": "PQTY", "from": "request.pqty"}],
+                     "state_from": [{"field": "cpy:COMMAREA#CONTEXT", "from": "literal:1"}],
+                     "ends_when": "the program writes the part and says so, or says why not"}],
+      "result": {"fields": [], "message": "MSG", "next": null, "state_to": []}},
+    "evidence": ["ev:a00000000044"]}],
+  "form": {"labels": {"pqty": "Quantity"},
+           "keys": {"ENTER": {"label": "Add", "does": "entry", "target": "create"},
+                    "PF3": {"label": "Back", "does": "back", "target": null}},
+           "evidence": ["ev:a00000000044"]},
+  "messages": [
+    {"id": "addpart_1", "keep": true, "condition": "the part id is empty", "operations": ["parts.create"],
+     "forms": [], "evidence": ["ev:a00000000044"]},
+    {"id": "addpart_2", "keep": true, "condition": "a part with that id exists (WRITE DUPREC)",
+     "operations": ["parts.create"], "forms": [], "evidence": ["ev:a00000000044"]}],
+  "rules": [{"field": "partid", "kind": "required", "params": {}, "message": "addpart_1",
+             "lines": {"from": 40, "to": 42}, "evidence": ["ev:a00000000044"]}],
+  "questions": [],
+  "review": []
+}
+```
+
+(`addpart_2` is no rule: the program knows it only after its WRITE.)

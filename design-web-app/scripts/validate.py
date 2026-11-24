@@ -126,10 +126,12 @@ class Model:
                 unit_records(d.get("fields"))
         self.records = set(self.type_fields)
 
-        self.unit_screens, self.commarea_fields = {}, set()
+        self.unit_screens, self.commarea_fields, self.unit_lines = {}, set(), {}
         for (g, mid), d in docs.items():
             if g != "units":
                 continue
+            if isinstance(d.get("lines"), list) and len(d["lines"]) == 2:
+                self.unit_lines[mid] = tuple(d["lines"])
             used = {s["screen"] for s in d.get("screens") or [] if s.get("layout") == "map"}
             used |= {s["store"] for s in d.get("stores") or [] if str(s.get("store", "")).startswith("screen:")
                      and s["store"] in self.screens}
@@ -272,16 +274,19 @@ def check_schemas(design, draft=False):
         except (OSError, UnicodeDecodeError) as e:
             problems.append(f"{name}: cannot be read ({e})")
             continue
-        errors = sorted(validators[name].iter_errors(doc),
-                        key=lambda e: ([str(p) for p in e.absolute_path], _say(e)))
-        lines = []
-        for e in errors:
-            line = name + "".join(f"/{p}" for p in e.absolute_path) + ": " + _say(e)
-            if line not in lines:
-                lines.append(line)
-        problems += lines
+        problems += _schema_lines(validators[name], name, doc)
         docs[name] = doc
     return docs, problems
+
+
+def _schema_lines(validator, name, doc):
+    errors = sorted(validator.iter_errors(doc), key=lambda e: ([str(p) for p in e.absolute_path], _say(e)))
+    lines = []
+    for e in errors:
+        line = name + "".join(f"/{p}" for p in e.absolute_path) + ": " + _say(e)
+        if line not in lines:
+            lines.append(line)
+    return lines
 
 
 # ---------------------------------------------------------------- cross-checks
@@ -457,6 +462,9 @@ class Cross:
                     replayed = {v["name"] for v in target[1]["version"]}
             if o["conversation"] is not None:
                 self.conversation(op + "/conversation", ref, o, request, cursor, replayed, paging)
+            for side in ("next_exchange", "previous_exchange"):
+                if paging and paging.get(side):
+                    self.exchange(f"{op}/paging/{side}", paging[side], ref, o, request, cursor, replayed)
 
     def source(self, path, src, ref, o, request, cursor, replayed):
         kind, _, name = src.partition(".")
@@ -472,20 +480,24 @@ class Cross:
         elif kind == "claim" and name not in self.claims:
             self.bad(path, f"{src} names no claim of auth.json")
 
+    def exchange(self, xp, x, ref, o, request, cursor, replayed):
+        program = o["program"]
+        fields = self.m.program_fields(program)
+        for n, f in enumerate(x["fields_from"]):
+            if program in self.m.units:
+                self.map_field(f"{xp}/fields_from/{n}/map_field", f["map_field"], fields, f"the screens of {program}")
+            self.source(f"{xp}/fields_from/{n}/from", f["from"], ref, o, request, cursor, replayed)
+        for n, s in enumerate(x["state_from"]):
+            self.anyid(f"{xp}/state_from/{n}/field", s["field"])
+            self.source(f"{xp}/state_from/{n}/from", s["from"], ref, o, request, cursor, replayed)
+
     def conversation(self, cp, ref, o, request, cursor, replayed, paging):
         program = o["program"]
         known = program in self.m.units
         fields = self.m.program_fields(program)
         owner = f"the screens of {program}"
         for k, x in enumerate(o["conversation"]["exchanges"]):
-            xp = f"{cp}/exchanges/{k}"
-            for n, f in enumerate(x["fields_from"]):
-                if known:
-                    self.map_field(f"{xp}/fields_from/{n}/map_field", f["map_field"], fields, owner)
-                self.source(f"{xp}/fields_from/{n}/from", f["from"], ref, o, request, cursor, replayed)
-            for n, s in enumerate(x["state_from"]):
-                self.anyid(f"{xp}/state_from/{n}/field", s["field"])
-                self.source(f"{xp}/state_from/{n}/from", s["from"], ref, o, request, cursor, replayed)
+            self.exchange(f"{cp}/exchanges/{k}", x, ref, o, request, cursor, replayed)
         result = o["conversation"]["result"]
         tos = set()
         for n, f in enumerate(result["fields"]):
@@ -625,24 +637,43 @@ class Cross:
                 elif self.ops[e["operation"]][2]["name"] != f["resource"]:
                     self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
             for j, k in enumerate(f["keys"]):
+                if k.get("screen") is not None:
+                    self.form_screen(f"{fp}/keys/{j}/screen", k["screen"], f)
                 if k["does"] == "entry" and k["target"] not in entries:
                     self.bad(f"{fp}/keys/{j}/target", f"no entry named {k['target']} in form {f['name']}")
                 if k["does"] == "navigate" and k["target"] not in self.form_names:
                     self.bad(f"{fp}/keys/{j}/target", f"no form named {k['target']}")
-            for j, n in enumerate(f["navigation"]):
-                if n["to"] not in self.form_names:
-                    self.bad(f"{fp}/navigation/{j}/to", f"no form named {n['to']}")
             for j, r in enumerate(f["rules"]):
                 if r["field"] not in fields:
                     self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")
+                if r.get("screen") is not None:
+                    self.form_screen(f"{fp}/rules/{j}/screen", r["screen"], f)
+                if r.get("lines"):
+                    self.rule_lines(f"{fp}/rules/{j}/lines", r["lines"], f)
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
                     if not any(q["document"] == "screens.json" and q["path"] == pointer
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
+        for i, f in enumerate(S["forms"]):
+            for j, n in enumerate(f["navigation"]):
+                if n["to"] not in self.form_names:
+                    self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
+                elif n.get("entry") is not None and n["entry"] not in {e["name"] for e in self.form_names[n["to"]]["entries"]}:
+                    self.bad(f"screens.json/forms/{i}/navigation/{j}/entry", f"no entry named {n['entry']} in form {n['to']}")
         for ref, (op, _, _) in self.ops.items():
             if ref not in self.offering:
                 self.bad(op, f"operation {ref} is used by no form entry")
+
+    def rule_lines(self, path, lines, form):
+        unit = lines["unit"]
+        if unit not in form["programs"]:
+            self.bad(path + "/unit", f"{unit} is not one of the form's programs")
+            return
+        span = self.m.unit_lines.get(unit)
+        if lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and lines["to"] <= span[1])):
+            where = f" ({span[0]}-{span[1]})" if span else ""
+            self.bad(path, f"lines {lines['from']}-{lines['to']} are not lines of {unit}{where}")
 
     def form_screen(self, path, screen, form):
         if screen not in form["screens"]:
@@ -764,6 +795,17 @@ class Cross:
 def validate(design, model, draft=False):
     """Every problem line (empty when the documents are valid)."""
     docs, problems = check_schemas(design, draft)
+    if problems:
+        return problems
+    return Cross(docs, model, draft).run()
+
+
+def validate_documents(docs, model, draft=False):
+    """Every problem line of the five documents given in memory ({name: document}), as validate() reads them."""
+    validators = _schemas(draft)
+    problems = []
+    for name in DOCUMENTS:
+        problems += _schema_lines(validators[name], name, docs[name])
     if problems:
         return problems
     return Cross(docs, model, draft).run()

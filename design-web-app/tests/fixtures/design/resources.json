@@ -157,7 +157,19 @@
         "key": "part_id",
         "field": "cpy:PDCOMM#CM-FIRST"
        }
-      ]
+      ],
+      "next_exchange": {
+       "aid": "PF8",
+       "fields_from": [],
+       "state_from": [
+        {
+         "field": "cpy:PDCOMM#CM-PART",
+         "from": "cursor.part_id"
+        }
+       ],
+       "ends_when": "the program shows the next page"
+      },
+      "previous_exchange": null
      }
     },
     {

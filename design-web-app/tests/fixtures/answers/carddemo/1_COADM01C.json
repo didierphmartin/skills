@@ -1,0 +1,82 @@
+{
+ "program": "prog:COADM01C",
+ "operations": [],
+ "form": {
+  "name": "admin_menu",
+  "title": "Admin Menu",
+  "labels": {
+   "option": "Option"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Continue",
+    "does": "submit",
+    "target": null
+   },
+   "PF3": {
+    "label": "Sign off",
+    "does": "exit",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:d6daeaee111b",
+   "ev:c3a6795e51a1",
+   "ev:1c164a1af04f"
+  ]
+ },
+ "messages": [
+  {
+   "id": "coadm01c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:a2f19a3f1353"
+   ]
+  },
+  {
+   "id": "coadm01c_2",
+   "keep": true,
+   "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
+   "operations": [],
+   "forms": [
+    "coadm01c"
+   ],
+   "evidence": [
+    "ev:2b3fb170ace7"
+   ]
+  },
+  {
+   "id": "coadm01c_3",
+   "keep": true,
+   "condition": "the option chosen names a program whose name starts with DUMMY (not installed)",
+   "operations": [],
+   "forms": [
+    "coadm01c"
+   ],
+   "evidence": [
+    "ev:2b3fb170ace7"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "option",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 6
+   },
+   "message": "coadm01c_2",
+   "lines": {
+    "from": 131,
+    "to": 138
+   },
+   "evidence": [
+    "ev:2b3fb170ace7"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

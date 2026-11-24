@@ -119,7 +119,12 @@
      "evidence": [
       "ev:a0000000002c"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:PDSIGN",
+      "from": 30,
+      "to": 33
+     }
     }
    ],
    "model_ids": [
@@ -170,7 +175,8 @@
      ],
      "evidence": [
       "ev:a00000000033"
-     ]
+     ],
+     "entry": "list"
     }
    ],
    "rules": [],
@@ -426,7 +432,8 @@
      ],
      "evidence": [
       "ev:a0000000003f"
-     ]
+     ],
+     "screen": "screen:PDSET.LISTM"
     },
     {
      "aid": "PF8",
@@ -438,7 +445,8 @@
      ],
      "evidence": [
       "ev:a00000000040"
-     ]
+     ],
+     "screen": "screen:PDSET.LISTM"
     }
    ],
    "navigation": [],
@@ -469,7 +477,12 @@
      "evidence": [
       "ev:a00000000044"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:PDADD",
+      "from": 40,
+      "to": 42
+     }
     },
     {
      "field": "quantity",
@@ -486,7 +499,12 @@
      "evidence": [
       "ev:a00000000044"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:PDADD",
+      "from": 44,
+      "to": 46
+     }
     },
     {
      "field": "name",
@@ -502,7 +520,12 @@
      "evidence": [
       "ev:a00000000044"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:PDADD",
+      "from": 48,
+      "to": 50
+     }
     }
    ],
    "model_ids": [

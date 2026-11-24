@@ -1,0 +1,234 @@
+{
+ "program": "prog:COUSR03C",
+ "operations": [
+  {
+   "operation": "users.read_cousr03c",
+   "name": "read_for_delete",
+   "kind": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "USRIDIN",
+        "from": "request.usridin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program shows the user's names and type and asks for PF5 to delete, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "FNAME",
+       "to": "first_name"
+      },
+      {
+       "map_field": "LNAME",
+       "to": "last_name"
+      },
+      {
+       "map_field": "USRTYPE",
+       "to": "user_type"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:03e2e2b09f25",
+    "ev:de447bdfc813",
+    "ev:b6b84462ceda"
+   ]
+  },
+  {
+   "operation": "users.delete",
+   "name": "delete",
+   "kind": "delete",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "PF5",
+      "fields_from": [
+       {
+        "map_field": "USRIDIN",
+        "from": "request.usridin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the user for update, deletes it and says so, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:b9fb12dbf520",
+    "ev:a2ac2102cad0",
+    "ev:b6b84462ceda",
+    "ev:f5e003233f4f"
+   ]
+  }
+ ],
+ "form": {
+  "labels": {
+   "usridin": "User ID"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Fetch",
+    "does": "entry",
+    "target": "read_cousr03c"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   },
+   "PF5": {
+    "label": "Delete",
+    "does": "entry",
+    "target": "delete"
+   },
+   "PF12": {
+    "label": "Cancel",
+    "does": "navigate",
+    "target": "admin_menu"
+   }
+  },
+  "evidence": [
+   "ev:03e2e2b09f25",
+   "ev:6e8b2107b546",
+   "ev:0106d6ae6fc8",
+   "ev:b9fb12dbf520",
+   "ev:f9cf99932132"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cousr03c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:6b88e50943e1"
+   ]
+  },
+  {
+   "id": "cousr03c_2",
+   "keep": true,
+   "condition": "the user id is empty",
+   "operations": [
+    "users.read_cousr03c",
+    "users.delete"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:de447bdfc813",
+    "ev:a2ac2102cad0"
+   ]
+  },
+  {
+   "id": "cousr03c_3",
+   "keep": true,
+   "condition": "the user was found and is shown",
+   "operations": [
+    "users.read_cousr03c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:8794005012c2"
+   ]
+  },
+  {
+   "id": "cousr03c_4",
+   "keep": true,
+   "condition": "no user has the typed id (READ or DELETE NOTFND)",
+   "operations": [
+    "users.read_cousr03c",
+    "users.delete"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:8794005012c2",
+    "ev:37182c8a01eb"
+   ]
+  },
+  {
+   "id": "cousr03c_5",
+   "keep": true,
+   "condition": "the READ of the user fails with another response",
+   "operations": [
+    "users.read_cousr03c",
+    "users.delete"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:8794005012c2"
+   ]
+  },
+  {
+   "id": "cousr03c_6",
+   "keep": true,
+   "condition": "the user record was deleted",
+   "operations": [
+    "users.delete"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:37182c8a01eb"
+   ]
+  },
+  {
+   "id": "cousr03c_7",
+   "keep": true,
+   "condition": "the DELETE fails with another response (the program's text says Update)",
+   "operations": [
+    "users.delete"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:37182c8a01eb"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "usridin",
+   "kind": "required",
+   "params": {},
+   "message": "cousr03c_2",
+   "lines": {
+    "from": 145,
+    "to": 150
+   },
+   "evidence": [
+    "ev:de447bdfc813"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

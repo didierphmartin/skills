@@ -51,7 +51,7 @@ commit; every document refuses keys outside its schema.
 | `conversation` | `exchanges[]` (at least one, in order) and `result` |
 | `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step) |
 | `result` | `fields[]` `{map_field, to}` (response fields read from the map; each `to` once); `rows` (list only, required there: `{list, columns[] {column, to}}`: the rows of the `screens.json` list `list` of a form offering this operation, each list column given a response field name `to`, each `to` once; the map fields of each row are the list column's `map_fields`); `message` (the map field carrying the message, or null); `next` (*unit* the program transfers to, or null); `state_to[]` `{field (model id: a COMMAREA field), to (name)}` (what is read back from the COMMAREA after the last exchange) |
-| `paging` | the screen's paging, kept by the API (one page per call, the screen's page size and order, an opaque cursor): `page_size` (the rows of the list `result.rows.list`); `order[]` `{field (model id), direction: asc \| desc}` (the browse order); `cursor_keys[]` `{name, field (model id: the COMMAREA field the program pages from)}`; `next_from[]` and `previous_from[]` `{key (a cursor key), field (model id)}`: where, after the exchange, the key values of the next / previous page are read. The cursor is null when the program reaches the end of the store. |
+| `paging` | the screen's paging, kept by the API (one page per call, the screen's page size and order, an opaque cursor): `page_size` (the rows of the list `result.rows.list`); `order[]` `{field (model id), direction: asc \| desc}` (the browse order); `cursor_keys[]` `{name, field (model id: the COMMAREA field the program pages from)}`; `next_from[]` and `previous_from[]` `{key (a cursor key), field (model id)}`: where, after the exchange, the key values of the next / previous page are read; `next_exchange` and `previous_exchange` (optional, an exchange or null): the exchange that gives the next / previous page when the program pages with its own keys (e.g. PF8 / PF7 with the cursor's values in its COMMAREA), its sources may take `cursor.<k>`; null or absent: the operation's own exchanges run with the cursor's values. The cursor is null when the program reaches the end of the store. |
 | `version` | the show-then-update concurrency check: `[{name, field (model id)}]`, the values the program keeps between its exchanges (read back after the read); the API returns them as a signed version token |
 | `uses_version` | on an update: the opRef of the read of the same resource whose version token it sends back; its exchanges take `version.<v>` |
 | `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
@@ -97,9 +97,9 @@ Column `role`:
 | `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
 | `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; citations |
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
-| `keys[]` | `aid`; `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); citations |
-| `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); citations |
-| `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); citations (the COBOL lines); `decided_by` |
+| `keys[]` | `aid`; `screen` (optional: one of the form's screens, the screen of a merged form the key belongs to; null or absent: every screen); `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); citations |
+| `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
+| `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
 
 Rule `params` by `kind`: `required` `{}`; `numeric` `{}`; `length` `{max, min?}`; `decimal` `{precision, scale}`;
 `date` `{format}`; `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex}`; `custom` `{description}`.
@@ -212,6 +212,35 @@ form), messages (one `condition` question per program), operations whose rule ho
   missing from `screen_layouts.py` `LAYOUTS`, and a store whose record codec (`RECORDS`) is missing or names
   other fields than the drafted record, are questions.
 
+## Judgment (`next.py`, `place.py`): what the answers change
+
+One bundle per program (the order of the forms, then of the operations); its answer (`references/answer.md`) is
+placed into the drafts, and `design/judgment/<program>.json` records it (discovery then refuses to overwrite the
+drafts). An answer settles the bundle's judgment questions or leaves them for the review:
+
+- **Settled** questions leave `decisions.json`; the entries they were about become `decided_by: judgment` (an
+  operation when its answer is placed; a resource, a form when no judgment question about it is left and, for a
+  form, every program of it is placed). A question **left for review** stays, with the judgment's reason appended
+  to its text and, when the answer gives one, its new proposal; its entry stays `discovery-proposal`.
+- **Names:** a resource, operation or form renamed by an answer is renamed everywhere it is referred to (opRefs,
+  entries and their names, key and navigation targets, message attachments, `not_available`, `auth.json` login
+  and access, question proposals' `operation(s)` / `form(s)`). A resource or form named by an earlier answer
+  keeps its name.
+- **Merge:** a grouping answered `merge: true` makes the forms of its programs one form (the first one's place,
+  the answer's name and title): programs, screens, fields, lists, entries, keys, rules, sections are joined; each
+  key and rule of a merged form's single screen gets that `screen`; menu items to a merged form open the entry it
+  showed first (`entry`); items of the merged form to itself are dropped.
+- **Operations:** every operation of the program gets its conversation (and paging, version, `uses_version`); a
+  kind change (when asked) changes its form entries' kind; a non-list has no `paging`.
+- **Messages:** each is kept (its condition, the program's operations or form it comes back from) or dropped.
+- **Rules:** a program rule is added to the program's form (`origin: program`, `lines`, the program's screen in a
+  merged form); a `custom` one gets a `rule` question. A check that reads a store or depends on stored data is
+  refused: its lines run a file command, or name a field of a record a file command reads or writes or a file
+  command's response field, or every place the program moves its message comes after a file command (earlier in
+  the same paragraph and not in another branch of an IF or EVALUATE, or in every paragraph that performs it).
+- **Questions** the answer adds point at the entry they are about; every question's path follows the entries it
+  pointed at.
+
 ## Cross-checks (`validate.py`, after the schemas pass)
 
 1. Every document's `model.index_id` is the model's.
@@ -229,8 +258,10 @@ form), messages (one `condition` question per program), operations whose rule ho
    within a table, roles, claims, questions.
 7. Inside a form: field screens are the form's screens and their map fields exist; list columns have one map
    field per row, each a field of the list's screen; sections, rule fields, key targets (entry / form) and
-   navigation targets resolve; a form's resource exists; a `custom` rule has a question.
-8. Conversations: map fields belong to the program's screens; `next` is a unit; every value source resolves
+   navigation targets (form, and entry of that form) resolve; key and rule `screen`s are the form's screens; a
+   program rule's `lines` are in one of the form's programs, inside its lines; a form's resource exists; a
+   `custom` rule has a question.
+8. Conversations (and a list's `next_exchange` / `previous_exchange`): map fields belong to the program's screens; `next` is a unit; every value source resolves
    (`request.*` in `request`, `cursor.*` in `paging.cursor_keys`, `version.*` in the version of `uses_version`,
    `claim.*` in `auth.json` claims).
 9. Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the

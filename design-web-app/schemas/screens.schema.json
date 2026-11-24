@@ -338,6 +338,17 @@
                 },
                 "evidence": {
                   "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "screen": {
+                  "description": "one of the form's screens: the key (rule) belongs to that screen of a merged form; null or absent: every screen",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false,
@@ -396,6 +407,17 @@
                 },
                 "evidence": {
                   "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "entry": {
+                  "description": "the entry of the target form the item opens; null or absent: the form itself",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/name"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
@@ -456,6 +478,40 @@
                 },
                 "decided_by": {
                   "$ref": "common.schema.json#/$defs/decidedBy"
+                },
+                "screen": {
+                  "description": "one of the form's screens: the key (rule) belongs to that screen of a merged form; null or absent: every screen",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lines": {
+                  "description": "the COBOL lines of the program's check: unit (one of the form's programs) and its first and last line",
+                  "type": "object",
+                  "required": [
+                    "unit",
+                    "from",
+                    "to"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    "from": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "to": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false,
@@ -700,6 +756,20 @@
                         "additionalProperties": false
                       }
                     }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "origin": {
+                        "const": "program"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "lines"
+                    ]
                   }
                 }
               ]

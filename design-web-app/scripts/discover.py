@@ -1349,6 +1349,11 @@ def main(argv=None):
             print(f"decisions.json: already holds answers ({', '.join(map(str, answered)) or 'approved'}); "
                   f"discovery would overwrite them: move it away first")
             return 1
+    placed = sorted((design / "judgment").glob("*.json")) if (design / "judgment").exists() else []
+    if placed:
+        print(f"judgment: {len(placed)} judgment answers are placed in {design / 'judgment'}; discovery would "
+              f"overwrite the drafts they changed: move the folder (and decisions.json) away first")
+        return 1
     try:
         ex = Export(args.model)
         pr = Project(args.project)

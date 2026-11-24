@@ -1,0 +1,210 @@
+{
+ "program": "prog:COSGN00C",
+ "resources": [
+  {
+   "resource": "usrsec",
+   "name": "users",
+   "evidence": [
+    "ev:b6131e7c61ca"
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "operation": "usrsec.sign_on",
+   "name": "sign_on",
+   "kind": "action",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "USERID",
+        "from": "request.userid"
+       },
+       {
+        "map_field": "PASSWD",
+        "from": "request.passwd"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "the program transfers (XCTL) to the menu of the user's type, or sends the sign-on screen again with a message"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": "prog:COADM01C",
+     "state_to": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-USER-ID",
+       "to": "user_id"
+      },
+      {
+       "field": "cpy:COCOM01Y#CDEMO-USER-TYPE",
+       "to": "user_type"
+      }
+     ]
+    }
+   },
+   "evidence": [
+    "ev:96c7a5579d95",
+    "ev:b6131e7c61ca",
+    "ev:5885093373ec",
+    "ev:daaa0cc5f642"
+   ]
+  }
+ ],
+ "form": {
+  "name": "sign_on",
+  "title": "Sign on",
+  "labels": {
+   "userid": "User ID",
+   "passwd": "Password"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Sign on",
+    "does": "entry",
+    "target": "sign_on"
+   },
+   "PF3": {
+    "label": "Exit",
+    "does": "exit",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:96c7a5579d95",
+   "ev:337f18ef8028"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cosgn00c_1",
+   "keep": false,
+   "why": "sent by SEND TEXT when PF3 ends the session (line 164), not in the map's message field",
+   "evidence": [
+    "ev:2309df02d3ab"
+   ]
+  },
+  {
+   "id": "cosgn00c_2",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:ec7da6ca02b2"
+   ]
+  },
+  {
+   "id": "cosgn00c_3",
+   "keep": true,
+   "condition": "the user id is empty (spaces or low values)",
+   "operations": [
+    "usrsec.sign_on"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ]
+  },
+  {
+   "id": "cosgn00c_4",
+   "keep": true,
+   "condition": "the user id is given but the password is empty",
+   "operations": [
+    "usrsec.sign_on"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ]
+  },
+  {
+   "id": "cosgn00c_5",
+   "keep": true,
+   "condition": "the user is found but the stored password differs from the typed one (both upper-cased)",
+   "operations": [
+    "usrsec.sign_on"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ]
+  },
+  {
+   "id": "cosgn00c_6",
+   "keep": true,
+   "condition": "no user has the typed id (READ response 13, NOTFND)",
+   "operations": [
+    "usrsec.sign_on"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ]
+  },
+  {
+   "id": "cosgn00c_7",
+   "keep": true,
+   "condition": "the READ of the user file fails with another response",
+   "operations": [
+    "usrsec.sign_on"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "userid",
+   "kind": "required",
+   "params": {},
+   "message": "cosgn00c_3",
+   "lines": {
+    "from": 118,
+    "to": 122
+   },
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ]
+  },
+  {
+   "field": "passwd",
+   "kind": "required",
+   "params": {},
+   "message": "cosgn00c_4",
+   "lines": {
+    "from": 123,
+    "to": 127
+   },
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "sign_on_regular_user",
+   "kind": "conversation",
+   "about": {
+    "operation": "usrsec.sign_on"
+   },
+   "question": "A regular user's sign-on transfers (XCTL, line 236) to COMEN01C, which is not in this model. Does the sign-on of a regular user succeed (the token is issued with the user type) with no form offered?",
+   "proposal": {
+    "next_for_regular_user": null,
+    "sign_on_succeeds": true
+   },
+   "model_ids": [
+    "prog:COSGN00C"
+   ],
+   "evidence": [
+    "ev:daaa0cc5f642"
+   ]
+  }
+ ],
+ "review": []
+}

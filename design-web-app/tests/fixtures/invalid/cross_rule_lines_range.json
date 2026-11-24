@@ -1,0 +1,12 @@
+{
+ "why": "a program rule's lines lie inside its program",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/lines/to",
+   "value": 500
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/lines: lines 40-500 are not lines of prog:PDADD (1-200)"
+}

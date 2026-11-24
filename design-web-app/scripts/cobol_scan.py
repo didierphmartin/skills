@@ -127,13 +127,21 @@ class Scan:
     - execs: [(line, [words], guards)] for each EXEC ... END-EXEC; guards is the list of enclosing conditions, each
       {"kind": "if", "cond": [tokens], "branch": "then" | "else"} or {"kind": "when", "subject": [tokens],
       "cond": [tokens]}.
+    - branches: {line: ((n, branch), ...)}: the IF / ELSE / WHEN branches the line's first statement stands in, n
+      numbering each IF and EVALUATE; `exclusive(a, b)` says two lines stand in different branches of one of them.
     """
 
     def __init__(self, toks, resolve):
         self.t = toks
         self.resolve = resolve
         self.moves, self.compares, self.execs = [], [], []
+        self.branches = {}
         self._walk()
+
+    def exclusive(self, a, b):
+        """Lines a and b stand in different branches of one IF or EVALUATE (both cannot run in one pass)."""
+        ga, gb = dict(self.branches.get(a, ())), dict(self.branches.get(b, ()))
+        return any(n in gb and gb[n] != br for n, br in ga.items())
 
     # -- operands
     def _ident(self, i):
@@ -256,8 +264,11 @@ class Scan:
     # -- statements
     def _walk(self):
         t, i, guards = self.t, 0, []
+        serial = 0
         while i < len(t):
             kind, text, line = t[i]
+            if line not in self.branches:
+                self.branches[line] = tuple((g["n"], g["branch"]) for g in guards if "n" in g)
             if text == ".":
                 guards = []
                 i += 1
@@ -289,7 +300,8 @@ class Scan:
                 i = max(j, i + 1)
             elif text == "IF":
                 cond, i = self._condition(i + 1)
-                guards.append({"kind": "if", "cond": cond, "branch": "then"})
+                serial += 1
+                guards.append({"kind": "if", "cond": cond, "branch": "then", "n": serial})
             elif text == "ELSE":
                 for g in reversed(guards):
                     if g["kind"] == "if" and g["branch"] == "then":
@@ -304,14 +316,19 @@ class Scan:
                 i += 1
             elif text == "EVALUATE":
                 subject, i = self._condition(i + 1)
-                guards.append({"kind": "evaluate", "subject": subject, "cond": None})
+                serial += 1
+                guards.append({"kind": "evaluate", "subject": subject, "cond": None, "n": serial, "branch": 0})
             elif text == "WHEN":
+                start = i
                 cond, i = self._condition(i + 1)
                 for k in range(len(guards) - 1, -1, -1):
                     if guards[k]["kind"] in ("evaluate", "when"):
-                        subject = guards[k]["subject"]
+                        g = guards[k]
+                        # WHEN a WHEN b (no statement between) share one body: one branch
+                        shared = g["kind"] == "when" and g.get("end") == start
                         del guards[k:]
-                        guards.append({"kind": "when", "subject": subject, "cond": cond})
+                        guards.append({"kind": "when", "subject": g["subject"], "cond": cond, "n": g["n"],
+                                       "branch": g["branch"] + (0 if shared else 1), "end": i})
                         break
             elif text == "END-EVALUATE":
                 for k in range(len(guards) - 1, -1, -1):

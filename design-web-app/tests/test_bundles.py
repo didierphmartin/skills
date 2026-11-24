@@ -1,0 +1,553 @@
+"""next.py / place.py: the judgment bundles and the placing of their answers.
+
+Saved answers (tests/fixtures/answers/<app>/<n>_<program>.json) are what a translator wrote for each bundle of the
+slice-1 programs, read from the COBOL source: CardDemo's sign-on, admin menu and the four user programs, and the
+TXSeries app-list variant's ORDLIST. They are placed in their order (each bundle shows the drafts as the earlier
+answers left them, and an answer names entries as its bundle shows them).
+"""
+import copy
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SKILL = Path(__file__).resolve().parents[1]
+FIX = SKILL / "tests" / "fixtures"
+CARDDEMO, ORDERS_LIST = FIX / "carddemo", FIX / "orders-list"
+ANSWERS = FIX / "answers"
+sys.path.insert(0, str(SKILL / "scripts"))
+import discover  # noqa: E402
+import judgment  # noqa: E402
+import next as next_script  # noqa: E402
+import place as place_script  # noqa: E402
+import validate  # noqa: E402
+
+
+def answers(app):
+    return sorted((ANSWERS / app).glob("*.json"), key=lambda f: int(f.name.split("_", 1)[0]))
+
+
+def answer(app, program):
+    f = next(f for f in answers(app) if f.stem.split("_", 1)[1] == program)
+    return json.loads(f.read_text())
+
+
+def discovered(app, tmp):
+    design = tmp / "design"
+    assert discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
+                          "--design", str(design)]) == 0
+    return design
+
+
+def place(app, design, ans, tmp, capsys):
+    f = tmp / f"answer-{abs(hash(json.dumps(ans, sort_keys=True)))}.json"
+    f.write_text(json.dumps(ans))
+    capsys.readouterr()
+    code = place_script.main(["--model", str(app / "model"), "--design", str(design), "-i", str(f)])
+    return code, capsys.readouterr().out.splitlines()
+
+
+def bundle(app, design, capsys, program=None):
+    capsys.readouterr()
+    argv = ["--model", str(app / "model"), "--design", str(design)] + (["--program", program] if program else [])
+    code = next_script.main(argv)
+    out = capsys.readouterr().out
+    return code, (json.loads(out) if code == 0 else out)
+
+
+def up_to(app, design, tmp, capsys, program):
+    """Place the saved answers before `program`'s."""
+    for f in answers(app.name):
+        if f.stem.split("_", 1)[1] == program:
+            return
+        code, out = place(app, design, json.loads(f.read_text()), tmp, capsys)
+        assert code == 0, "\n".join(out)
+
+
+def docs(design):
+    out = {n: json.loads((design / "draft" / n).read_text()) for n in judgment.DOCS}
+    out["decisions.json"] = json.loads((design / "decisions.json").read_text())
+    return out
+
+
+def digest(design):
+    h = hashlib.sha256()
+    for f in sorted([*(design / "draft").glob("*.json"), design / "decisions.json"]):
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+@pytest.fixture(scope="module")
+def carddemo(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("judged")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        code = place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)])
+        assert code == 0, f.name
+    d = docs(design)
+    d["_dir"] = design
+    return d
+
+
+def form(d, name):
+    return next(f for f in d["screens.json"]["forms"] if f["name"] == name)
+
+
+def op(d, ref):
+    r, o = ref.split(".")
+    res = next(x for x in d["resources.json"]["resources"] if x["name"] == r)
+    return next(x for x in res["operations"] if x["name"] == o)
+
+
+# --------------------------------------------------------------------------- the saved answers place
+
+
+def test_saved_answers_place(carddemo, capsys):
+    design = carddemo["_dir"]
+    assert validate.validate(design / "draft", validate.Model(CARDDEMO / "model"), draft=True) == []
+    code, b = bundle(CARDDEMO, design, capsys)
+    assert code == 0 and b["status"] == "ALL_DONE"
+    placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
+    assert placed == ["prog_COADM01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json",
+                      "prog_COUSR02C.json", "prog_COUSR03C.json"]
+
+
+def test_judged_carddemo_users_resource_and_form(carddemo):
+    R = carddemo["resources.json"]
+    assert [r["name"] for r in R["resources"]] == ["users"]
+    users = R["resources"][0]
+    assert users["decided_by"] == "judgment"
+    assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read", "read_for_delete",
+                                                       "update", "delete"]
+    for o in users["operations"]:
+        assert o["conversation"]["exchanges"], o["name"]
+        assert o["decided_by"] == "judgment"
+    f = form(carddemo, "users")
+    assert f["programs"] == ["prog:COUSR00C", "prog:COUSR01C", "prog:COUSR02C", "prog:COUSR03C"]
+    assert [(e["name"], e["kind"]) for e in f["entries"]] == [
+        ("list", "list"), ("create", "add"), ("read", "view"), ("update", "edit"), ("read_for_delete", "view"),
+        ("delete", "delete")]
+    assert f["decided_by"] == "judgment"
+    # the merged form's keys keep the screen they came from
+    pf5 = [(k["screen"], k["target"]) for k in f["keys"] if k["aid"] == "PF5"]
+    assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
+    names = [x["name"] for x in carddemo["screens.json"]["forms"]]
+    assert names == ["admin_menu", "sign_on", "users"]
+    menu = form(carddemo, "admin_menu")
+    assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
+        ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read"), ("4", "users", "read_for_delete")]
+
+
+def test_judged_carddemo_list_pages_like_the_screen(carddemo):
+    lst = op(carddemo, "users.list")
+    assert lst["paging"]["page_size"] == 10
+    assert lst["paging"]["next_exchange"]["aid"] == "PF8"
+    assert lst["paging"]["previous_exchange"]["aid"] == "PF7"
+    assert lst["conversation"]["result"]["rows"]["list"] == "rows"
+
+
+def test_judged_carddemo_references_follow_the_renames(carddemo):
+    A = carddemo["auth.json"]
+    assert A["login"]["form"] == "sign_on" and A["login"]["operation"] == "users.sign_on"
+    admin = next(a for a in A["access"] if a["role"] == "admin")
+    assert admin["forms"] == ["admin_menu", "users"]
+    assert "users.read_for_delete" in admin["operations"]
+    access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
+    assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
+
+
+def test_judged_carddemo_messages_and_rules(carddemo):
+    M = carddemo["resources.json"]["messages"]
+    assert all(m["decided_by"] == "judgment" and m["condition"] for m in M)
+    assert not any(m["text"].startswith("Invalid key pressed") for m in M)
+    wrong = next(m for m in M if m["text"].startswith("Wrong Password"))
+    assert wrong["operations"] == ["users.sign_on"]
+    rules = [(r["field"], r["kind"], r["message"]) for r in form(carddemo, "sign_on")["rules"]
+             if r["origin"] == "program"]
+    assert rules == [("userid", "required", "Please enter User ID ..."),
+                     ("passwd", "required", "Please enter Password ...")]
+    users = form(carddemo, "users")
+    program_rules = [r for r in users["rules"] if r["origin"] == "program"]
+    assert all(r["lines"]["unit"] in users["programs"] and r["screen"] for r in program_rules)
+    # nothing that reads the user file became a client rule
+    assert not any("already exist" in (r["message"] or "") or "Please modify" in (r["message"] or "")
+                   for r in program_rules)
+
+
+def test_judged_carddemo_questions_left(carddemo):
+    ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
+    assert ids == ["access_roles", "login_form", "menu_option_coadm01c_5", "menu_option_coadm01c_6",
+                   "sign_on_regular_user", "update_password_not_required"]
+    q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
+    assert q["path"] == "/resources/0/operations/5" and q["document"] == "resources.json"
+
+
+def test_saved_answer_places_for_the_order_list(tmp_path, capsys):
+    design = discovered(ORDERS_LIST, tmp_path)
+    (ans,) = [json.loads(f.read_text()) for f in answers("orders-list")]
+    code, out = place(ORDERS_LIST, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    d = docs(design)
+    res = d["resources.json"]["resources"][0]
+    assert [(o["name"], o["kind"]) for o in res["operations"]] == [("count", "action")]
+    assert "paging" not in res["operations"][0]
+    assert res["decided_by"] == "discovery-proposal"   # its key stays a question for the review
+    key_q = next(q for q in d["decisions.json"]["questions"] if q["id"] == "key_orders")
+    assert "left it for review" in key_q["question"]
+    na = next(q for q in d["decisions.json"]["questions"] if q["id"] == "not_available_ordlist")
+    assert na["proposal"]["operations"] == ["orders.count"]
+    assert form(d, "orders")["entries"] == [{"name": "count", "kind": "action", "operation": "orders.count"}]
+
+
+# --------------------------------------------------------------------------- the bundle
+
+
+def test_bundle_of_the_first_program(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    code, b = bundle(CARDDEMO, design, capsys)
+    assert code == 0 and b["status"] == "BUNDLE" and b["program"] == "prog:COADM01C"
+    assert "PROCESS-ENTER-KEY" in b["source"][0]["text"]
+    assert b["evidence"]["ev:2b3fb170ace7"]["lines"] == [119, 162]
+    assert [(q["id"], q["settles"]) for q in b["questions"]] == [("messages_coadm01c", "messages"),
+                                                                 ("name_form_coadm01c", "form")]
+    assert [q["id"] for q in b["for_review"]] == ["menu_option_coadm01c_5", "menu_option_coadm01c_6"]
+    assert b["drafts"]["form"]["name"] == "coadm01c"
+    assert set(b["answer_template"]) == {"program", "operations", "form", "messages", "rules", "questions", "review"}
+
+
+def test_bundle_of_a_list_program_asks_the_merge(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    code, b = bundle(CARDDEMO, design, capsys, "prog:COUSR00C")
+    assert code == 0
+    assert {q["settles"] for q in b["questions"]} == {"merge", "resource_name", "form", "messages"}
+    assert any(c["id"] == "prog:COUSR00C#CDEMO-CU00-USRID-LAST" for c in b["commarea"])
+    assert [o["name"] for r in b["drafts"]["resources"] for o in r["operations"]] == ["list"]
+    t = b["answer_template"]
+    assert t["merge"]["question"] == "merge_usrsec_forms"
+    assert "paging" in t["operations"][0] and "rows" in t["operations"][0]["conversation"]["result"]
+
+
+def test_bundle_refuses_a_placed_program(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COSGN00C")
+    code, out = bundle(CARDDEMO, design, capsys, "prog:COADM01C")
+    assert code == 1 and "already placed" in out
+    code, b = bundle(CARDDEMO, design, capsys)
+    assert b["program"] == "prog:COSGN00C"
+
+
+# --------------------------------------------------------------------------- Review Focus 2
+
+
+def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
+    """A data-entry check that reads stored data ("user already exists") stays server side: refused as a rule,
+    whether the lines it cites run the file command or only the message it sends comes after one."""
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COUSR01C")
+    before = digest(design)
+    ans = answer("carddemo", "COUSR01C")
+    exists = {"field": "userid", "kind": "custom", "params": {"description": "the user id is not used yet"},
+              "message": "cousr01c_8", "lines": {"from": 238, "to": 266}, "evidence": ["ev:549891892d94"]}
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [exists]), tmp_path, capsys)
+    assert code == 1
+    (line,) = [x for x in out if x.startswith("answer/rules/5")]
+    assert "stays on the server" in line and "WRITE on file:USRSEC" in line
+    # citing innocent lines does not help: the message is sent only after the WRITE
+    sly = dict(exists, kind="required", params={}, lines={"from": 130, "to": 135}, evidence=["ev:608f8b1d3ad1"])
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [sly]), tmp_path, capsys)
+    assert code == 1
+    (line,) = [x for x in out if x.startswith("answer/rules/5")]
+    assert "stays on the server" in line and "only after a file command" in line
+    assert digest(design) == before
+
+
+def test_comparing_with_the_stored_record_is_not_a_client_rule(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COSGN00C")
+    ans = answer("carddemo", "COSGN00C")
+    wrong = {"field": "passwd", "kind": "custom", "params": {"description": "the password matches"},
+             "message": "cosgn00c_5", "lines": {"from": 223, "to": 245}, "evidence": ["ev:f6c8f16d805a"]}
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [wrong]), tmp_path, capsys)
+    assert code == 1
+    (line,) = [x for x in out if x.startswith("answer/rules/2")]
+    assert "names SEC-USR-PWD" in line and "stays on the server" in line
+
+
+def test_a_check_after_a_read_in_another_branch_is_a_client_rule(tmp_path, capsys):
+    """The update program's blank checks come after a READ only in another branch of the main paragraph: they
+    stay client rules (the saved answer places)."""
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COUSR02C")
+    code, out = place(CARDDEMO, design, answer("carddemo", "COUSR02C"), tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    modify = {"field": "fname", "kind": "custom", "params": {"description": "a value changed"},
+              "message": "cousr02c_7", "lines": {"from": 236, "to": 243}, "evidence": ["ev:d8381c567672"]}
+    design2 = discovered(CARDDEMO, tmp_path / "again")
+    up_to(CARDDEMO, design2, tmp_path, capsys, "COUSR02C")
+    ans = answer("carddemo", "COUSR02C")
+    code, out = place(CARDDEMO, design2, dict(ans, rules=ans["rules"] + [modify]), tmp_path, capsys)
+    assert code == 1 and any("only after a file command" in x for x in out)
+
+
+# --------------------------------------------------------------------------- refusals
+
+
+def _drop_evidence(a):
+    a["rules"][0]["evidence"] = []
+
+
+def _other_programs_evidence(a):
+    a["rules"][0]["evidence"] = ["ev:340ae4ccd2d6"]
+
+
+def _unknown_field(a):
+    a["rules"][0]["field"] = "nosuch"
+
+
+def _unknown_rule_message(a):
+    a["rules"][0]["message"] = "nosuch_1"
+
+
+def _dropped_rule_message(a):
+    a["messages"][1] = {"id": a["messages"][1]["id"], "keep": False, "why": "not sent", "evidence": ["ev:608f8b1d3ad1"]}
+
+
+def _unknown_message(a):
+    a["messages"].append({"id": "nosuch_1", "keep": False, "why": "x", "evidence": ["ev:608f8b1d3ad1"]})
+
+
+def _message_left_out(a):
+    a["messages"].pop()
+
+
+def _message_without_condition(a):
+    a["messages"][1]["condition"] = ""
+
+
+def _no_conversation(a):
+    del a["operations"][0]["conversation"]
+
+
+def _no_operation(a):
+    a["operations"] = []
+
+
+def _unknown_label(a):
+    a["form"]["labels"]["nosuch"] = "No such"
+
+
+def _unknown_key(a):
+    a["form"]["keys"]["PF9"] = {"label": "x", "does": "submit", "target": None}
+
+
+def _entry_target_unknown(a):
+    a["form"]["keys"]["ENTER"]["target"] = "nosuch"
+
+
+def _form_evidence(a):
+    a["form"]["evidence"] = []
+
+
+def _not_settled(a):
+    del a["messages"]
+
+
+def _settled_and_reviewed(a):
+    a["review"] = [{"question": "messages_cousr01c", "why": "unsure"}]
+
+
+def _kind_not_asked(a):
+    a["operations"][0]["kind"] = "read"
+
+
+def _lines_outside(a):
+    a["rules"][0]["lines"] = {"from": 900, "to": 905}
+
+
+def _unknown_key_in_answer(a):
+    a["notes"] = "x"
+
+
+def _rename_named_form(a):
+    a["form"]["name"] = "people"
+
+
+def _bad_source(a):
+    a["operations"][0]["conversation"]["exchanges"][0]["fields_from"][0]["from"] = "request.nosuch"
+
+
+def _bad_map_field(a):
+    a["operations"][0]["conversation"]["exchanges"][0]["fields_from"][0]["map_field"] = "NOSUCH"
+
+
+def _unknown_operation(a):
+    a["operations"][0]["operation"] = "users.nosuch"
+
+
+def _question_without_evidence(a):
+    a["questions"] = [{"id": "extra", "kind": "other", "about": {"operation": "users.create"}, "question": "?",
+                       "proposal": None, "model_ids": ["prog:COUSR01C"], "evidence": []}]
+
+
+def _question_about_nothing(a):
+    a["questions"] = [{"id": "extra", "kind": "other", "about": {"form": "nosuch"}, "question": "?",
+                       "proposal": None, "model_ids": ["prog:COUSR01C"], "evidence": ["ev:608f8b1d3ad1"]}]
+
+
+REFUSALS = {
+    "rule_cites_no_evidence": (_drop_evidence, "answer/rules/0/evidence: cites no evidence"),
+    "rule_cites_another_program": (_other_programs_evidence, "answer/rules/0/evidence/0: ev:340ae4ccd2d6 is no evidence of prog:COUSR01C"),
+    "rule_unknown_field": (_unknown_field, "answer/rules/0/field: nosuch is no field of the form on prog:COUSR01C's screens (unknown field)"),
+    "rule_unknown_message": (_unknown_rule_message, "answer/rules/0/message: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
+    "rule_dropped_message": (_dropped_rule_message, "answer/rules/0/message: message cousr01c_2 is dropped by the answer"),
+    "unknown_message": (_unknown_message, "answer/messages/9/id: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
+    "message_left_out": (_message_left_out, "answer/messages: message cousr01c_9 is neither kept nor dropped"),
+    "message_without_condition": (_message_without_condition, "answer/messages/1/condition: message cousr01c_2 has no condition"),
+    "no_conversation": (_no_conversation, "answer/operations/0/conversation: omits the conversation of users.create (exchanges and result)"),
+    "no_operation": (_no_operation, "answer/operations: omits the conversation of operation users.create"),
+    "unknown_label": (_unknown_label, "answer/form/labels/nosuch: nosuch is no field of the form on prog:COUSR01C's screens (unknown field)"),
+    "unknown_key": (_unknown_key, "answer/form/keys/PF9: PF9 is no key of prog:COUSR01C's screen"),
+    "unknown_entry": (_entry_target_unknown, "answer/form/keys/ENTER/target: nosuch is no entry of the form"),
+    "form_cites_no_evidence": (_form_evidence, "answer/form/evidence: cites no evidence"),
+    "question_not_settled": (_not_settled, "answer: question messages_cousr01c (messages) is neither settled nor left for review"),
+    "settled_and_reviewed": (_settled_and_reviewed, "answer/messages: settles question messages_cousr01c, which the answer also leaves for review"),
+    "kind_not_asked": (_kind_not_asked, "answer/operations/0/kind: the kind of users.create is not asked"),
+    "lines_outside": (_lines_outside, "answer/rules/0/lines: needs the check's lines {from, to} inside prog:COUSR01C (1-299)"),
+    "unknown_answer_key": (_unknown_key_in_answer, "answer/notes: is not a key of the answer (references/answer.md)"),
+    "rename_named_form": (_rename_named_form, "answer/form/name: the form is already named users"),
+    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/0/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
+    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/0/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
+    "unknown_operation": (_unknown_operation, "answer/operations/0/operation: users.nosuch is no operation of prog:COUSR01C"),
+    "question_cites_no_evidence": (_question_without_evidence, "answer/questions/0/evidence: cites no evidence"),
+    "question_about_nothing": (_question_about_nothing, "answer/questions/0/about: names one operation, resource, message or form of the program (or a rule of the answer by its index)"),
+}
+
+
+@pytest.fixture(scope="module")
+def before_cousr01c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before01")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo")[:3]:
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+@pytest.mark.parametrize("case", sorted(REFUSALS), ids=sorted(REFUSALS))
+def test_refusal(case, before_cousr01c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    before = digest(design)
+    edit, expect = REFUSALS[case]
+    ans = copy.deepcopy(answer("carddemo", "COUSR01C"))
+    edit(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1, f"{case}: placed"
+    assert expect in out, f"{case}\nexpected: {expect}\ngot:\n" + "\n".join(out)
+    assert digest(design) == before
+    assert not (design / "judgment" / "prog_COUSR01C.json").exists()
+
+
+def test_the_unedited_answer_places(before_cousr01c, tmp_path, capsys):
+    """The refusal cases' base answer places as it is (each case's line is its own edit's)."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    code, out = place(CARDDEMO, design, answer("carddemo", "COUSR01C"), tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+
+
+def test_an_answer_is_placed_once(before_cousr01c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    code, out = place(CARDDEMO, design, answer("carddemo", "COUSR00C"), tmp_path, capsys)
+    assert code == 1 and out == ["answer/program: the answer for prog:COUSR00C is already placed "
+                                 "(design/judgment/prog_COUSR00C.json)"]
+
+
+def test_a_named_resource_is_not_renamed(before_cousr01c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = dict(answer("carddemo", "COUSR01C"), resources=[{"resource": "users", "name": "people",
+                                                         "evidence": ["ev:176710275bd8"]}])
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1
+    assert "answer/resources/0/name: resource users is already named; the answer cannot rename it" in out
+
+
+def test_a_list_needs_its_paging(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COUSR00C")
+    ans = answer("carddemo", "COUSR00C")
+    del ans["operations"][0]["paging"]
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and "answer/operations/0/paging: a list needs its paging (users.list)" in out
+
+
+def test_a_custom_rule_becomes_a_question(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    ans = answer("carddemo", "COADM01C")
+    ans["rules"].append({"field": "option", "kind": "custom", "params": {"description": "the option names an "
+                         "installed program"}, "message": "coadm01c_3", "lines": {"from": 140, "to": 158},
+                         "evidence": ["ev:2b3fb170ace7"]})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    d = docs(design)
+    q = next(q for q in d["decisions.json"]["questions"] if q["id"] == "rule_admin_menu_option")
+    assert q["kind"] == "rule" and q["document"] == "screens.json"
+    assert judgment.resolve(d["screens.json"], q["path"])["kind"] == "custom"
+
+
+def test_review_keeps_the_question_and_the_proposal(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    ans = answer("carddemo", "COADM01C")
+    del ans["form"]
+    ans["review"] = [{"question": "name_form_coadm01c", "why": "the menu's title is the reviewer's call",
+                      "proposal": {"name": "admin_menu"}}]
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    d = docs(design)
+    q = next(q for q in d["decisions.json"]["questions"] if q["id"] == "name_form_coadm01c")
+    assert q["proposal"] == {"name": "admin_menu"} and "left it for review" in q["question"]
+    assert form(d, "coadm01c")["decided_by"] == "discovery-proposal"
+
+
+# --------------------------------------------------------------------------- the command line
+
+
+def test_command_line(tmp_path):
+    py = sys.executable
+    design = tmp_path / "design"
+    subprocess.run([py, str(SKILL / "scripts" / "discover.py"), "--model", str(ORDERS_LIST / "model"),
+                    "--project", str(ORDERS_LIST / "project"), "--design", str(design)], check=True,
+                   capture_output=True)
+    p = subprocess.run([py, str(SKILL / "scripts" / "next.py"), "--design", str(design)], capture_output=True,
+                       text=True)
+    assert p.returncode == 2 and p.stdout.strip() == "NEED_SETTINGS: --model"
+    p = subprocess.run([py, str(SKILL / "scripts" / "next.py"), "--model", str(ORDERS_LIST / "model"), "--design",
+                        str(design)], capture_output=True, text=True)
+    assert p.returncode == 0 and json.loads(p.stdout)["program"] == "prog:ORDLIST"
+    p = subprocess.run([py, str(SKILL / "scripts" / "place.py"), "--model", str(ORDERS_LIST / "model"),
+                        "--design", str(design), "-i", str(answers("orders-list")[0])], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout
+    assert p.stdout.splitlines()[0].startswith("PLACED prog:ORDLIST: 3 questions settled, 1 left for review")
+    assert p.stdout.splitlines()[-1] == "VALID: 5 documents (draft)"
+    p = subprocess.run([py, str(SKILL / "scripts" / "place.py"), "--model", str(ORDERS_LIST / "model"),
+                        "--design", str(design), "-i", str(tmp_path / "missing.json")], capture_output=True, text=True)
+    assert p.returncode == 2 and p.stdout.startswith("answer: cannot read")
+    p = subprocess.run([py, str(SKILL / "scripts" / "next.py"), "--model", str(ORDERS_LIST / "model"), "--design",
+                        str(tmp_path / "nowhere")], capture_output=True, text=True)
+    assert p.returncode == 2 and p.stdout.startswith("design: ")
+
+
+def test_discovery_refuses_to_overwrite_placed_answers(tmp_path, capsys):
+    design = discovered(ORDERS_LIST, tmp_path)
+    code, out = place(ORDERS_LIST, design, answer("orders-list", "ORDLIST"), tmp_path, capsys)
+    assert code == 0
+    capsys.readouterr()
+    code = discover.main(["--model", str(ORDERS_LIST / "model"), "--project", str(ORDERS_LIST / "project"),
+                          "--design", str(design)])
+    assert code == 1
+    assert capsys.readouterr().out.startswith("judgment: 1 judgment answers are placed")

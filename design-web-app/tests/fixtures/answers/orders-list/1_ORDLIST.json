@@ -1,0 +1,57 @@
+{
+ "program": "prog:ORDLIST",
+ "resources": [
+  {
+   "resource": "orders",
+   "name": "orders",
+   "evidence": [
+    "ev:91d5b71a7975"
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "operation": "orders.list",
+   "name": "count",
+   "kind": "action",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [],
+      "state_from": [],
+      "ends_when": "the program has browsed the whole orders file, written the count to the transient data queue OLOG and transfers (XCTL) to the order menu"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": null,
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:91d5b71a7975",
+    "ev:695baba6d523",
+    "ev:a594f7d046d5"
+   ]
+  }
+ ],
+ "form": {
+  "name": "orders",
+  "title": "Orders",
+  "labels": {},
+  "keys": {},
+  "evidence": [
+   "ev:a594f7d046d5"
+  ]
+ },
+ "rules": [],
+ "questions": [],
+ "review": [
+  {
+   "question": "key_orders",
+   "why": "the commands browse by an 8-byte RIDFLD (ws-key) that is no field of the record; the record's first field ORD-KEY has that length, but the file's index (IndexName ordidx) is not described in the model, so the source cannot confirm it"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "why": "a program rule's lines are in one of the form's programs",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/lines/unit",
+   "value": "prog:PDSIGN"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/lines/unit: prog:PDSIGN is not one of the form's programs"
+}

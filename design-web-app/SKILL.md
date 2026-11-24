@@ -9,7 +9,7 @@ metadata:
   version: 0.1.0
   origin: synergyAI custom
 allowed-tools: run_skill_script
-context-references: references/documents.md
+context-references: references/documents.md, references/answer.md
 ---
 
 # design-web-app
@@ -42,6 +42,7 @@ context-references: references/documents.md
 | the converted project's package folder (convert-to-python output: `src/<package>/`, holding `handlers.py` and `screen_layouts.py`) | `--project <dir>` | `NEED_SETTINGS` |
 | the design folder (the output project's `design/`) | `--design <dir>` | `NEED_SETTINGS` |
 | the folder holds discovery's drafts (`design/draft/`, before judgment and approval) | `--draft` | final documents |
+| a judgment answer (the JSON you wrote for one bundle) | `-i <file>` (place.py) | `NEED_SETTINGS` |
 
 ## Procedure
 
@@ -51,13 +52,31 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
    - Writes `<design>/draft/{resources,entities,screens,auth}.json` and `<design>/decisions.json` (every question
      with its proposal, `approved: false`), then checks the drafts as `validate.py --draft` does.
    - Exit 0: `DISCOVERED: <n> resources, <n> operations, <n> forms, login <program or none>, <n> questions` and
-     `VALID: 5 documents (draft)`. Say what was found, and that the questions wait for the judgment bundles and
-     the review (the next versions of this skill).
-   - Exit 1: `decisions.json: already holds answers ...` (move it away, never delete a person's answers), `evidence: ...` (the export is malformed: say so), or the
+     `VALID: 5 documents (draft)`. Say what was found, then judge (step 2).
+   - Exit 1: `decisions.json: already holds answers ...` or `judgment: ... answers are placed` (move them away,
+     never delete a person's or a judgment's answers), `evidence: ...` (the export is malformed: say so), or the
      drafts' `path: problem` lines (a discovery defect: report them, do not edit the drafts by hand).
    - Exit 2 `model: ...` / `project: ...` / `NEED_SETTINGS: ...`: say which input and stop.
    - What it decides and how: `references/documents.md`, "Discovery".
-2. **Validate.** `{"script": "scripts/validate.py", "argv": ["--design", "<dir>", "--model", "<dir>"]}`
+2. **Judge, one bundle at a time.** Repeat until `next.py` says `ALL_DONE`:
+   - `{"script": "scripts/next.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}` prints the bundle of the
+     next program (`"status": "BUNDLE"`): its source, evidence, screens, COMMAREA fields, its draft entries, the
+     questions your answer settles (`questions`, each with `settles`) and those that stay for the person
+     (`for_review`), and an `answer_template`. `"status": "ALL_DONE"`: every program is judged; say how many
+     questions are open for the review.
+   - Read `references/answer.md`, then write the answer from that bundle only, starting from its template: names,
+     the merge of forms (when asked), each message's condition (keep or drop each), the program's data-entry
+     rules with their lines, every operation's conversation (and a list's paging), new questions. What the source
+     does not tell you goes to `review` (or a new question) with your reason: never a guess. A check that reads a
+     store or depends on stored data (e.g. "already exists", "not found", "nothing changed") is no rule.
+   - `{"script": "scripts/place.py", "argv": ["--model", "<dir>", "--design", "<dir>", "-i", "/scratch/answer.json"]}`
+     (`input_files` holds the answer). Exit 0 `PLACED <program>: ...` and `VALID: 5 documents (draft)`: next
+     bundle. Exit 1: one `path: problem` line per problem (the drafts are unchanged): fix every one in the answer
+     and place it again (rule 7); a rule refused because it `reads a store or depends on stored data` is left out.
+     Exit 2 `design: ...` / `model: ...` / `answer: ...`: say which input and stop.
+   - What placing changes (renames everywhere, the merge, settled and reviewed questions): `references/documents.md`,
+     "Judgment".
+3. **Validate.** `{"script": "scripts/validate.py", "argv": ["--design", "<dir>", "--model", "<dir>"]}`
    - Exit 0 `VALID: 5 documents` (`... (draft)` with `--draft`): the documents match their schemas and the
      model. Drafts may lack conversations and paging and cannot be approved; final documents must match the
      hashes recorded at approval (`decisions.json` → `approved_hash`).
@@ -65,7 +84,7 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      and, while there are any, the cross-checks do not run. Show the lines; fix them (rule 7).
    - Exit 2 `model: ...`: the model export cannot be read; say which file and stop.
 
-This version holds the documents' contract, their validator and discovery. The judgment bundles, the review
+This version holds the documents' contract, their validator, discovery and the judgment bundles. The review
 report and the approval are added by the next versions of this skill; until they are, say so instead of writing
 documents by other means (rule 1).
 
