@@ -1,0 +1,33 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "ORDMENU",
+ "source": "ORDMENU.cbl",
+ "transid": "ORDM",
+ "profile": "aix",
+ "clock": "2026-11-23T10:00:00",
+ "request": {
+  "commarea": "4F4C443030303031000001234C4E455720202020",
+  "aid": "PF5",
+  "map_input": {
+   "ORDID": "A100"
+  },
+  "termid": "T001"
+ },
+ "ts": {
+  "ORDQT001": {
+   "after": [
+    "4131303020202020000001234C4E455720202020"
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "screen": null,
+  "next": {
+   "program": "ORDLIST"
+  },
+  "commarea": "4131303020202020000000000C4E455720202020"
+ },
+ "notes": "lines 29-38: the order is queued and priced, then EIBAID = DFHPF5: XCTL PROGRAM('ORDLIST') with ORD-COMM; nothing is sent"
+}

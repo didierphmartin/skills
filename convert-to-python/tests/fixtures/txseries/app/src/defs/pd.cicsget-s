@@ -1,0 +1,12 @@
+ORDMENU:
+#ResourceDescription:ActivateOnStartup:EnableStatus:GroupName:PathName:ProgType:region
+"Order entry":yes:enabled:ORDGRP:/var/cics_regions/ORDREG/bin/ordmenu.gnt:program:ORDREG
+ORDLIST:
+#ResourceDescription:ActivateOnStartup:EnableStatus:GroupName:PathName:ProgType:region
+"Order list":yes:enabled:ORDGRP:ordlist.gnt:program:ORDREG
+ORDPRICE:
+#ResourceDescription:ActivateOnStartup:EnableStatus:GroupName:PathName:ProgType:region
+"Order price":yes:enabled:ORDGRP:/var/cics_regions/ORDREG/bin/ordcalc.gnt:program:ORDREG
+ORDSET:
+#ResourceDescription:ActivateOnStartup:EnableStatus:GroupName:PathName:ProgType:region
+"Order map set":yes:enabled:ORDGRP:ordset:map:ORDREG

@@ -9,11 +9,14 @@ import core_common as common
 from core_common import members_mode
 
 TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency", "alter"}
+# unresolved facts that make the item's code wrong if written as if they did not exist: the answer must report them
+# (a record the model gives no layout for under the platform profile; a compile directive the model does not apply)
+MUST_REPORT_UNRESOLVED = {"binary size", "compile directive"}
 
 
 def _ob(out, category, element, key, text, evidence, test_required=None, **extra):
     """extra: `call` (text the code must contain, whitespace aside), `signature` (a `def` line to list in
-    `signatures`)."""
+    `signatures`), `must_report` (true: the answer must list it in `reported`, never answer it as written)."""
     oid = f"{category}:{element}" + (f":{key}" if key is not None else "")
     if any(o["id"] == oid for o in out):
         return
@@ -50,33 +53,102 @@ def covers_entry(model, item, unit):
     return any(c.get("routine") in entry for c in item.get("covers", []))
 
 
+def unsupported_reason(model, unit, c) -> str:
+    """Why the model does not support a command for the platform profile: the reasons of the export's blockers that
+    name the unit and the command (order.json `blockers`: each `commands` entry is the form, then the options its
+    reason blocks; it names this command when its form is the command's and those options are among the command's
+    unsupported ones), joined; else the options it refuses, else the profile."""
+    form, refused = c.get("command") or "", set(c.get("unsupported") or [])
+    why = []
+    for b in model.order.get("blockers") or []:
+        if b.get("unit") != unit.get("id") or not b.get("reason"):
+            continue
+        for entry in b.get("commands") or []:
+            if (entry == form or entry.startswith(form + " ")) and set(entry[len(form):].split()) <= refused:
+                why.append(b["reason"])
+                break
+    if why:
+        return "; ".join(dict.fromkeys(why))
+    opts = c.get("unsupported")
+    if isinstance(opts, list) and opts:
+        return "not supported under the platform profile: " + ", ".join(map(str, opts))
+    return "not supported under the platform profile"
+
+
+def _blocked(out, cat, element, line, text, ev, T, unit, c, why):
+    """A command the answer must report; where it stands the code refuses the run, through the exact call the
+    target renders (`cics_refuse_call`), so place checks it is written in place."""
+    hook = getattr(T, "cics_refuse_call", None)
+    call = hook(unit, c, why) if hook is not None else None
+    if call:
+        text += "; " + T.cics_text("refuse", call=call)
+    _ob(out, cat, element, line, text, ev, test_required=False, must_report=True, **({"call": call} if call else {}))
+
+
 def command_obligations(out, model, item, unit, r, T, names):
     """One obligation per platform command of routine r (a command that is also a call, e.g. a link to another
     program, stays that call: its form is one of the platform's call commands, or a call at its line targets the
     command's target): the exact call the target renders, else the command written from its source text; a target
-    that renders none says the runtime does not provide it yet."""
+    that renders none says the runtime does not provide it yet. A call command the target renders as an exact call
+    (the platform runs the called program, e.g. at its own handler level) gets that obligation too; the call edge
+    stays the model's call. Blockers the answer must report: a command the target would write wrong on the platform
+    profile (`cics_command_refusal` gives the reason); a call command the target does not write as its exact call
+    (the model does not support it, `cics_call_refusal` gives the target's reason, e.g. a callee not named by a
+    literal or not translated, else the target's `call_not_rendered` text: never left to a plain call); one the
+    model does not support; and one whose form the target's runtime does not provide (`cics_not_provided` gives the
+    reason)."""
+
     cat = common.command_category(T, unit.get("language"))
     call_forms = common.call_commands(T, unit.get("language"))
     render = getattr(T, "render_cics", None)
     calls = {(c.get("line"), c.get("target")) for c in r.get("calls") or []}
     for c in common.routine_commands(item, r):
         line = c.get("line", "?")
-        if c.get("command") in call_forms or (c.get("target") and (line, c["target"]) in calls):
-            continue
         head = f"{r['name']} line {line} ({c.get('command')})"
         ev = c.get("evidence") or r.get("evidence", [])
+        refused = getattr(T, "cics_command_refusal", None)
+        why = refused(model, unit, c, names) if refused is not None and render is not None else None
+        if why:                 # the target would write it wrong on this profile: a blocker
+            _blocked(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")) +
+                     f" ({why})", ev, T, unit, c, why)
+            continue
+        if c.get("command") in call_forms:
+            supported = c.get("supported") is not False and not c.get("unsupported")
+            call = render(c, names) if render is not None and supported else None
+            if call:
+                _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("call", call=call), ev, test_required=False,
+                    call=call)
+                continue
+            if render is None:  # the target renders no platform command: the model's call stays the call
+                continue
+            refusal = getattr(T, "cics_call_refusal", None)
+            why = (unsupported_reason(model, unit, c) if not supported else
+                   refusal(model, unit, c) if refusal is not None else None) \
+                or T.cics_text("call_not_rendered", form=c.get("command"))
+            # the target cannot write this call the way the platform runs it: a blocker, never a plain call
+            _blocked(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")) +
+                     f" ({why})", ev, T, unit, c, why)
+            continue
+        if c.get("target") and (line, c["target"]) in calls:
+            continue
         if render is None:
             _ob(out, cat, r["id"], line,
                 f"{head}: the platform command `{c.get('text')}`: not provided yet by the converted runtime: put this "
                 f"obligation in `reported`, never write its behavior", ev, test_required=False)
         elif c.get("supported") is False or c.get("unsupported"):
-            _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")), ev,
-                test_required=False)
+            why = unsupported_reason(model, unit, c)
+            _blocked(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")) +
+                     f" ({why})", ev, T, unit, c, why)
         else:
             call = render(c, names)
+            missing = getattr(T, "cics_not_provided", None)
+            why = missing(c) if missing is not None and not call else None
             if call:
                 _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("call", call=call), ev, test_required=False,
                     call=call)
+            elif why:           # the model supports it, the runtime has no method for it yet: a blocker
+                _blocked(out, cat, r["id"], line, f"{head}: " + T.cics_text("not_provided", text=c.get("text"),
+                                                                          why=why), ev, T, unit, c, why)
             else:
                 _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("fallback", text=c.get("text")), ev,
                     test_required=False)
@@ -268,6 +340,8 @@ def obligations(model, item, bindings, start=None, T=None):
                 f"kind {lk} has no converter rule and its guide does not explain it: report it, never guess",
                 [], test_required=False)
     for n, u in enumerate(item.get("unresolved") or []):
-        _ob(out, "unresolved", item["id"], n, f"unresolved {u.get('type')}: {u.get('expr')} — {u.get('reason')}",
-            u.get("evidence", []), test_required=False)
+        must = u.get("type") in MUST_REPORT_UNRESOLVED
+        _ob(out, "unresolved", item["id"], n, f"unresolved {u.get('type')}: {u.get('expr')} — {u.get('reason')}"
+            + (": put this obligation in `reported`; the program cannot run as the model states it" if must else ""),
+            u.get("evidence", []), test_required=False, **({"must_report": True} if must else {}))
     return out

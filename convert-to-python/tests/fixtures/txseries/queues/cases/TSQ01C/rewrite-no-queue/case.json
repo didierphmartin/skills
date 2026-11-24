@@ -1,0 +1,25 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "57",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "ts": {},
+ "expect": {
+  "abend": null,
+  "message": "NO QUEUE    00 00 00",
+  "next": {
+   "transid": "TS01"
+  },
+  "commarea": "52",
+  "screen": "TERMINAL"
+ },
+ "notes": "lines 83-91: REWRITE of a queue that is not there: QIDERR to RESP"
+}

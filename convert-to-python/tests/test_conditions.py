@@ -203,3 +203,72 @@ def test_condition_mixing_text_and_figurative_compares_bytes(tmp_path):
                            "r.area().set_bytes(b'\\x00\\x00 '); print(r.is_e_ok(), r.is_t_blank(0), r.is_t_blank(1))\n"
                            "r.set_e_ok(); r.set_t_blank(0); print(r.to_bytes())")
     assert out.split("\n")[:3] == ["False True False", "True True True", "b'0  '"]
+
+
+# --------------------------------------------------------------------------- value kinds (schema 0.7)
+
+
+def V(text, kind, **kw):
+    return {"text": text, "kind": kind, **kw}
+
+
+@pytest.mark.parametrize("space,blank", [(" 5", "SPACES"), (V(" 5", "literal"), V("SPACES", "figurative"))],
+                         ids=["0.6", "0.7"])
+def test_mixed_condition_keeps_leading_spaces(tmp_path, space, blank):
+    """88 E VALUES ' 5' SPACES: the literal keeps its leading space (b' 5 '), never read as the number 5."""
+    e = X("E", 3, offset=0, conditions=[cond("E-OK", space, blank)])
+    src, notes = bytes_module(tmp_path, [e])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.set_e_ok(); print(r.to_bytes())\n"
+                           "r.area().set_bytes(b'5  '); print(r.is_e_ok())\n"
+                           "r.area().set_bytes(b'   '); print(r.is_e_ok())")
+    assert out.split("\n")[:3] == ["b' 5 '", "False", "True"], out
+
+
+def test_quoted_spaces_is_text_not_the_figurative_constant(tmp_path):
+    """'SPACES' (six letters, kind literal) and SPACES (the figurative constant) are different values."""
+    e = X("E", 6, offset=0, conditions=[cond("E-WORD", V("SPACES", "literal")),
+                                        cond("E-BLANK", V("SPACE", "figurative"))])
+    src, notes = bytes_module(tmp_path, [e])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec(); r.set_e_word(); print(r.to_bytes(), r.is_e_blank())\n"
+                           "r.set_e_blank(); print(r.to_bytes(), r.is_e_word())")
+    assert out.split("\n")[:2] == ["b'SPACES' False", "b'      ' False"]
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    src, _, notes = pygen.record_class("Rec", [e], "b.rec", "# h", ctx)
+    assert "is_e_word" in src and "is_e_blank" not in src            # the constant needs bytes: a note
+    assert any("condition E-BLANK " in n for n in notes)
+
+
+def test_value_kinds_fill_and_number(tmp_path):
+    """hex, ALL X'..', ZEROES (normalised) and a number on a numeric item, each by its kind."""
+    e = X("E", 4, offset=0, conditions=[cond("E-HX", V("00FF", "hex")), cond("E-ALL", V("2A", "all", of="hex")),
+                                        cond("E-ALLC", V("-=", "all")), cond("E-Z", V("ZEROES", "figurative"))])
+    p = {"id": "u#P", "name": "P", "offset": 4, "length": 2, "conditions": [
+        cond("P-NONE", V("ZERO", "figurative")), cond("P-FIVE", V("5", "number"))],
+         "type": {"t": "decimal", "precision": 3, "scale": 0, "storage": "packed", "source_type": "PIC S9(3) COMP-3"}}
+    src, notes = bytes_module(tmp_path, [e, p])
+    assert notes == []
+    out = run_py(tmp_path, "from rec import Rec\nr = Rec()\n"
+                           "r.set_e_hx(); print(r.to_bytes()[:4])\nr.set_e_all(); print(r.to_bytes()[:4])\n"
+                           "r.set_e_allc(); print(r.to_bytes()[:4])\nr.set_e_z(); print(r.to_bytes()[:4])\n"
+                           "r.set_p_five(); print(r.p, r.is_p_five(), r.is_p_none())")
+    assert out.split("\n")[:5] == ["b'\\x00\\xff  '", "b'****'", "b'-=-='", "b'0000'", "5 True False"]
+
+
+def test_other_kind_and_range_are_noted(tmp_path):
+    """kind other (a name, ALL before a name, Z'..') is never generated; a range (thru) is a note as before."""
+    e = X("E", 2, offset=0, conditions=[cond("E-O", V("WS-C", "other")),
+                                        cond("E-R", V("AA", "literal", thru=V("ZZ", "literal"))),
+                                        cond("E-OK", V("AB", "literal"))])
+    g = group("G", [X("A", 2, offset=2)], offset=2, length=2, conditions=[cond("G-O", V("ALL WS-C", "other"))])
+    src, notes = bytes_module(tmp_path, [e, g])
+    assert "is_e_ok" in src
+    for n in ("E-O", "E-R", "G-O"):
+        assert f"is_{n.lower().replace('-', '_')}(" not in src
+        assert any(f"condition {n} " in x for x in notes), (n, notes)
+    assert any("condition E-O " in x and "other" in x for x in notes), notes
+    ctx = pygen.TypeCtx("b", common.load_model(COBOL2))
+    src, _, notes = pygen.record_class("Rec", [e], "b.rec", "# h", ctx)
+    assert "is_e_ok" in src and "is_e_o(" not in src and "is_e_r(" not in src
+    assert any("condition E-O " in x for x in notes) and any("condition E-R " in x for x in notes)

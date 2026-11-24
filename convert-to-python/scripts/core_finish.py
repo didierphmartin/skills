@@ -438,7 +438,7 @@ def main(T, argv=None):
                    f"from the old system)")
     if start != "none":
         summary.append(f"Start ({start}): " + (", ".join(wired) if wired else "nothing wired yet"))
-    summary += [f"Start: {n}" for n in wiring_notes]
+    summary += [f"Start: {n}" for n in dict.fromkeys(wiring_notes)]     # one line per note (batch and handlers)
     summary += [git_line, build_line] + lines
     summary.append(f"Budget used: {common.used_tokens(repo)} tokens" + (f" of {st['budget']}" if st.get("budget") else ""))
     for s in summary:

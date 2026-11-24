@@ -7,7 +7,8 @@ import json
 import re
 
 import core_layout as L
-from pygen import _Scope, _is_number, _not_text, py_class, py_ident, py_type, Imports, Unmapped
+from pygen import (FILL_KINDS, CondValue, _Scope, _is_number, _not_text, cond_problem, cond_values, py_class, py_ident,
+                   py_type, Imports, Unmapped)
 
 
 def _pstr(v) -> str:
@@ -47,80 +48,72 @@ def _kind(t) -> str:
     return "number" if k == "decimal" else "int" if k == "int" else "text"
 
 
-def _value_bytes(value, length: int):
-    """The bytes an item of `length` holds for a condition value (None when the value is not a known literal, or has
-    a character with no single byte)."""
+_FILL = {"SPACES": 0x20, "LOW-VALUES": 0x00, "HIGH-VALUES": 0xFF, "QUOTES": 0x22}
+
+
+def _cv_bytes(c: CondValue, length: int, group: bool = False):
+    """The bytes an item (a whole group when `group`) of `length` holds for a condition value, by its kind: a literal
+    its characters padded with spaces (a group: None when longer), a figurative constant, ALL and X'..' filling it, a
+    number its characters (a group is alphanumeric: None). None when the bytes are not determined: a range, kind
+    other, NULLS (no byte of its own), a character with no single byte."""
+    if c.thru is not None or c.kind == "other":
+        return None
     try:
-        return _value_bytes_of(value, length)
-    except UnicodeEncodeError:
+        if c.kind == "literal":
+            b = c.text.encode("latin-1")
+            return None if group and len(b) > length else b[:length].ljust(length, b" ")
+        if c.kind == "figurative":
+            if c.text == "ZERO":
+                return b"0" * length
+            return bytes([_FILL[c.text]]) * length if c.text in _FILL else None
+        if c.kind == "all":
+            p = bytes.fromhex(c.text) if c.of == "hex" else c.text.encode("latin-1")
+            return (p * (length // len(p) + 1))[:length] if p else None
+        if c.kind == "hex":
+            h = bytes.fromhex(c.text)
+            return None if (group and len(h) > length) or not h else h[:length].ljust(length, b" ")
+        if c.kind == "number":
+            return None if group else c.text.encode("latin-1")[:length].ljust(length, b" ")
+    except (UnicodeEncodeError, ValueError):
         return None
+    return None
 
 
-def _value_bytes_of(value, length: int):
-    lit = _literal(value)
-    if lit is None:
-        return None
-    kind, v = lit
-    if kind == "text":
-        return v.encode("latin-1")[:length].ljust(length, b" ")
-    if kind == "fill":
-        return bytes([v]) * length
-    if kind == "zero":
-        return b"0" * length
-    if kind == "all":
-        p = v.encode("latin-1")
-        return (p * (length // max(1, len(p)) + 1))[:length]
-    if kind == "hex":
-        return v[:length].ljust(length, b" ")
-    return str(v).encode("latin-1")[:length].ljust(length, b" ")
+def _group_value_bytes(c: CondValue, length: int):
+    """The bytes a whole group of `length` bytes holds for a condition value (None: not determined, see _cv_bytes)."""
+    return _cv_bytes(c, length, group=True)
 
 
-_LITERAL_PREFIX = re.compile(r"^(?:[XNGZ]|ALL\s)\s*['\"]", re.I)
-
-
-def _is_range(v) -> bool:
-    return any(w in str(v).upper().split() for w in ("THRU", "THROUGH"))
-
-
-def _group_value_bytes(value, length: int):
-    """The bytes a whole group of `length` bytes holds for a condition value: an alphanumeric literal (quoted, or as
-    the model gives it raw) padded with spaces, a figurative constant filling the group. None for a range, a number
-    (a group is alphanumeric) or a value that does not fit."""
-    if _is_range(value):
-        return None
-    lit = _literal(value)
-    if lit is None:
-        raw = str(value)
-        if _LITERAL_PREFIX.match(raw) or len(raw) > length:
-            return None   # a malformed X'..' (or N'..', G'..', Z'..'): its bytes are not determined
-        try:
-            return raw.encode("latin-1").ljust(length, b" ")
-        except UnicodeEncodeError:
-            return None   # a character with no single byte: not guessed
-    if lit[0] == "number" or (lit[0] in ("text", "hex") and len(lit[1]) > length):
-        return None
-    return _value_bytes(value, length)
-
-
-def _has_fill(vals) -> bool:
+def _has_fill(cvs) -> bool:
     """A value that is bytes, not characters: a figurative constant, X'..' or ALL '<x>'."""
-    return any((_literal(v) or ("?",))[0] in ("fill", "zero", "hex", "all") for v in vals)
+    return any(c.kind in FILL_KINDS for c in cvs)
 
 
-def _cond_bytes(vals, length: int, k: str):
+def _cond_bytes(cvs, length: int, k: str):
     """The bytes of each condition value of an elementary item of kind `k`, or None when one has no determined bytes:
-    figurative constants, X'..' and ALL fill the item; on a text item a literal (quoted or raw, as the model gives
-    it) is its characters padded with spaces. A number or text on a numeric item is a value, not bytes: None."""
+    figurative constants, X'..' and ALL fill the item; on a text item a literal is its characters padded with spaces
+    (leading spaces kept). A number or text on a numeric item is a value, not bytes: None."""
     out = []
-    for v in vals:
-        lit = _literal(v)
-        if k != "text" and (lit is None or lit[0] in ("text", "number")):
+    for c in cvs:
+        if k != "text" and c.kind in ("literal", "number"):
             return None
-        b = _value_bytes(v, length) if lit is not None else _group_value_bytes(v, length)
+        b = _cv_bytes(c, length)
         if b is None:
             return None
         out.append(b)
     return out
+
+
+def _numeric_zero(cvs, k):
+    """On a numeric item ZERO is the value 0 (in the item's encoding), not the characters '0'."""
+    if k not in ("decimal", "int"):
+        return cvs
+    return [CondValue("0", "number", shown=c.shown) if c.kind == "figurative" and c.text == "ZERO" and c.thru is None
+            else c for c in cvs]
+
+
+def _comment(cvs) -> str:
+    return ", ".join(json.dumps(c.shown, ensure_ascii=False) for c in cvs)
 
 
 def _filler(n) -> bool:
@@ -211,38 +204,50 @@ class _Class:
         self.cond_const = c
         self.conditions(n, ident, k)
 
+    def _cond_values(self, n, cnd, k):
+        """The condition's values (ZERO on a numeric item as 0), or None after a note: no values, kind other, a range."""
+        cvs = _numeric_zero(cond_values(cnd.get("values")), k)
+        if not cvs:
+            self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+            return None
+        why = cond_problem(cvs)
+        if why:
+            self.notes.append(f"condition {cnd['name']} on {n.id}: values {_comment(cvs)}: {why}: write it by hand")
+            return None
+        return cvs
+
+    def _not_plain(self, n, cnd, cvs):
+        self.notes.append(f"condition {cnd['name']} on {n.id}: values {_comment(cvs)} are not plain literals of its "
+                          f"type: write it by hand")
+
     def conditions(self, n, ident, k):
         for cnd in n.source.get("conditions") or []:
-            vals = cnd.get("values") or []
-            if k in ("decimal", "int"):
-                vals = ["0" if (_literal(v) or ("?",))[0] == "zero" else v for v in vals]  # ZERO: the value 0
-            if not vals:
-                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+            cvs = self._cond_values(n, cnd, k)
+            if cvs is None:
                 continue
-            bs = _cond_bytes(vals, n.length, k) if _has_fill(vals) else None
+            bs = _cond_bytes(cvs, n.length, k) if _has_fill(cvs) else None
             if bs is not None:
                 cid = self.scope.take(py_ident(cnd["name"]))
                 c = self.cond_const
-                self.props += [f"    # condition {cnd['name']}: {', '.join(map(str, vals))} (compared as bytes)",
+                self.props += [f"    # condition {cnd['name']}: {_comment(cvs)} (compared as bytes)",
                                f"    def is_{cid}(self) -> bool:",
                                f"        return self.{c}.area({self.var}).bytes() in ({', '.join(repr(b) for b in bs)},)",
                                f"    def set_{cid}(self) -> None:",
                                f"        self.{c}.area({self.var}).set_bytes({bs[0]!r})"]
                 self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
                 continue
-            if k == "text" and not any(_is_range(v) or _not_text(v) for v in vals):
-                lits = [_pstr(str(v)[:n.length].ljust(n.length)) for v in vals]
-                first = _pstr(vals[0])
-            elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
+            if k == "text" and not any(_not_text(c) for c in cvs):
+                lits = [_pstr(c.text[:n.length].ljust(n.length)) for c in cvs]
+                first = _pstr(cvs[0].text)
+            elif k in ("decimal", "int") and all(c.kind == "number" and _is_number(c.text) for c in cvs):
                 self.imp.need("decimal", "Decimal")
-                lits = [f"Decimal({_pstr(v)})" for v in vals]
+                lits = [f"Decimal({_pstr(c.text)})" for c in cvs]
                 first = lits[0]
             else:
-                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
-                                  f"type (a range?): write it by hand")
+                self._not_plain(n, cnd, cvs)
                 continue
             cid = self.scope.take(py_ident(cnd["name"]))
-            self.props += [f"    # condition {cnd['name']}: {', '.join(map(str, vals))}",
+            self.props += [f"    # condition {cnd['name']}: {_comment(cvs)}",
                            f"    def is_{cid}(self) -> bool:", f"        return self.{ident} in ({', '.join(lits)},)",
                            f"    def set_{cid}(self) -> None:", f"        self.{ident} = {first}"]
             self.api += [f"is_{cid}() -> bool", f"set_{cid}() -> None"]
@@ -254,17 +259,15 @@ class _Class:
     def whole_conditions(self, n, area, length, sig="", arg="", where="group"):
         """is_/set_ for the conditions of a group (or of each occurrence of a table of groups) from its whole bytes."""
         for cnd in n.source.get("conditions") or []:
-            vals = cnd.get("values") or []
-            if not vals:
-                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+            cvs = self._cond_values(n, cnd, "text")
+            if cvs is None:
                 continue
-            bs = [_group_value_bytes(v, length) for v in vals]
+            bs = [_group_value_bytes(c, length) for c in cvs]
             if any(b is None for b in bs):
-                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
-                                  f"type (a range?): write it by hand")
+                self._not_plain(n, cnd, cvs)
                 continue
             cid = self.scope.take(py_ident(cnd["name"]))
-            self.props += [f"    # condition {cnd['name']} on {where} {n.name}: {', '.join(map(str, vals))} "
+            self.props += [f"    # condition {cnd['name']} on {where} {n.name}: {_comment(cvs)} "
                            f"(compared as its {length} bytes)",
                            f"    def is_{cid}(self{sig}) -> bool:",
                            f"        return {area}.bytes() in ({', '.join(repr(b) for b in bs)},)",
@@ -284,17 +287,14 @@ class _Class:
             return
         k = el.type.get("t")
         for cnd in conds:
-            vals = cnd.get("values") or []
-            if k in ("decimal", "int"):
-                vals = ["0" if (_literal(v) or ("?",))[0] == "zero" else v for v in vals]  # ZERO: the value 0
-            if not vals:
-                self.notes.append(f"condition {cnd['name']} on {n.id} has no values: not generated")
+            cvs = self._cond_values(n, cnd, k)
+            if cvs is None:
                 continue
-            bs = _cond_bytes(vals, el.length, k) if const and _has_fill(vals) else None
+            bs = _cond_bytes(cvs, el.length, k) if const and _has_fill(cvs) else None
             if bs is not None:
                 cid = self.scope.take(py_ident(cnd["name"]))
                 occ = f"self.{const}.at({el.length} * self.{ident}._check(i)).area({self.var})"
-                self.props += [f"    # condition {cnd['name']} on table {n.name}: {', '.join(map(str, vals))} "
+                self.props += [f"    # condition {cnd['name']} on table {n.name}: {_comment(cvs)} "
                                f"(compared as the occurrence's bytes)",
                                f"    def is_{cid}(self{sig}) -> bool:",
                                f"        return {occ}.bytes() in ({', '.join(repr(b) for b in bs)},)",
@@ -302,19 +302,18 @@ class _Class:
                                f"        {occ}.set_bytes({bs[0]!r})"]
                 self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
                 continue
-            if k == "text" and not any(_is_range(v) or _not_text(v) for v in vals):
-                lits = [_pstr(str(v)[:el.length].ljust(el.length)) for v in vals]
-                first = _pstr(vals[0])
-            elif k in ("decimal", "int") and all(_is_number(v) for v in vals):
+            if k == "text" and not any(_not_text(c) for c in cvs):
+                lits = [_pstr(c.text[:el.length].ljust(el.length)) for c in cvs]
+                first = _pstr(cvs[0].text)
+            elif k in ("decimal", "int") and all(c.kind == "number" and _is_number(c.text) for c in cvs):
                 self.imp.need("decimal", "Decimal")
-                lits = [f"Decimal({_pstr(v)})" for v in vals] if k == "decimal" else [str(int(v)) for v in vals]
+                lits = [f"Decimal({_pstr(c.text)})" for c in cvs] if k == "decimal" else [str(int(c.text)) for c in cvs]
                 first = lits[0]
             else:
-                self.notes.append(f"condition {cnd['name']} on {n.id}: values {vals} are not plain literals of its "
-                                  f"type (a range?): write it by hand")
+                self._not_plain(n, cnd, cvs)
                 continue
             cid = self.scope.take(py_ident(cnd["name"]))
-            self.props += [f"    # condition {cnd['name']} on table {n.name}: {', '.join(map(str, vals))}",
+            self.props += [f"    # condition {cnd['name']} on table {n.name}: {_comment(cvs)}",
                            f"    def is_{cid}(self{sig}) -> bool:", f"        return self.{ident}[i] in ({', '.join(lits)},)",
                            f"    def set_{cid}(self{sig}) -> None:", f"        self.{ident}[i] = {first}"]
             self.api += [f"is_{cid}({arg}) -> bool", f"set_{cid}({arg}) -> None"]
@@ -489,7 +488,9 @@ class _Class:
         for n in nodes:
             self.member(n)
 
-    def render(self, length):
+    def render(self, length, no_layout=None):
+        """The class; `no_layout`: why the model gives the record no layout (its area is then the runtime's NoLayout,
+        refusing any use, and no initial value is written)."""
         name = self.name
         out = [f"class {name}:", f'    """{name}: a view over its bytes (generated from the model\'s layout)."""']
         if length is not None:
@@ -499,9 +500,10 @@ class _Class:
             out += ["    " + x if x else x for x in s.splitlines()] + [""]
         out += [f"    _INIT_ITEMS = {' + '.join(self.items) or '()'}", ""]
         new = (f"Area.of(self.LENGTH)" if length is not None else "Area.of(0)")
-        out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:",
-                f"        self._area = {new} if area is None else area",
-                "        if area is None:", "            self._init()",
+        start = ([f"        self._area = NoLayout({json.dumps(no_layout)})"] if no_layout else
+                 [f"        self._area = {new} if area is None else area", "        if area is None:",
+                  "            self._init()"])
+        out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:"] + start + [
                 "        for k, v in values.items():", "            if k not in self._FIELDS:",
                 f"                raise TypeError(f\"{name}() has no field {{k!r}}; fields: {{', '.join(self._FIELDS)}}\")",
                 "            setattr(self, k, v)", "",
@@ -547,21 +549,37 @@ def _fits(ctx, n, s) -> bool:
 
 def _module(header, imp, runtime, code):
     lines = [header, "from __future__ import annotations", ""] + imp.render() + \
-        [f"from {runtime} import Area, Field, Table",
+        [f"from {runtime} import Area, Field, Table"] + \
+        ([f"from {runtime}.area import NoLayout"] if "NoLayout(" in code else []) + [
          f"from {runtime}.initialize import Refused as _Refused, check as _check, initialize as _initialize, "
          f"occurrences as _occurs"]
     return "\n".join(lines) + "\n\n\n" + code + "\n"
 
 
+def no_layout(ctx) -> dict:
+    """{record id: why}: the records the model gives no layout for (the units' unresolved facts of type `binary size`:
+    a unit's top-level item or a type), whose bytes the generated code never lays out by another size."""
+    out = {}
+    for u in ctx.model.units.values():
+        for x in u.get("unresolved") or []:
+            if x.get("type") == "binary size" and x.get("expr"):
+                out.setdefault(x["expr"], f"{x['expr']}: {x.get('reason') or 'binary size'}")
+    return out
+
+
 def record_class(name, t, module, header, ctx, runtime, paths=None):
-    """A record type as a byte view. Returns (source, api, notes); `paths` (a dict) gets each field's expressions."""
+    """A record type as a byte view. Returns (source, api, notes); `paths` (a dict) gets each field's expressions.
+    A type the model gives no layout for (no_layout) gets no LENGTH and its views refuse any use (runtime NoLayout)."""
     notes, imp = [], Imports()
     c = _Class(name, ctx, notes, imp)
     nodes = [L.node(f) for f in t.get("fields") or []]
     c.members(nodes)
     if paths is not None:
         paths.update(c.paths)
-    code = c.render(t.get("length") or L._extent(nodes))
+    why = no_layout(ctx).get(t.get("id"))
+    code = c.render(None if why else (t.get("length") or L._extent(nodes)), no_layout=why)
+    if why:
+        notes.append(f"type {t.get('id')}: no layout under the platform profile: its views refuse any use")
     imp.lines.discard(f"from {module} import {name}")
     return _module(header, imp, runtime, code), c.api, notes
 
@@ -575,9 +593,15 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
     consts, props, nested, init, api, slots = [], [], [], [], [], []
     storage = L.storage(fields)
     scope.reserve([n for s in storage for n in [s.base] + s.overlays])
+    unlaid = no_layout(ctx)
     for s in storage:
         var = None
-        if s.length is not None and s.base.kind not in ("named", "ref"):
+        why = unlaid.get(s.base.id)
+        if why and s.base.kind not in ("named", "ref"):     # no layout: its bytes refuse any use, no initial value
+            var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
+            slots.append(f"        {var} = NoLayout({json.dumps(why)})")
+            notes.append(f"field {s.base.id}: no layout under the platform profile: its views refuse any use")
+        elif s.length is not None and s.base.kind not in ("named", "ref"):
             var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
             slots.append(f"        {var} = Area.of({s.length})")
         for n in [s.base] + s.overlays:
@@ -605,7 +629,7 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
                 paths.update(c.paths)
             nested += c.nested
             api += c.api
-            if n is s.base:
+            if n is s.base and not why:
                 init += c.init
     out = [f"class {name}:", f'    """{name}: the unit\'s storage, as views over its bytes (generated)."""'] + consts + [""]
     for s in nested:

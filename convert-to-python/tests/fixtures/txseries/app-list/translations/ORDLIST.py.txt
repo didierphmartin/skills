@@ -1,0 +1,23 @@
+def run(self) -> None:
+    self.main_para()
+
+
+def main_para(self) -> None:
+    self.ws.ord_comm.area().move_from(self.cics.commarea)
+    @24@
+    if self.ws.ws_resp != dfh.RESP["NORMAL"]:
+        @26@
+        @27@
+    while self.ws.ws_resp == dfh.RESP["NORMAL"]:
+        @30@
+        if self.ws.ws_resp == dfh.RESP["NORMAL"]:
+            self._count_one()
+    @35@
+    self.ws.ws_log.ws_log_count = self.ws.ws_count
+    @37@
+    @38@
+
+
+def _count_one(self) -> None:
+    """ADD 1 TO WS-COUNT (no ROUNDED, no ON SIZE ERROR): the result truncated, high-order digits dropped."""
+    arith.store(self.ws.ws_count_area(), Pic.of("PIC S9(4) COMP"), self.ws.ws_count + 1)

@@ -1,0 +1,29 @@
+def run(self) -> None:
+    self.main()
+
+
+def main(self) -> None:
+    self.ws.ws_qname.ws_qtrm_area().move_from(EIB["EIBTRMID"].area(self.cics.eib))
+    if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
+        self.ws.ordmapo.area().fill(0)
+        @27@
+        @28@
+    self.ws.ord_comm.area().move_from(self.cics.commarea)
+    @31@
+    @32@
+    self.ws.ws_price_area.ws_price_id_area().move_from(self.ws.ordmapi.ordidi_area())
+    self.ws.ord_comm.ord_id_area().move_from(self.ws.ordmapi.ordidi_area())
+    @34@
+    @35@
+    self.ws.ord_comm.ord_amount = self.ws.ws_price_area.ws_price_amt
+    self.ws.ordmapo.ordamto = self.ws.ws_price_area.ws_price_amt
+    if EIB["EIBAID"].text(self.cics.eib) == dfh.PF5:
+        @38@
+    @40@
+    @41@
+
+
+def exit(self) -> None:
+    @43@
+    @44@
+    @45@

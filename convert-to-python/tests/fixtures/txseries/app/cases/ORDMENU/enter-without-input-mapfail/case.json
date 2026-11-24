@@ -1,0 +1,20 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "ORDMENU",
+ "source": "ORDMENU.cbl",
+ "transid": "ORDM",
+ "profile": "aix",
+ "clock": "2026-11-23T10:00:00",
+ "request": {
+  "commarea": "4F4C443030303031000001234C4E455720202020",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "ts": {},
+ "expect": {
+  "abend": "AEI9"
+ },
+ "notes": "line 32: RECEIVE MAP with no field sent: MAPFAIL, no RESP and no HANDLE CONDITION: the task abends AEI9 (ENTER has no HANDLE AID label)"
+}

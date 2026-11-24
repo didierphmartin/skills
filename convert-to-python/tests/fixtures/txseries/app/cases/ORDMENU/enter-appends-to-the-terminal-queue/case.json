@@ -1,0 +1,36 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "ORDMENU",
+ "source": "ORDMENU.cbl",
+ "transid": "ORDM",
+ "profile": "aix",
+ "clock": "2026-11-23T10:00:00",
+ "request": {
+  "commarea": "4F4C443030303031000001234C4E455720202020",
+  "aid": "ENTER",
+  "map_input": {
+   "ORDID": "A100"
+  },
+  "termid": "T001"
+ },
+ "ts": {
+  "ORDQT001": {
+   "before": [
+    "4F4C443030303031000001234C4E455720202020"
+   ],
+   "after": [
+    "4F4C443030303031000001234C4E455720202020",
+    "4131303020202020000001234C4E455720202020"
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "next": {
+   "transid": "ORDM"
+  },
+  "commarea": "4131303020202020000000000C4E455720202020"
+ },
+ "notes": "line 34: WRITEQ TS appends the order as item 2 of the terminal's queue, written by an earlier request"
+}

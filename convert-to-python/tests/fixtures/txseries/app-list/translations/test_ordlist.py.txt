@@ -1,0 +1,28 @@
+from {pkg}.app.ordlist import Ordlist
+from {pkg}.runtime.cobol.cics import Cics, run_task
+from {pkg}.support.keyed_store import InMemoryKeyedStore
+
+
+def _task(commarea=b""):
+    return Cics(commarea=commarea, aid="ENTER", map_input={}, transid="ORDL", layouts={}, profile="aix",
+                commarea_length=20, td={}, td_other=frozenset({"OLOG"}))
+
+
+def test_count_adds_one_truncated():
+    # covers: behavior:prog:ORDLIST#MAIN-PARA:rounding
+    # covers: behavior:prog:ORDLIST#MAIN-PARA:overflow
+    # ADD 1 TO WS-COUNT (PIC S9(4) COMP): an integer result, nothing to round; past 9999 the high-order digit is
+    # dropped (the aix profile's TRUNC(STD)), no size error phrase, so 9999 + 1 leaves 0000.
+    p = Ordlist(_task(), InMemoryKeyedStore())
+    p._count_one()
+    assert p.ws.ws_count == 1
+    p.ws.ws_count = 9999
+    p._count_one()
+    assert p.ws.ws_count == 0
+
+
+def test_browse_counts_the_orders_and_logs_them():
+    orders = InMemoryKeyedStore().put(b"A1      ", b"A1      " + b" " * 32).put(b"B2      ", b"B2      " + b"x" * 32)
+    r = run_task(lambda t: Ordlist(t, orders), _task(b"A1      " + bytes(12)))
+    assert r.abend is None and r.next == {"program": "ORDMENU"}
+    assert r.queues == {"OLOG": [b"ORDERS LISTED0002"]}

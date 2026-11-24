@@ -192,6 +192,48 @@ def _jstr(v):
     return json.dumps(str(v), ensure_ascii=False)
 
 
+_FIG_WORDS = {"SPACE", "SPACES", "ZERO", "ZEROS", "ZEROES", "LOW-VALUE", "LOW-VALUES", "HIGH-VALUE", "HIGH-VALUES",
+              "QUOTE", "QUOTES", "NULL", "NULLS"}
+
+
+def needs_bytes(v) -> bool:
+    """A condition value that is bytes of the item, not text: a 0.7 value of kind figurative, all, hex or other, or a
+    0.6 string the byte generator reads as a fill (a figurative word, X'..', ALL '..'). The value-class generator
+    has no bytes, so such a value is a note there."""
+    if isinstance(v, dict):
+        return v.get("kind") in ("figurative", "all", "hex", "other")
+    t = str(v).strip()
+    return t.upper() in _FIG_WORDS or bool(re.match(r"^(?:[XxNnGgZz]|ALL\s+)['\"]", t))
+
+
+def cond_texts(vals, quote: bool):
+    """The condition values as the generators read them (the 0.6 string forms), or None when one cannot be: a 0.7
+    value of kind other (not interpreted: refused), a range (thru) or ALL X'..'. A 0.6 string passes as it is. A 0.7
+    literal is its text, quoted (quote=True: the byte generator, which reads quotes) when its text would otherwise
+    read as another form (a figurative word, a number, X'..', ALL, edge spaces)."""
+    out = []
+    for v in vals or []:
+        if not isinstance(v, dict):
+            out.append(v)
+            continue
+        kind, text = v.get("kind"), str(v.get("text", ""))
+        if kind not in ("literal", "figurative", "all", "hex", "number") or v.get("thru") is not None \
+                or (kind == "all" and v.get("of") == "hex"):
+            return None
+        if kind == "literal":
+            t = text.strip().upper()
+            odd = (text != text.strip() or t in _FIG_WORDS or _is_number(text) or t.startswith(("X'", 'X"', "ALL "))
+                   or text[:1] in ("'", '"'))
+            out.append("'" + text.replace("'", "''") + "'" if quote and odd else text)
+        elif kind == "hex":
+            out.append(f"X'{text}'")
+        elif kind == "all":
+            out.append("ALL '" + text.replace("'", "''") + "'")
+        else:
+            out.append(text)
+    return out
+
+
 def _is_number(v):
     try:
         Decimal(str(v))
@@ -329,7 +371,15 @@ class _Gen:
             body.append(f"{p2}public void set{cap}({jt} v) {{ {setter} }}")
             api += [f"{jt} get{cap}()", f"void set{cap}({jt} v)"]
             for c in f.get("conditions", []):
-                vals = c.get("values", [])
+                if any(needs_bytes(v) for v in c.get("values", [])):
+                    self.notes.append(f"condition {c['name']} on {f.get('id')}: a figurative constant, ALL, X'..' or "
+                                      f"a value the model does not interpret needs the item's bytes: write it by hand")
+                    continue
+                vals = cond_texts(c.get("values", []), quote=False)
+                if vals is None:
+                    self.notes.append(f"condition {c['name']} on {f.get('id')}: a value the model does not interpret "
+                                      f"(kind other), a range or ALL X'..': write it by hand")
+                    continue
                 if not vals:
                     self.notes.append(f"condition {c['name']} on {f.get('id')} has no values: not generated")
                     continue

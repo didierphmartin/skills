@@ -1,0 +1,7 @@
+* File definitions (FD): one SFS file (r_file_defns). Stanza form (unverified).
+ACCTDAT:
+	ResourceDescription="Accounts"
+	ActivateOnStartup=yes
+	FileServer="/.:/cics/sfs/fixture"
+	BaseName=acctdat
+	IndexName=acctidx

@@ -1,0 +1,32 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "ts": {
+  "TSQ1T001": {
+   "after": [
+    "4649525354204954454D",
+    "5345434F4E44"
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "message": "WRITTEN     01 02 00",
+  "next": {
+   "transid": "TS01"
+  },
+  "commarea": "52",
+  "screen": "TERMINAL"
+ },
+ "notes": "lines 31-36, 54-66, 147-151: DELETEQ TS of a queue that is not there (QIDERR to RESP), two WRITEQ TS: ITEM gets 1, NUMITEMS 2; the queue is named after EIBTRMID"
+}

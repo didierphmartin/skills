@@ -1,0 +1,37 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "ORDMENU",
+ "source": "ORDMENU.cbl",
+ "transid": "ORDM",
+ "profile": "aix",
+ "clock": "2026-11-23T10:00:00",
+ "request": {
+  "commarea": "4F4C443030303031000001234C4E455720202020",
+  "aid": "ENTER",
+  "map_input": {
+   "ORDID": "A100"
+  },
+  "termid": "T001"
+ },
+ "ts": {
+  "ORDQT001": {
+   "after": [
+    "4131303020202020000001234C4E455720202020"
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "screen": "ORDSET.ORDMAP",
+  "map_output": {
+   "ORDID": "A100",
+   "ORDAMT": "       0.00"
+  },
+  "next": {
+   "transid": "ORDM"
+  },
+  "commarea": "4131303020202020000000000C4E455720202020"
+ },
+ "notes": "lines 23, 29-34: ORD-COMM from DFHCOMMAREA, HANDLE AID PF3, RECEIVE MAP, ORDIDI to WS-PRICE-ID and ORD-ID, WRITEQ TS ORDQ+EIBTRMID item 1 (the amount still 12.34); line 35: LINK ORDPRICE (definition -> ORDCALC lines 26-43: READ PRICES NOTFND to RESP, CA-AMT zero); lines 36-41: ORD-AMOUNT and ORDAMTO zero, SEND MAP DATAONLY (ORDIDO overlays ORDIDI), RETURN TRANSID"
+}

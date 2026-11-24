@@ -1,0 +1,25 @@
+***********************************************************************
+*    Order entry map set (synthetic, TXSeries cicsmap input)
+***********************************************************************
+ORDSET   DFHMSD LANG=COBOL,                                            -
+               MODE=INOUT,                                             -
+               STORAGE=AUTO,                                           -
+               TIOAPFX=YES,                                            -
+               TYPE=&&SYSPARM
+ORDMAP   DFHMDI SIZE=(24,80)
+         DFHMDF ATTRB=(ASKIP,NORM),                                    -
+               LENGTH=9,                                               -
+               POS=(3,1),                                              -
+               INITIAL='Order Id:'
+ORDID    DFHMDF ATTRB=(FSET,IC,NORM,UNPROT),                           -
+               LENGTH=8,                                               -
+               POS=(3,11)
+         DFHMDF ATTRB=(ASKIP,NORM),                                    -
+               LENGTH=6,                                               -
+               POS=(5,1),                                              -
+               INITIAL='Price:'
+ORDAMT   DFHMDF ATTRB=(ASKIP,NORM),                                    -
+               LENGTH=12,                                              -
+               POS=(5,11)
+         DFHMSD TYPE=FINAL
+         END

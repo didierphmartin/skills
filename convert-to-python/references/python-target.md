@@ -32,7 +32,10 @@ Every generated module starts with `from __future__ import annotations`; write y
 Field attributes: `conditions` → generated `is_<cond>()` / `set_<cond>()`; on a group (byte layout) they compare
 and write the group's whole bytes (a literal padded with spaces, a figurative constant filling it); on a table they
 take the 0-based occurrence (`is_<cond>(i)`); a range, a number on a group, or an item with no byte layout (value
-classes) gets a `condition <name> on ...: write it by hand` note, never silence; `overlays` → generated properties over
+classes) gets a `condition <name> on ...: write it by hand` note, never silence. Each value is read by its kind
+(schema 0.7 `{text, kind}`: a literal is its characters, leading spaces kept; a figurative constant by any spelling,
+SPACE as SPACES; `all`, `hex`, `number`); a value of kind `other` is never generated (a note); a 0.6 export's string
+values are read by their form; `overlays` → generated properties over
 the overlaid field (when not generated, the plan said `Not generated`: report it); `initial` → the initial value.
 
 ## Behavior (`behavior`)
@@ -103,6 +106,17 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   (`rec.table[i]`). New storage starts as X'00' bytes, then the initial values the model states. An elementary
   item's bytes are `<item>_area()` (`self.ws.ws_resp_cd_area()`), a group's or record's `.area()`; an item that
   overlays a record is a view over the same bytes.
+- Number storage is the run's platform profile's (`platform_profile.numbers`), applied by the runtime's number codec
+  (`num`), never by generated code: the sign byte of signed character-digit numbers (`sign`), how far a binary
+  receiver keeps a value (`trunc`), the byte order of native binary items on the original machine (`comp5`: `big`
+  or `little`, never the host's) and the binary sizes the layouts were computed with (`binary_size`; an item whose
+  size differs under `mf` is refused: the model gives its record no layout, and the generated views of that record
+  refuse any use of its bytes). A binary item's size error (ON SIZE ERROR) is decided by its PICTURE's digits under
+  dialect `ibm` whatever TRUNC says, COMP-5 too (IBM's rule; the oracle's GnuCOBOL looks at the bytes there:
+  `python-test/divergences.json`); under `mf` a value beyond the PICTURE that fits the bytes is refused. The runtime's API entry for `num`
+  states each value's rule and its source. A recorded case states the TRUNC it was recorded under (`trunc`);
+  `oracle_case.run` refuses one that differs from the profile's. Generated code assigns values; it never writes a sign byte or masks
+  a binary value itself.
 - Arithmetic results go through the runtime (`store` / `store_on_size_error` with the target item's description from the runtime), output
   through `console.display` (numbers as `num.display` prints them), files through `CobolFile` (the status every
   verb returns), text operations through `strings`, the clock through `clock`, the end of the run through
@@ -115,14 +129,18 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   (`from ...intrinsic import test_numval` puts a `test_*` function in a test module's namespace, and pytest collects
   it as a test). Whose rules the module follows is stated at the top of its API entry: one vendor's compiler and
   release (a later release of the same vendor where a function is marked), with the open-source compiler the
-  recorded cases run on as the oracle; another vendor's compiler is not covered. `upper_case`, `lower_case` and
+  recorded cases run on as the oracle; another vendor's rule only where the platform profile names that dialect
+  and the function says so. `upper_case`, `lower_case` and
   `reverse` of a zero-length value (`trim` of all spaces) return "": there is no character to convert (the vendor's
   "at least one character" is a rule on the declared operand; the oracle gives the same). FUNCTION CURRENT-DATE is
   `intrinsic.current_date()` only: it is the same function as `clock.current_date` (frozen: hundredths 00, offset
   +0000; real clock: the local offset), so there is one route, never a date built from `clock.now()`. `upper_case` /
   `lower_case` implement the C locale only (a-z/A-Z) and refuse any other `locale`. Pass `decimal_comma=True` when
-  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`, and
-  `arith="extend"` when it is compiled with ARITH(EXTEND). A `RuntimeRefusal` from it is a result IBM leaves undefined
+  the program has DECIMAL-POINT IS COMMA, the program's currency string to `numval_c` when it is not `$`; leave
+  `arith`, `locale` and `dialect` out: their defaults are the run's platform profile's (model.json
+  `platform_profile`: `arith`, `locale`, `dialect`), so a program compiled with ARITH(EXTEND) is stated in the
+  profile, not in the call. A trailing `cr` / `db` in lower case is refused by `numval_c` / `test_numval_c` under
+  either dialect. A `RuntimeRefusal` from it is a result IBM leaves undefined
   (invalid NUMVAL text, a date out of range, MOD by zero): let it propagate; never replace it with a value. A function
   the module does not have is a note, not a helper.
 - INITIALIZE: call the generated `initialize()` of the record or group (`self.ws.acct_rec.initialize()`, an
@@ -159,13 +177,43 @@ when the bundle has `runtime`:
   (`self.ws.<item>_area()`, `self.ws.<group>.area()`), a store through its collaborator, a handler routine as its
   bound method (`self.<method>`: the runtime calls it later, never call it there); a length the runtime takes from
   the area is left out. "write this command from its source text": write the call yourself on the runtime's API
-  (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`": report it.
+  (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`" (a command not supported
+  for the platform profile, one "not provided by the runtime yet", a call command the runtime cannot run as its
+  exact call, or one whose RESP item the runtime would write in the wrong byte order): report it (`place` refuses it answered as
+  written) and write, where it stands, the exact call its obligation gives (`self.<platform object>.refuse(<source text>, <line>,
+  <the model's reason>, program=...)`: the run is refused there instead of going on without the command; place checks
+  it like any exact call).
 - **What a command does to control.** A transfer of control and the end of the task raise the runtime's transfer
   exception: nothing after them runs; never catch it, never write code after it (the handler records where control
   goes next). An abend raises the runtime's abend; a handler routine set for it runs instead of the rest of the
   task. A condition goes to the command's response field when the command names one (the code then tests that
   field where the source does); without one the runtime abends or branches as the platform does: never test for it
   yourself.
+- **Handler commands** (the commands that register a handler routine for a condition or an attention key, ignore a
+  condition, or save and restore the handlers in effect). Exact calls like the others: a condition or key named with
+  a handler routine is its bound method (`notfnd=self.not_found`), one named without one is `None` (its default
+  action; for a key: control returns to the program), a condition to ignore is its name as a string. The runtime
+  decides what a later command does (a response field or the no-handle option takes no handler; the catch-all
+  condition takes the others whose default is an abend; a key's handler is taken after the input command, before its
+  condition's; what the platform never raises is inert): never test for it yourself. A handler routine runs in place
+  of the rest of the routine that issued the command (a branch, not a call): write its method as the source routine
+  and its continuation (its `fallthrough` obligation). Handlers belong to a call level of the platform: a command
+  that calls another program in the same task gets an exact call too, through the platform object's `link(<the
+  callee's factory>, <its name>, ...)` (a fresh program per call, at its own handler level, the data area passed by
+  reference; the skeleton gives such a callee as a factory collaborator), never a direct call of it; with no exact
+  call it stays the model's call. A transfer or a return with data from such a program, and its own abend handler,
+  are refused by the runtime (not implemented). Handlers named twice in one command get no exact call. A program
+  both called directly and run through the platform by one unit is a blocker: report each such command (place
+  refuses it answered as written).
+- **Queue commands** (the platform's named queues: ones that outlive the request, read by item number or in
+  sequence, and ones whose records are read once, in order). Exact calls like the others; a queue named by a storage
+  item is passed as its bytes (`queue=self.ws.<group>.area()`), so a name built from the terminal id stays as the
+  program built it. A numeric option the command reads or writes (an item number, a length, an item count) is
+  passed as its bytes with its declared type (`(self.ws.<item>_area(), "<declared type>")`): the runtime reads and
+  writes it with that type's codec. Where the queues live (a store the caller keeps across requests, the queues the
+  region defines: the request handlers take them from the model) is the runtime's and the request handlers'
+  concern: never keep queue data in the program object. A command naming a
+  remote region has no exact call: report it.
 - **Platform values.** The bundle's `platform_values` lists each platform value the routines compare against, with
   the runtime constant to write for it (`write`): write the constant, never its number or character; a value with
   `write: null` has no constant: report it.
@@ -178,11 +226,18 @@ when the bundle has `runtime`:
   map, with the byte offsets of its fields in the symbolic records; a screen whose records the model does not hold
   is left out and named in the summary), `<package>/handlers.py` (`PROGRAMS`: program name → class, for the units
   placed with the entry `def` line; `KNOWN_PROGRAMS`: every program the model knows, its program units and the programs its transactions start: a transfer to one of them goes through, translated or not, any other name is the platform's unknown-program condition; `RECORDS`: store → its record type, for rows of named fields; `PROFILE`: the
-  platform profile, its text encoding and key collation; `run(program, *, ...)`: one request as one task, the entry
+  platform profile, model.json's `platform_profile` as it is (an export before schema 0.7 gets the runtime's
+  default built-in profile, marked `"source": "default"`, and finish says so): every run is under it (the source
+  language's rules the runtime applies, the code page of the attribute codes, the key collation, the platform's
+  flavour: conditions it never raises, options it ignores); `PROGRAM_DEFINITIONS`: model.json's `program_definitions`, a transfer to a
+  definition's name goes to the program it names, one naming none is the unknown-program condition, one naming
+  two programs is refused; `run(program, *, ...)`: one request as one task, the entry
   a REST backend calls) and, with `--cases`, `tests/test_cics_cases.py`: every request case of the cases folder
   (`case.json` with its `kind` the platform's request kind) runs through `handlers.run` and is compared by the
   runtime's `oracle_case` (API.md: `run_cics`, `compare_cics`, `check_cics`, and the case format in the module's
   description): the request (its data area as hex, the attention key, the screen input), the clock, each store's
-  rows before and after (fields named as the model names them, `key`: the field holding the record key) and what
-  is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
+  rows before and after (fields named as the model names them, `key`: the field holding the record key), an
+  optional `profile` (the name of a built-in profile of the runtime, or `{encoding, collation}` over the
+  application's)
+  and what is expected; only the expected keys given are compared (an abend always), map fields and attributes only those
   listed (null: not sent), text without trailing spaces.

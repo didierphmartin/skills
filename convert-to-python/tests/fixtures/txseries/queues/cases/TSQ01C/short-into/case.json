@@ -1,0 +1,32 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "4C",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "ts": {
+  "TSQ1T001": {
+   "before": [
+    "4649525354204954454D",
+    "5345434F4E44"
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "message": "TRUNCATED   00 00 10 FIRS",
+  "next": {
+   "transid": "TS01"
+  },
+  "commarea": "52",
+  "screen": "TERMINAL"
+ },
+ "notes": "lines 102-111: READQ TS into 4 bytes of a 10-byte item: cut, LENGTH 10, LENGERR to RESP"
+}

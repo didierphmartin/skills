@@ -6,13 +6,16 @@ https://publibfp.dhe.ibm.com/epubs/pdf/c2754040.pdf). TRIM, TEST-NUMVAL, TEST-NU
 COBOL for AIX 5.1: they follow Enterprise COBOL for z/OS 6.4 (Micro Focus has them too). A result IBM leaves undefined
 raises RuntimeRefusal naming the function and the argument. Converted code calls these; it never re-implements them.
 These are IBM COBOL rules (COBOL for AIX 5.1; z/OS 6.4 where marked); GnuCOBOL is the oracle the recorded cases
-run on; Micro Focus COBOL rules differ and are not covered."""
+run on; Micro Focus COBOL's rule applies where the platform profile's dialect is "mf" and a function says so. The
+defaults of locale, arith and dialect are the run's platform profile's (profiles.current(): `locale`, `arith`,
+`dialect`); an argument given explicitly wins."""
 from __future__ import annotations
 
 import datetime as _dt
 from decimal import ROUND_DOWN, ROUND_FLOOR, Context, Decimal
 
 from . import clock as _clock
+from . import profiles as _profiles
 from .cics import RuntimeRefusal
 
 _WIDE = Context(prec=200)
@@ -26,13 +29,45 @@ def _refuse(function: str, argument, why: str):
     raise RuntimeRefusal(f"FUNCTION {function}({argument!r}): {why}")
 
 
-def _max_digits(function: str, arith: str) -> int:
+def _max_digits(function: str, arith: str | None) -> int:
+    if arith is None:
+        arith = _profiles.current()["arith"]
     if arith not in _MAX_DIGITS:
         _refuse(function, arith, 'arith must be "compat" or "extend" (the ARITH compiler option)')
     return _MAX_DIGITS[arith]
 
 
-def _scan(s: str, currency: str | None, decimal_comma: bool, max_digits: int):
+# Micro Focus' NUMVAL-C page, which would say whether it takes cr/db in lower case; it could not be fetched (HTTP 403,
+# 2026-11-23), so lower case is refused under dialect "mf" too rather than guessed.
+_MF_NUMVAL_C = "https://www.microfocus.com/documentation/visual-cobol/VC23/EclWin/HRLHLHPDF711.html"
+
+
+class _LowerSign(Exception):
+    """A trailing cr / db not in upper case (NUMVAL-C, TEST-NUMVAL-C)."""
+
+
+def _dialect(function: str, dialect: str | None) -> str:
+    d = _profiles.current()["dialect"] if dialect is None else dialect
+    if d not in ("ibm", "mf"):
+        _refuse(function, d, 'dialect must be "ibm" or "mf" (the platform profile\'s COBOL dialect)')
+    return d
+
+
+def _scan_c(function: str, s: str, currency: str, decimal_comma: bool, arith, dialect):
+    """_scan for NUMVAL-C / TEST-NUMVAL-C: a trailing CR or DB written in lower (or mixed) case is refused. IBM (AIX LR
+    p. 523) shows them in upper case only; Micro Focus' page could not be fetched, so under dialect "mf" too the case
+    is refused, never accepted by guess."""
+    d = _dialect(function, dialect)
+    try:
+        return _scan(s, currency, decimal_comma, _max_digits(function, arith), lower_sign=True)
+    except _LowerSign:
+        why = ("IBM COBOL shows CR and DB in upper case only (AIX LR p. 523)" if d == "ibm" else
+               f"whether Micro Focus COBOL accepts it is on its NUMVAL-C page ({_MF_NUMVAL_C}), which could not be "
+               f"fetched: refused, not guessed")
+        _refuse(function, s, f"CR / DB in lower case: {why}")
+
+
+def _scan(s: str, currency: str | None, decimal_comma: bool, max_digits: int, lower_sign: bool = False):
     """(position of the first character in error, 0 when none, or len + 1 when the text is incomplete; sign; digits;
     count of fraction digits) for the NUMVAL (currency None) or NUMVAL-C argument formats of AIX LR."""
     point, group = (",", ".") if decimal_comma else (".", ",")
@@ -89,6 +124,8 @@ def _scan(s: str, currency: str | None, decimal_comma: bool, max_digits: int):
                 state = "signed"
                 i += 1
                 continue
+            if lower_sign and s[i:i + 2].upper() in ("CR", "DB") and s[i:i + 2] not in ("CR", "DB"):
+                raise _LowerSign(i)
             if c in "CD":
                 if i + 1 == n:
                     return n + 1, 0, "", 0
@@ -104,8 +141,11 @@ def _scan(s: str, currency: str | None, decimal_comma: bool, max_digits: int):
     return 0, negative, "".join(digits), frac or 0
 
 
-def _value(function: str, s: str, currency: str | None, decimal_comma: bool, arith: str) -> Decimal:
-    err, negative, digits, frac = _scan(s, currency, decimal_comma, _max_digits(function, arith))
+def _value(function: str, s: str, currency: str | None, decimal_comma: bool, arith, dialect=None) -> Decimal:
+    if currency is None:
+        err, negative, digits, frac = _scan(s, None, decimal_comma, _max_digits(function, arith))
+    else:
+        err, negative, digits, frac = _scan_c(function, s, currency, decimal_comma, arith, dialect)
     if err:
         _refuse(function, s, f"not a valid argument (first character in error at position {err})")
     v = Decimal(int(digits)).scaleb(-frac, context=_WIDE)
@@ -118,27 +158,29 @@ def _currency(currency: str) -> str:
     return currency
 
 
-def numval(s: str, *, decimal_comma: bool = False, arith: str = "compat") -> Decimal:
+def numval(s: str, *, decimal_comma: bool = False, arith: str | None = None) -> Decimal:
     """FUNCTION NUMVAL: the exact Decimal value of `s` (AIX LR p. 522). Format 1 [sp][+|-][sp]number[sp], format 2
     [sp]number[sp][+|-|CR|DB][sp]; number is digits[.[digits]] or .digits; digits ASCII 0-9 only; CR/DB upper case as
     AIX LR shows them; decimal_comma: DECIMAL-POINT IS COMMA. At most 18 digits (arith="compat", IBM's default ARITH
-    option) or 31 ("extend"). IBM returns a floating-point approximation (AIX PG p. 104: long float under COMPAT, exact
+    option) or 31 ("extend"); arith None: the platform profile's. IBM returns a floating-point approximation (AIX PG p. 104: long float under COMPAT, exact
     to 15 digits only; 128-bit under EXTEND); this returns the exact value, which differs from IBM's above 15 digits
     under COMPAT. Text in no valid format (embedded spaces, all spaces, other characters) has no result defined:
     RuntimeRefusal."""
     return _value("NUMVAL", s, None, decimal_comma, arith)
 
 
-def numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str = "compat") -> Decimal:
+def numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str | None = None,
+             dialect: str | None = None) -> Decimal:
     """FUNCTION NUMVAL-C: the exact Decimal value of `s` (AIX LR p. 523-524). As NUMVAL, plus at most one currency
     string (case sensitive; argument-2, default "$" the program's default currency sign) after a leading sign or at
     the start, and grouping commas between integer digits (periods under decimal_comma). Same floating-point note and
     RuntimeRefusal as numval. No group size is enforced (IBM states none). An empty currency string or one IBM forbids
-    (digits, + - . , or edge spaces) is refused too."""
-    return _value("NUMVAL-C", s, _currency(currency), decimal_comma, arith)
+    (digits, + - . , or edge spaces) is refused too. A trailing cr / db in lower case is refused under either dialect
+    (dialect None: the platform profile's): IBM shows upper case only, and Micro Focus' page could not be fetched."""
+    return _value("NUMVAL-C", s, _currency(currency), decimal_comma, arith, dialect)
 
 
-def test_numval(s: str, *, decimal_comma: bool = False, arith: str = "compat") -> int:
+def test_numval(s: str, *, decimal_comma: bool = False, arith: str | None = None) -> int:
     """FUNCTION TEST-NUMVAL (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
     https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-test-numval): 0 when `s` is a valid NUMVAL argument;
     else the 1-based position of the first character in error (after embedded spaces: the next non-space, "0 1" -> 3;
@@ -147,11 +189,12 @@ def test_numval(s: str, *, decimal_comma: bool = False, arith: str = "compat") -
     return _scan(s, None, decimal_comma, _max_digits("TEST-NUMVAL", arith))[0]
 
 
-def test_numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str = "compat") -> int:
+def test_numval_c(s: str, currency: str = "$", *, decimal_comma: bool = False, arith: str | None = None,
+                  dialect: str | None = None) -> int:
     """FUNCTION TEST-NUMVAL-C (not in COBOL for AIX 5.1; Enterprise COBOL for z/OS 6.4,
     https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-test-numval-c): as test_numval, for the NUMVAL-C
-    argument formats."""
-    return _scan(s, _currency(currency), decimal_comma, _max_digits("TEST-NUMVAL-C", arith))[0]
+    argument formats; a trailing cr / db in lower case is refused, as by numval_c."""
+    return _scan_c("TEST-NUMVAL-C", s, _currency(currency), decimal_comma, arith, dialect)[0]
 
 
 def _integer(function: str, v) -> int:
@@ -246,23 +289,26 @@ _UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ
 _LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
-def _c_locale(function: str, locale: str) -> None:
+def _c_locale(function: str, locale: str | None) -> None:
+    if locale is None:
+        locale = _profiles.current()["locale"]
     if locale != "C":
         _refuse(function, locale, 'only the C locale is implemented (a-z/A-Z); the runtime locale changes the mapping')
 
 
-def upper_case(s: str, *, locale: str = "C") -> str:
+def upper_case(s: str, *, locale: str | None = None) -> str:
     """FUNCTION UPPER-CASE: a-z become A-Z, every other character is kept. AIX LR p. 532: the conversion "is based on
     the specification of character attributes in the applicable runtime locale"; the C locale (a-z only) is the
     documented assumption here, as Enterprise COBOL for z/OS 6.4 does "regardless of the code page"
-    (https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-upper-case). Any other locale is refused. A
+    (https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-upper-case). locale None: the platform profile's.
+    Any other locale is refused. A
     zero-length value (TRIM of all spaces) gives "": it has no character to convert (IBM's "at least one character
     position" is a rule on the declared operand; GnuCOBOL, the oracle, gives the empty result too)."""
     _c_locale("UPPER-CASE", locale)
     return s.translate(_UPPER)
 
 
-def lower_case(s: str, *, locale: str = "C") -> str:
+def lower_case(s: str, *, locale: str | None = None) -> str:
     """FUNCTION LOWER-CASE: A-Z become a-z, every other character is kept (AIX LR p. 516: by the runtime locale; the
     C locale is the documented assumption, as for upper_case). Any other locale is refused. A zero-length value gives
     "" (as for upper_case)."""

@@ -141,11 +141,22 @@ def _operand(val, kind: str, names):
         return None
     if kind == "bool":
         return "True" if val is True else None
+    if kind == "label?" and val is True:
+        return "None"                               # the option given bare: no label
     if not isinstance(val, dict):
         return None
     if "field" in val and "(" in str(val.get("text") or ""):
         return None                                 # a subscript or reference modification: not a plain item
     if kind == "area":
+        return names(val["field"], "area") if "field" in val else None
+    if kind == "binary":                            # a numeric field the command reads or writes: its declared type too
+        if "field" not in val:
+            return None
+        area, declared = names(val["field"], "area"), names(val["field"], "declared")
+        return f"({area}, {json.dumps(declared)})" if area and declared else None
+    if kind == "text":                              # a literal, or the item's bytes as they are
+        if "literal" in val:
+            return json.dumps(str(val["literal"]), ensure_ascii=False)
         return names(val["field"], "area") if "field" in val else None
     if kind == "str":
         if "literal" in val:
@@ -157,18 +168,33 @@ def _operand(val, kind: str, names):
         if "literal" in val:
             return str(val["literal"]) if re.fullmatch(r"-?\d+", str(val["literal"])) else None
         return names(val["field"], "value") if "field" in val else None
-    if kind == "label":
+    if kind in ("label", "label?"):
         return names(val["label"], "label") if "label" in val else None
     return None
+
+
+def _repeated_option(text: str, options: set) -> bool:
+    """True when the command's source text names one of `options` twice (outside the parentheses of the values)."""
+    top, depth = [], 0
+    for ch in text:
+        depth += ch == "("
+        top.append(ch if depth == 0 else " ")
+        depth -= ch == ")" and depth > 0
+    words = [w.upper() for w in re.split(r"[\s(]+", "".join(top)) if w]
+    return any(words.count(o) > 1 for o in options)
 
 
 def render_cics(command: dict, names) -> str | None:
     """The exact call of one platform command on the runtime's collaborator, e.g. `self.<collaborator>.read(
     self.acctdat, into=self.ws.acct_record.area(), ridfld=self.ws.ws_acct_id_area(), update=True, resp=...)`, from
     the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
-    an option with no parameter that is not a derived length, a store or label with no name). names(id, kind):
-    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
-    routine: its bound method), "named" (a storage item given by its name: an option the command leaves out
+    an option with no parameter that is not a derived length, a store or label with no name; a label? option given
+    bare is written None, a name option as its own name, positional). names(id, kind):
+    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "declared"
+    (an elementary item's declared type as the source writes it, a plain string, not code), "label" (a
+    routine: its bound method), "program" (a program unit a call command runs: its collaborator, a factory building
+    a fresh one per call),
+    "named" (a storage item given by its name: an option the command leaves out
     that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
     collaborator."""
     lang, table = _table_for(command.get("command"))
@@ -180,7 +206,15 @@ def render_cics(command: dict, names) -> str | None:
         or next((x for x in variants if not x.get("when")), None)
     if v is None:
         return None
+    if _repeated_option(command.get("text") or "", set(opts) | set(v.get("options") or {})):
+        return None                                 # one option named twice: no call with a repeated keyword
     used, args = ({v["when"]} if v.get("when") else set()), []
+    if v.get("program"):
+        used.add(v["program"])
+        callee = names(command["target"], "program") if command.get("target") else None
+        if not callee:
+            return None
+        args.append(callee)
     if v.get("store"):
         used |= set(v["store"])
         store = names(command["target"], "area") if command.get("target") else None
@@ -193,6 +227,7 @@ def render_cics(command: dict, names) -> str | None:
             return None
         args.append(x)
         used.add(opt)
+    keywords = []
     for opt, pattern in (v.get("defaults") or {}).items():
         if opt in opts:
             continue                                # given: written below like any option
@@ -204,7 +239,7 @@ def render_cics(command: dict, names) -> str | None:
         x = names(item, "named")
         if x is None:
             return None
-        args.append(f"{v['options'][opt][0]}={x}")
+        keywords.append(f"{v['options'][opt][0]}={x}")
     for opt, val in opts.items():
         if opt in used:
             continue
@@ -212,6 +247,11 @@ def render_cics(command: dict, names) -> str | None:
         if spec is None:
             return None
         param, kind = spec
+        if kind == "name":                          # the option's own name, positional (IGNORE CONDITION NOTFND)
+            if val is not True:
+                return None
+            args.append(json.dumps(opt))
+            continue
         if kind == "derived":
             if isinstance(val, dict) and "length_of" in val:
                 continue
@@ -219,8 +259,78 @@ def render_cics(command: dict, names) -> str | None:
         x = _operand(val, kind, names)
         if x is None:
             return None
-        args.append(f"{param}={x}")
-    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args)})"
+        keywords.append(f"{param}={x}")
+    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args + keywords)})"
+
+
+def cics_not_provided(command: dict) -> str | None:
+    """Why the runtime cannot run a command the model supports: no runtime pack's commands table has its form (a
+    family of the platform not built yet). None when a table has it (the call is rendered, or written from the
+    source text when an operand cannot be)."""
+    form = command.get("command")
+    if not form or _table_for(form)[1] is not None:
+        return None
+    return f"{form} is not provided by the runtime yet (its family is not built)"
+
+
+def cics_refuse_call(unit, command: dict, why: str) -> str | None:
+    """The exact call that refuses the run where a reported command stands: the runtime collaborator's `refuse`
+    with the command's source text, its line, the reason and the program's name; None without a commands table or
+    a line."""
+    table = _any_table()
+    line = command.get("line")
+    if not table or not isinstance(line, int):
+        return None
+    return (f"self.{table['collaborator']['name']}.refuse({json.dumps(command.get('text') or command.get('command'))}, "
+            f"{line}, {json.dumps(why)}, program={json.dumps(unit.get('name') or '')})")
+
+
+def cics_call_refusal(model, unit, command: dict) -> str | None:
+    """Why a call command the platform runs (a variant with `program`) cannot be written as its exact call, when the
+    target knows: a program definition of its name names two programs; its callee is not named by a literal (no
+    target: the runtime runs a call only through the callee's factory, dispatch by name is not built) or is not a
+    program the model holds (not translated: no factory); its callee, a translated program the platform runs, is
+    also called directly by the unit (one collaborator cannot be both a fresh program per platform call and a plain
+    object). None otherwise (the caller gives its own reason)."""
+    _lang, table = _table_for(command.get("command"))
+    variants = (table or {}).get("commands", {}).get(command.get("command")) or []
+    if not any(v.get("program") for v in variants):
+        return None
+    texts, form = table.get("texts") or {}, command.get("command")
+    if not command.get("target"):
+        return texts.get("call_by_name", "").format(form=form) or None
+    two = pygen.definition_conflict(model, command.get("target"))
+    if two:
+        return (f"the program definition {command['target'].split(':', 1)[-1]} names two programs "
+                f"({', '.join(two)}): never chosen")
+    tgt = pygen.resolve_callee(model, command.get("target"))
+    if not tgt or tgt not in model.units:
+        return texts.get("call_untranslated", "").format(form=form, program=command["target"]) or None
+    if not common.command_unit(model.units[tgt]) or tgt in pygen._factory_callees(unit,
+                                                                                   pygen.platform_collaborator(unit),
+                                                                                   model):
+        return None
+    return (table.get("texts") or {}).get("called_and_run") or "the callee is also called directly: not supported"
+
+
+def cics_command_refusal(model, unit, command: dict, names) -> str | None:
+    """Why a platform command would be written wrong on the model's platform profile, from the commands table's
+    `native_binary` rule: an option it names (RESP, RESP2) whose item is declared native binary (COMP-5) while the
+    profile's numbers.comp5 is not the byte order the runtime writes that option in. None otherwise."""
+    lang, table = _table_for(command.get("command"))
+    rule = (table or {}).get("native_binary")
+    if not rule or names is None:
+        return None
+    prof, _note = platform_profile(model, lang)
+    order = (prof.get("numbers") or {}).get(rule["profile"])
+    if order == rule["order"]:
+        return None
+    for opt in rule["options"]:
+        val = (command.get("options") or {}).get(opt)
+        declared = names(val["field"], "declared") if isinstance(val, dict) and "field" in val else None
+        if declared and re.search(rule["declared"], declared, re.I):
+            return rule["reason"].format(option=opt, declared=declared, comp5=order)
+    return None
 
 
 def cics_names(model, unit):
@@ -249,10 +359,22 @@ def cics_names(model, unit):
                                        "value": x["value"] and f"{prefix}.{x['value']}"})
     sk = pygen.skeleton(model, unit, ctx, {}) or {}
     stores = {c["store"]: c["name"] for c in sk.get("collaborators", []) if c.get("store")}
+    factories = {c["unit"]: c["name"] for c in sk.get("collaborators", []) if c.get("unit") and c.get("factory")}
     rids = [r["id"] for r in unit.get("routines") or []]
     methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
     areas = table.get("areas") or {}
     by_name = {f.get("id"): f.get("name") for f in fields}
+    declared = {}                                   # elementary item id -> its declared type (source_type)
+
+    def walk(fs):
+        for f in fs or []:
+            t = f.get("type") or {}
+            if t.get("source_type") and f.get("id"):
+                declared[f["id"]] = t["source_type"]
+            walk(t.get("fields"))
+    walk(fields)
+    for t in model.types.values():
+        walk(t.get("fields"))
     ids_by_name = {}
     for fid, n in by_name.items():
         ids_by_name.setdefault(n, []).append(fid)
@@ -263,6 +385,11 @@ def cics_names(model, unit):
             return names(ids[0], "area") if len(ids) == 1 else None
         if kind == "label":
             return f"self.{methods[ident]}" if ident in methods else None
+        if kind == "program":                       # a program a call command runs: its collaborator's factory
+            ident = pygen.resolve_callee(model, ident) or ident     # a program definition's name: the unit it names
+            return f"self.{factories[ident]}" if ident in factories else None
+        if kind == "declared":
+            return declared.get(ident) if ident in paths else None
         if ident in stores:
             return f"self.{stores[ident]}"
         if by_name.get(ident) in areas:
@@ -475,6 +602,9 @@ def scaffold(repo: Path, st, model):
     for lang in langs:
         for f in sorted((RUNTIMES / lang / "python").glob("*.py")):
             write(repo, f"{pkg}/runtime/{lang}/{f.name}", f.read_text())
+        if (RUNTIMES / lang / "python" / "profiles.json").exists():     # the runtime's data (profiles.py reads it)
+            write(repo, f"{pkg}/runtime/{lang}/profiles.json",
+                  (RUNTIMES / lang / "python" / "profiles.json").read_text(encoding="utf-8"))
     _pyproject(repo, st, model)
     gi = repo / ".gitignore"
     have = gi.read_text().splitlines() if gi.exists() else []
@@ -642,10 +772,13 @@ from __future__ import annotations
 
 import sys
 
+from @RT@ import profiles as _profiles
 from @RT@ import program as _program
 @IMPORTS@
 
 PROGRAMS = @PROGRAMS@
+# the application's platform profile (model.json `platform_profile`): every program runs under it
+PROFILE: dict = @PROFILE@
 
 
 def run(name: str, parm: str = "") -> int:
@@ -653,7 +786,8 @@ def run(name: str, parm: str = "") -> int:
     def body() -> None:
 @BRANCHES@
         raise ValueError(f"unknown program {name}; known: {PROGRAMS}")
-    return _program.run(body)
+    with _profiles.use(PROFILE):
+        return _program.run(body)
 
 
 def main(argv=None) -> int:
@@ -688,7 +822,8 @@ def test_oracle_case(program, case):
         pytest.skip("no recorded case")
     if program not in batch.PROGRAMS:
         pytest.skip(f"{program}: " + ("no batch entry in the model" if program in NO_ENTRY else "not converted yet"))
-    assert oracle_case.compare(case, oracle_case.run(case, lambda parm: batch.run(program, parm))) == []
+    run = oracle_case.run(case, lambda parm: batch.run(program, parm), profile=batch.PROFILE)
+    assert oracle_case.compare(case, run) == []
 '''
 
 
@@ -705,8 +840,10 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
     names = [model.units[x["unit"]]["name"] for x in starts]
     branches = [f"        if name == {n!r}:\n            _program.set_return_code({w.build(x['unit'])}.run(parm))\n"
                 f"            return" for n, x in zip(names, starts)]
+    prof, note = platform_profile(model, langs[0])
     src = (BATCH.replace("@PKG@", pkg).replace("@RT@", rt).replace("@IMPORTS@", "\n".join(sorted(w.imports)))
-           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches)))
+           .replace("@PROGRAMS@", repr(names)).replace("@BRANCHES@", "\n".join(branches))
+           .replace("@PROFILE@", repr(prof)))
     write(repo, f"{pkg}/batch.py", header + "\n" + src)
     paths = [f"src/{pkg}/batch.py"]
     if with_cases:
@@ -717,7 +854,7 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
         t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt)
                      .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
-    return paths, list(w.problems)
+    return paths, list(w.problems) + ([note] if note else []) + [profile_summary(prof, note)]
 
 
 # --------------------------------------------------------------------------- request handlers (finish)
@@ -811,6 +948,91 @@ def _row_fields(ctx, t: dict) -> tuple:
     return found, numbers & set(found), overlays & set(found)
 
 
+def builtin_profiles(lang: str) -> dict:
+    """The platform profiles the language's runtime pack knows by name (its profiles.json)."""
+    f = RUNTIMES / lang / "python" / "profiles.json"
+    return json.loads(f.read_text(encoding="utf-8"))["profiles"] if f.exists() else {}
+
+
+def platform_profile(model, lang: str) -> tuple:
+    """(the platform profile the converted programs run under, a note or None): model.json's `platform_profile`
+    (schema 0.7) as it is; an export that states none (before 0.7) gets the runtime pack's default profile (its
+    commands table `handlers.profile`, a built-in name), marked "source": "default", and a note saying so."""
+    p = model.platform_profile()
+    if p is not None:
+        return p, None
+    name = pygen.platform_commands(lang)["handlers"]["profile"]
+    return ({**builtin_profiles(lang)[name], "source": "default"},
+            f"the model states no platform profile (schema {model.model.get('schema_version')}): the converted "
+            f"programs run under the built-in {name} profile")
+
+
+def profile_summary(prof: dict, note) -> str:
+    """finish's summary line naming the platform profile every converted program runs under."""
+    where = ("the runtime's built-in default: the model states none" if note else
+             "codemap's default: the export was given none" if prof.get("source") == "default" else
+             f"codemap's built-in {prof.get('name')} profile, in model.json" if prof.get("source") == "builtin" else
+             "model.json")
+    nums = prof.get("numbers") or {}
+    keys = ", ".join(f"{k} {'none' if v is None else v}" for k, v in prof.items()
+                     if k not in ("name", "source", "numbers", "defaults") and not k.startswith("_"))
+    dflt = (f"; defaults (not stated for the application): {', '.join(prof['defaults'])}"
+            if prof.get("defaults") else "")
+    return (f"platform profile: {prof.get('name')} ({where}): {keys}, numbers "
+            + " / ".join(f"{k} {v}" for k, v in nums.items()) + dflt + "; every converted program runs under it")
+
+
+def _profile_note(prof: dict, note) -> str:
+    if note:
+        return f"The model states no platform profile: this is the runtime's built-in {prof['name']} profile."
+    if prof.get("source") == "default":
+        return (f"The export was given no profile: this is codemap's default ({prof['name']}), as model.json states "
+                f"it.")
+    dflt = (f" Its defaults (not stated for the application): {', '.join(prof['defaults'])}."
+            if prof.get("defaults") else "")
+    if prof.get("source") == "builtin":
+        return f"From model.json (codemap's built-in {prof['name']} profile).{dflt}"
+    return f"From model.json (the application's profile file, {prof['name']}).{dflt}"
+
+
+def program_definitions(model, notes: list | None = None) -> dict:
+    """model.json `program_definitions` as the runtime reads them: name -> {"program": the name of the unit it names,
+    or None}, with "conflict" (the units it names) when it names two: nothing is chosen. A unit the model does not
+    hold (or holds with no name) is never named by guess: the definition names no program (an XCTL to it is the
+    platform's program-not-available condition) and `notes` says so."""
+    out = {}
+    for name, d in sorted(model.program_definitions().items()):
+        uid = d.get("unit")
+        prog = (model.units.get(uid) or {}).get("name") if uid else None
+        if uid and not prog and notes is not None:
+            notes.append(f"program definition {name}: its unit {uid} is not a unit of the model with a name: it names "
+                         f"no program here (a transfer to {name} finds no program)")
+        e = {"program": prog or None}
+        if d.get("conflict"):
+            e["conflict"] = list(d["conflict"])
+        out[name] = e
+    return out
+
+
+def td_definitions(model, lang: str) -> dict:
+    """The region's TD queues as the request handlers read them, from model.json `definitions` (0.7): the runtime
+    pack's `handlers.td_queues` names the definition type and attributes (the scripts name no platform): each queue
+    whose kind attribute is the TD value -> its destination type (None when not given, or definitions disagree:
+    a conflict entry keeps no attributes; the handlers refuse every command on such a queue, never take it as one
+    kind)."""
+    spec = ((_command_tables().get(lang) or {}).get("handlers") or {}).get("td_queues") or {}
+    if not spec:
+        return {}
+    defs = (model.model.get("definitions") or {}).get(spec["definition"]) or {}
+    out = {}
+    for name, d in sorted(defs.items()):
+        if d.get("conflict"):
+            out[name] = None
+        elif (d.get("attributes") or {}).get(spec["kind"]) == spec["value"]:
+            out[name] = d["attributes"].get(spec["dest_type"])
+    return out
+
+
 def known_programs(model) -> list:
     """The names of every program the model knows: its program units (modules) and the programs its transactions
     start (model.json `transactions`: transaction id -> unit id), sorted."""
@@ -856,15 +1078,19 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
 
     w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
     sig = _sig(table["signature"])
-    progs, build, store_ids, lengths = [], [], [], []
-    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
-        items = model.unit_items(uid)
-        if not items or any(i not in done for i in items):
-            continue
-        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
-            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
-            continue
-        sk = pygen.skeleton(model, u, ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
+
+    def placed(x):
+        items = model.unit_items(x)
+        return bool(items) and all(i in done for i in items)
+
+    def request_unit(x):
+        return common.command_unit(model.units[x]) and sig in [
+            _sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(x, [])]
+
+    def request_args(uid):
+        """The constructor arguments of a program run on the task `t`: the task, its stores, and for a program it
+        runs through the platform (a factory collaborator) a function building a fresh one from _BUILD."""
+        sk = pygen.skeleton(model, model.units[uid], ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
         args = []
         for c in sk.get("collaborators") or []:
             if c.get("platform"):
@@ -873,6 +1099,13 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                 args.append(f"_store(stores, {c['store']!r})")
                 if c["store"] not in store_ids:
                     store_ids.append(c["store"])
+            elif c.get("factory") and placed(c["unit"]) and request_unit(c["unit"]):
+                # a fresh program per call, built when called (_BUILD is looked up then: no depth, cycles too)
+                args.append(f"lambda: _BUILD[{model.units[c['unit']]['name']!r}](t, stores)")
+            elif c.get("factory"):
+                notes.append(f"{uid}: its collaborator {c['name']} ({c['type']}) is not a translated request program: "
+                             f"build it by hand")
+                args.append(f"_missing({c['name']!r})")
             else:
                 before = set(w.stores)
                 expr = w.build(c["unit"]) if c.get("unit") else None
@@ -886,6 +1119,16 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                                  f"handlers: build it by hand")
                     expr = f"_missing({c['name']!r})"
                 args.append(expr)
+        return args
+    progs, build, store_ids, lengths = [], [], [], []
+    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
+        items = model.unit_items(uid)
+        if not items or any(i not in done for i in items):
+            continue
+        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
+            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
+            continue
+        args = request_args(uid)
         progs.append((u["name"], w.cls(uid)))
         area = next((f for f in u.get("fields") or [] if f.get("name") == spec.get("request_area")), None)
         if area is not None:
@@ -911,11 +1154,16 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
         records.append(f"    {sid!r}: Record({cls}, {{{fs}\n    }}, numbers=frozenset({sorted(numbers)!r}), "
                        f"overlays=frozenset({sorted(overlays)!r})),")
     mod, tmpl = spec["module"]
-    prof = dict(spec["profile"])
+    prof, note = platform_profile(model, lang)
+    if note:
+        notes.append(note)
+    notes.append(profile_summary(prof, note))
     src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
-           .replace("@PROFILE_NOTE@", "The plan states no platform profile: this is the converter's default.")
+           .replace("@PROFILE_NOTE@", _profile_note(prof, note))
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
+           .replace("@DEFINITIONS@", repr(program_definitions(model, notes)))
+           .replace("@TD_DEFINITIONS@", repr(td_definitions(model, lang)))
            .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))

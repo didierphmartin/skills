@@ -1,0 +1,45 @@
+from decimal import Decimal
+
+import pytest
+
+from {pkg}.app.ordcalc import Ordcalc
+from {pkg}.runtime.cobol.area import Area
+from {pkg}.runtime.cobol.cics import Cics, RefusedUnsupported, run_task
+from {pkg}.runtime.cobol.field import Field
+from {pkg}.support.keyed_store import InMemoryKeyedStore
+
+AMOUNT = Field("PIC S9(7)V99 COMP-3", 8, 5)         # CA-AMT in DFHCOMMAREA, WS-PR-AMT in WS-PRICE-REC
+
+
+def _price(key: bytes, amount: str) -> bytes:
+    rec = Area.of(13)
+    rec.slice(0, 8).set_bytes(key)
+    AMOUNT.set(rec, Decimal(amount))
+    return rec.bytes()
+
+
+def _run(commarea: bytes, prices):
+    task = Cics(commarea=commarea, aid="ENTER", map_input={}, transid="ORDP", layouts={}, profile="aix",
+                commarea_length=13)
+    return task, run_task(lambda t: Ordcalc(t, prices), task)
+
+
+def test_linked_order_gets_its_price():
+    # covers: behavior:prog:ORDCALC#MAIN-PARA:padding
+    # CA-ID moves to WS-KEY byte for byte with its trailing spaces (space-right), so "A1" padded to 8 is the key
+    # of the record stored under "A1      ".
+    prices = InMemoryKeyedStore().put(b"A1      ", _price(b"A1      ", "12.50"))
+    task, r = _run(b"A1      " + bytes(5), prices)
+    assert r.abend is None and r.next is None
+    assert AMOUNT.number(task.commarea) == Decimal("12.50")
+
+
+def test_unknown_order_gets_zero():
+    task, r = _run(b"B2      " + bytes.fromhex("000000999C"), InMemoryKeyedStore())
+    assert r.abend is None
+    assert AMOUNT.number(task.commarea) == Decimal(0)
+
+
+def test_started_without_commarea_is_refused():
+    with pytest.raises(RefusedUnsupported, match="RETRIEVE"):
+        _run(b"", InMemoryKeyedStore())

@@ -1,0 +1,14 @@
+* File definitions (FD): SFS files (r_file_defns). Stanza form (unverified).
+ORDERS:
+	ResourceDescription="Orders"
+	ActivateOnStartup=yes
+	FileServer="/.:/cics/sfs/ordhost"
+	BaseName=orders
+	IndexName=ordidx
+
+PRICES:
+	ResourceDescription="Prices"
+	ActivateOnStartup=yes
+	FileServer="/.:/cics/sfs/ordhost"
+	BaseName=prices
+	IndexName=priceidx

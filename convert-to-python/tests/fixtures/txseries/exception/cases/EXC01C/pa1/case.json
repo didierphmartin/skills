@@ -1,0 +1,44 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "EXC01C",
+ "source": "EXC01C.cbl",
+ "transid": "EX01",
+ "request": {
+  "commarea": "4141414141414141414141414141414141414141",
+  "aid": "PA1",
+  "map_input": {}
+ },
+ "clock": "2026-11-23T10:00:00",
+ "stores": {
+  "file:ACCTDAT": {
+   "key": "ACCT-ID",
+   "before": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ],
+   "after": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "next": {
+   "transid": "EX01"
+  },
+  "abend": null,
+  "commarea": "4141414141414141414141414141414141414141",
+  "screen": "EXCMAP.EXCA",
+  "map_output": {
+   "ERRMSG": "Please enter an account"
+  }
+ },
+ "notes": "lines 22-30, 36-39, 86-88: PA1 named without a label is out of ANYKEY: RECEIVE MAP raises MAPFAIL and its label is taken"
+}

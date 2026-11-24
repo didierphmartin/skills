@@ -5,6 +5,10 @@
 Each vector file becomes one COBOL program (cobc -x -free -std=ibm -fsign=EBCDIC, as the oracle compiles), one
 section per vector; the program prints what GnuCOBOL computes and this tool compares it with the vector. GnuCOBOL
 is the authority: --fix rewrites the expected values with GnuCOBOL's (review the diff before committing).
+A vector with "numbers" ({"sign", "trunc", "comp5", "binary_size"}: a platform profile's number storage) is compiled
+in GnuCOBOL's matching mode instead, from the oracle's one table of them (ORACLE_ROOT/gnucobol_modes.json, default
+codemap-java's oracle folder): a value GnuCOBOL has no mode for (trunc opt, comp5 big) is refused, and comp5
+"little" needs a little-endian host (GnuCOBOL stores COMP-5 in the host's order).
 Exit 0 all agree · 1 differences · 2 cobc missing or a program does not compile.
 """
 import argparse
@@ -24,6 +28,32 @@ import verify_strings as vs  # noqa: E402
 HERE = Path(__file__).resolve().parent
 VECTORS = HERE.parent / "runtimes" / "cobol" / "vectors"
 MARK = b"\x01"
+ORACLE = ["-std=ibm", "-fsign=EBCDIC"]
+ORACLE_ROOT = Path(os.environ.get("ORACLE_ROOT", "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle"))
+
+
+def modes() -> dict:
+    """The oracle's table of GnuCOBOL options per number storage mode (gnucobol_modes.json)."""
+    f = ORACLE_ROOT / "gnucobol_modes.json"
+    if not f.is_file():
+        raise SystemExit(f"{f} not found: set ORACLE_ROOT to codemap-java's oracle folder")
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def flags(v) -> list:
+    """GnuCOBOL's options for a vector: the oracle's, or the mode of its "numbers" (sign first: it gives -std)."""
+    n = v.get("numbers")
+    if not n:
+        return ORACLE
+    m, out = modes(), []
+    for key in ("sign", "trunc", "binary_size", "comp5"):
+        f = m[key][n[key]]
+        if f is None:
+            raise SystemExit(f"{key} {n[key]!r}: GnuCOBOL has no matching mode (no vector can be generated)")
+        out += f
+    if n["comp5"] != sys.byteorder:
+        raise SystemExit(f"comp5 {n['comp5']!r}: GnuCOBOL stores COMP-5 in this host's order ({sys.byteorder})")
+    return out
 
 
 def size(pic: str) -> int:
@@ -128,6 +158,22 @@ def compare(v, a) -> list:
     return [] if v[key] == a[key] else [(key, a[key])]
 
 
+def report(f, vectors, got_all, kind, fix, bad):
+    """Prints each difference from GnuCOBOL; with fix, rewrites the file with GnuCOBOL's values."""
+    changed = False
+    for v, got in zip(vectors, got_all):
+        diffs = compare(v, got) if kind == "items" else [(k, val) for k, val in got.items() if v.get(k) != val]
+        for key, val in diffs:
+            bad += 1
+            print(f"{f.name}: {json.dumps(v)}\n    GnuCOBOL {key} = {val!r}")
+            if fix:
+                v[key] = val
+                changed = True
+    if changed:
+        f.write_text("[\n" + ",\n".join(" " + json.dumps(v) for v in vectors) + "\n]\n")
+    return bad, changed
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*")
@@ -142,12 +188,31 @@ def main(argv=None) -> int:
         vectors = json.loads(f.read_text())
         kind = ("files" if "org" in vectors[0] else "sort" if "keys" in vectors[0] else "clock" if "clock" in vectors[0]
                 else "strings" if vectors[0].get("op") in vs.OPS else "items")
+        if kind == "items" and any("numbers" in v for v in vectors):
+            got_all = [None] * len(vectors)
+            for mode in sorted({json.dumps(v.get("numbers")) for v in vectors}):
+                idx = [i for i, v in enumerate(vectors) if json.dumps(v.get("numbers")) == mode]
+                part = [vectors[i] for i in idx]
+                with tempfile.TemporaryDirectory() as d:
+                    wd = Path(d)
+                    (wd / "v.cbl").write_text(program(part))
+                    c = subprocess.run([cobc, "-x", "-free", *flags(part[0]), "-o", str(wd / "v"), str(wd / "v.cbl")],
+                                       capture_output=True, text=True)
+                    if c.returncode:
+                        print(f"{f.name} ({mode}): does not compile\n{c.stderr}")
+                        return 2
+                    env = {k: v for k, v in os.environ.items() if not k.startswith(("COB_", "DD_"))}
+                    out = subprocess.run([str(wd / "v")], capture_output=True, cwd=wd, env=env).stdout
+                for i, got in zip(idx, actual(part, out)):
+                    got_all[i] = got
+            bad, changed = report(f, vectors, got_all, kind, a.fix, bad)
+            continue
         with tempfile.TemporaryDirectory() as d:
             wd = Path(d)
             src = wd / "v.cbl"
             src.write_text({"files": vf.files_program, "sort": vf.sort_program, "items": program,
                             "strings": vs.program, "clock": lambda _: vs.clock_program()}[kind](vectors))
-            c = subprocess.run([cobc, "-x", "-free", "-std=ibm", "-fsign=EBCDIC", "-o", str(wd / "v"), str(src)],
+            c = subprocess.run([cobc, "-x", "-free", *ORACLE, "-o", str(wd / "v"), str(src)],
                                capture_output=True, text=True)
             if c.returncode:
                 print(f"{f.name}: does not compile\n{c.stderr}")
@@ -164,17 +229,7 @@ def main(argv=None) -> int:
                 got_all = (vf.files_actual(vectors, out, wd) if kind == "files" else
                            vf.sort_actual(vectors, wd) if kind == "sort" else
                            vs.actual(vectors, out) if kind == "strings" else actual(vectors, out))
-        changed = False
-        for v, got in zip(vectors, got_all):
-            diffs = compare(v, got) if kind == "items" else [(k, val) for k, val in got.items() if v.get(k) != val]
-            for key, val in diffs:
-                bad += 1
-                print(f"{f.name}: {json.dumps(v)}\n    GnuCOBOL {key} = {val!r}")
-                if a.fix:
-                    v[key] = val
-                    changed = True
-        if changed:
-            f.write_text("[\n" + ",\n".join(" " + json.dumps(v) for v in vectors) + "\n]\n")
+        bad, changed = report(f, vectors, got_all, kind, a.fix, bad)
     print("all vectors agree with GnuCOBOL" if not bad else f"{bad} difference(s)")
     return 1 if bad else 0
 

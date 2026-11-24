@@ -1,0 +1,8 @@
+* Transient data queue (TDD, r_transnt_data_defns). Stanza form (unverified).
+OLOG:
+	ResourceDescription="Order log"
+	ActivateOnStartup=yes
+	DestType=extrapartition
+	ExtrapartitionFile=/var/cics_regions/ORDREG/data/olog.out
+	IOMode=output
+	RecordType=line_oriented

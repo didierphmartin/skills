@@ -34,8 +34,8 @@ def test_version_refuses_major_1():
 
 
 def test_version_warns_minor_7():
-    assert common.check_version("0.6") == []
-    assert common.check_version("0.7")
+    assert common.check_version("0.6") == [] and common.check_version("0.7") == []
+    assert common.check_version("0.8")
     assert common.check_version("0.2") == []
     assert common.check_version("0.1") == []
 
