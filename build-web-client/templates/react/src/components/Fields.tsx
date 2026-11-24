@@ -1,0 +1,65 @@
+// A screen's fields as a label / input grid (one column on phones), grouped by section, each field's message
+// beside it.
+import type { Field, Form } from '../runtime/model';
+import css from './Fields.module.css';
+
+type Props = {
+  form: Form;
+  fields: Field[];
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  onChange: (name: string, value: string) => void;
+  onBlur: (name: string) => void;
+};
+
+export function Fields({ form, fields, values, errors, onChange, onBlur }: Props) {
+  if (fields.length === 0) return null;
+  const groups: { name: string | null; title: string | null }[] = [
+    { name: null, title: null },
+    ...form.sections.map((s) => ({ name: s.name, title: s.title })),
+  ];
+  return (
+    <>
+      {groups.map((g) => {
+        const here = fields.filter((f) => f.section === g.name);
+        if (here.length === 0) return null;
+        return (
+          <fieldset key={g.name ?? ''} className={css.group}>
+            {g.title && <legend className={css.legend}>{g.title}</legend>}
+            <div className={css.grid}>
+              {here.map((f) => {
+                const id = `${form.name}-${f.name}`;
+                const error = errors[f.name];
+                return (
+                  <div key={f.name} className={css.row}>
+                    <label htmlFor={id} className={css.label}>{f.label}</label>
+                    <div>
+                      <input
+                        id={id}
+                        name={f.name}
+                        className={f.input ? css.input : css.output}
+                        type={f.password ? 'password' : 'text'}
+                        inputMode={f.type === 'numeric' ? 'numeric' : f.type === 'decimal' ? 'decimal' : undefined}
+                        maxLength={f.input ? f.length : undefined}
+                        size={Math.min(Math.max(f.length, 4), 40)}
+                        readOnly={!f.input}
+                        tabIndex={f.input ? undefined : -1}
+                        autoComplete={f.password ? 'current-password' : 'off'}
+                        value={values[f.name] ?? ''}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? `${id}-error` : undefined}
+                        onChange={(e) => onChange(f.name, e.target.value)}
+                        onBlur={() => f.input && onBlur(f.name)}
+                      />
+                      {error && <div id={`${id}-error`} className={css.error}>{error}</div>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+    </>
+  );
+}

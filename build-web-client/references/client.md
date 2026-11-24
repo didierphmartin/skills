@@ -1,0 +1,88 @@
+# The generated client (build-web-client)
+
+A Vite + React 18 + TypeScript + React Router project, plain CSS modules (no component library: the smallest
+generated code). It reads only the design documents and `openapi.yaml`; any backend built from the same documents
+serves it.
+
+## The project
+
+| path | what it is |
+|---|---|
+| `package.json`, `package-lock.json` | exact pins (react 18.3.1, react-router-dom 6.28.0, vite 5.4.11, typescript 5.6.3, vitest 2.1.8, openapi-typescript 7.4.4, @testing-library/react 16.1.0, jsdom 25.0.1): `npm ci` installs the same tree every time |
+| `design/` | the approved documents the client was built from |
+| `src/generated/app.json` | what the runtime shows (below), written from the documents |
+| `src/validation/<form>.ts` | the form's data-entry validators; `<form>.test.ts` their tests; `index.ts` the table of all forms |
+| `src/api/operations.ts` | one typed function per operation (`<resource>_<operation>`) and the table the runtime calls them through |
+| `src/api/schema.d.ts` | the API's types, written by `npm run gen:api` (openapi-typescript from `design/openapi.yaml`; every `dev` and `build` runs it first) |
+| `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result), `keys.ts` (shortcuts) |
+| `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, with their CSS modules |
+| `src/__tests__/` | generic tests of the rule kinds, an entry's run, the routes and guard of this application |
+
+Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGET`, default
+`http://127.0.0.1:8000`, where the backend's `uvicorn app.main:app` listens); `npm run build` (types, `tsc`, then
+`dist/`; the built app calls `VITE_API_URL`, default `/api`); `npm test` (Vitest, jsdom, fetch mocked: no backend).
+
+## Routes and the guard
+
+- `/` goes to the start form; `/<form>` shows the form's default entry (its list, else its first entry);
+  `/<form>/<entry>` the screen of that entry (a menu item that opens an entry, e.g. "add", lands there).
+- **With a login form** (`auth.json` `login`): `/` and every unauthenticated visit go to the login form; every other
+  route needs a JWT that has not expired. A form `auth.json` access does not offer the user's role (the role claim's
+  stored value read through `login.roles`) sends the user to their start form.
+- **Sign-on** (`POST /session`): the JWT is kept in memory and in the tab's `sessionStorage`; the user goes to the
+  form the response's `next` names. On a reload the start form is that stored `next`, else the sign-on's
+  conditional next (`x-next-when`) evaluated on the JWT's claims (a `when` on a COMMAREA field is read through the
+  claim that fills that field), else the first form the role may open. Sign off (and a key that does `exit`) drops
+  the JWT. A 401 on any other call drops it too and shows the login form with the server's message.
+- **Without a login form**: no guard and no login page; `/` goes to the first menu, else the first form. Every call
+  carries `X-Session-Id`, a random id made once per browser tab (`sessionStorage`).
+
+## Forms
+
+- **Screens.** A form merging several maps shows one screen at a time, as tabs (List, Add, Edit, Delete, View, or
+  an action's name); an entry shows the screen of the key that runs it, else the screen holding the map fields its
+  exchanges type into. A form with no screen is a page with its entry buttons only.
+- **Fields.** The screen's input fields, and the protected fields a response fills, in 3270 order (row, column),
+  grouped by section: a label / input grid that becomes one column under 600 px. `maxLength` is the map length;
+  the login's password field and every API input marked `format: password` are password inputs (an update shows the
+  password empty: empty keeps it, the backend's rule).
+- **Lists.** A list an entry fills (`result.rows`) is a table, cards on phones; its input columns (e.g. a
+  selection) are inputs, validated by their rules. A menu's option table is shown as its navigation.
+- **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
+  ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
+  `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
+  target form, `back` returns to the calling page, `exit` signs off (without a login: the start), `clear` empties
+  the screen, `page_next` / `page_previous` run the list with the response's cursor (disabled at the end / start).
+  `then` after a successful run: `back` (e.g. a save-and-back key: the update, then back) or `navigate`.
+- **Menus.** The navigation items the user's role may open, as links (`option` shown); the options the translation
+  cannot reach (a form's `not_available` entry with no operation: the options its reason lists, `<n> (<label>) ->
+  <program>`) are shown disabled with their label and the reason; items with no option (e.g. back to the sign-on)
+  are secondary links.
+
+## Running an entry
+
+1. The validators run (below); a failure stops the call and shows the rule's message beside its field.
+2. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
+   `x-request-field`) takes the form field typed into the map field the operation's exchanges fill from that request
+   field (`fields_from` `request.<f>`); a list adds `cursor`, an update with a version token adds `version` (the
+   token its read returned).
+3. The response: `message` shown as returned (an operation whose response has none shows that it ran); each
+   response field into the form fields of its map field (`result.fields`); `rows` into the list; the cursors and the
+   version token kept; `next` (a conditional transfer) or `x-next` (an unconditional one) opens that form, `null`
+   stays (R25).
+4. A refusal shows the error model as returned: `message` (with the abend code for `ABEND`), and `fields` beside
+   their fields (by API name or request name). 401: see the guard; 403, 409, 422, 500, 501 stay on the form.
+
+## Validators
+
+`src/validation/<form>.ts` holds one validator per distinct rule (field, screen, kind, params, message) of the
+form's `screens.json` rules, with its original message (a map rule with none gets a short default, e.g. "At most 8
+characters"). Kinds: `required` (non-blank), `numeric` (digits), `length` (`max`, `min`), `decimal`
+(`precision`, `scale`), `date` (`format` of `CCYY`/`YYYY`, `YY`, `MM`, `DD`), `in` (`values`, compared trimmed),
+`range` (`min`..`max`), `pattern` (the whole value), each with `allow_blank`; `custom` runs on the server only.
+
+When they run: as the user types (once a field was left) and before a submit. A map rule and a program rule with
+no `operations` run before every submit of their screen; a program rule with `operations` runs only before the
+entries and keys that submit those operations (R13; copies of one rule before several operations merge). A rule
+with a `screen` runs on that screen only. For a program in the form's `first_failure_only`, only the first failing
+check of that program shows, in the rules' order; otherwise each field shows its first failing rule.

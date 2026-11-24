@@ -1,0 +1,21 @@
+.page { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
+.title { font-size: 1.35rem; margin: 0 0 0.75rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.tab, .tabOn { padding: 0.4rem 0.8rem; text-decoration: none; border-radius: 6px 6px 0 0; color: var(--muted); }
+.tabOn { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+.form { display: flex; flex-direction: column; gap: 1rem; }
+.message { margin: 0; padding: 0.5rem 0.75rem; background: var(--ok-bg); border-left: 3px solid var(--ok-line);
+  border-radius: 4px; white-space: pre-wrap; }
+.error { margin: 0; padding: 0.5rem 0.75rem; background: var(--bad-bg); color: var(--bad);
+  border-left: 3px solid var(--bad); border-radius: 4px; }
+.keys { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.key, .primary { border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer; border: 1px solid var(--line);
+  background: transparent; color: var(--text); }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.key:disabled, .primary:disabled { opacity: 0.5; cursor: default; }
+.kbd { font-family: ui-monospace, monospace; font-size: 0.75em; opacity: 0.75; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; padding: 0; }
+@media (max-width: 600px) {
+  .page { padding: 0.75rem; }
+  .keys > * { flex: 1 1 45%; }
+}

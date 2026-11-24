@@ -1,0 +1,353 @@
+"""build.py: the React client generated from approved design documents.
+
+CardDemo (sign-on, two menus by role, Users as one form with several entries) is the application with a login
+form; the order list the one without. The generated project is built and its own Vitest tests run (npm), with
+fetch mocked: no backend is called.
+"""
+import json
+import re
+import shutil
+
+import pytest
+import yaml
+
+import build
+from conftest import DESIGNS, KEEPER, SKILL, npm
+
+DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
+
+
+def copy_design(app, tmp):
+    dst = tmp / "design"
+    shutil.copytree(DESIGNS[app], dst)
+    return dst
+
+
+def run_build(design, out, capsys):
+    capsys.readouterr()
+    code = build.main(["--design", str(design), "--out", str(out)])
+    return code, capsys.readouterr().out.splitlines()
+
+
+def app_model(project):
+    return json.loads((project / "src" / "generated" / "app.json").read_text())
+
+
+def form(model, name):
+    return next(f for f in model["forms"] if f["name"] == name)
+
+
+# --------------------------------------------------------------------------- approval and inputs
+
+
+def test_refuses_a_document_changed_since_approval(tmp_path, capsys):
+    design = copy_design("carddemo", tmp_path)
+    p = design / "screens.json"
+    S = json.loads(p.read_text())
+    S["forms"][0]["title"] += "!"
+    p.write_text(json.dumps(S, indent=1))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert out == ["screens.json: does not match decisions.json approved_hash (changed since approval)"]
+    assert not (tmp_path / "client").exists()
+
+
+def test_refuses_documents_not_approved(tmp_path, capsys):
+    design = copy_design("orders-list", tmp_path)
+    p = design / "decisions.json"
+    D = json.loads(p.read_text())
+    D["approved"] = False
+    p.write_text(json.dumps(D))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and out[0].startswith("decisions.json/approved: false: the documents are not approved")
+    D["approved"], D["approved_hash"] = True, None
+    p.write_text(json.dumps(D))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and out[0].startswith("decisions.json/approved_hash: missing")
+    assert not (tmp_path / "client").exists()
+
+
+def test_a_reformatted_document_is_still_approved(tmp_path, capsys):
+    """The hash is design-web-app's (canonical JSON): indentation and key order do not change it."""
+    design = copy_design("orders-list", tmp_path)
+    p = design / "screens.json"
+    S = json.loads(p.read_text())
+    p.write_text(json.dumps(dict(reversed(list(S.items()))), indent=4))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 0, out
+
+
+def test_refuses_an_api_document_not_written_from_the_approved_documents(tmp_path, capsys):
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    api = yaml.safe_load(p.read_text())
+    api["info"]["version"] = "0.1+000000000000"
+    del api["paths"]["/users"]["post"]
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert out[0].startswith("openapi.yaml/info/version: '0.1+000000000000' is not")
+    assert "openapi.yaml: no route for users.create (write it again with design-web-app's openapi.py)" in out
+
+
+def test_settings_and_unreadable_inputs(tmp_path, capsys):
+    capsys.readouterr()
+    assert build.main(["--out", str(tmp_path)]) == 2
+    assert capsys.readouterr().out.strip() == "NEED_SETTINGS: --design"
+    assert build.main(["--design", str(DESIGNS["carddemo"])]) == 2
+    assert capsys.readouterr().out.strip() == "NEED_SETTINGS: --out"
+    code, out = run_build(tmp_path / "nowhere", tmp_path / "client", capsys)
+    assert code == 2 and out[0].startswith("design: ") and "is missing" in out[0]
+    (tmp_path / "busy").mkdir()
+    (tmp_path / "busy" / "mine.txt").write_text("x")
+    code, out = run_build(DESIGNS["carddemo"], tmp_path / "busy", capsys)
+    assert code == 2 and out == [f"out: {tmp_path / 'busy'} is not empty and was not written by build-web-client"]
+
+
+def test_a_rebuild_replaces_what_it_wrote_and_keeps_the_rest(tmp_path, capsys):
+    out_dir = tmp_path / "client"
+    assert run_build(DESIGNS["carddemo"], out_dir, capsys)[0] == 0
+    (out_dir / "node_modules").mkdir()
+    (out_dir / "node_modules" / "kept").write_text("x")
+    (out_dir / "src" / "stale.ts").write_text("x")
+    code, out = run_build(DESIGNS["orders-list"], out_dir, capsys)
+    assert code == 0 and out[0] == f"BUILT: {out_dir} (1 forms, 1 operations, login none)"
+    assert (out_dir / "node_modules" / "kept").is_file()
+    assert not (out_dir / "src" / "stale.ts").exists()
+    assert sorted(p.name for p in (out_dir / "src" / "validation").iterdir()) == \
+        ["index.ts", "orders.test.ts", "orders.ts"]
+    assert not [p for p in out_dir.iterdir() if p.name.startswith((".build-new-", ".build-old-"))]
+
+
+# --------------------------------------------------------------------------- what the client is made of
+
+
+def test_layout(built):
+    p = built["carddemo"]
+    for rel in ("package.json", "package-lock.json", "index.html", "vite.config.ts", "tsconfig.json", ".gitignore",
+                "src/main.tsx", "src/App.tsx", "src/generated/app.json", "src/api/operations.ts",
+                "src/validation/index.ts", "src/__tests__/app.test.tsx", ".build-web-client.json"):
+        assert (p / rel).is_file(), rel
+    for name in DOCS + ["decisions.json", "openapi.yaml"]:
+        assert (p / "design" / name).read_bytes() == (DESIGNS["carddemo"] / name).read_bytes()
+    pkg = json.loads((p / "package.json").read_text())
+    for deps in (pkg["dependencies"], pkg["devDependencies"]):
+        assert all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in deps.values()), deps   # exact pins only
+    assert pkg["dependencies"]["react"] == "18.3.1"
+    assert "openapi-typescript design/openapi.yaml" in pkg["scripts"]["gen:api"]
+    lock = json.loads((p / "package-lock.json").read_text())
+    assert lock["packages"][""]["dependencies"] == pkg["dependencies"]
+
+
+def test_routes_and_the_login(built):
+    m = app_model(built["carddemo"])
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    assert [f["name"] for f in m["forms"]] == [f["name"] for f in S["forms"]]
+    L = m["login"]
+    assert (L["form"], L["operation"], L["user_id_field"], L["password_field"]) == \
+        ("sign_on", "users.sign_on", "userid", "passwd")
+    # the sign-on's conditional next (R14), its COMMAREA field read as the claim that fills it
+    assert L["next_when"] == [{"claim": "role", "values": ["A"], "unknown": False, "form": "admin_menu"},
+                              {"claim": None, "values": None, "unknown": False, "form": "main_menu"}]
+    assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
+    assert L["access"] == {"admin": ["admin_menu", "users"], "user": ["main_menu"]}
+    ops = m["operations"]
+    assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
+        ("POST", "/session")
+    assert {r: (o["method"], o["path"]) for r, o in ops.items() if not o["sign_on"]} == {
+        "users.list": ("GET", "/users"), "users.create": ("POST", "/users"), "users.read": ("GET", "/users/{key}"),
+        "users.update": ("PUT", "/users/{key}"), "users.delete": ("DELETE", "/users/{key}")}
+    assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
+    signon = form(m, "sign_on")["screens"][0]
+    assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
+
+
+def test_no_login_form_no_guard_and_a_tab_session_id(built):
+    m = app_model(built["orders-list"])
+    assert m["login"] is None and m["session"] == {"scope": "browser_tab", "claim": None}
+    assert m["landing"] == "orders"
+    assert all(o["session_header"] for o in m["operations"].values())
+    # a form with no screen: a page with its entry buttons only
+    f = form(m, "orders")
+    assert f["screens"] == [{"id": None, "label": "Count", "primary": "count", "fields": [], "lists": [],
+                             "keys": [], "buttons": ["count"]}]
+
+
+def test_one_form_with_several_entries(built):
+    """Each entry shows the screen its keys belong to; the inputs come from the map fields its exchanges type
+    into, the response fields go to the form fields of their map fields."""
+    f = form(app_model(built["carddemo"]), "users")
+    assert [(s["label"], s["primary"]) for s in f["screens"]] == \
+        [("List", "list"), ("Add", "create"), ("Edit", "update"), ("Delete", "delete")]
+    e = f["entries"]
+    assert e["read_for_update"]["screen"] == e["update"]["screen"] == "screen:COUSR02.COUSR2A"
+    assert [(p["in"], p["name"], p["field"]) for p in e["update"]["params"]] == [
+        ("path", "key", "usridin"), ("body", "sec_usr_fname", "fname"), ("body", "sec_usr_lname", "lname"),
+        ("body", "sec_usr_pwd", "passwd"), ("body", "sec_usr_type", "usrtype")]
+    assert [p["password"] for p in e["update"]["params"]] == [False, False, False, True, False]
+    assert e["read_for_delete"]["fill"] == {"first_name": ["fname"], "last_name": ["lname"], "user_type": ["usrtype"]}
+    assert e["list"]["rows"] == {"list": "rows", "columns": {"user_id": "usrid", "first_name": "fname",
+                                                             "last_name": "lname", "user_type": "utype"}}
+    delete = next(s for s in f["screens"] if s["primary"] == "delete")
+    assert [(x["name"], x["input"]) for x in delete["fields"]] == \
+        [("usridin", True), ("fname", False), ("lname", False), ("usrtype", False)]   # shown: typed or filled
+    # PF3 save-and-back (R19): run the update, then back
+    edit = next(s for s in f["screens"] if s["primary"] == "update")
+    assert {k["aid"]: (k["does"], k["target"], k["then"]) for k in edit["keys"]}["PF3"] == \
+        ("entry", "update", {"does": "back", "target": None})
+
+
+def test_menus_and_not_available_options(built):
+    """Menu items come from navigation; the options the translation cannot reach (not_available, R12) are items
+    of their own, shown disabled with the design's label."""
+    m = app_model(built["carddemo"])
+    admin, main = form(m, "admin_menu"), form(m, "main_menu")
+    assert [(n["option"], n["to"], n["entry"]) for n in admin["navigation"] if n["option"]] == [
+        ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"),
+        ("4", "users", "read_for_delete")]
+    assert [(u["option"], u["label"]) for u in admin["unavailable"]] == [
+        ("5", "Transaction Type List/Update (Db2)"), ("6", "Transaction Type Maintenance (Db2)")]
+    assert [u["option"] for u in main["unavailable"]] == [str(i) for i in range(1, 12)]
+    assert main["unavailable"][0]["label"] == "Account View"
+    assert admin["screens"][0]["lists"] == []          # the option table is the navigation, not a list
+
+
+def test_unavailable_items_without_options():
+    assert build.unavailable_items("a blocker: no list here") == \
+        [{"option": None, "label": "a blocker: no list here", "reason": "a blocker: no list here"}]
+    assert build.unavailable_items("x: 1 (One) -> P1; 2 (Two (b)) -> P2") == [
+        {"option": "1", "label": "One", "reason": "x: 1 (One) -> P1; 2 (Two (b)) -> P2"},
+        {"option": "2", "label": "Two (b)", "reason": "x: 1 (One) -> P1; 2 (Two (b)) -> P2"}]
+
+
+# --------------------------------------------------------------------------- validators
+
+
+def _generated_messages(project, name):
+    text = (project / "src" / "validation" / f"{name}.ts").read_text()
+    return re.findall(r'message: ("(?:[^"\\]|\\.)*")', text)
+
+
+def test_validators_are_the_design_rules_with_their_messages(built):
+    """Every rule of a form is a validator with its original message (a map rule with none gets the client's
+    default); nothing else is: a message about stored data (e.g. not found, already exists) is never a validator."""
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    R = json.loads((DESIGNS["carddemo"] / "resources.json").read_text())
+    rule_texts = {r["message"] for f in S["forms"] for r in f["rules"] if r["message"]}
+    for f in S["forms"]:
+        got = [json.loads(m) for m in _generated_messages(built["carddemo"], f["name"])]
+        want = [r["message"] if r["message"] is not None else build.DEFAULT_MESSAGE[r["kind"]](r["params"])
+                for r in build.form_rules(f, app_model(built["carddemo"])["operations"])]
+        assert got == want, f["name"]
+        assert {r["message"] for r in f["rules"] if r["message"]} <= set(got)
+    others = {m["text"] for m in R["messages"]} - rule_texts
+    assert "User not found. Try again ..." in others and "User ID already exist..." in others
+    every = "\n".join(p.read_text() for p in (built["carddemo"] / "src" / "validation").glob("*.ts"))
+    for text in others:
+        assert json.dumps(text) not in every, text
+
+
+def test_a_program_rule_runs_before_the_operations_it_lists(built):
+    """R13: the rule keeps its operations; a rule with none runs before every submit of its screen."""
+    text = (built["carddemo"] / "src" / "validation" / "users.ts").read_text()
+    # the same check before the read and before the delete (two paragraphs of one program): one rule, both
+    assert ('{ field: "usridin", screen: "screen:COUSR03.COUSR3A", kind: "required", origin: "program", '
+            'operations: ["users.read", "users.delete"], chain: "prog:COUSR03C",') in text
+    assert ('{ field: "sel", screen: "screen:COUSR00.COUSR0A", kind: "in", origin: "program", operations: '
+            '["users.list"], chain: null,') in text
+    assert 'test: oneOf(["U", "u", "D", "d"], true)' in text
+    menu = (built["carddemo"] / "src" / "validation" / "admin_menu.ts").read_text()
+    assert 'kind: "range", origin: "program", operations: [], chain: null,' in menu and "test: range(1, 6, false)" in menu
+    tests = (built["carddemo"] / "src" / "validation" / "users.test.ts").read_text()
+    assert 'operation: "users.delete" })).toContain(' in tests and 'operation: "users.read" })).not.toContain(' in tests
+
+
+def test_each_distinct_rule_once():
+    f = {"name": "f", "first_failure_only": [], "rules": [
+        {"field": "a", "kind": "length", "params": {"max": 2}, "message": None, "origin": "map"},
+        {"field": "a", "kind": "length", "params": {"max": 2}, "message": None, "origin": "map"},
+        {"field": "a", "kind": "custom", "params": {"description": "d"}, "message": "m", "origin": "program",
+         "lines": {"unit": "u", "from": 1, "to": 2}, "operations": ["r.x", "gone.y"]},
+        {"field": "a", "kind": "custom", "params": {"description": "d"}, "message": "m", "origin": "program",
+         "lines": {"unit": "u", "from": 5, "to": 6}, "operations": ["r.z"]},
+        {"field": "b", "kind": "required", "params": {}, "message": "n", "origin": "program",
+         "lines": {"unit": "u", "from": 7, "to": 8}, "operations": ["r.x"]},
+        {"field": "b", "kind": "required", "params": {}, "message": "n", "origin": "program",
+         "lines": {"unit": "u", "from": 9, "to": 9}, "operations": []}]}
+    rules = build.form_rules(f, {"r.x": {}, "r.z": {}})
+    assert [(r["field"], r["kind"], r["operations"], r["message"]) for r in rules] == [
+        ("a", "length", None, "At most 2 characters"), ("a", "custom", ["r.x", "r.z"], "m"), ("b", "required", [], "n")]
+    assert "serverOnly()" in build.render_validation(f, rules)
+
+
+def test_the_typed_api_client_names_every_operation(built):
+    text = (built["carddemo"] / "src" / "api" / "operations.ts").read_text()
+    assert "import type { paths } from './schema';" in text
+    for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
+        assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
+    assert text.count('as unknown as Call,') == 6
+
+
+# --------------------------------------------------------------------------- the generated project runs
+
+
+@pytest.mark.npm
+@pytest.mark.parametrize("app", list(DESIGNS))
+def test_the_generated_project_builds_and_passes_its_tests(installed, app):
+    """npm run build (openapi-typescript, tsc over the typed client, vite build) and the generated Vitest tests:
+    every rule kind's validator with its message, the guard (to the login form without a token, through with
+    one), no guard and a per-tab session id without a login form."""
+    project = installed[app]
+    code, out = npm(project, "run", "build")
+    assert code == 0, out[-4000:]
+    assert (project / "src" / "api" / "schema.d.ts").is_file() and (project / "dist" / "index.html").is_file()
+    code, out = npm(project, "exec", "--", "vitest", "run", "--reporter=verbose")
+    assert code == 0, out[-6000:]
+    assert "failed" not in out.lower().replace("0 failed", "")
+    passed = re.findall(r"✓ (src/[^ ]+) > ([^\n]+)", out)
+    names = {f"{f} > {t.rsplit(' ', 1)[0] if t.endswith('ms') else t}" for f, t in passed}
+    if app == "carddemo":
+        assert any("redirects users to the login form without a token" in n for n in names), out[-3000:]
+        assert any("lets users through with a token" in n for n in names)
+        assert any("signs on and goes to the form the sign-on returns" in n for n in names)
+        assert any("sign_on.test.ts" in n and "userid required gives its message" in n for n in names)
+    else:
+        assert any("has no login form and no guard" in n for n in names), out[-3000:]
+        assert any("sends the same per-tab session id" in n for n in names)
+    assert "Warning" not in out and "stderr |" not in out, out[-3000:]
+
+
+# --------------------------------------------------------------------------- generic
+
+
+def test_no_fixture_name_in_the_skill():
+    """No program, copybook, map, file, resource, form, field, list column, response field or message of the test
+    applications appears in the skill's SKILL.md, scripts, templates or references (application names live in
+    tests and fixtures only)."""
+    generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
+               "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin"}
+    names, texts = set(), set()
+    for d in [*DESIGNS.values(), KEEPER]:
+        text = "\n".join((d / n).read_text() for n in DOCS)
+        for mid in re.findall(r'"((?:prog|cpy|screen|file):[^"]+)"', text):
+            names |= set(re.split(r"[:.#]", mid)[1:])
+        R = json.loads((d / "resources.json").read_text())
+        S = json.loads((d / "screens.json").read_text())
+        names |= {r["name"] for r in R["resources"]}
+        names |= {o["name"] for r in R["resources"] for o in r["operations"]}
+        names |= {x["to"] for r in R["resources"] for o in r["operations"]
+                  for x in ((o.get("conversation") or {}).get("result") or {}).get("fields") or []}
+        for f in S["forms"]:
+            names |= {f["name"]} | {x["name"] for x in f["fields"]} | {e["name"] for e in f["entries"]}
+            names |= {c["name"] for li in f["lists"] for c in li["columns"]}
+        texts |= {m["text"].strip() for m in R["messages"]}
+    names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL"}
+    names = {n for n in names if len(n) > 2 and n not in generic}
+    files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
+             *[f for f in (SKILL / "templates").rglob("*") if f.is_file() and "node_modules" not in f.parts]]
+    for f in files:
+        text = f.read_text()
+        for n in names:
+            assert not re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE), f"{f.relative_to(SKILL)} names {n}"
+        for t in texts:
+            assert len(t) < 8 or t not in text, f"{f.relative_to(SKILL)} holds the message {t!r}"

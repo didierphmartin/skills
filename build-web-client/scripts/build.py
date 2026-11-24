@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""The React client of a web application from its approved design documents.
+
+    build.py --design <dir> --out <dir>
+
+Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
+`openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash is the approved one
+(design-web-app's `validate.py` `document_hash`), and writes a Vite + React + TypeScript project into `--out`:
+the generic runtime (templates/react: routes, guard, forms, lists, keys, the HTTP client and the error model),
+`src/generated/app.json` (what the runtime shows: forms, screens, entries, keys, navigation, the operations'
+routes, the login), `src/validation/<form>.ts` (the form's data-entry validators, with the original messages) and
+their tests, `src/api/operations.ts` (one typed function per operation, over the types openapi-typescript writes
+from `design/openapi.yaml` at `npm run build`), and `design/` (the documents it was built from).
+
+The client depends on the design documents and openapi.yaml only, never on a backend.
+
+Exit 0 `BUILT: <out> (<n> forms, <n> operations, login <form or none>)` · 1 the documents are refused (one `path:
+problem` line each, nothing written) · 2 unreadable or missing input (`NEED_SETTINGS: ...`, `design: ...`,
+`out: ...`).
+
+What the generated project does: references/client.md.
+"""
+import argparse
+import importlib.util
+import json
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+SKILL = Path(__file__).resolve().parents[1]
+TEMPLATE = SKILL / "templates" / "react"
+VALIDATE = SKILL.parent / "design-web-app" / "scripts" / "validate.py"
+DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
+MARKER = ".build-web-client.json"
+METHODS = ("get", "post", "put", "delete", "patch")
+NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+# the order a screen's tab label is chosen in, by the kinds of the entries the screen offers
+TAB_ORDER = ["list", "add", "edit", "delete", "action", "view"]
+TAB_LABEL = {"list": "List", "add": "Add", "edit": "Edit", "delete": "Delete", "view": "View"}
+
+
+class Refused(Exception):
+    def __init__(self, problems):
+        super().__init__("\n".join(problems))
+        self.problems = problems
+
+
+class InputError(Exception):
+    pass
+
+
+def _validate_module():
+    """design-web-app's validate.py: the reference canonical JSON and approval hash."""
+    if not VALIDATE.is_file():
+        raise InputError(f"design: {VALIDATE} is missing (design-web-app must be beside this skill: its "
+                         "validate.py gives the approval hash)")
+    spec = importlib.util.spec_from_file_location("_design_web_app_validate", VALIDATE)
+    mod = importlib.util.module_from_spec(spec)
+    before = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True          # no __pycache__ written into design-web-app
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = before
+    return mod
+
+
+# ---------------------------------------------------------------- reading and checking the design
+
+def read_design(folder):
+    docs = {}
+    for name in DOCS + ["decisions.json"]:
+        p = folder / name
+        try:
+            docs[name] = json.loads(p.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            raise InputError(f"design: {p} is missing (run design-web-app's approve.py)") from None
+        except (OSError, ValueError) as e:
+            raise InputError(f"design: {p}: {e}") from None
+    p = folder / "openapi.yaml"
+    try:
+        docs["openapi.yaml"] = yaml.safe_load(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise InputError(f"design: {p} is missing (run design-web-app's openapi.py)") from None
+    except (OSError, yaml.YAMLError) as e:
+        raise InputError(f"design: {p}: {e}") from None
+    return docs
+
+
+def check_approval(docs):
+    D = docs["decisions.json"]
+    if D.get("approved") is not True:
+        return ["decisions.json/approved: false: the documents are not approved (a person approves them in "
+                "decisions.json, then design-web-app's approve.py writes them)"]
+    hashes = D.get("approved_hash")
+    if not isinstance(hashes, dict):
+        return ["decisions.json/approved_hash: missing (run design-web-app's approve.py)"]
+    document_hash = _validate_module().document_hash
+    return [f"{name}: does not match decisions.json approved_hash (changed since approval)"
+            for name in DOCS if hashes.get(name) != document_hash(docs[name])]
+
+
+def _ref(api, node):
+    while isinstance(node, dict) and "$ref" in node:
+        target = api
+        try:
+            for part in node["$ref"].lstrip("#/").split("/"):
+                target = target[part.replace("~1", "/").replace("~0", "~")]
+        except (KeyError, TypeError):
+            raise Refused([f"openapi.yaml: {node['$ref']} does not resolve"]) from None
+        node = target
+    return node
+
+
+def _json(node):
+    return ((node or {}).get("content") or {}).get("application/json") or {}
+
+
+def api_operations(docs):
+    """The operations of openapi.yaml as the client calls them: {opRef: route, inputs and response}."""
+    api, R, A = docs["openapi.yaml"], docs["resources.json"], docs["auth.json"]
+    if not isinstance(api, dict) or not isinstance(api.get("paths"), dict):
+        raise Refused(["openapi.yaml: not an API document (write it again with design-web-app's openapi.py)"])
+    problems = []
+    want = f"0.1+{docs['decisions.json']['approved_hash']['resources.json'][:12]}"
+    if (api.get("info") or {}).get("version") != want:
+        problems.append(f"openapi.yaml/info/version: {(api.get('info') or {}).get('version')!r} is not {want!r}: "
+                        "not written from the approved documents (write it again with design-web-app's openapi.py)")
+    known = {f"{r['name']}.{o['name']}": o for r in R["resources"] for o in r["operations"]}
+    login = A.get("login")
+    out = {}
+    for path, item in api["paths"].items():
+        for method, op in item.items():
+            if method not in METHODS:
+                continue
+            ref = op.get("x-operation")
+            if ref not in known:
+                problems.append(f"openapi.yaml/paths/{path}/{method}: operation {ref!r} is not in resources.json")
+                continue
+            params, cursor, session = [], False, False
+            for p in op.get("parameters") or []:
+                p = _ref(api, p)
+                if p.get("in") == "header":
+                    session = session or p.get("name", "").lower() == "x-session-id"
+                elif p.get("in") == "query" and p.get("name") == "cursor":
+                    cursor = True
+                elif p.get("in") in ("path", "query"):
+                    params.append({"in": p["in"], "name": p["name"],
+                                   "request": p.get("x-request-field") or p["name"], "password": False})
+            schema = _ref(api, _json(op.get("requestBody")).get("schema") or {})
+            version = False
+            for name, prop in (schema.get("properties") or {}).items():
+                if name == "version" and known[ref].get("uses_version"):
+                    version = True
+                    continue
+                params.append({"in": "body", "name": name, "request": prop.get("x-request-field") or name,
+                               "password": prop.get("format") == "password"
+                                           or _ref(api, prop).get("format") == "password"})
+            ok = _ref(api, _json((op.get("responses") or {}).get("200")).get("schema") or {})
+            response = sorted((ok.get("properties") or {}).keys())
+            nxt = op.get("x-next") or {}
+            out[ref] = {
+                "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
+                "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],
+                "sign_on": bool(login) and ref == login.get("operation"),
+                "session_header": session, "params": params, "cursor": cursor, "version": version,
+                "response": response, "next": nxt.get("form"),
+                "next_when": [{"when": x.get("when"), "form": x.get("form")} for x in op.get("x-next-when") or []],
+                "not_available": [x.get("reason") for x in op.get("x-not-available") or []],
+            }
+    for ref in known:
+        if ref not in out:
+            problems.append(f"openapi.yaml: no route for {ref} (write it again with design-web-app's openapi.py)")
+    if problems:
+        raise Refused(problems)
+    return out
+
+
+# ---------------------------------------------------------------- the client model
+
+def humanize(name):
+    return name.replace("_", " ").strip().capitalize()
+
+
+def _exchanges(op):
+    conv = op.get("conversation") or {}
+    paging = op.get("paging") or {}
+    return [*(conv.get("exchanges") or []), *[x for x in (paging.get("next_exchange"), paging.get("previous_exchange"))
+                                                if x]]
+
+
+def _resource_ops(R):
+    return {f"{r['name']}.{o['name']}": o for r in R["resources"] for o in r["operations"]}
+
+
+def entry_screen(form, entry, op):
+    """The screen an entry shows: the screen of a key that runs it, else the screen holding every map field its
+    exchanges type into, else the form's first screen (None for a form with no screen)."""
+    for k in form["keys"]:
+        if k["does"] == "entry" and k.get("target") == entry["name"] and k.get("screen"):
+            return k["screen"]
+    typed = {f["map_field"] for x in _exchanges(op) for f in x.get("fields_from") or []}
+    for s in form["screens"]:
+        on = {f["map_field"] for f in form["fields"] if f["screen"] == s}
+        if typed and typed <= on:
+            return s
+    return form["screens"][0] if form["screens"] else None
+
+
+def _field_of(form, screen, map_field):
+    """The web field of `form` for a map field, on `screen` first."""
+    hits = [f for f in form["fields"] if f["map_field"] == map_field]
+    hit = next((f for f in hits if f["screen"] == screen), hits[0] if hits else None)
+    return hit["name"] if hit else None
+
+
+def entry_model(form, entry, op, api_op, screen):
+    """What the runtime needs to run an entry: each API input with the form field it is typed in, where each
+    response field goes (form fields, list rows), and what comes back."""
+    typed = {}
+    for x in _exchanges(op):
+        for f in x.get("fields_from") or []:
+            if f["from"].startswith("request."):
+                typed.setdefault(f["from"][len("request."):], f["map_field"])
+    params = [{**p, "field": _field_of(form, screen, typed[p["request"]]) if p["request"] in typed else None}
+              for p in api_op["params"]]
+    result = (op.get("conversation") or {}).get("result") or {}
+    fill = {}
+    for f in result.get("fields") or []:
+        names = sorted({x["name"] for x in form["fields"] if x["map_field"] == f["map_field"]})
+        if names and f["to"] in api_op["response"]:
+            fill[f["to"]] = names
+    rows = None
+    if result.get("rows") and "rows" in api_op["response"]:
+        rows = {"list": result["rows"]["list"], "columns": {c["to"]: c["column"] for c in result["rows"]["columns"]}}
+    return {"name": entry["name"], "kind": entry["kind"], "operation": entry["operation"], "screen": screen,
+            "label": humanize(entry["name"]), "params": params, "fill": fill, "rows": rows,
+            "message": "message" in api_op["response"], "notes": api_op["not_available"]}
+
+
+def unavailable_items(reason):
+    """The items of a form's not-available entry: the options a menu lists in its reason (`<n> (<label>) ->
+    <program>; ...`, as design-web-app's discovery writes them), else the reason as one item."""
+    _, sep, listed = reason.partition(": ")
+    items = []
+    for part in listed.split("; ") if sep else []:
+        m = re.fullmatch(r"(\S+) \((.+)\) -> \S+", part.strip())
+        if not m:
+            return [{"option": None, "label": reason, "reason": reason}]
+        items.append({"option": m.group(1), "label": m.group(2), "reason": reason})
+    return items or [{"option": None, "label": reason, "reason": reason}]
+
+
+DEFAULT_MESSAGE = {
+    "required": lambda p: "Required",
+    "numeric": lambda p: "Digits only",
+    "length": lambda p: (f"At least {p['min']} and at most {p['max']} characters" if p.get("min")
+                         else f"At most {p['max']} characters"),
+    "decimal": lambda p: f"A number with at most {p['precision'] - p['scale']} digits and {p['scale']} decimals",
+    "date": lambda p: f"A date as {p['format']}",
+    "in": lambda p: "One of " + ", ".join(p["values"]),
+    "range": lambda p: f"From {p['min']} to {p['max']}",
+    "pattern": lambda p: "Not in the expected form",
+    "custom": lambda p: p.get("description") or "Checked by the server",
+}
+
+
+def form_rules(form, ops):
+    """The form's data-entry rules as the client runs them: each distinct (field, screen, kind, params, message)
+    once, a program rule with the operations it runs before (R13: the union of its copies' operations; a copy with
+    none runs it before every submit) and its chain when its program shows only the first failure."""
+    chains = set(form.get("first_failure_only") or [])
+    seen, rules = {}, []
+    for r in form["rules"]:
+        key = json.dumps([r["field"], r.get("screen"), r["kind"], r["params"], r["message"]], sort_keys=True)
+        program = r["origin"] == "program"
+        operations = [o for o in r.get("operations") or [] if o in ops] if program else None
+        if key in seen:
+            kept = seen[key]
+            if program and kept["operations"]:
+                kept["operations"] = kept["operations"] + [o for o in operations if o not in kept["operations"]] \
+                    if operations else []
+            continue
+        unit = (r.get("lines") or {}).get("unit") if program else None
+        seen[key] = {
+            "field": r["field"], "screen": r.get("screen"), "kind": r["kind"], "params": r["params"],
+            "message": r["message"] if r["message"] is not None else DEFAULT_MESSAGE[r["kind"]](r["params"]),
+            "origin": r["origin"], "operations": operations, "chain": unit if unit in chains else None,
+            "lines": r.get("lines"),
+        }
+        rules.append(seen[key])
+    return rules
+
+
+def form_model(form, docs, api_ops):
+    R = docs["resources.json"]
+    rops = _resource_ops(R)
+    entries = []
+    for e in form["entries"]:
+        op = rops[e["operation"]]
+        screen = entry_screen(form, e, op)
+        entries.append(entry_model(form, e, op, api_ops[e["operation"]], screen))
+    passwords = sorted({p["field"] for en in entries for p in en["params"] if p["password"] and p["field"]})
+    login = docs["auth.json"].get("login")
+    if login and login.get("form") == form["name"]:
+        passwords = sorted(set(passwords) | {login["password_field"]})
+    filled = {n for en in entries for names in en["fill"].values() for n in names}
+    screens = []
+    for sid in form["screens"] or [None]:
+        on = [en for en in entries if en["screen"] == sid]
+        kinds = {en["kind"] for en in on}
+        main = next((k for k in TAB_ORDER if k in kinds), None)
+        primary = next((en for en in on if en["kind"] == main), None)
+        keys = [{"aid": k["aid"], "label": k["label"], "does": k["does"], "target": k.get("target"),
+                 "then": k.get("then")} for k in form["keys"] if k.get("screen") in (None, sid)]
+        targeted = {k["target"] for k in keys if k["does"] == "entry"}
+        screens.append({
+            "id": sid,
+            "label": (TAB_LABEL.get(main) or primary["label"]) if primary else form["title"],
+            "primary": primary["name"] if primary else None,
+            "fields": [{"name": f["name"], "label": f["label"] or humanize(f["name"]), "length": f["length"],
+                        "type": f["type"], "input": f["input"], "row": f["row"], "col": f["col"],
+                        "section": f["section"], "password": f["name"] in passwords}
+                       for f in sorted(form["fields"], key=lambda f: (f["row"], f["col"]))
+                       if f["screen"] == sid and (f["input"] or f["name"] in filled)],
+            "lists": [{"name": li["name"], "rows": li["rows"],
+                       "columns": [{"name": c["name"], "label": c["label"] or humanize(c["name"]),
+                                    "length": c["length"], "type": c["type"], "input": c["input"]}
+                                   for c in li["columns"]]}
+                      for li in form["lists"] if li["screen"] == sid and _list_is_used(li, entries)],
+            "keys": keys,
+            "buttons": [en["name"] for en in on if en["name"] not in targeted],
+        })
+    default = next((en["name"] for en in entries if en["kind"] == "list"), entries[0]["name"] if entries else None)
+    unavailable = [i for na in R.get("not_available") or [] if form["name"] in na["forms"] and not na["operations"]
+                   for i in unavailable_items(na["reason"])]
+    return {
+        "name": form["name"], "title": form["title"], "kind": form["kind"], "resource": form["resource"],
+        "sections": [{"name": s["name"], "title": s["title"]} for s in form["sections"]],
+        "screens": screens, "entries": {en["name"]: en for en in entries}, "default_entry": default,
+        "navigation": [{"label": n["label"], "option": n.get("option"), "to": n["to"], "entry": n.get("entry")}
+                       for n in form["navigation"]],
+        "unavailable": unavailable,
+    }
+
+
+def _list_is_used(li, entries):
+    """A list is shown when an entry fills its rows, or when it has an input column (e.g. a selection); a menu's
+    own option table, which no operation fills, is shown as the navigation instead."""
+    return any(en["rows"] and en["rows"]["list"] == li["name"] for en in entries) or \
+        any(c["input"] for c in li["columns"])
+
+
+def login_model(docs, api_ops):
+    A = docs["auth.json"]
+    login = A.get("login")
+    if not login:
+        return None
+    by_field = {c["commarea_field"]: c["name"] for c in A.get("claims") or []}
+    role_claim = next((c["name"] for c in A.get("claims") or [] if login.get("role") and c["from"] == login["role"]),
+                      None)
+    op = api_ops[login["operation"]]
+    next_when = []
+    for x in op["next_when"]:
+        w = x["when"]
+        claim = None if w is None else w.get("claim") or by_field.get(w.get("field"))
+        next_when.append({"claim": claim, "values": None if w is None else w.get("values"),
+                          "unknown": w is not None and claim is None, "form": x["form"]})
+    return {
+        "form": login["form"], "operation": login["operation"],
+        "user_id_field": login["user_id_field"], "password_field": login["password_field"],
+        "role_claim": role_claim, "roles": {r["value"]: r["name"] for r in login.get("roles") or []},
+        "access": {a["role"]: a["forms"] for a in A.get("access") or []},
+        "next": op["next"], "next_when": next_when,
+    }
+
+
+def client_model(docs):
+    api_ops = api_operations(docs)
+    S = docs["screens.json"]
+    forms = [form_model(f, docs, api_ops) for f in S["forms"]]
+    login = login_model(docs, api_ops)
+    problems = [f"screens.json: form name {f['name']!r} cannot be a route" for f in forms if not NAME.match(f["name"])]
+    if problems:
+        raise Refused(problems)
+    title = (docs["openapi.yaml"].get("info") or {}).get("title") or "Application"
+    title = re.sub(r"\s+API$", "", title)
+    menus = [f["name"] for f in forms if f["kind"] == "menu"]
+    others = [f["name"] for f in forms if f["kind"] != "login"]
+    return {
+        "title": title,
+        "approved_hash": docs["decisions.json"]["approved_hash"],
+        "login": login,
+        "session": docs["auth.json"].get("session") or {"scope": "browser_tab", "claim": None},
+        "landing": (menus or others or [f["name"] for f in forms] or [None])[0],
+        "forms": forms,
+        "operations": api_ops,
+    }
+
+
+# ---------------------------------------------------------------- generated sources
+
+def ts(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+CHECKS = {
+    "required": lambda p: "required()",
+    "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))})",
+    "length": lambda p: f"length({ts(p['max'])}, {ts(p.get('min', 0))}, {ts(bool(p.get('allow_blank')))})",
+    "decimal": lambda p: f"decimal({ts(p['precision'])}, {ts(p['scale'])}, {ts(bool(p.get('allow_blank')))})",
+    "date": lambda p: f"date({ts(p['format'])}, {ts(bool(p.get('allow_blank')))})",
+    "in": lambda p: f"oneOf({ts(p['values'])}, {ts(bool(p.get('allow_blank')))})",
+    "range": lambda p: f"range({ts(p['min'])}, {ts(p['max'])}, {ts(bool(p.get('allow_blank')))})",
+    "pattern": lambda p: f"pattern({ts(p['regex'])}, {ts(bool(p.get('allow_blank')))})",
+    "custom": lambda p: "serverOnly()",
+}
+
+
+def render_validation(form, rules):
+    """src/validation/<form>.ts: one validator per rule, with its original message."""
+    used = sorted({CHECKS[r["kind"]](r["params"]).split("(")[0] for r in rules})
+    lines = [f"// The data-entry rules of the form {form['name']} (generated by build-web-client from "
+             "design/screens.json; do not edit).",
+             "// A program rule runs only before the operations it lists (none: before every submit of its screen).",
+             f"import {{ {', '.join(used + ['type Rule']) if used else 'type Rule'} }} from '../runtime/rules';",
+             "", "export const rules: Rule[] = ["]
+    for r in rules:
+        where = f"{r['lines']['unit']} lines {r['lines']['from']}-{r['lines']['to']}" if r["lines"] else "the map"
+        lines.append(f"  // {r['field']}: {r['kind']} ({where})")
+        lines.append(f"  {{ field: {ts(r['field'])}, screen: {ts(r['screen'])}, kind: {ts(r['kind'])}, "
+                     f"origin: {ts(r['origin'])}, operations: {ts(r['operations'])}, chain: {ts(r['chain'])},")
+        lines.append(f"    message: {ts(r['message'])}, test: {CHECKS[r['kind']](r['params'])} }},")
+    lines += ["];", ""]
+    return "\n".join(lines)
+
+
+def _date_sample(fmt):
+    out = fmt
+    for token, value in (("CCYY", "2024"), ("YYYY", "2024"), ("YY", "24"), ("MM", "01"), ("DD", "31")):
+        out = out.replace(token, value)
+    return out
+
+
+def samples(rule):
+    """A value the rule refuses and one it accepts (None: no value can be made from the rule alone)."""
+    k, p = rule["kind"], rule["params"]
+    if k == "required":
+        return "", "x"
+    if k == "numeric":
+        return "x", "1"
+    if k == "length":
+        return "x" * (p["max"] + 1), "x" * max(p["max"], p.get("min", 0))
+    if k == "decimal":
+        return "x", "0"
+    if k == "date":
+        return "x", _date_sample(p["format"])
+    if k == "in":
+        return next(v + "#" for v in p["values"]), p["values"][0]
+    if k == "range":
+        return str(p["max"] + 1), str(p["min"])
+    return None
+
+
+def render_validation_test(form, rules, screen_ops):
+    """src/validation/<form>.test.ts: each rule's validator gives its message on a value it refuses and none on one
+    it accepts; a program rule runs before the operations it lists only (R13)."""
+    lines = [f"// Generated by build-web-client from design/screens.json (form {form['name']}); do not edit.",
+             "import { describe, expect, it } from 'vitest';",
+             "import { " + ", ".join(["checkRule"] + (["rulesFor"] if any(
+                 r["origin"] == "program" and r["operations"] for r in rules) else [])) + " } from '../runtime/rules';",
+             f"import {{ rules }} from './{form['name']}';", "",
+             f"describe({ts('validators of ' + form['name'])}, () => {{"]
+    if not rules:
+        lines[2] = ""
+        lines.append("  it('has no rules', () => expect(rules).toEqual([]));")
+    for i, r in enumerate(rules):
+        s = samples(r)
+        title = f"#{i} {r['field']} {r['kind']}"
+        if r["kind"] == "custom":
+            lines.append(f"  it({ts(title + ' is left to the server')}, () => "
+                         f"expect(checkRule(rules[{i}], '')).toBeNull());")
+        elif s is not None:
+            bad, good = s
+            lines.append(f"  it({ts(title + ' gives its message')}, () => {{")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts(bad)})).toBe({ts(r['message'])});")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts(good)})).toBeNull();")
+            lines.append("  });")
+        if r["origin"] == "program" and r["operations"]:
+            here = screen_ops.get(r["screen"], []) if r["screen"] else [o for v in screen_ops.values() for o in v]
+            others = sorted(set(here) - set(r["operations"]))
+            lines.append(f"  it({ts(title + ' runs before its operations only')}, () => {{")
+            for o in r["operations"]:
+                lines.append(f"    expect(rulesFor(rules, {{ screen: {ts(r['screen'])}, operation: {ts(o)} }}))"
+                             f".toContain(rules[{i}]);")
+            for o in others:
+                lines.append(f"    expect(rulesFor(rules, {{ screen: {ts(r['screen'])}, operation: {ts(o)} }}))"
+                             f".not.toContain(rules[{i}]);")
+            lines.append("  });")
+    lines += ["});", ""]
+    return "\n".join(lines)
+
+
+def render_validation_index(forms):
+    lines = ["// The validators of every form (generated by build-web-client; do not edit).",
+             "import type { Rule } from '../runtime/rules';"]
+    for f in forms:
+        lines.append(f"import {{ rules as {f['name']} }} from './{f['name']}';")
+    lines += ["", "export const validators: Record<string, Rule[]> = {"]
+    lines += [f"  {f['name']}," for f in forms]
+    lines += ["};", ""]
+    return "\n".join(lines)
+
+
+def render_operations(api_ops):
+    """src/api/operations.ts: one typed function per operation of openapi.yaml (types: src/api/schema.d.ts,
+    written by openapi-typescript), and the table the runtime calls them through."""
+    lines = ["// The API's operations (generated by build-web-client from design/openapi.yaml; do not edit).",
+             "// Types: src/api/schema.d.ts, written by `npm run gen:api` (openapi-typescript).",
+             "import type { paths } from './schema';",
+             "import { request, type AnyInput, type Input, type Ok, type Body, type Params } from '../runtime/http';",
+             "", "type Call = (input: AnyInput) => Promise<unknown>;", ""]
+    names = []
+    for ref, op in sorted(api_ops.items()):
+        fn = re.sub(r"\W", "_", op["operation_id"])
+        names.append((ref, fn))
+        o = f"paths[{ts(op['path'])}][{ts(op['method'].lower())}]"
+        lines.append(f"/** {op['method']} {op['path']} ({ref}) */")
+        lines.append(f"export function {fn}(input: Input<Params<{o}>, Body<{o}>>): Promise<Ok<{o}>> {{")
+        lines.append(f"  return request({ts(ref)}, input) as Promise<Ok<{o}>>;")
+        lines.append("}")
+        lines.append("")
+    lines.append("export const operations: Record<string, Call> = {")
+    lines += [f"  {ts(ref)}: {fn} as unknown as Call," for ref, fn in names]
+    lines += ["};", ""]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- writing the project
+
+TEMPLATE_FILES = ["src", "index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
+                  ".gitignore"]
+GENERATED = TEMPLATE_FILES + ["design", MARKER]
+
+
+def _write(dst, docs, design, model):
+    ignore = shutil.ignore_patterns("node_modules", "dist", "schema.d.ts", ".DS_Store")
+    for name in TEMPLATE_FILES:
+        src = TEMPLATE / ("gitignore" if name == ".gitignore" else name)
+        if src.is_dir():
+            shutil.copytree(src, dst / name, ignore=ignore)
+        else:
+            shutil.copy2(src, dst / name)
+    gen = dst / "src" / "generated"
+    gen.mkdir(parents=True, exist_ok=True)
+    (gen / "app.json").write_text(json.dumps(model, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    val = dst / "src" / "validation"
+    val.mkdir(parents=True, exist_ok=True)
+    S = {f["name"]: f for f in docs["screens.json"]["forms"]}
+    for f in model["forms"]:
+        rules = form_rules(S[f["name"]], model["operations"])
+        screen_ops = {}
+        for en in f["entries"].values():
+            screen_ops.setdefault(en["screen"], []).append(en["operation"])
+        (val / f"{f['name']}.ts").write_text(render_validation(f, rules), encoding="utf-8")
+        (val / f"{f['name']}.test.ts").write_text(render_validation_test(f, rules, screen_ops), encoding="utf-8")
+    (val / "index.ts").write_text(render_validation_index(model["forms"]), encoding="utf-8")
+    (dst / "src" / "api").mkdir(parents=True, exist_ok=True)
+    (dst / "src" / "api" / "operations.ts").write_text(render_operations(model["operations"]), encoding="utf-8")
+    (dst / "design").mkdir()
+    for name in DOCS + ["decisions.json", "openapi.yaml"]:
+        shutil.copy2(design / name, dst / "design" / name)
+    (dst / MARKER).write_text(json.dumps({"approved_hash": model["approved_hash"]}, indent=1) + "\n")
+
+
+def write_project(out, docs, design, model):
+    """Writes into a temporary folder inside `out`, then swaps it in: a failed build leaves the previous one as it
+    was; only what a build writes is replaced (node_modules, dist and other files the person adds stay)."""
+    if out.exists() and not (out / MARKER).is_file() and any(out.iterdir()):
+        raise InputError(f"out: {out} is not empty and was not written by build-web-client")
+    out.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=".build-new-", dir=out))
+    try:
+        _write(tmp, docs, design, model)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    trash = Path(tempfile.mkdtemp(prefix=".build-old-", dir=out))
+    for rel in GENERATED:
+        if (out / rel).exists():
+            (out / rel).rename(trash / rel)
+    for rel in GENERATED:
+        (tmp / rel).rename(out / rel)
+    shutil.rmtree(trash, ignore_errors=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--design")
+    ap.add_argument("--out")
+    a = ap.parse_args(argv)
+    for flag in ("design", "out"):
+        if not getattr(a, flag):
+            print(f"NEED_SETTINGS: --{flag}")
+            return 2
+    design, out = Path(a.design), Path(a.out)
+    try:
+        docs = read_design(design)
+        problems = check_approval(docs)
+        if problems:
+            raise Refused(problems)
+        model = client_model(docs)
+        write_project(out, docs, design, model)
+    except Refused as e:
+        for p in e.problems:
+            print(p)
+        return 1
+    except InputError as e:
+        print(e)
+        return 2
+    except OSError as e:
+        print(f"out: {e} (the previous build, if any, is unchanged)")
+        return 2
+    login = model["login"]
+    print(f"BUILT: {out} ({len(model['forms'])} forms, {len(model['operations'])} operations, login "
+          f"{login['form'] if login else 'none'})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

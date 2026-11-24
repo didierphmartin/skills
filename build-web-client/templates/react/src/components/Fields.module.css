@@ -1,0 +1,15 @@
+.group { border: 0; margin: 0; padding: 0; }
+.legend { font-weight: 600; margin-bottom: 0.5rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0.6rem 1.5rem; }
+.row { display: grid; grid-template-columns: 11rem 1fr; align-items: start; gap: 0.5rem; }
+.label { padding-top: 0.35rem; color: var(--muted); }
+.input, .output { width: 100%; max-width: 100%; padding: 0.35rem 0.5rem; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface); color: var(--text); }
+.output { border-style: dashed; background: transparent; }
+.input[aria-invalid='true'] { border-color: var(--bad); }
+.error { color: var(--bad); font-size: 0.875rem; margin-top: 0.2rem; }
+@media (max-width: 600px) {
+  .grid { grid-template-columns: 1fr; }
+  .row { grid-template-columns: 1fr; gap: 0.2rem; }
+  .label { padding-top: 0; }
+}

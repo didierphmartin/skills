@@ -1,0 +1,120 @@
+// What the client shows, as build-web-client wrote it from the approved design documents (src/generated/app.json).
+import app from '../generated/app.json';
+
+export type Param = { in: 'path' | 'query' | 'body'; name: string; request: string; password: boolean; field: string | null };
+
+export type Operation = {
+  operation: string;
+  operation_id: string;
+  method: string;
+  path: string;
+  kind: string;
+  sign_on: boolean;
+  session_header: boolean;
+  params: Omit<Param, 'field'>[];
+  cursor: boolean;
+  version: boolean;
+  response: string[];
+  next: string | null;
+  next_when: { when: unknown; form: string | null }[];
+  not_available: string[];
+};
+
+export type Entry = {
+  name: string;
+  kind: string;
+  operation: string;
+  screen: string | null;
+  label: string;
+  params: Param[];
+  fill: Record<string, string[]>;
+  rows: { list: string; columns: Record<string, string> } | null;
+  message: boolean;
+  notes: string[];
+};
+
+export type Field = {
+  name: string;
+  label: string;
+  length: number;
+  type: string;
+  input: boolean;
+  row: number;
+  col: number;
+  section: string | null;
+  password: boolean;
+};
+
+export type Column = { name: string; label: string; length: number; type: string; input: boolean };
+export type List = { name: string; rows: number; columns: Column[] };
+
+export type Key = {
+  aid: string;
+  label: string;
+  does: 'submit' | 'entry' | 'navigate' | 'back' | 'exit' | 'clear' | 'page_next' | 'page_previous';
+  target: string | null;
+  then: { does: 'back' | 'navigate'; target: string | null } | null;
+};
+
+export type Screen = {
+  id: string | null;
+  label: string;
+  primary: string | null;
+  fields: Field[];
+  lists: List[];
+  keys: Key[];
+  buttons: string[];
+};
+
+export type NavItem = { label: string; option: string | null; to: string; entry: string | null };
+export type Unavailable = { option: string | null; label: string; reason: string };
+
+export type Form = {
+  name: string;
+  title: string;
+  kind: 'form' | 'menu' | 'login';
+  resource: string | null;
+  sections: { name: string; title: string | null }[];
+  screens: Screen[];
+  entries: Record<string, Entry>;
+  default_entry: string | null;
+  navigation: NavItem[];
+  unavailable: Unavailable[];
+};
+
+export type Login = {
+  form: string;
+  operation: string;
+  user_id_field: string;
+  password_field: string;
+  role_claim: string | null;
+  roles: Record<string, string>;
+  access: Record<string, string[]>;
+  next: string | null;
+  next_when: { claim: string | null; values: string[] | null; unknown: boolean; form: string | null }[];
+};
+
+export type Model = {
+  title: string;
+  login: Login | null;
+  session: { scope: string; claim: string | null };
+  landing: string | null;
+  forms: Form[];
+  operations: Record<string, Operation>;
+};
+
+export const model = app as unknown as Model;
+
+export function formNamed(name: string | undefined): Form | undefined {
+  return model.forms.find((f) => f.name === name);
+}
+
+/** The screen an entry shows (a form with no screen has one, id null). */
+export function screenOf(form: Form, entry: string | null): Screen {
+  const id = entry && form.entries[entry] ? form.entries[entry].screen : null;
+  return form.screens.find((s) => s.id === id) ?? form.screens[0];
+}
+
+export function routeOf(form: string, entry?: string | null): string {
+  return entry ? `/${form}/${entry}` : `/${form}`;
+}
