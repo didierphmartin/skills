@@ -725,23 +725,23 @@ class Discovery:
             for f in s.get("fields") or []:
                 if not f.get("name") or f["name"] in repeated:
                     continue
-                fname = name_of(f["name"])
-                if fname in taken and any(x["name"] == fname and x["screen"] == sid for x in fields):
+                field_name = name_of(f["name"])
+                if field_name in taken and any(x["name"] == field_name and x["screen"] == sid for x in fields):
                     continue
-                taken.add(fname)
-                fields.append({"name": fname, "screen": sid, "map_field": f["name"], "label": self._label(s, f),
+                taken.add(field_name)
+                fields.append({"name": field_name, "screen": sid, "map_field": f["name"], "label": self._label(s, f),
                                "length": f["length"], "type": "numeric" if "NUM" in (f.get("attrb") or []) else "text",
                                "input": bool(f.get("input")), "row": f["row"], "col": f["col"], "section": None,
                                "model_ids": [sid], "evidence": _ev(f.get("evidence") or s.get("evidence"))})
                 if f.get("input"):
-                    rules += self._map_rules(fname, f, sid, s)
+                    rules += self._map_rules(field_name, f, sid, s)
                 if layout is not None and f["name"] not in layout:
-                    self.ask(f"layout_{name}_{fname}", "other", "screens.json", "", f"The map field {f['name']} of "
+                    self.ask(f"layout_{name}_{field_name}", "other", "screens.json", "", f"The map field {f['name']} of "
                              f"{sid} is not in the converted project's screen_layouts.py: the backend cannot fill "
                              f"or read it. Leave it out of the form?", "leave it out", [sid],
                              f.get("evidence") or s.get("evidence"))
             for k, rep in enumerate(s.get("repeats") or []):
-                lname = unique("rows" if k == 0 else f"rows_{k + 1}", taken)
+                list_name = unique("rows" if k == 0 else f"rows_{k + 1}", taken)
                 cols = []
                 for c in rep.get("columns") or []:
                     if c not in _columns(rep):
@@ -757,7 +757,7 @@ class Discovery:
                                  "input": bool(first.get("input")), "map_fields": list(c["names"])})
                     if first.get("input"):
                         rules += self._map_rules(cname, first, sid, s)
-                lists.append({"name": lname, "screen": sid, "rows": len(rep.get("rows") or []), "columns": cols,
+                lists.append({"name": list_name, "screen": sid, "rows": len(rep.get("rows") or []), "columns": cols,
                               "model_ids": [sid], "evidence": _ev(s.get("evidence"))})
         entries = [{"name": o["name"], "kind": ENTRY_KIND[o["kind"]], "operation": f"{r['name']}.{o['name']}"}
                    for o in ops] if r else []
@@ -806,15 +806,15 @@ class Discovery:
             return s.get("map")
         return None
 
-    def _map_rules(self, fname, f, sid, s):
+    def _map_rules(self, field_name, f, sid, s):
         cite = {"origin": "map", "model_ids": [sid], "evidence": _ev(f.get("evidence") or s.get("evidence")),
                 "decided_by": "discovery"}
-        out = [{"field": fname, "kind": "length", "params": {"max": f["length"]}, "message": None, **cite}]
+        out = [{"field": field_name, "kind": "length", "params": {"max": f["length"]}, "message": None, **cite}]
         attrs = set(f.get("attrb") or []) | {str(v).upper() for v in (f.get("validn") or [])}
         if "NUM" in attrs:
-            out.append({"field": fname, "kind": "numeric", "params": {}, "message": None, **cite})
+            out.append({"field": field_name, "kind": "numeric", "params": {}, "message": None, **cite})
         if attrs & {"MUSTENTER", "MUSTFILL"}:
-            out.append({"field": fname, "kind": "required", "params": {}, "message": None, **cite})
+            out.append({"field": field_name, "kind": "required", "params": {}, "message": None, **cite})
         return out
 
     def _form_keys(self, p, screens):
