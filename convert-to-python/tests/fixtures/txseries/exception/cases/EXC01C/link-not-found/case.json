@@ -36,11 +36,11 @@
    "transid": "EX01"
   },
   "abend": null,
-  "commarea": "4E4F5420464F554E4420494E2045584330324320",
+  "commarea": "4E4F5420464F554E4420494E2045584330324331",
   "screen": "EXCMAP.EXCA",
   "map_output": {
-   "ERRMSG": "NOT FOUND IN EXC02C"
+   "ERRMSG": "NOT FOUND IN EXC02C1"
   }
  },
- "notes": "lines 41-48; EXC02C lines 13-22: the LINKed program does not inherit the caller's NOTFND label; its own takes it and changes the caller's COMMAREA in place"
+ "notes": "lines 41-52; EXC02C lines 16-28: two LINKs; each gets a fresh EXC02C (its WS-CALLS counts 1 both times), which does not inherit the caller's NOTFND label: its own takes it and changes the caller's COMMAREA in place"
 }

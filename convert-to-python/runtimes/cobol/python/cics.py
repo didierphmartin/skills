@@ -120,6 +120,7 @@ class _Branch(Exception):
 # command", https://www.ibm.com/support/knowledgecenter/SSGMCP_5.4.0/applications/designing/dfhp3_exc_handlecondition.html).
 _IGNORE = "IGNORE"
 _DEFAULT = "DEFAULT"
+_MAX_LINK_DEPTH = 32       # this runtime's bound on nested LINK levels (IBM states none here): refused beyond
 _MAX_PER_COMMAND = 16       # "No more than 16 conditions [options] are allowed in the same ... command"
 # HANDLE AID options -> the attention key (dfh.AID name, the DFHAID constant without DFH) they stand for; PA1-PA3
 # and PF1-PF24 are their own names. ANYKEY: "Any PA key, any PF key, or the CLEAR key, but not ENTER".
@@ -236,6 +237,7 @@ class Cics:
         self.definitions = dict(definitions or {})
         self._levels: list[_Level] = [_Level()]
         self._aid_commands = 0                       # HANDLE AID commands run: the order of their entries
+        self._links: list[str] = []                  # the programs LINKed to, outermost first
         if aid not in dfh.AID:
             raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
@@ -637,20 +639,31 @@ class Cics:
         lvl.handles = lvl.pushed.pop()
         self._respond("NORMAL")
 
-    def link(self, run: Callable[[], None], commarea: Area | None = None, length: int | None = None) -> None:
-        """LINK PROGRAM [COMMAREA [LENGTH]]: runs the linked program (run: its entry, the bound run of the program
-        collaborator) at the next logical level. TXSeries' LINK page: "The linked-to program operates independently
-        of the program that issues the LINK command with regard to handling conditions, attention identifiers, and
-        abends" (an implied PUSH HANDLE, popped on its return: "The PUSH HANDLE and POP HANDLE commands"); COMMAREA:
-        "a pointer to the data area is passed" (the linked program's DFHCOMMAREA is the caller's area, LENGTH bytes
-        of it, EIBCALEN that length; a negative LENGTH is taken as zero; LENGTH beyond the area is refused); a RETURN
-        in it returns "at the next sequential executable instruction". A HANDLE CONDITION / HANDLE AID branch of
-        the linked program runs its label at its level. Back in the caller, its own commarea and EIBCALEN are in
-        effect again and EIBRESP/EIBRESP2 are the LINK command's (NORMAL: EIB fields, "EIBRESP ... the RESP
-        condition that has been raised" by the last command). An abend in the linked program goes up to the caller
-        ("You can use the HANDLE ABEND command to deal with abnormal terminations in other link levels"). Not
-        implemented, so refused: XCTL or RETURN TRANSID / COMMAREA from the linked program, and an abend in it while
-        it has its own HANDLE ABEND exit (the exit would run at its level)."""
+    def link(self, new_program: Callable[[], object], program: str, commarea: Area | None = None,
+             length: int | None = None) -> None:
+        """LINK PROGRAM [COMMAREA [LENGTH]]: new_program() builds a fresh object of the linked program (its
+        collaborator factory) and its run() is run at the next logical level; program: the PROGRAM name (for
+        messages). A fresh object per LINK: "On each entry to the linked subprogram, a new initialized copy of its
+        WORKING-STORAGE SECTION is provided" (CICS TS, "Rules for calling subprograms"; TXSeries' pages do not say
+        otherwise). TXSeries' LINK page: "The linked-to program operates independently of the program that issues
+        the LINK command with regard to handling conditions, attention identifiers, and abends" (an implied PUSH
+        HANDLE, popped on its return: "The PUSH HANDLE and POP HANDLE commands"); COMMAREA: "a pointer to the data
+        area is passed" (the linked program's DFHCOMMAREA is the caller's area, LENGTH bytes of it; a negative LENGTH
+        is taken as zero; LENGTH beyond the area is refused); a RETURN in it returns "at the next sequential
+        executable instruction". A HANDLE CONDITION / HANDLE AID branch of the linked program runs its label at its
+        level. The EIB (one per task): EIBCALEN is the passed length while the linked program runs ("EIBCALEN:
+        length of the communication area passed to the application program", CICS TS "EIB fields") and the
+        caller's again after it; EIBRESP / EIBRESP2 are then the LINK command's (NORMAL, 0: they hold "the RESP
+        condition that has been raised" by the last command, the LINK). The other fields this runtime sets
+        (EIBTIME, EIBDATE, EIBTRNID, EIBAID) are the task's and no command changes them; the ones it never sets
+        (EIBFN, EIBRCODE, EIBDS, EIBREQID, EIBRSRCE, ...) stay X'00'. An abend in the linked program goes up to the
+        caller ("You can use the HANDLE ABEND command to deal with abnormal terminations in other link levels").
+        Refused: XCTL or RETURN TRANSID / COMMAREA from the linked program and an abend in it while it has its own
+        HANDLE ABEND exit (not implemented), and LINK levels nested deeper than 32 (this runtime's limit, not IBM's;
+        the refusal names the chain)."""
+        if len(self._links) >= _MAX_LINK_DEPTH:
+            raise RefusedUnsupported(f"LINK {_name(program)}: more than {_MAX_LINK_DEPTH} nested LINK levels "
+                                     f"({' > '.join(self._links)})")
         if commarea is None:
             passed = Area.of(0)
         else:
@@ -662,8 +675,9 @@ class Cics:
         self.commarea = passed
         EIB["EIBCALEN"].set(self.eib, len(passed))
         self._levels.append(_Level())
+        self._links.append(_name(program))
         try:
-            body = run
+            body = new_program().run
             while True:
                 try:
                     body()
@@ -681,6 +695,7 @@ class Cics:
                     raise
         finally:
             self._levels.pop()
+            self._links.pop()
             self.commarea = saved[0]
             EIB["EIBCALEN"].set(self.eib, saved[1])
         self._respond("NORMAL")

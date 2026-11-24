@@ -37,5 +37,5 @@
   "abend": null,
   "commarea": "455843455054494F4E2D434F4E54524F4C2D3031"
  },
- "notes": "lines 22-34, 62-72: EIBCALEN 0 sends the map and returns to EX01 with WS-COMMAREA's VALUE (20 bytes)"
+ "notes": "lines 22-34, 66-76: EIBCALEN 0 sends the map and returns to EX01 with WS-COMMAREA's VALUE (20 bytes)"
 }

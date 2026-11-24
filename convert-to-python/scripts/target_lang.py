@@ -182,7 +182,8 @@ def render_cics(command: dict, names) -> str | None:
     an option with no parameter that is not a derived length, a store or label with no name; a label? option given
     bare is written None, a name option as its own name, positional). names(id, kind):
     the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
-    routine: its bound method), "program" (a program unit a call command runs: its collaborator's bound entry),
+    routine: its bound method), "program" (a program unit a call command runs: its collaborator, a factory building
+    a fresh one per call),
     "named" (a storage item given by its name: an option the command leaves out
     that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
     collaborator."""
@@ -278,7 +279,7 @@ def cics_names(model, unit):
                                        "value": x["value"] and f"{prefix}.{x['value']}"})
     sk = pygen.skeleton(model, unit, ctx, {}) or {}
     stores = {c["store"]: c["name"] for c in sk.get("collaborators", []) if c.get("store")}
-    programs = {c["unit"]: c["name"] for c in sk.get("collaborators", []) if c.get("unit")}
+    factories = {c["unit"]: c["name"] for c in sk.get("collaborators", []) if c.get("unit") and c.get("factory")}
     rids = [r["id"] for r in unit.get("routines") or []]
     methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
     areas = table.get("areas") or {}
@@ -293,11 +294,8 @@ def cics_names(model, unit):
             return names(ids[0], "area") if len(ids) == 1 else None
         if kind == "label":
             return f"self.{methods[ident]}" if ident in methods else None
-        if kind == "program":                       # a program a call command runs: its collaborator's entry
-            if ident in programs and common.command_unit(model.units[ident]):
-                entry = re.match(r"def (\w+)", table.get("signature") or "")
-                return f"self.{programs[ident]}.{entry.group(1)}" if entry else None
-            return None
+        if kind == "program":                       # a program a call command runs: its collaborator's factory
+            return f"self.{factories[ident]}" if ident in factories else None
         if ident in stores:
             return f"self.{stores[ident]}"
         if by_name.get(ident) in areas:
@@ -953,9 +951,13 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
         items = model.unit_items(x)
         return bool(items) and all(i in done for i in items)
 
-    def request_args(uid, depth=0):
-        """The constructor arguments of a program run on the task `t`: the task, its stores, and a program it
-        calls (LINK) that is itself run on the task, built the same way."""
+    def request_unit(x):
+        return common.command_unit(model.units[x]) and sig in [
+            _sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(x, [])]
+
+    def request_args(uid):
+        """The constructor arguments of a program run on the task `t`: the task, its stores, and for a program it
+        runs through the platform (a factory collaborator) a function building a fresh one from _BUILD."""
         sk = pygen.skeleton(model, model.units[uid], ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
         args = []
         for c in sk.get("collaborators") or []:
@@ -965,8 +967,13 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                 args.append(f"_store(stores, {c['store']!r})")
                 if c["store"] not in store_ids:
                     store_ids.append(c["store"])
-            elif c.get("unit") and common.command_unit(model.units[c["unit"]]) and placed(c["unit"]) and depth < 8:
-                args.append(f"{w.cls(c['unit'])}({', '.join(request_args(c['unit'], depth + 1))})")
+            elif c.get("factory") and placed(c["unit"]) and request_unit(c["unit"]):
+                # a fresh program per call, built when called (_BUILD is looked up then: no depth, cycles too)
+                args.append(f"lambda: _BUILD[{model.units[c['unit']]['name']!r}](t, stores)")
+            elif c.get("factory"):
+                notes.append(f"{uid}: its collaborator {c['name']} ({c['type']}) is not a translated request program: "
+                             f"build it by hand")
+                args.append(f"_missing({c['name']!r})")
             else:
                 before = set(w.stores)
                 expr = w.build(c["unit"]) if c.get("unit") else None

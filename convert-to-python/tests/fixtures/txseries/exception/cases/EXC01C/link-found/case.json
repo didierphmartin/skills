@@ -46,11 +46,11 @@
    "transid": "EX01"
   },
   "abend": null,
-  "commarea": "464F554E4420494E204558433032432020202020",
+  "commarea": "464F554E4420494E204558433032432020202031",
   "screen": "EXCMAP.EXCA",
   "map_output": {
-   "ERRMSG": "FOUND IN EXC02C"
+   "ERRMSG": "FOUND IN EXC02C    1"
   }
  },
- "notes": "lines 41-48; EXC02C lines 13-19: the LINKed program finds its record and RETURNs to the caller"
+ "notes": "lines 41-52; EXC02C lines 16-25: two LINKs; the LINKed program finds its record and RETURNs to the caller; its call count is 1 on the second LINK too (fresh WORKING-STORAGE)"
 }

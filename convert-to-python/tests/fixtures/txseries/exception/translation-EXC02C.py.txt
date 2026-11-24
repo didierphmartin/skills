@@ -4,12 +4,14 @@ def run(self) -> None:
 
 
 def main(self) -> None:
-    @0000-MAIN:13@
-    @0000-MAIN:14@
-    set_text(self.cics.commarea, "FOUND IN EXC02C")
-    @0000-MAIN:19@
+    self.ws.ws_calls = self.ws.ws_calls + 1
+    self.cics.commarea.slice(19, 1).move_from(self.ws.ws_calls_area())
+    @0000-MAIN:1@
+    @0000-MAIN:2@
+    set_text(self.cics.commarea.slice(0, 19), "FOUND IN EXC02C")
+    @0000-MAIN:3@
 
 
 def not_found(self) -> None:
-    set_text(self.cics.commarea, "NOT FOUND IN EXC02C")
-    @1000-NOT-FOUND:22@
+    set_text(self.cics.commarea.slice(0, 19), "NOT FOUND IN EXC02C")
+    @1000-NOT-FOUND:1@

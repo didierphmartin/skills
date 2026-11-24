@@ -40,5 +40,5 @@
    "ERRMSG": "Invalid key"
   }
  },
- "notes": "lines 22-30, 36-39, 92-94: CLEAR is ANYKEY's; the AID's label is taken before MAPFAIL's"
+ "notes": "lines 22-30, 36-39, 96-98: CLEAR is ANYKEY's; the AID's label is taken before MAPFAIL's"
 }

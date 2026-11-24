@@ -16,6 +16,7 @@ IBM pages the rules come from (TXSeries 9.1 unless marked CICS TS):
 - CICS TS, HANDLE CONDITION and LINK: https://www.ibm.com/support/knowledgecenter/SSGMCP_5.4.0/applications/designing/dfhp3_exc_handlecondition.html
 """
 import copy
+from types import SimpleNamespace
 import importlib
 import json
 import shutil
@@ -65,6 +66,11 @@ class Prog:
 
     def run(self):
         self.body(self.t)
+
+
+def link(x, run, **kw):
+    """LINK of a program whose run is `run` (a fresh object per LINK, as the rendered call's factory gives)."""
+    x.link(lambda: SimpleNamespace(run=run), "SUB", **kw)
 
 
 def go(t, body):
@@ -261,21 +267,21 @@ def test_link_level_scope():
 
     def body(x):
         x.handle_condition(ioerr=lambda: seen.append("caller label"))
-        x.link(lambda: linked(x))
+        link(x, lambda: linked(x))
         seen.append("after link")
         assert x.handled() == {"IOERR"}
         x.push_handle()
-        x.link(lambda: x.pop_handle())
+        link(x, lambda: x.pop_handle())
     r = go(task(), body)
     assert seen == ["linked label", "after link"] and r.abend == "AEIP"
     # the caller's handler is not the linked program's: its condition abends
     assert go(task(), lambda x: (x.handle_condition(notfnd=lambda: 1 / 0),
-                                 x.link(lambda: x._respond("NOTFND")))).abend == "AEIM"
+                                 link(x, lambda: x._respond("NOTFND")))).abend == "AEIM"
     # a plain RETURN ends the linked program only; a RETURN TRANSID / XCTL from it is not implemented
-    assert go(task(), lambda x: (x.link(lambda: x.return_()), seen.append("back"))).abend is None
+    assert go(task(), lambda x: (link(x, lambda: x.return_()), seen.append("back"))).abend is None
     assert seen[-1] == "back"
     with pytest.raises(C.RuntimeRefusal, match="LINK"):
-        go(task(), lambda x: x.link(lambda: x.return_(transid="T2")))
+        go(task(), lambda x: link(x, lambda: x.return_(transid="T2")))
 
 
 def test_link_passes_the_commarea_and_restores_the_eib():
@@ -291,15 +297,38 @@ def test_link_passes_the_commarea_and_restores_the_eib():
         x._respond("NOTFND", nohandle=True)
 
     def body(x):
-        x.link(lambda: linked(x), commarea=mine, length=4)
+        link(x, lambda: linked(x), commarea=mine, length=4)
         seen.append((C.EIB["EIBCALEN"].int_value(x.eib), resp(x), C.EIB["EIBRESP2"].int_value(x.eib)))
-        x.link(lambda: seen.append(C.EIB["EIBCALEN"].int_value(x.eib)))
+        link(x, lambda: seen.append(C.EIB["EIBCALEN"].int_value(x.eib)))
     t = C.Cics(commarea=b"12345", aid="ENTER", map_input={}, transid="T1", layouts={}, profile="zos")
     go(t, body)
     assert seen == [(4, b"ABCD"), (5, dfh.RESP["NORMAL"], 0), 0] and mine.bytes() == b"zzCDEFGH"
     assert t.commarea.bytes() == b"12345"
     with pytest.raises(C.RuntimeRefusal, match="LENGTH"):
-        go(task(), lambda x: x.link(lambda: None, commarea=Area.of(2), length=3))
+        go(task(), lambda x: link(x, lambda: None, commarea=Area.of(2), length=3))
+
+
+def test_each_link_builds_a_fresh_program():
+    """Each LINK calls the factory again: a new object, so its storage is the initial one (CICS TS, "Rules for
+    calling subprograms": a new initialized copy of WORKING-STORAGE on each entry)."""
+    made = []
+
+    class Sub:
+        def __init__(self):
+            self.calls = 0
+            made.append(self)
+
+        def run(self):
+            self.calls += 1
+    go(task(), lambda x: (x.link(Sub, "SUB"), x.link(Sub, "SUB")))
+    assert [m.calls for m in made] == [1, 1]
+
+
+def test_link_nesting_beyond_the_bound_is_refused():
+    def deeper(x):
+        x.link(lambda: SimpleNamespace(run=lambda: deeper(x)), "LOOPPGM")
+    with pytest.raises(C.RuntimeRefusal, match=r"LINK LOOPPGM: more than 32 nested LINK levels \(LOOPPGM > LOOPPGM"):
+        go(task(), deeper)
 
 
 def test_abend_exit_branches_at_its_level():
@@ -310,7 +339,7 @@ def test_abend_exit_branches_at_its_level():
     def body(x):
         x.handle_condition(notfnd=lambda: seen.append("label"))
         x.handle_abend(lambda: (seen.append("exit"), x._respond("NOTFND"), seen.append("not reached")))
-        x.link(lambda: x.abend("X1"))
+        link(x, lambda: x.abend("X1"))
     assert go(task(), body).abend is None and seen == ["exit", "label"]
 
 
@@ -445,8 +474,10 @@ def test_rendered_calls():
     link = _cmd("LINK", {"PROGRAM": {"literal": "SUB"}, "COMMAREA": {"field": "x"},
                          "LENGTH": {"length_of": "x", "bytes": 20}})
     link["target"] = "prog:SUB"
-    nm = lambda i, k="area": {"program": "self.sub.run", "area": "self.ws.x_area()"}.get(k)   # noqa: E731
-    assert T.render_cics(link, nm) == "self.cics.link(self.sub.run, commarea=self.ws.x_area(), length=20)"
+    nm = lambda i, k="area": {"program": "self.sub", "area": "self.ws.x_area()"}.get(k)   # noqa: E731
+    assert T.render_cics(link, nm) == \
+        'self.cics.link(self.sub, "SUB", commarea=self.ws.x_area(), length=20)'
+
     assert T.render_cics(dict(link, target=None), nm) is None
     assert T.render_cics(link, lambda i, k="area": None if k == "program" else "self.ws.x_area()") is None
     # a condition or key the source names twice: no call with a repeated keyword (nothing is chosen)
@@ -490,12 +521,12 @@ def test_fixture_obligations():
     assert any(c.startswith("self.cics.handle_aid(pf3=self.") and "pa1=None" in c for c in calls), calls
     assert any(c.startswith("self.cics.handle_condition(mapfail=self.") and "eof=self." in c for c in calls), calls
     # the LINK is an exact call through the platform (its own handler level); the model's call edge stays
-    assert o[f"cics:{UNIT}#0000-MAIN:42"]["call"] == LINK_CALL
+    assert o[f"cics:{UNIT}#0000-MAIN:42"]["call"] == o[f"cics:{UNIT}#0000-MAIN:46"]["call"] == LINK_CALL
     main = next(r for r in m.units[UNIT]["routines"] if r["name"] == "0000-MAIN")
     assert any(c.get("target") == "prog:EXC02C" and c.get("line") == 42 for c in main["calls"])
 
 
-LINK_CALL = "self.cics.link(self.exc02c.run, commarea=self.ws.ws_commarea_area(), length=20)"
+LINK_CALL = 'self.cics.link(self.exc02c, "EXC02C", commarea=self.ws.ws_commarea_area(), length=20)'
 
 
 def _answer(repo, bundle, edit=None):
@@ -504,9 +535,13 @@ def _answer(repo, bundle, edit=None):
     name = bundle["item"]["unit"].split(":", 1)[1]
     a = bundle["answer_template"]
     members = (FIX / f"translation-{name}.py.txt").read_text()
-    for o in bundle["obligations"]:
-        if o.get("call"):
-            members = members.replace("@" + o["id"].split("#")[-1] + "@", o["call"])
+    by_routine = {}                     # @<routine>:<n>@: the n-th command call of the routine, in line order
+    for o in sorted((o for o in bundle["obligations"] if o.get("call")),
+                    key=lambda o: int(o["id"].rsplit(":", 1)[1])):
+        by_routine.setdefault(o["id"].split("#")[-1].rsplit(":", 1)[0], []).append(o["call"])
+    for routine, calls in by_routine.items():
+        for n, call in enumerate(calls, 1):
+            members = members.replace(f"@{routine}:{n}@", call)
     assert "@" not in members, [ln for ln in members.splitlines() if "@" in ln]
     a["members"] = edit(members) if edit else members
     a["imports"] = [f"from {rtm} import dfh", f"from {rtm}.cics import EIB", f"from {rtm}.move import set_text"]
@@ -539,7 +574,7 @@ def _place_all(tmp, edit=None):
 def test_place_refuses_a_link_written_as_a_plain_call(tmp_path):
     """The translator cannot call the linked program directly (its handlers would leak into it): place refuses an
     answer without the exact LINK call."""
-    _, _, p = _place_all(tmp_path, lambda m: m.replace(LINK_CALL, "self.exc02c.run()"))
+    _, _, p = _place_all(tmp_path, lambda m: m.replace(LINK_CALL, "self.exc02c().run()"))
     assert p.returncode == 1, p.stdout
     assert f"obligations: cics:{UNIT}#0000-MAIN:42 call missing or changed" in p.stdout
 

@@ -40,5 +40,5 @@
    "ERRMSG": "Please enter an account"
   }
  },
- "notes": "lines 26-30, 36-39, 82-84: ENTER with no field sent is MAPFAIL"
+ "notes": "lines 26-30, 36-39, 86-88: ENTER with no field sent is MAPFAIL"
 }

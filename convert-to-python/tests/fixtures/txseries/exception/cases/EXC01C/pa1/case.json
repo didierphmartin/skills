@@ -40,5 +40,5 @@
    "ERRMSG": "Please enter an account"
   }
  },
- "notes": "lines 22-30, 36-39, 82-84: PA1 named without a label is out of ANYKEY: RECEIVE MAP raises MAPFAIL and its label is taken"
+ "notes": "lines 22-30, 36-39, 86-88: PA1 named without a label is out of ANYKEY: RECEIVE MAP raises MAPFAIL and its label is taken"
 }

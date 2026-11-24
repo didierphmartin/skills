@@ -687,6 +687,21 @@ def platform_collaborator(unit):
     return (pc, pc["collaborator"]) if pc else None
 
 
+def _factory_callees(unit, plat) -> set:
+    """The units a request-run unit reaches only through platform commands that run a fresh program per call (the
+    commands table's variants with `program`): each such call is that command at the same line."""
+    if not plat:
+        return set()
+    forms = {k for k, vs in (plat[0].get("commands") or {}).items() if any(v.get("program") for v in vs)}
+    by_command, by_call = set(), {}
+    for r in unit.get("routines", []):
+        by_command |= {(c.get("line"), c.get("target")) for c in r.get("commands") or [] if c.get("command") in forms}
+        for c in r.get("calls", []):
+            if c.get("target"):
+                by_call.setdefault(c["target"].split("#")[0], set()).add((c.get("line"), c["target"]))
+    return {u for u, sites in by_call.items() if sites <= by_command}
+
+
 def skeleton(model, unit, ctx, bindings=None):
     """What the script owns for a unit assembled from parts: class header, storage, collaborators.
     None for a unit written whole by one item."""
@@ -732,6 +747,7 @@ def skeleton(model, unit, ctx, bindings=None):
         else:
             add(py_ident(sid.split(":", 1)[-1]), "KeyedStore", None, store=sid)
     blockers = model.blockers()
+    factories = _factory_callees(unit, plat)
     for r in unit.get("routines", []):
         for c in r.get("calls", []):
             tgt = c.get("target")
@@ -741,7 +757,12 @@ def skeleton(model, unit, ctx, bindings=None):
                 add(py_ident(tgt.split(":", 1)[-1]), bcls, f"from {bmod} import {bcls}", blocker=tgt)
             elif callee and callee in model.units and callee != unit["id"]:
                 cmod, ccls = split(ctx.fqn(callee))
-                add(py_ident(model.units[callee]["name"]), ccls, f"from {cmod} import {ccls}", unit=callee)
+                if callee in factories:         # the platform builds a fresh one per call: a factory of it
+                    add(py_ident(model.units[callee]["name"]), f"Callable[[], {ccls}]", f"from {cmod} import {ccls}",
+                        unit=callee, factory=True)
+                    imports.append("from typing import Callable")
+                else:
+                    add(py_ident(model.units[callee]["name"]), ccls, f"from {cmod} import {ccls}", unit=callee)
         if r.get("transactions") and not plat:     # the platform collaborator's task commits
             add("commit", "Commit", None, transactions=True)
     ti = unit.get("type_info") or {}
