@@ -20,7 +20,9 @@ serves it.
 
 Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGET`, default
 `http://127.0.0.1:8000`, where the backend's `uvicorn app.main:app` listens); `npm run build` (types, `tsc`, then
-`dist/`; the built app calls `VITE_API_URL`, default `/api`); `npm test` (Vitest, jsdom, fetch mocked: no backend).
+`dist/`; the built app calls `VITE_API_URL`, default `/api`); `npm run preview` (`vite preview` serves `dist/`, its
+`/api/*` proxied to `API_TARGET` as the dev server's: the built app against a local backend, as the end-to-end tests
+run it); `npm test` (Vitest, jsdom, fetch mocked: no backend).
 
 A rebuild replaces `src/`, `design/` and the project files above; only files outside them (`node_modules/`,
 `dist/`, a `.env`, ...) are kept: never add code inside `src/`.

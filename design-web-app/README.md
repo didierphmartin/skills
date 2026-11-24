@@ -1,0 +1,31 @@
+# design-web-app
+
+> The design documents of a client-server web application from a COBOL/CICS application: discovery, judgment one
+> program at a time, the person's review and approval, then `openapi.yaml`.
+
+The procedure (the chat or a workflow) is in [`SKILL.md`](SKILL.md); the documents' contract is
+[`references/documents.md`](references/documents.md). This note says how to run it on your machine.
+
+## Running locally
+
+Python 3.12 with PyYAML, jsonschema and openapi-spec-validator (here `~/tools/py312-convert/bin/python`). Inputs: a
+codemap export (`--model`) and the converted Python project's package (`--project`, convert-to-python's
+`src/<package>/`). From this folder:
+
+```bash
+PY=~/tools/py312-convert/bin/python
+$PY scripts/discover.py --model <export> --project <package> --design <app>/design   # drafts + decisions.json
+$PY scripts/next.py     --model <export> --design <app>/design                       # one bundle; answer it
+$PY scripts/place.py    --model <export> --design <app>/design -i answer.json        # until next.py: ALL_DONE
+$PY scripts/report.py   --model <export> --project <package> --design <app>/design   # report.html for the review
+# the person answers decisions.json and sets "approved": true, then:
+$PY scripts/approve.py  --model <export> --design <app>/design --project <package>   # final documents + openapi.yaml
+```
+
+The approved `design/` is the input of [`build-web-backend`](../build-web-backend/README.md) and
+[`build-web-client`](../build-web-client/README.md).
+
+## Tests
+
+`~/tools/py312-convert/bin/python -m pytest` from this folder (fixtures in `tests/fixtures/`: a fictional
+application and slice 1's two test applications, CardDemo and the TXSeries order list).

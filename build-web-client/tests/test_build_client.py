@@ -356,16 +356,22 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
 # --------------------------------------------------------------------------- generic
 
 
-def test_no_fixture_name_in_the_skill():
-    """No program, copybook, map, file, resource, form, field, list column, response field or message of the test
-    applications appears in the skill's SKILL.md, scripts, templates or references (application names live in
-    tests and fixtures only)."""
+SKILLS = [SKILL.parent / n for n in ("design-web-app", "build-web-backend", "build-web-client")]
+
+
+def fixture_names():
+    """Every name of the test applications (with the pattern it is looked for with), taken from their approved designs (slice 1's CardDemo and order list,
+    and the fictional keeper): programs, copybooks, maps and map sets, files, transactions and queues (the model
+    ids), resources, operations, forms, fields, list columns and response fields; and their message texts."""
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
-               "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin"}
+               "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
+               "users", "orders",                  # English words (the documents' examples and prose use them)
+               "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
+               "read_for_update"}                  # the converted runtime's KeyedStore call
     names, texts = set(), set()
     for d in [*DESIGNS.values(), KEEPER]:
         text = "\n".join((d / n).read_text() for n in DOCS)
-        for mid in re.findall(r'"((?:prog|cpy|screen|file):[^"]+)"', text):
+        for mid in re.findall(r'"((?:prog|cpy|screen|file|transaction|queue):[^"]+)"', text):
             names |= set(re.split(r"[:.#]", mid)[1:])
         R = json.loads((d / "resources.json").read_text())
         S = json.loads((d / "screens.json").read_text())
@@ -373,17 +379,32 @@ def test_no_fixture_name_in_the_skill():
         names |= {o["name"] for r in R["resources"] for o in r["operations"]}
         names |= {x["to"] for r in R["resources"] for o in r["operations"]
                   for x in ((o.get("conversation") or {}).get("result") or {}).get("fields") or []}
+        names |= {t["transid"] for t in R.get("transactions") or []} | {q["name"] for q in R.get("queues") or []}
         for f in S["forms"]:
             names |= {f["name"]} | {x["name"] for x in f["fields"]} | {e["name"] for e in f["entries"]}
             names |= {c["name"] for li in f["lists"] for c in li["columns"]}
         texts |= {m["text"].strip() for m in R["messages"]}
     names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL"}
     names = {n for n in names if len(n) > 2 and n not in generic}
-    files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
-             *[f for f in (SKILL / "templates").rglob("*") if f.is_file() and "node_modules" not in f.parts]]
-    for f in files:
-        text = f.read_text()
-        for n in names:
-            assert not re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE), f"{f.relative_to(SKILL)} names {n}"
-        for t in texts:
-            assert len(t) < 8 or t not in text, f"{f.relative_to(SKILL)} holds the message {t!r}"
+    # a name spelled like a generic word in another case (the file ORDERS) is looked for in its own case only
+    return {n: re.compile(rf"\b{re.escape(n)}\b", 0 if n.lower() in generic else re.IGNORECASE)
+            for n in names}, texts
+
+
+def test_no_fixture_name_in_the_three_skills():
+    """No name of the test applications (fixture_names: from the fixtures, not a hand list) appears in the SKILL.md,
+    scripts, templates, references or schemas of design-web-app, build-web-backend or this skill: application
+    names live in tests and fixtures only."""
+    names, texts = fixture_names()
+    assert {"COSGN00C", "ORDLIST", "USRSEC", "ORDERS", "OLOG"} <= set(names)      # the fixtures were read
+    hits = []
+    for skill in SKILLS:
+        files = [skill / "SKILL.md", *(skill / "scripts").rglob("*.py"), *(skill / "references").rglob("*.md"),
+                 *(skill / "schemas").rglob("*.json"),
+                 *[f for f in (skill / "templates").rglob("*") if f.is_file() and "node_modules" not in f.parts]]
+        for f in files:
+            text = f.read_text()
+            where = f.relative_to(SKILL.parent)
+            hits += [f"{where} names {n}" for n in sorted(names) if names[n].search(text)]
+            hits += [f"{where} holds the message {t!r}" for t in sorted(texts) if len(t) >= 8 and t in text]
+    assert not hits, "\n".join(hits)

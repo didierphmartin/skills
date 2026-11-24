@@ -1,0 +1,12 @@
+{
+  "name": "build-web-client-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "build-web-client end to end: Playwright (Chromium) against a generated backend and client; run by tests/e2e/test_e2e.py (see the skill README)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}
