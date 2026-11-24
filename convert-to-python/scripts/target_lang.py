@@ -263,6 +263,16 @@ def render_cics(command: dict, names) -> str | None:
     return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args + keywords)})"
 
 
+def cics_not_provided(command: dict) -> str | None:
+    """Why the runtime cannot run a command the model supports: no runtime pack's commands table has its form (a
+    family of the platform not built yet). None when a table has it (the call is rendered, or written from the
+    source text when an operand cannot be)."""
+    form = command.get("command")
+    if not form or _table_for(form)[1] is not None:
+        return None
+    return f"{form} is not provided by the runtime yet (its family is not built)"
+
+
 def cics_call_refusal(model, unit, command: dict) -> str | None:
     """Why a call command the platform runs (a variant with `program`) cannot be written as its exact call, when the
     target knows: its callee, a translated program the platform runs, is also called directly by the unit (one
@@ -270,11 +280,12 @@ def cics_call_refusal(model, unit, command: dict) -> str | None:
     named by a literal or not translated: the command stays the model's call)."""
     _lang, table = _table_for(command.get("command"))
     variants = (table or {}).get("commands", {}).get(command.get("command")) or []
-    tgt = command.get("target")
+    tgt = pygen.resolve_callee(model, command.get("target"))
     if not any(v.get("program") for v in variants) or not tgt or tgt not in model.units:
         return None
     if not common.command_unit(model.units[tgt]) or tgt in pygen._factory_callees(unit,
-                                                                                   pygen.platform_collaborator(unit)):
+                                                                                   pygen.platform_collaborator(unit),
+                                                                                   model):
         return None
     return (table.get("texts") or {}).get("called_and_run") or "the callee is also called directly: not supported"
 
@@ -332,6 +343,7 @@ def cics_names(model, unit):
         if kind == "label":
             return f"self.{methods[ident]}" if ident in methods else None
         if kind == "program":                       # a program a call command runs: its collaborator's factory
+            ident = pygen.resolve_callee(model, ident) or ident     # a program definition's name: the unit it names
             return f"self.{factories[ident]}" if ident in factories else None
         if kind == "declared":
             return declared.get(ident) if ident in paths else None
@@ -799,7 +811,7 @@ def batch(repo, st, model, done, ctx, starts, header, with_cases) -> tuple:
         t.write_text(header + "\n" + ORACLE_TEST.replace("@PKG@", pkg).replace("@RT@", rt)
                      .replace("@NO_ENTRY@", repr(no_entry)), encoding="utf-8")
         paths.append(f"{TEST_ROOT}/test_oracle_cases.py")
-    return paths, list(w.problems) + ([note] if note else [])
+    return paths, list(w.problems) + ([note] if note else []) + [profile_summary(prof, note)]
 
 
 # --------------------------------------------------------------------------- request handlers (finish)
@@ -910,6 +922,17 @@ def platform_profile(model, lang: str) -> tuple:
     return ({**builtin_profiles(lang)[name], "source": "default"},
             f"the model states no platform profile (schema {model.model.get('schema_version')}): the converted "
             f"programs run under the built-in {name} profile")
+
+
+def profile_summary(prof: dict, note) -> str:
+    """finish's summary line naming the platform profile every converted program runs under."""
+    where = ("the runtime's built-in default: the model states none" if note else
+             "codemap's default: the export was given none" if prof.get("source") == "default" else "model.json")
+    nums = prof.get("numbers") or {}
+    keys = ", ".join(f"{k} {'none' if v is None else v}" for k, v in prof.items()
+                     if k not in ("name", "source", "numbers") and not k.startswith("_"))
+    return (f"platform profile: {prof.get('name')} ({where}): {keys}, numbers "
+            + " / ".join(f"{k} {v}" for k, v in nums.items()) + "; every converted program runs under it")
 
 
 def _profile_note(prof: dict, note) -> str:
@@ -1082,6 +1105,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
     prof, note = platform_profile(model, lang)
     if note:
         notes.append(note)
+    notes.append(profile_summary(prof, note))
     src = (_template(lang, tmpl).replace("@RT@", rt).replace("@PKG@", pkg)
            .replace("@IMPORTS@", "\n".join(sorted(w.imports)))
            .replace("@PROFILE_NOTE@", _profile_note(prof, note))

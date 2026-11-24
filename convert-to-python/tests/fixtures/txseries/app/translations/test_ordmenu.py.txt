@@ -1,0 +1,42 @@
+from decimal import Decimal
+
+import pytest
+
+from {pkg} import handlers
+from {pkg}.runtime.cobol.area import Area
+from {pkg}.runtime.cobol.cics import InMemoryTsQueues, RefusedUnsupported
+from {pkg}.runtime.cobol.field import Field
+from {pkg}.support.keyed_store import InMemoryKeyedStore
+
+AMOUNT = Field("PIC S9(7)V99 COMP-3", 8, 5)         # ORD-AMOUNT in ORD-COMM, WS-PR-AMT in a PRICES record
+
+
+def _prices(key: bytes, amount: str):
+    rec = Area.of(13)
+    rec.slice(0, 8).set_bytes(key)
+    AMOUNT.set(rec, Decimal(amount))
+    return InMemoryKeyedStore().put(key, rec.bytes())
+
+
+def _enter(aid="ENTER", order="A1", prices=None, ts=None):
+    return handlers.run("ORDMENU", commarea=bytes(20), aid=aid, map_input={"ORDID": order},
+                        stores={"file:PRICES": prices or InMemoryKeyedStore()}, transid="ORDM", termid="T001",
+                        ts=ts if ts is not None else InMemoryTsQueues())
+
+
+def test_order_id_is_padded_with_spaces():
+    # covers: behavior:prog:ORDMENU#0000-MAIN:padding
+    # ORDIDI ("A1" typed, padded to 8 on input) moves to WS-PRICE-ID and ORD-ID byte for byte: the trailing spaces
+    # stay, so the price lookup and the queue item use "A1      ".
+    ts = InMemoryTsQueues()
+    r = _enter(prices=_prices(b"A1      ", "7.25"), ts=ts)
+    assert r.abend is None and r.next == {"transid": "ORDM"}
+    assert r.commarea[:8] == b"A1      " and AMOUNT.number(Area.wrap(r.commarea)) == Decimal("7.25")
+    assert ts.snapshot()["ORDQT001"]["items"][0][:8] == b"A1      "
+
+
+def test_pf3_deletes_the_queue_then_is_refused_at_send_control():
+    ts = InMemoryTsQueues({"ORDQT001": [bytes(20)]})
+    with pytest.raises(RefusedUnsupported, match="line 44: EXEC CICS SEND CONTROL"):
+        _enter(aid="PF3", ts=ts)
+    assert "ORDQT001" not in ts.snapshot()

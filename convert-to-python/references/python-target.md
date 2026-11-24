@@ -174,7 +174,10 @@ when the bundle has `runtime`:
   (`self.ws.<item>_area()`, `self.ws.<group>.area()`), a store through its collaborator, a handler routine as its
   bound method (`self.<method>`: the runtime calls it later, never call it there); a length the runtime takes from
   the area is left out. "write this command from its source text": write the call yourself on the runtime's API
-  (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`": report it.
+  (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`" (a command not supported
+  for the platform profile, or one "not provided by the runtime yet"): report it (`place` refuses it answered as
+  written) and, where it stands, raise the runtime's `RefusedUnsupported` naming the command and its line, so the run
+  stops there instead of going on without it.
 - **What a command does to control.** A transfer of control and the end of the task raise the runtime's transfer
   exception: nothing after them runs; never catch it, never write code after it (the handler records where control
   goes next). An abend raises the runtime's abend; a handler routine set for it runs instead of the rest of the

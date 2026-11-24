@@ -105,6 +105,21 @@ def test_unsupported_command_is_reported():
     cmd.update(supported=False, unsupported=["GENERIC"])
     o = obls(m)[READ_ID]
     assert "call" not in o and "`reported`" in o["text"] and "never translate it by guess" in o["text"]
+    assert o["must_report"] is True             # place refuses it answered as written
+
+
+def test_command_the_runtime_does_not_provide_is_reported():
+    """A command the model supports (tier 1 for the profile) whose form the runtime's commands table has no method
+    for (a family not built yet, e.g. ENQ) is a blocker the answer must report, never a command to write by hand."""
+    m = model()
+    cmd = routine(m, "3000-READ-ACCOUNT")["commands"][0]
+    cmd.update(command="ENQ", text="EXEC CICS ENQ RESOURCE(WS-ACCT-ID) END-EXEC", target=None,
+               options={"RESOURCE": {"field": f"{UNIT}#WS-ACCT-ID"}})
+    o = obls(m)[READ_ID]
+    assert "call" not in o and o["must_report"] is True
+    assert "ENQ" in o["text"] and "not provided" in o["text"] and "`reported`" in o["text"]
+    assert "write this command from its source text" not in o["text"]
+    assert T.cics_not_provided({"command": "READ"}) is None
 
 
 def test_a_command_that_is_a_call_stays_that_call():

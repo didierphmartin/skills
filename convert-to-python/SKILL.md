@@ -114,6 +114,25 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
    `build: pytest FAILED`: read the lines, fix the items whose files fail (their ids are in each file's
    first line) by telling the user what failed; never edit files by hand outside an answer.
 
+## Platform profile and the commands the runtime does not run
+
+- **Profile.** The model's `platform_profile` (the platform the application ran on: code page, collation,
+  transaction monitor, region definitions, compiler dialect, file system, number storage) decides how every converted
+  program runs: the runtime's rules, the generated request handlers (`PROFILE`) and the request cases (a case may name
+  another built-in profile). An export without one runs under the runtime's default and finish says so. `finish.py`
+  prints the profile in its summary (`Start: platform profile: <name> (...)`). Never write a profile's rule into the
+  code (no hand-made sign byte, code page or truncation); a compiler directive that differs from the profile (e.g. a
+  program compiled without binary truncation under a profile that truncates) is a note in `reported`.
+- **Tier 2.** A command the model marks unsupported for the profile (its blocker in `plan.py`'s report names the
+  reason) is an obligation to put in `reported`; `place.py` refuses it answered as written.
+- **Families not built.** A command the model supports but the runtime has no method for yet (its obligation says
+  "is not provided by the runtime yet") is reported the same way; `place.py` refuses it answered as written. Where
+  either stands, the code raises the runtime's refusal (`RefusedUnsupported`, naming the command and its line) so the
+  run stops there instead of going on without it; finish lists every reported obligation.
+- **Program definitions.** A call command that names a program through the region's program definitions
+  (`program_definitions` in the model) runs the unit the definition names: its collaborator and its exact call
+  come with the bundle.
+
 ## Output
 
 - **Chat:** after `plan.py`, the report in a few lines and a question; for each item one progress line (the

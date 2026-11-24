@@ -1,0 +1,5 @@
+* Temporary storage queue template (TSD, r_temp_st_defns). Stanza form (unverified).
+ORDQ:
+	ResourceDescription="Order in progress, one queue per terminal"
+	ActivateOnStartup=yes
+	RecoverFlag=no

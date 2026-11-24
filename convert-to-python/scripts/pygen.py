@@ -687,9 +687,25 @@ def platform_collaborator(unit):
     return (pc, pc["collaborator"]) if pc else None
 
 
-def _factory_callees(unit, plat) -> set:
+def resolve_callee(model, target):
+    """The unit a call target names: the target itself when the model holds that unit; else the one unit the
+    region's program definition of the target's name names (model.json `program_definitions`, 0.7: a platform call
+    by a definition's name, e.g. a link to the name ORDPRICE whose definition loads the program ORDCALC; the name is
+    the id after its kind prefix); None otherwise (no such definition, one naming no unit or two)."""
+    if not target:
+        return None
+    uid = target.split("#")[0]
+    if uid in model.units:
+        return uid
+    d = model.program_definitions().get(uid.split(":", 1)[-1]) or {}
+    unit = d.get("unit")
+    return unit if unit in model.units and not d.get("conflict") else None
+
+
+def _factory_callees(unit, plat, model=None) -> set:
     """The units a request-run unit reaches only through platform commands that run a fresh program per call (the
-    commands table's variants with `program`): each such call is that command at the same line."""
+    commands table's variants with `program`): each such call is that command at the same line. With the model, a
+    target named through a program definition counts as the unit it names (resolve_callee)."""
     if not plat:
         return set()
     forms = {k for k, vs in (plat[0].get("commands") or {}).items() if any(v.get("program") for v in vs)}
@@ -698,7 +714,9 @@ def _factory_callees(unit, plat) -> set:
         by_command |= {(c.get("line"), c.get("target")) for c in r.get("commands") or [] if c.get("command") in forms}
         for c in r.get("calls", []):
             if c.get("target"):
-                by_call.setdefault(c["target"].split("#")[0], set()).add((c.get("line"), c["target"]))
+                callee = (resolve_callee(model, c["target"]) if model is not None else None) \
+                    or c["target"].split("#")[0]
+                by_call.setdefault(callee, set()).add((c.get("line"), c["target"]))
     return {u for u, sites in by_call.items() if sites <= by_command}
 
 
@@ -747,11 +765,11 @@ def skeleton(model, unit, ctx, bindings=None):
         else:
             add(py_ident(sid.split(":", 1)[-1]), "KeyedStore", None, store=sid)
     blockers = model.blockers()
-    factories = _factory_callees(unit, plat)
+    factories = _factory_callees(unit, plat, model)
     for r in unit.get("routines", []):
         for c in r.get("calls", []):
             tgt = c.get("target")
-            callee = tgt.split("#")[0] if tgt else None
+            callee = (resolve_callee(model, tgt) or tgt.split("#")[0]) if tgt else None
             if tgt in blockers:
                 bmod, bcls = split(ctx.blocker_fqn(tgt))
                 add(py_ident(tgt.split(":", 1)[-1]), bcls, f"from {bmod} import {bcls}", blocker=tgt)

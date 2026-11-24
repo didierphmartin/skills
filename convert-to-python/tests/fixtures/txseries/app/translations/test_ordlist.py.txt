@@ -1,0 +1,31 @@
+import pytest
+
+from {pkg}.app.ordlist import Ordlist
+from {pkg}.runtime.cobol.cics import Cics, RefusedUnsupported, run_task
+from {pkg}.support.keyed_store import InMemoryKeyedStore
+
+
+def _task(commarea=b""):
+    return Cics(commarea=commarea, aid="ENTER", map_input={}, transid="ORDL", layouts={}, profile="aix",
+                commarea_length=20)
+
+
+def test_count_adds_one_truncated():
+    # covers: behavior:prog:ORDLIST#MAIN-PARA:rounding
+    # covers: behavior:prog:ORDLIST#MAIN-PARA:overflow
+    # ADD 1 TO WS-COUNT (PIC S9(4) COMP): an integer result, nothing to round; past 9999 the high-order digit is
+    # dropped (the aix profile's TRUNC(STD)), no size error phrase, so 9999 + 1 leaves 0000.
+    p = Ordlist(_task(), InMemoryKeyedStore())
+    p._count_one()
+    assert p.ws.ws_count == 1
+    p.ws.ws_count = 9999
+    p._count_one()
+    assert p.ws.ws_count == 0
+
+
+def test_list_is_refused_at_enq():
+    # ENQ (a family the runtime does not provide yet) is the program's first command: the task is refused there,
+    # before the browse, never run without the lock.
+    orders = InMemoryKeyedStore().put(b"A1      ", b"x" * 40)
+    with pytest.raises(RefusedUnsupported, match="line 25: EXEC CICS ENQ"):
+        run_task(lambda t: Ordlist(t, orders), _task(b"A1      " + bytes(12)))

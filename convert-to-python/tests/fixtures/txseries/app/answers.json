@@ -1,0 +1,144 @@
+{
+ "ORDCALC": {
+  "where": "main_para",
+  "imports": [
+   "from typing import NoReturn",
+   "from {rt} import dfh",
+   "from {rt}.cics import EIB, RefusedUnsupported"
+  ],
+  "signatures": [
+   "def run(self) -> None:",
+   "def main_para(self) -> None:"
+  ],
+  "how": {
+   "cics-entry:prog:ORDCALC": [
+    "def run(self) -> None: runs MAIN-PARA once per request; DFHCOMMAREA is a view over self.cics.commarea",
+    "run"
+   ],
+   "behavior:prog:ORDCALC#MAIN-PARA:padding": [
+    "the alphanumeric MOVEs (CA-ID or WS-START-ID to WS-KEY) are byte moves of equal length (Area.move_from pads with spaces on the right); test_linked_order_gets_its_price",
+    null
+   ],
+   "handle:prog:ORDCALC#MAIN-PARA:0": [
+    "READ's RESP goes to WS-RESP; the code compares it with dfh.RESP[\"NORMAL\"] where the source does",
+    null
+   ],
+   "store:prog:ORDCALC#MAIN-PARA:file:PRICES:R": [
+    "the READ's exact call on self.prices",
+    null
+   ]
+  },
+  "reported": {
+   "cics:prog:ORDCALC#MAIN-PARA:28": "RETRIEVE (interval and task control, a family not built: P1c Tasks 9-12 deferred) is not provided by the runtime; the started path (EIBCALEN = 0) raises RefusedUnsupported where the command stands, so it never runs without its start data"
+  },
+  "notes": [
+   {
+    "what": "directive $SET NOTRUNC (line 2)",
+    "why": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting. No arithmetic on a binary item here (WS-LEN, WS-RESP are only set by commands), so no result differs in this program"
+   }
+  ]
+ },
+ "ORDLIST": {
+  "where": "main_para",
+  "imports": [
+   "from typing import NoReturn",
+   "from {rt} import arith, dfh",
+   "from {rt}.cics import RefusedUnsupported",
+   "from {rt}.pic import Pic"
+  ],
+  "signatures": [
+   "def run(self) -> None:",
+   "def main_para(self) -> None:"
+  ],
+  "how": {
+   "cics-entry:prog:ORDLIST": [
+    "def run(self) -> None: runs MAIN-PARA once per request; MOVE DFHCOMMAREA TO ORD-COMM is a group move from self.cics.commarea",
+    "run"
+   ],
+   "behavior:prog:ORDLIST#MAIN-PARA:rounding": [
+    "ADD 1 TO WS-COUNT without ROUNDED: arith.store(..., rounded=False) (an integer result); test_count_adds_one_truncated",
+    "_count_one"
+   ],
+   "behavior:prog:ORDLIST#MAIN-PARA:overflow": [
+    "ADD 1 TO WS-COUNT without ON SIZE ERROR: arith.store keeps the truncated value; MOVE WS-COUNT TO WS-LOG-COUNT through the field's MOVE; test_count_adds_one_truncated",
+    "_count_one"
+   ],
+   "handle:prog:ORDLIST#MAIN-PARA:0": [
+    "STARTBR's and READNEXT's RESP go to WS-RESP; compared with dfh.RESP[\"NORMAL\"] where the source does (IF, PERFORM UNTIL tested before each pass)",
+    null
+   ],
+   "store:prog:ORDLIST#MAIN-PARA:file:ORDERS:R": [
+    "STARTBR/READNEXT/ENDBR exact calls on self.orders",
+    null
+   ]
+  },
+  "reported": {
+   "cics:prog:ORDLIST#MAIN-PARA:25": "ENQ is not provided by the runtime (interval and task control, a family not built: P1c Tasks 9-12 deferred); the task raises RefusedUnsupported where the command stands, never runs on without it",
+   "cics:prog:ORDLIST#MAIN-PARA:28": "DUMP TRANSACTION is tier 2 (diagnostics: the backend's logging decides): not translated; the path raises RefusedUnsupported where it stands",
+   "cics:prog:ORDLIST#MAIN-PARA:29": "DEQ is not provided by the runtime (interval and task control, a family not built: P1c Tasks 9-12 deferred); the task raises RefusedUnsupported where the command stands, never runs on without it",
+   "cics:prog:ORDLIST#MAIN-PARA:39": "DEQ is not provided by the runtime (interval and task control, a family not built: P1c Tasks 9-12 deferred); the task raises RefusedUnsupported where the command stands, never runs on without it",
+   "cics:prog:ORDLIST#MAIN-PARA:42": "START is not provided by the runtime (interval and task control, a family not built: P1c Tasks 9-12 deferred); the task raises RefusedUnsupported where the command stands, never runs on without it",
+   "unresolved:item:prog:ORDLIST:0": "the model read ORDCOMM by its own lines (its includers use two source formats); this item uses the OrdComm layout the model gives (20 bytes: ORD-ID X(8), ORD-AMOUNT S9(7)V99 COMP-3, ORD-STATE X(7)); whether the copybook reads the same under this program's free format is not in the bundle"
+  },
+  "notes": [
+   {
+    "what": "directive $SET NOTRUNC (line 5)",
+    "why": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting: ADD 1 TO WS-COUNT (S9(4) COMP) past 9999 keeps 0000 here, NOTRUNC would give 10000"
+   }
+  ]
+ },
+ "ORDMENU": {
+  "where": "main",
+  "imports": [
+   "from typing import NoReturn",
+   "from {rt} import dfh",
+   "from {rt}.cics import EIB, RefusedUnsupported"
+  ],
+  "signatures": [
+   "def run(self) -> None:",
+   "def main(self) -> None:",
+   "def exit(self) -> None:"
+  ],
+  "how": {
+   "cics-entry:prog:ORDMENU": [
+    "def run(self) -> None: runs 0000-MAIN once per request; EIBTRMID, EIBCALEN and EIBAID read from self.cics.eib, DFHCOMMAREA from self.cics.commarea",
+    "run"
+   ],
+   "platform-read:prog:ORDMENU#0000-MAIN": [
+    "IF EIBAID = DFHPF5 compares EIBAID's text with the runtime constant dfh.PF5",
+    null
+   ],
+   "behavior:prog:ORDMENU#0000-MAIN:padding": [
+    "the alphanumeric MOVEs (EIBTRMID to WS-QTRM, ORDIDI to WS-PRICE-ID and ORD-ID) are byte moves of equal length (Area.move_from pads with spaces on the right); test_order_id_is_padded_with_spaces",
+    null
+   ],
+   "handle:prog:ORDMENU#0000-MAIN:0": [
+    "HANDLE AID PF3(9000-EXIT): the exact call with the bound method self.exit; the runtime branches there after RECEIVE MAP; test_pf3_deletes_the_queue_then_is_refused_at_send_control",
+    null
+   ],
+   "store:prog:ORDMENU#0000-MAIN:screen:ORDSET.ORDMAP:W": [
+    "the SEND MAP exact calls (ERASE FREEKB on a first entry, DATAONLY after)",
+    null
+   ],
+   "store:prog:ORDMENU#0000-MAIN:screen:ORDSET.ORDMAP:R": [
+    "the RECEIVE MAP exact call into ORDMAPI",
+    null
+   ]
+  },
+  "reported": {
+   "cics:prog:ORDMENU#9000-EXIT:44": "SEND CONTROL (the terminal family, a family not built: P1c Tasks 9-12 deferred) is not provided by the runtime; 9000-EXIT raises RefusedUnsupported where it stands (after DELETEQ TS, which has run: TS writes are not rolled back)",
+   "store:prog:ORDMENU#9000-EXIT:screen:TERMINAL:W": "the terminal write is SEND CONTROL's, reported with it",
+   "unresolved:item:prog:ORDMENU:0": "the model read ORDCOMM by its own lines (its includers use two source formats); this item uses the OrdComm layout the model gives (20 bytes: ORD-ID X(8), ORD-AMOUNT S9(7)V99 COMP-3, ORD-STATE X(7)); whether the copybook reads the same under this program's variable format is not in the bundle"
+  },
+  "notes": [
+   {
+    "what": "directive $SET NOTRUNC (line 2)",
+    "why": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting. WS-ITEM (S9(4) COMP) is only set by WRITEQ TS ITEM (at most 32767 items): no value differs"
+   },
+   {
+    "what": "directive CHARSET\"ASCII\" (line 2)",
+    "why": "the program's data is ASCII; the run's encoding is the profile's (aix: latin-1), which holds it; not checked further"
+   }
+  ]
+ }
+}

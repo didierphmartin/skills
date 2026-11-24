@@ -56,8 +56,9 @@ def command_obligations(out, model, item, unit, r, T, names):
     command's target): the exact call the target renders, else the command written from its source text; a target
     that renders none says the runtime does not provide it yet. A call command the target renders as an exact call
     (the platform runs the called program, e.g. at its own handler level) gets that obligation too; the call edge
-    stays the model's call. One the target refuses (`cics_call_refusal` gives the reason) is a blocker the answer
-    must report."""
+    stays the model's call. One the target refuses (`cics_call_refusal` gives the reason), one the model does not
+    support, and one whose form the target's runtime does not provide (`cics_not_provided` gives the reason) are
+    blockers the answer must report."""
     cat = common.command_category(T, unit.get("language"))
     call_forms = common.call_commands(T, unit.get("language"))
     render = getattr(T, "render_cics", None)
@@ -87,12 +88,18 @@ def command_obligations(out, model, item, unit, r, T, names):
                 f"obligation in `reported`, never write its behavior", ev, test_required=False)
         elif c.get("supported") is False or c.get("unsupported"):
             _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")), ev,
-                test_required=False)
+                test_required=False, must_report=True)
         else:
             call = render(c, names)
+            missing = getattr(T, "cics_not_provided", None)
+            why = missing(c) if missing is not None and not call else None
             if call:
                 _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("call", call=call), ev, test_required=False,
                     call=call)
+            elif why:           # the model supports it, the runtime has no method for it yet: a blocker
+                _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("not_provided", text=c.get("text"),
+                                                                     why=why), ev, test_required=False,
+                    must_report=True)
             else:
                 _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("fallback", text=c.get("text")), ev,
                     test_required=False)

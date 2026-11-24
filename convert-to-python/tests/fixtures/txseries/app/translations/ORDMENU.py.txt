@@ -1,0 +1,34 @@
+def run(self) -> None:
+    self.main()
+
+
+def main(self) -> None:
+    self.ws.ws_qname.ws_qtrm_area().move_from(EIB["EIBTRMID"].area(self.cics.eib))
+    if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
+        self.ws.ordmapo.area().fill(0)
+        @0000-MAIN:1@
+        @0000-MAIN:2@
+    self.ws.ord_comm.area().move_from(self.cics.commarea)
+    @0000-MAIN:3@
+    @0000-MAIN:4@
+    self.ws.ws_price_area.ws_price_id_area().move_from(self.ws.ordmapi.ordidi_area())
+    self.ws.ord_comm.ord_id_area().move_from(self.ws.ordmapi.ordidi_area())
+    @0000-MAIN:5@
+    @0000-MAIN:6@
+    self.ws.ord_comm.ord_amount = self.ws.ws_price_area.ws_price_amt
+    self.ws.ordmapo.ordamto = self.ws.ws_price_area.ws_price_amt
+    if EIB["EIBAID"].text(self.cics.eib) == dfh.PF5:
+        @0000-MAIN:7@
+    @0000-MAIN:8@
+    @0000-MAIN:9@
+
+
+def exit(self) -> None:
+    @9000-EXIT:1@
+    self._not_provided("SEND CONTROL ERASE FREEKB", 44)
+    @9000-EXIT:2@
+
+
+def _not_provided(self, command: str, line: int) -> NoReturn:
+    """A command the runtime does not provide yet (reported): the task is refused here, never run without it."""
+    raise RefusedUnsupported(f"ORDMENU line {line}: EXEC CICS {command} is not provided by the runtime yet")
