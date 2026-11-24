@@ -50,7 +50,9 @@ context-references: references/client.md
      approves again through design-web-app. `openapi.yaml...`: run design-web-app's `openapi.py` again. Show every
      line.
    - Exit 2 `NEED_SETTINGS: ...` / `design: ...` / `out: ...`: say which input and stop. A failed build leaves the
-     previous build unchanged; a rebuild keeps `node_modules/`, `dist/` and files the person added.
+     previous build unchanged; a rebuild replaces `src/`, `design/` and the project files it writes (`package.json`,
+     `package-lock.json`, `index.html`, `tsconfig.json`, `vite.config.ts`, `.gitignore`); only files outside those
+     (`node_modules/`, `dist/`, a `.env`, ...) are kept, so nothing added inside `src/` survives a rebuild.
 
 ## The generated client
 
@@ -59,6 +61,6 @@ login form: no JWT → the login form; a role not offered a form by `auth.json` 
 start form after sign-on is the one the sign-on returned, else the sign-on's conditional next on the claims), the
 JWT (memory + sessionStorage; a 401 on any call but the sign-on drops it and goes to the login form), the per-tab
 `X-Session-Id` without a login form, the forms (screens as tabs, fields grid, lists as tables / cards on phones,
-keys as buttons and shortcuts, menus, not-available options disabled), the validators (`src/validation/<form>.ts`)
+keys as buttons and shortcuts, a list's first page on opening, row actions, menus, not-available options disabled), the validators (`src/validation/<form>.ts`)
 and when they run, the typed API client (`src/api/operations.ts` over openapi-typescript's `schema.d.ts`), and the
 error model shown as returned (field messages beside their fields).

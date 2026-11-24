@@ -150,7 +150,8 @@ def api_operations(docs):
                     cursor = True
                 elif p.get("in") in ("path", "query"):
                     params.append({"in": p["in"], "name": p["name"],
-                                   "request": p.get("x-request-field") or p["name"], "password": False})
+                                   "request": p.get("x-request-field") or p["name"], "password": False,
+                                   "required": p["in"] == "path" or bool(p.get("required"))})
             schema = _ref(api, _json(op.get("requestBody")).get("schema") or {})
             version = False
             for name, prop in (schema.get("properties") or {}).items():
@@ -159,7 +160,8 @@ def api_operations(docs):
                     continue
                 params.append({"in": "body", "name": name, "request": prop.get("x-request-field") or name,
                                "password": prop.get("format") == "password"
-                                           or _ref(api, prop).get("format") == "password"})
+                                           or _ref(api, prop).get("format") == "password",
+                               "required": name in (schema.get("required") or [])})
             ok = _ref(api, _json((op.get("responses") or {}).get("200")).get("schema") or {})
             response = sorted((ok.get("properties") or {}).keys())
             nxt = op.get("x-next") or {}
@@ -242,19 +244,6 @@ def entry_model(form, entry, op, api_op, screen):
             "message": "message" in api_op["response"], "notes": api_op["not_available"]}
 
 
-def unavailable_items(reason):
-    """The items of a form's not-available entry: the options a menu lists in its reason (`<n> (<label>) ->
-    <program>; ...`, as design-web-app's discovery writes them), else the reason as one item."""
-    _, sep, listed = reason.partition(": ")
-    items = []
-    for part in listed.split("; ") if sep else []:
-        m = re.fullmatch(r"(\S+) \((.+)\) -> \S+", part.strip())
-        if not m:
-            return [{"option": None, "label": reason, "reason": reason}]
-        items.append({"option": m.group(1), "label": m.group(2), "reason": reason})
-    return items or [{"option": None, "label": reason, "reason": reason}]
-
-
 DEFAULT_MESSAGE = {
     "required": lambda p: "Required",
     "numeric": lambda p: "Digits only",
@@ -296,14 +285,20 @@ def form_rules(form, ops):
     return rules
 
 
-def form_model(form, docs, api_ops):
+def form_model(form, docs, api_ops, at, problems):
     R = docs["resources.json"]
     rops = _resource_ops(R)
     entries = []
-    for e in form["entries"]:
+    for j, e in enumerate(form["entries"]):
         op = rops[e["operation"]]
         screen = entry_screen(form, e, op)
-        entries.append(entry_model(form, e, op, api_ops[e["operation"]], screen))
+        en = entry_model(form, e, op, api_ops[e["operation"]], screen)
+        for p in en["params"]:
+            if p["required"] and p["field"] is None:
+                problems.append(f"{at}/entries/{j}: {e['name']} sends the required {p['in']} input {p['name']} "
+                                f"(request field {p['request']}), which no field of the form {form['name']} fills "
+                                "(the operation's exchanges type it into no map field of the form)")
+        entries.append(en)
     passwords = sorted({p["field"] for en in entries for p in en["params"] if p["password"] and p["field"]})
     login = docs["auth.json"].get("login")
     if login and login.get("form") == form["name"]:
@@ -327,17 +322,14 @@ def form_model(form, docs, api_ops):
                         "section": f["section"], "password": f["name"] in passwords}
                        for f in sorted(form["fields"], key=lambda f: (f["row"], f["col"]))
                        if f["screen"] == sid and (f["input"] or f["name"] in filled)],
-            "lists": [{"name": li["name"], "rows": li["rows"],
-                       "columns": [{"name": c["name"], "label": c["label"] or humanize(c["name"]),
-                                    "length": c["length"], "type": c["type"], "input": c["input"]}
-                                   for c in li["columns"]]}
-                      for li in form["lists"] if li["screen"] == sid and _list_is_used(li, entries)],
+            "lists": [list_model(li) for li in form["lists"] if li["screen"] == sid and _list_is_used(li, entries)],
             "keys": keys,
             "buttons": [en["name"] for en in on if en["name"] not in targeted],
         })
     default = next((en["name"] for en in entries if en["kind"] == "list"), entries[0]["name"] if entries else None)
-    unavailable = [i for na in R.get("not_available") or [] if form["name"] in na["forms"] and not na["operations"]
-                   for i in unavailable_items(na["reason"])]
+    # the menu options the translation cannot reach (R30): shown disabled with their label (no program name)
+    unavailable = [{"option": o["option"], "label": o["label"]} for na in R.get("not_available") or []
+                   if form["name"] in na["forms"] for o in na.get("options") or []]
     return {
         "name": form["name"], "title": form["title"], "kind": form["kind"], "resource": form["resource"],
         "sections": [{"name": s["name"], "title": s["title"]} for s in form["sections"]],
@@ -346,6 +338,35 @@ def form_model(form, docs, api_ops):
                        for n in form["navigation"]],
         "unavailable": unavailable,
     }
+
+
+def list_model(li):
+    """A list as the client shows it: the selection column of its row actions (R31) becomes the actions' buttons."""
+    actions = li.get("actions") or []
+    hidden = {a["column"] for a in actions}
+    return {"name": li["name"], "rows": li["rows"],
+            "columns": [{"name": c["name"], "label": c["label"] or humanize(c["name"]), "length": c["length"],
+                         "type": c["type"], "input": c["input"]} for c in li["columns"] if c["name"] not in hidden],
+            "actions": [{"label": a["label"], "values": a["values"], "form": a["form"], "entry": a["entry"],
+                         "key_from": a["key_from"], "field": None} for a in actions]}
+
+
+def link_row_actions(forms, problems):
+    """Each row action's target field: the form field its entry's key (path input, else its first input) is typed
+    in; refused when the entry takes none."""
+    by_name = {f["name"]: f for f in forms}
+    for i, f in enumerate(forms):
+        for s in f["screens"]:
+            for li in s["lists"]:
+                for k, a in enumerate(li["actions"]):
+                    en = by_name.get(a["form"], {}).get("entries", {}).get(a["entry"])
+                    params = [p for p in (en or {}).get("params") or [] if p["field"]]
+                    key = next((p for p in params if p["in"] == "path"), params[0] if params else None)
+                    if key is None:
+                        problems.append(f"screens.json/forms/{i}/lists/{li['name']}/actions/{k}: the entry "
+                                        f"{a['form']}/{a['entry']} takes no input the row's {a['key_from']} can fill")
+                    else:
+                        a["field"] = key["field"]
 
 
 def _list_is_used(li, entries):
@@ -382,9 +403,11 @@ def login_model(docs, api_ops):
 def client_model(docs):
     api_ops = api_operations(docs)
     S = docs["screens.json"]
-    forms = [form_model(f, docs, api_ops) for f in S["forms"]]
+    problems = []
+    forms = [form_model(f, docs, api_ops, f"screens.json/forms/{i}", problems) for i, f in enumerate(S["forms"])]
+    link_row_actions(forms, problems)
     login = login_model(docs, api_ops)
-    problems = [f"screens.json: form name {f['name']!r} cannot be a route" for f in forms if not NAME.match(f["name"])]
+    problems += [f"screens.json: form name {f['name']!r} cannot be a route" for f in forms if not NAME.match(f["name"])]
     if problems:
         raise Refused(problems)
     title = (docs["openapi.yaml"].get("info") or {}).get("title") or "Application"

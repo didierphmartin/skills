@@ -18,8 +18,7 @@ export function FormRoute() {
       return to && to !== form.name ? <Navigate to={routeOf(to)} replace /> : <NotFound />;
     }
   }
-  const notice = (location.state as { notice?: string } | null)?.notice ?? null;
-  return <FormPage key={form.name} form={form} entry={entry ?? null} notice={notice} />;
+  return <FormPage key={form.name} form={form} entry={entry ?? null} />;
 }
 
 /** `/`: the login form, or the signed-on user's start form; without a login form, the first menu or form. */

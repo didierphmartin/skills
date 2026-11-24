@@ -1948,6 +1948,58 @@
      "evidence": [
       "ev:efc92392e089",
       "ev:f9d447b3efb9"
+     ],
+     "actions": [
+      {
+       "column": "sel",
+       "values": [
+        "U",
+        "u"
+       ],
+       "label": "Update",
+       "form": "users",
+       "entry": "read_for_update",
+       "key_from": "usrid",
+       "lines": {
+        "unit": "prog:COUSR00C",
+        "from": 189,
+        "to": 199
+       },
+       "model_ids": [
+        "prog:COUSR00C#PROCESS-ENTER-KEY",
+        "prog:COUSR02C"
+       ],
+       "evidence": [
+        "ev:2019c04d1c75",
+        "ev:2692d8ca7457"
+       ],
+       "decided_by": "judgment"
+      },
+      {
+       "column": "sel",
+       "values": [
+        "D",
+        "d"
+       ],
+       "label": "Delete",
+       "form": "users",
+       "entry": "read_for_delete",
+       "key_from": "usrid",
+       "lines": {
+        "unit": "prog:COUSR00C",
+        "from": 200,
+        "to": 209
+       },
+       "model_ids": [
+        "prog:COUSR00C#PROCESS-ENTER-KEY",
+        "prog:COUSR03C"
+       ],
+       "evidence": [
+        "ev:2019c04d1c75",
+        "ev:784ab8561743"
+       ],
+       "decided_by": "judgment"
+      }
      ]
     }
    ],

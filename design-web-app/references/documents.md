@@ -58,7 +58,7 @@ commit; every document refuses keys outside its schema.
 | `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
 | `transactions[]` | the model's transactions (model.json `transactions`) whose program is a unit of the export: `transid`; `program` (*unit*: the program it starts); citations (`model_ids`: the transaction and the program; `evidence`: the RETURN TRANSID commands naming it, else the program's). The backend runs a conversation's next exchange, and reads where a program went, through them: a RETURN TRANSID names the program that runs next |
 | `queues[]` | the TS and TD queues the region defines (model.json `definitions.queue`: TXSeries TSD / TDD, ...): `name`; `kind` `ts` or `td`; `dest_type` (a TD queue's destination type, e.g. `intrapartition`, `extrapartition`; null for TS); `recoverable` as the model states it (TSD `RecoverFlag`, TDD `RecoveryType`; null: not stated); citations (`model_ids`: `queue:<name>`). The backend rolls a queue back with an abended task only when it is recoverable: an unstated TS queue is not (IBM's default), an unstated TD queue follows its TDD default (not recoverable) |
-| `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
+| `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; `options[]` (a menu's options that transfer to programs outside the model, drafted by discovery: `{option, label, program, evidence}`; the client shows them disabled with their label; `program` is developer metadata, never shown to users); citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
 
 ## `entities.json` — the tables
 
@@ -97,7 +97,8 @@ Column `role`:
 |---|---|
 | `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `first_failure_only` (optional: the form's programs, *units*, that check their inputs in one chain, e.g. EVALUATE TRUE, and show only the first failing check's message: for the program rules of those programs, `lines.unit`, the client shows the first failure only, in the rules' order; per program, so the programs of a merged form keep their own behaviour); `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
 | `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
-| `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; citations |
+| `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; `actions[]` (optional, row actions); citations |
+| `actions[]` | the values of a selection column the list program maps to a transfer (an `EVALUATE` / `IF` on the selection leading to an XCTL with the row's key in the COMMAREA): `column` (an input column of the list); `values[]` (the selection values leading to it, e.g. `U` and `u`); `label`; `form` and `entry` (the entry of that form the target program's first show runs, a read of the selected key); `key_from` (the list column whose row value is the key); `lines` `{unit, from, to}` (the list program's test and XCTL); citations; `decided_by`. The client shows each as a button on every row (the selection column turns into these buttons) opening `entry` with the row's key filled in, and runs it. Judged (the list program's answer); a value the program's `in` rule on the column accepts but no action maps is a `decisions.json` question |
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
 | `keys[]` | `aid`; `screen` (optional: one of the form's screens, the screen of a merged form the key belongs to; null or absent: every screen); `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); `then` (optional, only on a key that runs an entry or submits: what the client does once that succeeds, `{does: back}` (back to the calling form) or `{does: navigate, target: <form>}`, e.g. a terminal key that saves and then returns to its caller; null or absent: it stays); citations |
 | `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
@@ -192,7 +193,7 @@ form), messages (one `condition` question per program), operations whose rule ho
 - **Navigation.** A menu table (an XCTL whose program is a field of an OCCURS table that REDEFINES a block of VALUE
   clauses) gives one item per option (`option`, `label`, the target's form); an option whose program has no form
   is a question, and the options whose program is not in the model are one `not_available` entry of the menu
-  program (`commands: [XCTL]`, the options in `reason`, the menu's form) with its question. A row may hold more
+  program (`commands: [XCTL]`, the options in `reason` and as `options[]`, the menu's form) with its question. A row may hold more
   than the number, label and program (e.g. a user type): the label is its longest other text. XCTL and RETURN
   TRANSID targets that have a form are items with `option` null.
 - **Rules.** From the map, per input field and input list column: `length {max}`, `numeric` for NUM, `required`
@@ -264,6 +265,12 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   moves its message, comes after a file command (earlier in the same paragraph and not in another branch of an
   IF or EVALUATE, or in every paragraph that performs it). The reading follows the text order, not loops: a read
   later in a loop that comes back to the check is not seen.
+- **Row actions:** the list program's answer gives each selection value it maps to a transfer (`row_actions`): placed
+  as the list's `actions[]` (`form` and `entry`: the read entry of the target program's form, else its first entry;
+  the names follow later renames like every entry reference). The evidence must cite an XCTL of the program to the
+  target inside the action's lines. A value the program's `in` rule on the selection column accepts but no action
+  maps becomes a question `row_action_<program>_<column>` (kind `other`, at the list: proposal `{values, action:
+  null}`, no row action for those values).
 - **Login:** the login program's answer gives `login.compare_as` (`{transform, lines {from, to}, evidence}`):
   how the program transforms the typed password before comparing it; its lines must be the program's and, for a
   transform other than `as_is`, name the transform's intrinsic function (`UPPER-CASE`, `LOWER-CASE`, `TRIM`). Placed
@@ -314,7 +321,7 @@ applied by what its question is about (its document and path):
 | a rule (`/forms/i/rules/j`) | `false` or `{keep: false}`; `{keep: true, description?}` | the rule dropped; kept (a custom rule's description) |
 | any question about a form whose answer is a key `{aid, screen?, label?, does, target?, then?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; `then` `"back"` or `{does, target}`; any other property is refused |
 | a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |
-| a blocked command (`/not_available/i`) | `false` / `{keep: false}` | the forms and operations it lists are left out, with what refers to them (entries, keys, navigation, rules whose operations all go, messages left with no operation or form, access, other blocked commands' lists, resources left with no operation), and the operations only those forms offered; a screen program no operation or form uses any more is `left_out` (`left out at review: <reason>`); the entry stays with empty lists. The login's sign-on or form is refused (answer the login first) |
+| a blocked command (`/not_available/i`) | `false` / `{keep: false}` | the forms and operations it lists are left out, with what refers to them (entries, keys, navigation, rules whose operations all go, messages left with no operation or form, access, other blocked commands' lists, resources left with no operation), and the operations only those forms offered; a screen program no operation or form uses any more is `left_out` (`left out at review: <reason>`); the entry stays with empty lists (and no `options`); row actions opening a form or entry left out go too. The login's sign-on or form is refused (answer the login first) |
 | the application's name (`application_name`) | a text | the API's and the pages' title |
 | any other | only the proposal | the drafts as they are; another answer is refused with what to re-run (discover.py and the judgment, with the decision as input) |
 
@@ -406,7 +413,7 @@ At approval the operations get this shape (`approve.py`, after the answers):
 4. Every operation is used by a form entry; every entry, message, access and login opRef names an operation; a
    form's entries are operations of its resource.
 5. Every message is attached to at least one operation or form, each of which exists; every `not_available`
-   entry names a unit and existing operations and forms; every `transactions` entry names a unit, once, and is the
+   entry names a unit and existing operations and forms, its `options` distinct and belonging to a form; every `transactions` entry names a unit, once, and is the
    model's (`model.json` `transactions` maps it to that program).
 6. Names are unique: resources, operations within a resource, request fields, cursor keys and version values within
    an operation, response fields (`result.fields`, and `rows.columns` apart), messages, forms, tables, columns
@@ -416,7 +423,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
    navigation targets (form, and entry of that form) resolve; key and rule `screen`s are the form's screens; a
    program rule's `lines` are in one of the form's programs, inside its lines (a unit whose lines the model does
    not give is reported), and its `operations` exist and are run by that program; a form's resource exists; a
-   `custom` rule has a question.
+   `custom` rule has a question; a list's row actions name an input column of the list, another column as
+   `key_from`, distinct values per column, lines of one of the form's programs, and an entry of an existing form.
 8. Conversations (and a list's `next_exchange` / `previous_exchange`): map fields belong to the program's screens;
    each conditional `next` names a unit, its `when` field resolves or its claim is a claim, only the last has no
    condition; `next` is a unit; every value source resolves

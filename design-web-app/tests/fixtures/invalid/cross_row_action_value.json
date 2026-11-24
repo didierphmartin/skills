@@ -1,0 +1,63 @@
+{
+ "why": "a selection value has one row action",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/columns/0/input",
+   "value": true
+  },
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/actions",
+   "value": [
+    {
+     "column": "part_id",
+     "values": [
+      "S"
+     ],
+     "label": "Show",
+     "form": "parts",
+     "entry": "view",
+     "key_from": "name",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "column": "part_id",
+     "values": [
+      "S"
+     ],
+     "label": "Again",
+     "form": "parts",
+     "entry": "view",
+     "key_from": "name",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/actions/1/values: duplicate selection value part_id=S in list parts"
+}

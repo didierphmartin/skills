@@ -198,8 +198,9 @@ def test_one_form_with_several_entries(built):
 
 
 def test_menus_and_not_available_options(built):
-    """Menu items come from navigation; the options the translation cannot reach (not_available, R12) are items
-    of their own, shown disabled with the design's label."""
+    """Menu items come from navigation; the options the translation cannot reach (not_available options, R12 /
+    R30) are items of their own, shown disabled with the design's label, read from the structured options (no
+    parsing of the reason) and without program names."""
     m = app_model(built["carddemo"])
     admin, main = form(m, "admin_menu"), form(m, "main_menu")
     assert [(n["option"], n["to"], n["entry"]) for n in admin["navigation"] if n["option"]] == [
@@ -210,14 +211,44 @@ def test_menus_and_not_available_options(built):
     assert [u["option"] for u in main["unavailable"]] == [str(i) for i in range(1, 12)]
     assert main["unavailable"][0]["label"] == "Account View"
     assert admin["screens"][0]["lists"] == []          # the option table is the navigation, not a list
+    assert all(set(u) == {"option", "label"} for f in m["forms"] for u in f["unavailable"])
+    R = json.loads((DESIGNS["carddemo"] / "resources.json").read_text())
+    programs = {o["program"] for n in R["not_available"] for o in n.get("options") or []}
+    text = (built["carddemo"] / "src" / "generated" / "app.json").read_text()
+    assert programs and not [p for p in programs if p in text]       # developer metadata stays in design/
 
 
-def test_unavailable_items_without_options():
-    assert build.unavailable_items("a blocker: no list here") == \
-        [{"option": None, "label": "a blocker: no list here", "reason": "a blocker: no list here"}]
-    assert build.unavailable_items("x: 1 (One) -> P1; 2 (Two (b)) -> P2") == [
-        {"option": "1", "label": "One", "reason": "x: 1 (One) -> P1; 2 (Two (b)) -> P2"},
-        {"option": "2", "label": "Two (b)", "reason": "x: 1 (One) -> P1; 2 (Two (b)) -> P2"}]
+def test_row_actions_replace_the_selection_column(built):
+    """R31: the list's selection values that transfer are row actions: a button per row opening the target entry
+    with the row's key in the field that entry's route key is typed in; the selection column is not shown."""
+    f = form(app_model(built["carddemo"]), "users")
+    lst = next(li for s in f["screens"] for li in s["lists"] if li["name"] == "rows")
+    assert [c["name"] for c in lst["columns"]] == ["usrid", "fname", "lname", "utype"]
+    assert lst["actions"] == [
+        {"label": "Update", "values": ["U", "u"], "form": "users", "entry": "read_for_update", "key_from": "usrid",
+         "field": "usridin"},
+        {"label": "Delete", "values": ["D", "d"], "form": "users", "entry": "read_for_delete", "key_from": "usrid",
+         "field": "usridin"}]
+
+
+def test_refuses_a_required_input_no_field_fills(tmp_path, capsys):
+    """An entry's route key (or another required input) that no form field fills would be sent empty: refused,
+    with the row actions that open such an entry."""
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    api = yaml.safe_load(p.read_text())
+    api["paths"]["/users/{key}"]["get"]["parameters"][0]["x-request-field"] = "nosuch"
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and not (tmp_path / "client").exists()
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "users")
+    j = next(k for k, e in enumerate(S["forms"][i]["entries"]) if e["name"] == "read_for_update")
+    assert (f"screens.json/forms/{i}/entries/{j}: read_for_update sends the required path input key (request field "
+            f"nosuch), which no field of the form users fills (the operation's exchanges type it into no map field "
+            f"of the form)") in out
+    assert f"screens.json/forms/{i}/lists/rows/actions/0: the entry users/read_for_update takes no input the row's " \
+           f"usrid can fill" in out
 
 
 # --------------------------------------------------------------------------- validators
@@ -310,6 +341,10 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
         assert any("redirects users to the login form without a token" in n for n in names), out[-3000:]
         assert any("lets users through with a token" in n for n in names)
         assert any("signs on and goes to the form the sign-on returns" in n for n in names)
+        assert any("opening users calls its list operation and renders its rows" in n for n in names)
+        assert any("row action Update opens users/read_for_update with the row's key and reads it" in n
+                   for n in names)
+        assert any("a 401 on any call but the sign-on shows the login form" in n for n in names)
         assert any("sign_on.test.ts" in n and "userid required gives its message" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]

@@ -404,6 +404,12 @@ class Report:
                          f'<tr>{head}</tr><tr>' + "".join(f"<td class='muted'>{e(c['type'])} {c['length']}"
                                                          f"{'' if c['input'] else ' (shown)'}</td>"
                                                          for c in lst["columns"]) + "</tr></table></div>")
+            if lst.get("actions"):
+                parts.append("<p>Row actions: " + "; ".join(
+                    f"{e(a['column'])} {e(' / '.join(a['values']))} → <b>{e(a['label'])}</b> (opens "
+                    f"{e(a['form'])} / {e(a['entry'])} with the row's {e(a['key_from'])}; "
+                    f"<code>{e(a['lines']['unit'])}</code> lines {a['lines']['from']}-{a['lines']['to']})"
+                    for a in lst["actions"]) + "</p>")
         keys = "".join(f'<button disabled title="{e(k["aid"])}: {e(k["does"])}'
                        f'{(" " + e(k["target"])) if k.get("target") else ""}'
                        f'{(" on " + e(k["screen"])) if k.get("screen") else ""}">{e(k["label"])}</button>'
@@ -619,7 +625,9 @@ class Report:
         if R["not_available"]:
             parts.append("<h3>Not available</h3><ul>" + "".join(
                 f"<li><code>{e(x['program'])}</code> {e(', '.join(x['commands']))}: {e(x['reason'])}; operations "
-                f"{e(', '.join(x['operations']) or 'none')}, forms {e(', '.join(x['forms']) or 'none')}</li>"
+                f"{e(', '.join(x['operations']) or 'none')}, forms {e(', '.join(x['forms']) or 'none')}"
+                + (f"; options shown disabled: {e(', '.join(o['option'] + ' ' + o['label'] for o in x['options']))}"
+                   if x.get("options") else "") + "</li>"
                 for x in R["not_available"]) + "</ul>")
         parts.append("<h3>Other questions</h3>" + self.questions_of("other", "") + "</section>")
         return "".join(parts)

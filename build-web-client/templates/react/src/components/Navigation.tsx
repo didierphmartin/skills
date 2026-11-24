@@ -1,5 +1,5 @@
 // A menu's items: links to the forms the user may open; the options the translation cannot reach are shown
-// disabled, with the design's label and reason.
+// disabled (focusable, so their label is read), with the design's label.
 import { Link } from 'react-router-dom';
 import { routeOf, type Form } from '../runtime/model';
 import { mayOpen } from '../runtime/session';
@@ -19,9 +19,10 @@ export function Navigation({ form }: { form: Form }) {
           </li>
         ))}
         {form.unavailable.map((u) => (
-          <li key={`na-${u.option}-${u.label}`}>
-            <span className={css.off} aria-disabled="true" title={u.reason}>
-              {u.option && <span className={css.option}>{u.option}</span>} {u.label}
+          <li key={`na-${u.option}`}>
+            <span className={css.off} role="link" aria-disabled="true" tabIndex={0}
+              aria-label={`${u.option} ${u.label} (not available)`}>
+              <span className={css.option}>{u.option}</span> {u.label}
               <small className={css.why}>not available</small>
             </span>
           </li>

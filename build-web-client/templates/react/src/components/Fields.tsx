@@ -44,7 +44,7 @@ export function Fields({ form, fields, values, errors, onChange, onBlur }: Props
                         size={Math.min(Math.max(f.length, 4), 40)}
                         readOnly={!f.input}
                         tabIndex={f.input ? undefined : -1}
-                        autoComplete={f.password ? 'current-password' : 'off'}
+                        autoComplete={f.password ? (form.kind === 'login' ? 'current-password' : 'new-password') : 'off'}
                         value={values[f.name] ?? ''}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={error ? `${id}-error` : undefined}

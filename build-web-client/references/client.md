@@ -8,7 +8,7 @@ serves it.
 
 | path | what it is |
 |---|---|
-| `package.json`, `package-lock.json` | exact pins (react 18.3.1, react-router-dom 6.28.0, vite 5.4.11, typescript 5.6.3, vitest 2.1.8, openapi-typescript 7.4.4, @testing-library/react 16.1.0, jsdom 25.0.1): `npm ci` installs the same tree every time |
+| `package.json`, `package-lock.json` | exact pins (react 18.3.1, react-router-dom 6.30.6, vite 5.4.21, typescript 5.6.3, vitest 2.1.9, openapi-typescript 7.4.4, @testing-library/react 16.1.0, jsdom 25.0.1): `npm ci` installs the same tree every time (advisories: below) |
 | `design/` | the approved documents the client was built from |
 | `src/generated/app.json` | what the runtime shows (below), written from the documents |
 | `src/validation/<form>.ts` | the form's data-entry validators; `<form>.test.ts` their tests; `index.ts` the table of all forms |
@@ -22,10 +22,21 @@ Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGE
 `http://127.0.0.1:8000`, where the backend's `uvicorn app.main:app` listens); `npm run build` (types, `tsc`, then
 `dist/`; the built app calls `VITE_API_URL`, default `/api`); `npm test` (Vitest, jsdom, fetch mocked: no backend).
 
+A rebuild replaces `src/`, `design/` and the project files above; only files outside them (`node_modules/`,
+`dist/`, a `.env`, ...) are kept: never add code inside `src/`.
+
+Security advisories npm reports at these pins: vite 5 / esbuild (the dev server answers other sites' requests; path
+traversal in optimized deps), vitest 2 / @vitest/mocker / tinypool (the test runner and its UI): development and
+test tools only, not in `dist/`, fixed only by vite 6.4.4+ / vitest 4 (major upgrades, not taken here): run the dev
+server on localhost only. react-router 6.30.6 fixes the high-severity redirect advisories; the moderate ones left
+(a backslash in a `<Link>` target, SSR hydration) are not reachable: the client renders no SSR and navigates only to
+routes built from the design.
+
 ## Routes and the guard
 
 - `/` goes to the start form; `/<form>` shows the form's default entry (its list, else its first entry);
-  `/<form>/<entry>` the screen of that entry (a menu item that opens an entry, e.g. "add", lands there).
+  `/<form>/<entry>` the screen of that entry (a menu item that opens an entry, e.g. "add", lands there). Opening a
+  list entry runs it (with its validators), as the list program's first show sends its first page.
 - **With a login form** (`auth.json` `login`): `/` and every unauthenticated visit go to the login form; every other
   route needs a JWT that has not expired. A form `auth.json` access does not offer the user's role (the role claim's
   stored value read through `login.roles`) sends the user to their start form.
@@ -33,7 +44,9 @@ Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGE
   form the response's `next` names. On a reload the start form is that stored `next`, else the sign-on's
   conditional next (`x-next-when`) evaluated on the JWT's claims (a `when` on a COMMAREA field is read through the
   claim that fills that field), else the first form the role may open. Sign off (and a key that does `exit`) drops
-  the JWT. A 401 on any other call drops it too and shows the login form with the server's message.
+  the JWT. A 401 on any other call drops it too (one place: `http.ts`) and the layout shows the login form with
+  the server's message. Expiry is a pure check while rendering (the guard sees no JWT); the expired JWT is dropped
+  outside a render (the layout's effect, or the next call).
 - **Without a login form**: no guard and no login page; `/` goes to the first menu, else the first form. Every call
   carries `X-Session-Id`, a random id made once per browser tab (`sessionStorage`).
 
@@ -45,9 +58,16 @@ Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGE
 - **Fields.** The screen's input fields, and the protected fields a response fills, in 3270 order (row, column),
   grouped by section: a label / input grid that becomes one column under 600 px. `maxLength` is the map length;
   the login's password field and every API input marked `format: password` are password inputs (an update shows the
-  password empty: empty keeps it, the backend's rule).
-- **Lists.** A list an entry fills (`result.rows`) is a table, cards on phones; its input columns (e.g. a
-  selection) are inputs, validated by their rules. A menu's option table is shown as its navigation.
+  password empty: empty keeps it, the backend's rule; `autocomplete` is `current-password` on the login form,
+  `new-password` elsewhere).
+- **Lists.** A list an entry fills (`result.rows`) is a table, cards on phones; its input columns are inputs,
+  validated by their rules (a cell's message is linked to it). A menu's option table is shown as its navigation.
+- **Row actions** (`screens.json` list `actions`, R31): the selection column they read is not shown; each row gets
+  one button per action (its label). A button opens the action's `entry` of its `form` with the row's `key_from`
+  value in the field that entry's route key is typed in, and runs it, as the target program's first show reads the
+  selected record. build.py refuses an action whose entry takes no such input.
+- **Screens and state.** The fields' values stay across the screens of a merged form; the message, the errors and
+  the version token start empty when the screen changes.
 - **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
   ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
   `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
@@ -55,13 +75,16 @@ Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGE
   the screen, `page_next` / `page_previous` run the list with the response's cursor (disabled at the end / start).
   `then` after a successful run: `back` (e.g. a save-and-back key: the update, then back) or `navigate`.
 - **Menus.** The navigation items the user's role may open, as links (`option` shown); the options the translation
-  cannot reach (a form's `not_available` entry with no operation: the options its reason lists, `<n> (<label>) ->
-  <program>`) are shown disabled with their label and the reason; items with no option (e.g. back to the sign-on)
-  are secondary links.
+  cannot reach (the `options` of a `not_available` entry of the form, R30) are shown disabled with their label,
+  focusable so a screen reader reads them; their program stays developer metadata in `design/` (never shown). A
+  typed option opens its item; one the role may not open, a not-available one, or one that matches no item gets a
+  message.
 
 ## Running an entry
 
-1. The validators run (below); a failure stops the call and shows the rule's message beside its field.
+1. The validators run (below); a failure stops the call and shows the rule's message beside its field. A blank
+   route key (`/<resource>/{key}`) is refused too ("Required"); build.py refuses an entry whose required input
+   (route key, required query parameter or body property) no form field fills.
 2. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
    `x-request-field`) takes the form field typed into the map field the operation's exchanges fill from that request
    field (`fields_from` `request.<f>`); a list adds `cursor`, an update with a version token adds `version` (the

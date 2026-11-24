@@ -7,7 +7,7 @@ const HOME = 'home';
 const TAB = 'session_id';
 
 let token: string | null = read(TOKEN);
-const listeners = new Set<() => void>();
+const listeners = new Set<(notice: string | null) => void>();
 
 function read(key: string): string | null {
   try {
@@ -42,15 +42,23 @@ export function decode(jwt: string): Record<string, unknown> | null {
   }
 }
 
-/** The JWT when there is one that has not expired. */
+function expired(jwt: string): boolean {
+  const exp = decode(jwt)?.exp;
+  return typeof exp === 'number' && exp * 1000 <= Date.now();
+}
+
+/** The JWT when there is one that has not expired (a pure check: safe while rendering). */
 export function currentToken(): string | null {
-  if (!token) return null;
-  const exp = decode(token)?.exp;
-  if (typeof exp === 'number' && exp * 1000 <= Date.now()) {
-    signOut();
-    return null;
+  return token && !expired(token) ? token : null;
+}
+
+/** Signs out when the kept JWT has expired (from an effect or a call, never while rendering); true if it did. */
+export function dropExpired(): boolean {
+  if (token && expired(token)) {
+    signOut('Your session has expired: sign on again.');
+    return true;
   }
-  return token;
+  return false;
 }
 
 export function claims(): Record<string, unknown> {
@@ -64,16 +72,15 @@ export function signIn(jwt: string, next: string | null): void {
   write(HOME, next);
 }
 
-/** Forgets the JWT; listeners (the layout) take the user to the login form. */
-export function signOut(): void {
-  const had = token !== null;
+/** Forgets the JWT; listeners (the layout) take the user to the login form, showing `notice` there. */
+export function signOut(notice: string | null = null): void {
   token = null;
   write(TOKEN, null);
   write(HOME, null);
-  if (had) listeners.forEach((l) => l());
+  listeners.forEach((l) => l(notice));
 }
 
-export function onSignedOut(listener: () => void): () => void {
+export function onSignedOut(listener: (notice: string | null) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

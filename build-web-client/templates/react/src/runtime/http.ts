@@ -1,7 +1,7 @@
 // Calls one operation of design/openapi.yaml: its route, the JWT (with a login form) or the tab's session id
 // (without), and the error model {code, message, fields, abend} for every refusal.
 import { model } from './model';
-import { currentToken, signOut, tabId } from './session';
+import { currentToken, dropExpired, signOut, tabId } from './session';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
 
@@ -46,6 +46,7 @@ export async function request(ref: string, input: AnyInput): Promise<unknown> {
   for (const [k, v] of Object.entries(input.query ?? {})) if (v !== null && v !== undefined && v !== '') query.set(k, v);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (model.login && !op.sign_on) {
+    if (dropExpired()) throw new ApiError(401, { code: 'unauthenticated', message: 'Your session has expired: sign on again.' });
     const token = currentToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
@@ -73,8 +74,9 @@ export async function request(ref: string, input: AnyInput): Promise<unknown> {
   }
   if (!res.ok) {
     const err = new ApiError(res.status, (data && typeof data === 'object' ? data : { message: text || res.statusText }) as object);
-    // an expired or refused JWT on any call but the sign-on: sign on again
-    if (res.status === 401 && model.login && !op.sign_on) signOut();
+    // an expired or refused JWT on any call but the sign-on: the one place a 401 is handled (the layout shows the
+    // login form with the server's message)
+    if (res.status === 401 && model.login && !op.sign_on) signOut(err.message);
     throw err;
   }
   return data;

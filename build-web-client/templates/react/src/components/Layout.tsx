@@ -1,18 +1,24 @@
 // The page frame: the application's name, sign off (with a login form), and the current form. A JWT dropped
-// anywhere (expired, refused) takes the user back to the login form.
+// anywhere (signed off, expired, refused with a 401) takes the user back to the login form with the notice.
 import { useEffect } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { model, routeOf } from '../runtime/model';
-import { currentToken, home, onSignedOut, signOut } from '../runtime/session';
+import { currentToken, dropExpired, home, onSignedOut, signOut } from '../runtime/session';
 import css from './Layout.module.css';
 
 export function Layout() {
   const navigate = useNavigate();
+  const location = useLocation();
   useEffect(() => {
     document.title = model.title;
     const login = model.login;
-    return login ? onSignedOut(() => navigate(routeOf(login.form), { replace: true })) : undefined;
+    return login
+      ? onSignedOut((notice) => navigate(routeOf(login.form), { replace: true, state: notice ? { notice } : null }))
+      : undefined;
   }, [navigate]);
+  useEffect(() => {
+    dropExpired();
+  }, [location.key]);
   const start = model.login ? (currentToken() ? home() : model.login.form) : model.landing;
   return (
     <div className={css.app}>

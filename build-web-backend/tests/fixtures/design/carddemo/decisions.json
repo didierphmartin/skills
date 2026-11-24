@@ -218,9 +218,9 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "451af95b39b6a78065be39c8c45bf5370e717a5aa1c991713f37a7f75935d7bc",
+  "resources.json": "1a03d0488b43b6265e6ebc2fb7c57173b683ec1ccc37a5941be47af483e018ab",
   "entities.json": "e9b660f6dd00af1e16c4c6a67f21c9e05392ff09c8ff6479d8186a4b254e3491",
-  "screens.json": "2b9428df981a9c675cb8523e683fc14a2c14732a46231dff1ea636567936793b",
+  "screens.json": "7220d3aee2976ffeb7208a1228717ecf353fcc7bf828e39250fbb05d3d5fdb40",
   "auth.json": "dfde2e399cfa5f7576af064f0d56b4f49aa2850893281ef61e5723eba8ee9e7c"
  }
 }

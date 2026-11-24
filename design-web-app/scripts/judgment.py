@@ -35,8 +35,8 @@ OP_KINDS = ["list", "create", "read", "update", "delete", "action"]
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
 KEY_DOES = ["submit", "entry", "navigate", "back", "exit", "clear", "page_next", "page_previous"]
 QUESTION_KINDS = ["grouping", "name", "login", "rule", "condition", "conversation", "access", "other"]
-ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "questions", "review",
-               "login"}
+ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "questions",
+               "review", "login"}
 # how a login program may transform the typed password before comparing it (auth.json login.compare_as), and the
 # intrinsic function its lines must name for it
 COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim_right": "TRIM", "trim_left": "TRIM",
@@ -386,6 +386,9 @@ class Design:
             a["messages"] = [{"id": m["id"], "keep": True, "condition": "", "operations": m["operations"],
                               "forms": m["forms"], "evidence": []} for m in self.messages_of(p)]
         a["rules"] = []
+        if form is not None and any(c["input"] for lst in form["lists"] if lst["screen"] in set(self.screens_of(p))
+                                    for c in lst["columns"]):
+            a["row_actions"] = []
         a["questions"] = []
         a["review"] = []
         login = self.A.get("login")
@@ -637,6 +640,7 @@ class Placement:
         msgs = self.check_messages(a.get("messages", []), reviewed)
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
         rules = self.check_rules(a.get("rules", []), kept)
+        actions = self.check_row_actions(a.get("row_actions", []))
         questions = self.check_questions(a.get("questions", []))
         login = self.check_login(a.get("login"))
         for q, role in self.mine:
@@ -654,10 +658,12 @@ class Placement:
         if msgs:
             self.apply_messages(msgs)
         made = self.apply_rules(rules)
+        self.apply_row_actions(actions)
         if login:
             self.d.A["login"]["compare_as"] = login
         self.rename()
         self.apply_questions(questions, made, reviewed)
+        self.ask_unmapped_selections(actions)
         self.decided()
         problems = validate.validate_documents(self.d.docs, self.d.model, draft=True)
         self.problems += [f"after placing, the drafts do not validate: {x}" for x in problems]
@@ -1029,6 +1035,127 @@ class Placement:
             out.append((x, msg, ops))
         return out
 
+    def check_row_actions(self, items):
+        """Row actions (screens.json lists[].actions): the values of a list's selection column the program maps to a
+        transfer to another program, with the row's key passed on. Each cites the lines of the test and the XCTL
+        (its evidence names that transfer, whose candidates hold the target program)."""
+        out = []
+        if not isinstance(items, list):
+            self.bad("answer/row_actions", "is not a list")
+            return out
+        screens = set(self.d.screens_of(self.p))
+        lists = [li for li in (self.form or {}).get("lists") or [] if li["screen"] in screens]
+        span = self.d.ex.units[self.p].get("lines") or [1, 10 ** 9]
+        own_ev = self.d.evidence_of(self.p)
+        transfers = {}
+        for kind, target, ev in self.d.program(self.p).transfers():
+            if kind == "xctl":
+                for x in ev:
+                    transfers.setdefault(x, set()).add(target)
+        taken = set()
+        for i, x in enumerate(items):
+            w = f"answer/row_actions/{i}"
+            if not isinstance(x, dict):
+                self.bad(w, "is not an object")
+                continue
+            extra = sorted(set(x) - {"list", "column", "values", "label", "program", "key_from", "lines", "evidence"})
+            if extra:
+                self.bad(w, f"unknown keys {', '.join(extra)}")
+            li = next((li for li in lists if li["name"] == x.get("list")), None)
+            if li is None:
+                self.bad(w + "/list", f"{x.get('list')} is no list of the form on {self.p}'s screens")
+                continue
+            cols = {c["name"]: c for c in li["columns"]}
+            col = cols.get(x.get("column"))
+            if col is None or not col["input"]:
+                self.bad(w + "/column", f"{x.get('column')} is no input column of the list {li['name']}")
+                continue
+            if x.get("key_from") not in cols or x.get("key_from") == x["column"]:
+                self.bad(w + "/key_from", f"{x.get('key_from')} is no other column of the list {li['name']}")
+                continue
+            values = x.get("values")
+            if not (isinstance(values, list) and values and all(isinstance(v, str) and v for v in values)
+                    and len(set(values)) == len(values)):
+                self.bad(w + "/values", "is not a list of distinct non-empty selection values")
+                continue
+            if taken & {(x["column"], v) for v in values}:
+                self.bad(w + "/values", "a value has a row action already")
+                continue
+            taken |= {(x["column"], v) for v in values}
+            if not isinstance(x.get("label"), str) or not x["label"].strip():
+                self.bad(w + "/label", "is not the action's label (a text)")
+                continue
+            target = x.get("program")
+            tform = self.d.form_of(target) if target in self.d.ex.units else None
+            if tform is None or target == self.p:
+                self.bad(w + "/program", f"{target} is no other program with a form")
+                continue
+            ops = [f"{r['name']}.{o['name']}" for r, o in self.d.ops_of(target)]
+            entries = [e for e in tform["entries"] if e["operation"] in ops]
+            entry = next((e for e in entries if e["kind"] == "view"), entries[0] if entries else None)
+            if entry is None:
+                self.bad(w + "/program", f"{target} offers no entry on its form {tform['name']}")
+                continue
+            lines = x.get("lines")
+            if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
+                    and span[0] <= lines["from"] <= lines["to"] <= span[1]):
+                self.bad(w + "/lines", f"needs the lines {{from, to}} of the test and the transfer inside {self.p} "
+                                       f"({span[0]}-{span[1]})")
+                continue
+            self.evidence(w + "/evidence", x.get("evidence"), self.p)
+            ev = x.get("evidence") if isinstance(x.get("evidence"), list) else []
+            if not any(target in transfers.get(e, ()) and lines["from"] <= own_ev[e]["lines"][0] <= lines["to"]
+                       for e in ev if e in own_ev):
+                self.bad(w + "/evidence", f"cites no XCTL of {self.p} to {target} inside lines "
+                                          f"{lines['from']}-{lines['to']}")
+                continue
+            out.append((x, li, tform["name"], entry["name"]))
+        return out
+
+    def apply_row_actions(self, actions):
+        for x, li, form, entry in actions:
+            r = self.d.program(self.p).routine_at(x["lines"]["from"])
+            li.setdefault("actions", []).append({
+                "column": x["column"], "values": list(x["values"]), "label": x["label"].strip(),
+                "form": form, "entry": entry, "key_from": x["key_from"],      # names as drafted; renamed below
+                "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
+                "model_ids": dedupe(([r["id"]] if r else [self.p]) + [x["program"]]),
+                "evidence": dedupe(x["evidence"]), "decided_by": "judgment"})
+
+    def ask_unmapped_selections(self, actions):
+        """A value the program's rules accept in a selection column but no row action maps: a question."""
+        f = self.form
+        if f is None:
+            return
+        f = self.moved.get(id(f), f)
+        screens = set(self.d.screens_of(self.p))
+        taken = {q["id"] for q in self.d.D["questions"]}
+        for li in f["lists"]:
+            if li["screen"] not in screens:
+                continue
+            for col in [c for c in li["columns"] if c["input"]]:
+                mapped = {v for a in li.get("actions") or [] if a["column"] == col["name"] for v in a["values"]}
+                rules = [r for r in f["rules"] if r["field"] == col["name"] and r["kind"] == "in"
+                         and r["origin"] == "program" and (r.get("lines") or {}).get("unit") == self.p]
+                left = dedupe(v for r in rules for v in r["params"]["values"] if v not in mapped)
+                if not left:
+                    continue
+                qid = f"row_action_{discover.name_of(self.p.split(':', 1)[1])}_{col['name']}"
+                if qid in taken:
+                    continue
+                fi = self.d.S["forms"].index(f)
+                q = {"id": qid, "kind": "other", "document": "screens.json",
+                     "path": f"/forms/{fi}/lists/{f['lists'].index(li)}",
+                     "question": f"{self.p} accepts {', '.join(left)} in the selection column {col['name']} of the "
+                                 f"list {li['name']}, but no row action maps {'it' if len(left) == 1 else 'them'} to "
+                                 f"a transfer with evidence: the row offers no action for "
+                                 f"{'it' if len(left) == 1 else 'them'}. Agree?",
+                     "proposal": {"values": left, "action": None}, "answer": None,
+                     "model_ids": [self.p], "evidence": dedupe(e for r in rules for e in r["evidence"])}
+                self.d.D["questions"].append(q)
+                self.anchors[qid] = ("screens.json", li, [])
+                self.new_questions.append(qid)
+
     def check_login(self, x):
         """The login program's answer says how it compares the typed password (auth.json login.compare_as): the
         transform it applies first and the lines doing it, which name the intrinsic function of that transform."""
@@ -1306,6 +1433,10 @@ class Placement:
                 n["to"] = fm(n["to"])
                 if n.get("entry") is not None:
                     n["entry"] = entry_maps.get(n["to"], {}).get(n["entry"], n["entry"])
+            for li in f["lists"]:
+                for a in li.get("actions") or []:
+                    a["form"] = fm(a["form"])
+                    a["entry"] = entry_maps.get(a["form"], {}).get(a["entry"], a["entry"])
             f["navigation"] = [n for n in f["navigation"] if n["to"] != f["name"]]
         for o in [o for _, o in self.d.ops()]:
             if isinstance(o.get("uses_version"), dict):

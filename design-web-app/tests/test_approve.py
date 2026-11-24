@@ -437,7 +437,27 @@ def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
                                        for x in R["left_out"]]
     assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
     assert {a["role"]: a["forms"] for a in A["access"]}["user"] == []
+    na = next(n for n in R["not_available"] if n["program"] == "prog:COMEN01C")
+    assert na["forms"] == [] and "options" not in na          # the menu's options went with it (R30)
     validate_openapi(api_of(design))
+
+
+def test_approved_row_actions_and_menu_options(approved):
+    """R30 / R31 in the approved documents: the menu options outside the model, and the list's row actions."""
+    S, R = load(approved["carddemo"], "screens.json"), load(approved["carddemo"], "resources.json")
+    rows = next(li for f in S["forms"] if f["name"] == "users" for li in f["lists"] if li["name"] == "rows")
+    assert [(a["values"], a["entry"]) for a in rows["actions"]] == [(["U", "u"], "read_for_update"),
+                                                                    (["D", "d"], "read_for_delete")]
+    na = next(n for n in R["not_available"] if n["program"] == "prog:COADM01C")
+    assert [o["option"] for o in na["options"]] == ["5", "6"]
+
+
+def test_leaving_out_an_operation_drops_the_row_actions_opening_it(approved):
+    docs = {n: load(approved["carddemo"], n) for n in ("resources.json", "screens.json", "auth.json")}
+    approve.remove_operations(docs, {"users.read"})
+    rows = next(li for f in docs["screens.json"]["forms"] if f["name"] == "users" for li in f["lists"]
+                if li["name"] == "rows")
+    assert rows["actions"] == []
 
 
 def test_approval_chooses_the_login_program(fresh, capsys):

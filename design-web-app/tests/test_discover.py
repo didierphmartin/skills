@@ -155,6 +155,10 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COADM01C")
     assert na["commands"] == ["XCTL"] and na["forms"] == ["coadm01c"] and na["operations"] == []
     assert "5 (Transaction Type List/Update (Db2)) -> COTRTLIC" in na["reason"]
+    # R30: the options as data (the client shows them disabled from this list; program names stay developer data)
+    assert [(o["option"], o["label"], o["program"]) for o in na["options"]] == [
+        ("5", "Transaction Type List/Update (Db2)", "COTRTLIC"), ("6", "Transaction Type Maintenance (Db2)", "COTRTUPC")]
+    assert all(o["evidence"] == na["evidence"] for o in na["options"])
     assert question(carddemo, "not_available_coadm01c")["proposal"]["forms"] == ["coadm01c"]
 
 
@@ -165,6 +169,9 @@ def test_carddemo_regular_users_menu(carddemo):
     assert menu["kind"] == "menu" and [n["option"] for n in menu["navigation"]] == [None]
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["reason"].count(" -> ") == 11 and "1 (Account View) -> COACTVWC" in na["reason"]
+    assert [o["option"] for o in na["options"]] == [str(i) for i in range(1, 12)]
+    assert na["options"][0] == {"option": "1", "label": "Account View", "program": "COACTVWC",
+                                "evidence": na["evidence"]}
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -314,6 +321,7 @@ def test_order_app_read_and_list(orders):
 
 def test_deferred_family_blocker_is_not_available(orders):
     na = {(n["program"], n["reason"]): n for n in orders["resources.json"]["not_available"]}
+    assert not any("options" in n for n in na.values())      # a blocker that is no menu option has no options
     lst = na[("prog:ORDLIST", NOT_BUILT)]
     assert lst["commands"] == ["ENQ", "DEQ", "START"] and lst["operations"] == ["orders.list"]
     assert na[("prog:ORDCALC", NOT_BUILT)]["operations"] == ["prices.read"]

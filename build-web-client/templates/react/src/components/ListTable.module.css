@@ -11,3 +11,12 @@
   .table td { border: 0; padding: 0.2rem 0; display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem; }
   .table td::before { content: attr(data-label); color: var(--muted); }
 }
+.actions { white-space: nowrap; }
+.action { margin-right: 0.35rem; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 4px;
+  background: transparent; color: var(--accent); cursor: pointer; }
+.action:disabled { opacity: 0.5; cursor: default; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 600px) {
+  .actions { display: flex !important; gap: 0.5rem; padding-top: 0.4rem !important; }
+  .actions::before { content: none !important; }
+}

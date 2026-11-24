@@ -1,6 +1,6 @@
 // Running an entry: the API input from the form's values, and what the response puts back on the form.
 import type { AnyInput } from './http';
-import type { Entry, Operation } from './model';
+import { routeOf, type Entry, type Form, type Operation } from './model';
 
 export type Row = Record<string, string>;
 
@@ -76,8 +76,45 @@ export function applyResult(entry: Entry, op: Operation, state: FormState, data:
   if (typeof d.version === 'string') version = d.version;
   // the program's message as returned; an operation whose response has no message says it ran
   const message = entry.message ? (typeof d.message === 'string' ? d.message : null) : `${entry.label}: done`;
-  const next = op.response.includes('next') ? (typeof d.next === 'string' ? d.next : null) : op.next;
-  return { state: { ...state, fields, rows, list, cursor, version, message, error: null, errors: {} }, next };
+  return { state: { ...state, fields, rows, list, cursor, version, message, error: null, errors: {} }, next: nextForm(op, data) };
+}
+
+/** The form the program went to: the response's `next` (a conditional transfer; null: it stays), else the
+ * operation's unconditional `x-next`. */
+export function nextForm(op: Operation, data: unknown): string | null {
+  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  return op.response.includes('next') ? (typeof d.next === 'string' ? d.next : null) : op.next;
+}
+
+/** The key fields an entry's route needs that are blank: the call is refused (no `/<resource>/` request). */
+export function emptyKeys(entry: Entry, state: FormState): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of entry.params) {
+    if (p.in === 'path' && p.field && !(state.fields[p.field] ?? '').trim()) out[p.field] = 'Required';
+  }
+  return out;
+}
+
+/** A menu's typed option: the route of the item it opens, or the message saying why none opens. */
+export function menuChoice(form: Form, typed: string, mayOpen: (form: string) => boolean): { to: string | null; error: string | null } {
+  const t = typed.trim();
+  if (!t) return { to: null, error: 'Type an option.' };
+  const same = (o: string) => o.trim() === t || (/^\d+$/.test(o.trim()) && /^\d+$/.test(t) && Number(o) === Number(t));
+  const item = form.navigation.find((n) => n.option !== null && same(n.option));
+  if (item) return mayOpen(item.to) ? { to: routeOf(item.to, item.entry), error: null } : { to: null, error: `Option ${t} is not offered to you.` };
+  const off = form.unavailable.find((u) => same(u.option));
+  if (off) return { to: null, error: `Option ${t} (${off.label}) is not available.` };
+  return { to: null, error: `There is no option ${t}.` };
+}
+
+export function without(errors: Record<string, string>, key: string): Record<string, string> {
+  const rest = { ...errors };
+  delete rest[key];
+  return rest;
+}
+
+export function pickKey(errors: Record<string, string>, key: string): Record<string, string> {
+  return key in errors ? { [key]: errors[key] } : {};
 }
 
 /** A refusal's field messages placed on the form fields they concern (by API name or request name); the rest

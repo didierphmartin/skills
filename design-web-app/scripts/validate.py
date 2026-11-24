@@ -446,6 +446,11 @@ class Cross:
             for k, f in enumerate(n["forms"]):
                 if f not in self.form_names:
                     self.bad(f"{np_}/forms/{k}", f"no form named {f}")
+            seen = set()
+            for k, o in enumerate(n.get("options") or []):
+                self.dup(seen, f"{np_}/options/{k}/option", "option", o["option"], f" in {np_}")
+            if n.get("options") and not n["forms"]:
+                self.bad(f"{np_}/options", "menu options belong to a form: the entry lists none")
 
     def operations(self):
         """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
@@ -710,6 +715,8 @@ class Cross:
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
         for i, f in enumerate(S["forms"]):
+            for j, lst in enumerate(f["lists"]):
+                self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
             for j, n in enumerate(f["navigation"]):
                 if n["to"] not in self.form_names:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
@@ -718,6 +725,26 @@ class Cross:
         for ref, (op, _, _) in self.ops.items():
             if ref not in self.offering:
                 self.bad(op, f"operation {ref} is used by no form entry")
+
+    def row_actions(self, lp, lst, form):
+        """A list's row actions: an input column of the list, another column as the key, distinct values, the
+        list program's lines, and an entry of an existing form."""
+        cols = {c["name"]: c for c in lst["columns"]}
+        seen = set()
+        for k, a in enumerate(lst.get("actions") or []):
+            ap = f"{lp}/actions/{k}"
+            if a["column"] not in cols or not cols[a["column"]]["input"]:
+                self.bad(ap + "/column", f"{a['column']} is no input column of the list {lst['name']}")
+            if a["key_from"] not in cols or a["key_from"] == a["column"]:
+                self.bad(ap + "/key_from", f"{a['key_from']} is no other column of the list {lst['name']}")
+            for v in a["values"]:
+                self.dup(seen, ap + "/values", "selection value", f"{a['column']}={v}", f" in list {lst['name']}")
+            self.rule_lines(ap + "/lines", a["lines"], form)
+            target = self.form_names.get(a["form"])
+            if target is None:
+                self.bad(ap + "/form", f"no form named {a['form']}")
+            elif a["entry"] not in {e["name"] for e in target["entries"]}:
+                self.bad(ap + "/entry", f"no entry named {a['entry']} in form {a['form']}")
 
     def rule_lines(self, path, lines, form):
         unit = lines["unit"]

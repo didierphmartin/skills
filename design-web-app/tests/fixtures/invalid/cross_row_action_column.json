@@ -1,0 +1,35 @@
+{
+ "why": "a row action's selection is an input column",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/actions",
+   "value": [
+    {
+     "column": "part_id",
+     "values": [
+      "S"
+     ],
+     "label": "Show",
+     "form": "parts",
+     "entry": "view",
+     "key_from": "name",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/actions/0/column: part_id is no input column of the list parts"
+}

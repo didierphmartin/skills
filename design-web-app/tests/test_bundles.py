@@ -788,3 +788,63 @@ def test_only_the_login_program_answers_the_comparison(before_cousr01c, tmp_path
     ans["login"] = {"compare_as": {"transform": "as_is", "lines": {"from": 1, "to": 2}, "evidence": []}}
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and "answer/login: prog:COUSR01C is not the login program" in out
+
+
+# --------------------------------------------------------------------------- row actions (R31)
+
+
+def test_list_selection_values_become_row_actions(carddemo):
+    """COUSR00C's selection column: U / u transfers (XCTL) to COUSR02C, D / d to COUSR03C, with the row's user id
+    in the COMMAREA: two row actions opening the read entries those programs show first."""
+    users = form(carddemo, "users")
+    rows = next(li for li in users["lists"] if li["name"] == "rows")
+    got = [(a["column"], a["values"], a["label"], a["form"], a["entry"], a["key_from"], a["lines"])
+           for a in rows["actions"]]
+    assert got == [
+        ("sel", ["U", "u"], "Update", "users", "read_for_update", "usrid", {"unit": "prog:COUSR00C", "from": 189, "to": 199}),
+        ("sel", ["D", "d"], "Delete", "users", "read_for_delete", "usrid", {"unit": "prog:COUSR00C", "from": 200, "to": 209})]
+    assert all(a["decided_by"] == "judgment" for a in rows["actions"])
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("row_action_")]
+
+
+def _cousr00c_up_to(tmp, capsys):
+    design = discovered(CARDDEMO, tmp)
+    up_to(CARDDEMO, design, tmp, capsys, "COUSR00C")
+    return design
+
+
+def test_a_selection_value_with_no_row_action_is_a_question(tmp_path, capsys):
+    design = _cousr00c_up_to(tmp_path, capsys)
+    ans = copy.deepcopy(answer("carddemo", "COUSR00C"))
+    ans["row_actions"] = ans["row_actions"][:1]
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    q = next(q for q in docs(design)["decisions.json"]["questions"] if q["id"] == "row_action_cousr00c_sel")
+    assert q["kind"] == "other" and q["document"] == "screens.json" and q["proposal"] == {"values": ["D", "d"],
+                                                                                          "action": None}
+    assert judgment.resolve(docs(design)["screens.json"], q["path"])["name"] == "rows"
+
+
+@pytest.mark.parametrize("edit, expect", [
+    (lambda a: a.update(column="usrid"), "answer/row_actions/0/column: usrid is no input column of the list rows"),
+    (lambda a: a.update(key_from="sel"), "answer/row_actions/0/key_from: sel is no other column of the list rows"),
+    (lambda a: a.update(program="prog:COUSR00C"), "answer/row_actions/0/program: prog:COUSR00C is no other program with a form"),
+    (lambda a: a.update(evidence=["ev:2019c04d1c75"]), "answer/row_actions/0/evidence: cites no XCTL of prog:COUSR00C to prog:COUSR02C inside lines 189-199"),
+    (lambda a: a.update(lines={"from": 189, "to": 9999}), "answer/row_actions/0/lines: needs the lines {from, to} of the test and the transfer inside prog:COUSR00C (1-695)"),
+    (lambda a: a.update(values=[]), "answer/row_actions/0/values: is not a list of distinct non-empty selection values"),
+    (lambda a: a.update(note="x"), "answer/row_actions/0: unknown keys note"),
+])
+def test_a_row_action_is_checked(edit, expect, tmp_path, capsys):
+    design = _cousr00c_up_to(tmp_path, capsys)
+    before = digest(design)
+    ans = copy.deepcopy(answer("carddemo", "COUSR00C"))
+    edit(ans["row_actions"][0])
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in out, "\n".join(out)
+    assert digest(design) == before
+
+
+def test_the_bundle_of_a_list_with_a_selection_asks_for_row_actions(tmp_path, capsys):
+    design = _cousr00c_up_to(tmp_path, capsys)
+    code, b = bundle(CARDDEMO, design, capsys, "prog:COUSR00C")
+    assert code == 0 and b["answer_template"]["row_actions"] == []

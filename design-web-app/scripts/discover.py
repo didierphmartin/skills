@@ -928,7 +928,7 @@ class Discovery:
                 elif target not in self.ex.units:
                     # a program outside the model: the option is not available (a not_available entry)
                     self.outside.setdefault(p.id, {"form": form["name"], "options": [], "model_ids": [p.id, pf],
-                                                   "evidence": _ev(ev)})["options"].append((option, label, target))
+                                                   "evidence": _ev(ev)})["options"].append((option, label, target, ev))
                 else:
                     self.ask(f"menu_option_{form['name']}_{option}", "other", "screens.json", "",
                              f"Option {option} ({label}) of the menu of {p.id} transfers to {target}, which is no "
@@ -991,12 +991,16 @@ class Discovery:
     def _not_available(self, kept):
         self.not_available = []
         for unit, o in sorted(self.outside.items()):
-            listed = "; ".join(f"{opt} ({label}) -> {target}" for opt, label, target in o["options"])
+            listed = "; ".join(f"{opt} ({label}) -> {target}" for opt, label, target, _ in o["options"])
             self.not_available.append({"program": unit, "commands": ["XCTL"],
                                        "reason": f"menu options transfer to programs that are not in this model: "
                                                  f"{listed}",
-                                       "operations": [], "forms": [o["form"]], "model_ids": o["model_ids"],
-                                       "evidence": o["evidence"]})
+                                       "operations": [], "forms": [o["form"]],
+                                       "options": [{"option": opt, "label": label,
+                                                    "program": target.split(":", 1)[1] if target.startswith("prog:")
+                                                    else target, "evidence": _ev(ev)}
+                                                   for opt, label, target, ev in o["options"]],
+                                       "model_ids": o["model_ids"], "evidence": o["evidence"]})
         for unit, bs in sorted(self.blockers.items()):
             ops = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"]
                    if unit in o["model_ids"]]

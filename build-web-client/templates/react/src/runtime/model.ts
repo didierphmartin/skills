@@ -1,7 +1,14 @@
 // What the client shows, as build-web-client wrote it from the approved design documents (src/generated/app.json).
 import app from '../generated/app.json';
 
-export type Param = { in: 'path' | 'query' | 'body'; name: string; request: string; password: boolean; field: string | null };
+export type Param = {
+  in: 'path' | 'query' | 'body';
+  name: string;
+  request: string;
+  password: boolean;
+  required: boolean;
+  field: string | null;
+};
 
 export type Operation = {
   operation: string;
@@ -46,7 +53,9 @@ export type Field = {
 };
 
 export type Column = { name: string; label: string; length: number; type: string; input: boolean };
-export type List = { name: string; rows: number; columns: Column[] };
+/** A row action (R31): a button on every row opening `entry` of `form` with the row's `key_from` value in `field`. */
+export type RowAction = { label: string; values: string[]; form: string; entry: string; key_from: string; field: string };
+export type List = { name: string; rows: number; columns: Column[]; actions: RowAction[] };
 
 export type Key = {
   aid: string;
@@ -67,7 +76,7 @@ export type Screen = {
 };
 
 export type NavItem = { label: string; option: string | null; to: string; entry: string | null };
-export type Unavailable = { option: string | null; label: string; reason: string };
+export type Unavailable = { option: string; label: string };
 
 export type Form = {
   name: string;

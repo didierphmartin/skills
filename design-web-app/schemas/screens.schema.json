@@ -259,6 +259,90 @@
                 },
                 "evidence": {
                   "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "actions": {
+                  "type": "array",
+                  "description": "row actions: the values of the list's selection column that the program maps to a transfer (an EVALUATE / IF on the selection leading to an XCTL with the row's key in the COMMAREA); the client shows each as a button on every row that opens `entry` of `form` with the row's `key_from` value as its key, and runs it as the target's first show does",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "column",
+                      "values",
+                      "label",
+                      "form",
+                      "entry",
+                      "key_from",
+                      "lines",
+                      "model_ids",
+                      "evidence",
+                      "decided_by"
+                    ],
+                    "properties": {
+                      "column": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the selection column (an input column of the list)"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "description": "the selection values that lead to this transfer (e.g. upper and lower case of one letter)"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "form": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the form the transfer opens"
+                      },
+                      "entry": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the entry of `form` the target program's first show runs (a read of the selected key)"
+                      },
+                      "key_from": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the list column whose row value the program passes as the key"
+                      },
+                      "lines": {
+                        "type": "object",
+                        "required": [
+                          "unit",
+                          "from",
+                          "to"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "the list program's lines testing the selection and transferring"
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      },
+                      "decided_by": {
+                        "$ref": "common.schema.json#/$defs/decidedBy"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false

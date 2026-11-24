@@ -1,6 +1,6 @@
 // The routes of this application: with a login form, every other form is guarded by the JWT; without one there
 // is no guard and every call carries the tab's session id. Nothing here calls a backend (fetch is mocked).
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
@@ -26,7 +26,10 @@ function mockFetch(status = 200, body: unknown = { message: null }) {
   return fetch;
 }
 
-beforeEach(() => reset());
+beforeEach(() => {
+  reset();
+  mockFetch();          // nothing reaches a network: a test that expects a call mocks its answer
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -65,13 +68,25 @@ describe.runIf(login !== null)('with a login form', () => {
     });
   }
 
-  it('checks the login form before submitting it and sends nothing while a rule fails', () => {
+  const signOnRules = () => (login ? validators[L.form] : []).filter(
+    (r) => r.origin === 'program' && r.operations?.includes(L.operation) && r.kind === 'required');
+  it.skipIf(signOnRules().length === 0)('checks the login form before submitting it and sends nothing while a rule fails', () => {
     const fetch = mockFetch();
     show(routeOf(L.form));
     fireEvent.submit(screen.getByRole('heading', { level: 1 }).parentElement!.querySelector('form')!);
-    const before = validators[L.form].filter((r) => r.origin === 'program' && r.operations?.includes(L.operation));
-    if (before.length) expect(screen.getByText(before[0].message)).toBeTruthy();
-    if (before.length) expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText(signOnRules()[0].message)).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('a 401 on any call but the sign-on shows the login form with the server message', async () => {
+    const form = guarded.find((f) => f.default_entry && f.entries[f.default_entry].kind === 'list');
+    if (!form) return;
+    signIn(jwt(claimsFor(form.name)), null);
+    mockFetch(401, { code: 'unauthenticated', message: 'The token has expired: sign on again' });
+    show(routeOf(form.name));
+    expect(await screen.findByText('The token has expired: sign on again')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: loginTitle() })).toBeTruthy();
+    expect(currentToken()).toBeNull();
   });
 
   it('signs on and goes to the form the sign-on returns', async () => {
@@ -149,4 +164,70 @@ describe.runIf(login === null)('without a login form', () => {
     expect(b['X-Session-Id']).toBe(a['X-Session-Id']);
     expect(a).not.toHaveProperty('Authorization');
   });
+});
+
+const listForms = model.forms.filter((f) => f.default_entry && f.entries[f.default_entry].kind === 'list'
+  && f.entries[f.default_entry].rows);
+
+function claimsOf(form: string): Record<string, string> {
+  const L = model.login;
+  if (!L || !L.role_claim || Object.keys(L.access).length === 0) return {};
+  const role = Object.keys(L.access).find((r) => L.access[r].includes(form));
+  const value = Object.keys(L.roles).find((v) => L.roles[v] === role);
+  return value === undefined ? {} : { [L.role_claim]: value };
+}
+
+function rowsOf(form: (typeof model.forms)[number]) {
+  const e = form.entries[form.default_entry!];
+  // short values: a row's key goes into a field its map length bounds
+  return [Object.fromEntries(Object.keys(e.rows!.columns).map((to, i) => [to, `K${i}`]))];
+}
+
+describe.skipIf(listForms.length === 0)('a list form', () => {
+  for (const form of listForms) {
+    const entry = form.entries[form.default_entry!];
+    const op = model.operations[entry.operation];
+
+    it(`opening ${form.name} calls its list operation and renders its rows (the first show)`, async () => {
+      if (model.login) signIn(jwt(claimsOf(form.name)), null);
+      const fetch = mockFetch(200, { message: null, rows: rowsOf(form), next_cursor: null, previous_cursor: null });
+      show(routeOf(form.name));
+      expect(await screen.findByText('K0')).toBeTruthy();
+      const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(new URL(url, 'http://x').pathname.endsWith(op.path)).toBe(true);
+      expect(init.method).toBe(op.method);
+    });
+
+    const actions = form.screens.flatMap((s) => s.lists).flatMap((l) => l.actions);
+    for (const a of actions) {
+      it(`row action ${a.label} opens ${a.form}/${a.entry} with the row's key and reads it`, async () => {
+        if (model.login) signIn(jwt(claimsOf(a.form)), null);
+        const rows = rowsOf(form);
+        const keyTo = Object.entries(entry.rows!.columns).find(([, column]) => column === a.key_from)![0];
+        mockFetch(200, { message: null, rows, next_cursor: null, previous_cursor: null });
+        show(routeOf(form.name));
+        const button = await screen.findByRole('button', { name: `${a.label} ${rows[0][keyTo]}` });
+        const target = model.forms.find((f) => f.name === a.form)!.entries[a.entry];
+        mockFetch(200, { message: 'read' });
+        fireEvent.click(button);
+        await waitFor(() => expect((globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1));
+        const [url] = (globalThis.fetch as unknown as { mock: { calls: [string][] } }).mock.calls[0];
+        const path = model.operations[target.operation].path.replace(/\{[^}]+\}/, encodeURIComponent(rows[0][keyTo]));
+        expect(new URL(url, 'http://x').pathname.endsWith(path)).toBe(true);
+        const field = model.forms.find((f) => f.name === a.form)!.screens.find((s) => s.id === target.screen)!
+          .fields.find((f) => f.name === a.field)!;
+        expect((screen.getByLabelText(field.label) as HTMLInputElement).value).toBe(rows[0][keyTo]);
+        expect(await screen.findByText('read')).toBeTruthy();
+      });
+    }
+    if (actions.length) {
+      it(`the selection column of ${form.name} turns into its row actions`, async () => {
+        if (model.login) signIn(jwt(claimsOf(form.name)), null);
+        mockFetch(200, { message: null, rows: rowsOf(form), next_cursor: null, previous_cursor: null });
+        show(routeOf(form.name));
+        await screen.findAllByRole('button', { name: new RegExp(`^${actions[0].label} `) });
+        expect(screen.queryAllByRole('textbox', { name: /1$/ })).toEqual([]);
+      });
+    }
+  }
 });

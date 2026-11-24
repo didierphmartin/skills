@@ -67,7 +67,8 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      questions are open for the review.
    - Read `references/answer.md`, then write the answer from that bundle only, starting from its template: names,
      the merge of forms (when asked), each message's condition (keep or drop each), the program's data-entry
-     rules with their lines, every operation's conversation (and a list's paging), new questions. What the source
+     rules with their lines, a list's row actions (the selection values it transfers on, when the template asks),
+     every operation's conversation (and a list's paging), new questions. What the source
      does not tell you goes to `review` (or a new question) with your reason: never a guess. A check that reads a
      store or depends on stored data (e.g. "already exists", "not found", "nothing changed") is no rule.
    - `{"script": "scripts/place.py", "argv": ["--model", "<dir>", "--design", "<dir>", "-i", "/scratch/answer.json"]}`

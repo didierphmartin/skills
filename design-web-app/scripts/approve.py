@@ -390,6 +390,7 @@ class Approval:
         remove_forms(self.docs, set(n["forms"]))
         remove_operations(self.docs, set(n["operations"]))
         n["operations"], n["forms"] = [], []
+        n.pop("options", None)              # the menu options went with their form
         account(self.docs, self.model, f"left out at review: {n['reason']}", n["evidence"])
 
     def apply_table_decision(self, i, q, value, accepted):
@@ -792,11 +793,14 @@ def remove_operations(docs, refs):
         f["rules"] = rules
         if f["resource"] in gone:
             f["resource"] = None
+    entries = {(g["name"], e["name"]) for g in S["forms"] for e in g["entries"]}
     for f in S["forms"]:
         for n in f["navigation"]:
-            if n.get("entry") is not None and not any(e["name"] == n["entry"] for g in S["forms"]
-                                                      if g["name"] == n["to"] for e in g["entries"]):
+            if n.get("entry") is not None and (n["to"], n["entry"]) not in entries:
                 n["entry"] = None
+        for li in f["lists"]:
+            if li.get("actions"):
+                li["actions"] = [x for x in li["actions"] if (x["form"], x["entry"]) in entries]
     for m in R["messages"]:
         m["operations"] = [o for o in m["operations"] if o not in refs]
     R["messages"] = [m for m in R["messages"] if m["operations"] or m["forms"]]
@@ -825,6 +829,12 @@ def remove_forms(docs, names):
     R["messages"] = [m for m in R["messages"] if m["operations"] or m["forms"]]
     for n in R["not_available"]:
         n["forms"] = [x for x in n["forms"] if x not in names]
+        if not n["forms"]:
+            n.pop("options", None)
+    for f in S["forms"]:
+        for li in f["lists"]:
+            if li.get("actions"):
+                li["actions"] = [x for x in li["actions"] if x["form"] not in names]
     for a in A.get("access") or []:
         a["forms"] = [x for x in a["forms"] if x not in names]
     remove_operations(docs, offered)

@@ -351,6 +351,46 @@
    ]
   }
  ],
+ "row_actions": [
+  {
+   "list": "rows",
+   "column": "sel",
+   "values": [
+    "U",
+    "u"
+   ],
+   "label": "Update",
+   "program": "prog:COUSR02C",
+   "key_from": "usrid",
+   "lines": {
+    "from": 189,
+    "to": 199
+   },
+   "evidence": [
+    "ev:2019c04d1c75",
+    "ev:2692d8ca7457"
+   ]
+  },
+  {
+   "list": "rows",
+   "column": "sel",
+   "values": [
+    "D",
+    "d"
+   ],
+   "label": "Delete",
+   "program": "prog:COUSR03C",
+   "key_from": "usrid",
+   "lines": {
+    "from": 200,
+    "to": 209
+   },
+   "evidence": [
+    "ev:2019c04d1c75",
+    "ev:784ab8561743"
+   ]
+  }
+ ],
  "questions": [],
  "review": []
 }

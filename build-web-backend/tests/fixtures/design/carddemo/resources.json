@@ -1411,6 +1411,24 @@
    "forms": [
     "admin_menu"
    ],
+   "options": [
+    {
+     "option": "5",
+     "label": "Transaction Type List/Update (Db2)",
+     "program": "COTRTLIC",
+     "evidence": [
+      "ev:74bba4bd0169"
+     ]
+    },
+    {
+     "option": "6",
+     "label": "Transaction Type Maintenance (Db2)",
+     "program": "COTRTUPC",
+     "evidence": [
+      "ev:74bba4bd0169"
+     ]
+    }
+   ],
    "model_ids": [
     "prog:COADM01C",
     "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
@@ -1428,6 +1446,96 @@
    "operations": [],
    "forms": [
     "main_menu"
+   ],
+   "options": [
+    {
+     "option": "1",
+     "label": "Account View",
+     "program": "COACTVWC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "2",
+     "label": "Account Update",
+     "program": "COACTUPC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "3",
+     "label": "Credit Card List",
+     "program": "COCRDLIC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "4",
+     "label": "Credit Card View",
+     "program": "COCRDSLC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "5",
+     "label": "Credit Card Update",
+     "program": "COCRDUPC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "6",
+     "label": "Transaction List",
+     "program": "COTRN00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "7",
+     "label": "Transaction View",
+     "program": "COTRN01C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "8",
+     "label": "Transaction Add",
+     "program": "COTRN02C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "9",
+     "label": "Transaction Reports",
+     "program": "CORPT00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "10",
+     "label": "Bill Payment",
+     "program": "COBIL00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "11",
+     "label": "Pending Authorization View",
+     "program": "COPAUS0C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    }
    ],
    "model_ids": [
     "prog:COMEN01C",
