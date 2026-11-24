@@ -609,6 +609,7 @@
  "rules": [
   {
    "field": "acctsid",
+   "id": "account_filter_digits",
    "kind": "pattern",
    "params": {
     "regex": "^[0-9]{11}$",
@@ -635,6 +636,7 @@
   },
   {
    "field": "cardsid",
+   "id": "card_filter_digits",
    "kind": "pattern",
    "params": {
     "regex": "^[0-9]{16}$",
@@ -713,6 +715,9 @@
    "list": "rows",
    "field": "acctsid",
    "query": "acctsid",
+   "rules": [
+    "account_filter_digits"
+   ],
    "lines": {
     "from": 1385,
     "to": 1394
@@ -725,6 +730,9 @@
    "list": "rows",
    "field": "cardsid",
    "query": "cardsid",
+   "rules": [
+    "card_filter_digits"
+   ],
    "lines": {
     "from": 1396,
     "to": 1405

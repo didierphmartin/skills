@@ -655,7 +655,7 @@ class Placement:
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
         rules = self.check_rules(a.get("rules", []), kept)
         actions = self.check_row_actions(a.get("row_actions", []))
-        filters = self.check_filters(a.get("filters", []))
+        filters = self.check_filters(a.get("filters", []), a.get("rules", []))
         questions = self.check_questions(a.get("questions", []))
         login = self.check_login(a.get("login"))
         for q, role in self.mine:
@@ -985,6 +985,11 @@ class Placement:
                                        f"(unknown field)")
             if x.get("kind") not in RULE_KINDS:
                 self.bad(w + "/kind", f"{x.get('kind')!r} is not a rule kind")
+            if x.get("id") is not None and self.name(w + "/id", x["id"]):
+                taken = {r.get("id") for r in (self.form or {}).get("rules") or []} | {
+                    y.get("id") for y in items[:i] if isinstance(y, dict)}
+                if x["id"] in taken:
+                    self.bad(w + "/id", f"another rule of the form has the id {x['id']}")
             if not isinstance(x.get("params"), dict):
                 self.bad(w + "/params", "is not an object")
             msg = None
@@ -1271,7 +1276,7 @@ class Placement:
                 "model_ids": dedupe(([r["id"]] if r else [self.p]) + [x["program"]]),
                 "evidence": dedupe(x["evidence"]), "decided_by": "judgment"})
 
-    def check_filters(self, items):
+    def check_filters(self, items, answer_rules=()):
         """List filters (screens.json lists[].filters, C4): an input field of this program's screens outside the
         list whose value the program's list operation takes as a request field and compares each record with."""
         out = []
@@ -1285,8 +1290,9 @@ class Placement:
         span = self.d.ex.units[self.p].get("lines") or [1, 10 ** 9]
         for i, x in enumerate(items):
             w = f"answer/filters/{i}"
-            if not isinstance(x, dict) or set(x) - {"list", "field", "query", "lines", "evidence"}:
-                self.bad(w, "is not {list, field, query, lines, evidence}")
+            if not isinstance(x, dict) or set(x) - {"list", "field", "query", "rules", "lines", "evidence"} \
+                    or not isinstance(x.get("rules"), list):
+                self.bad(w, "is not {list, field, query, rules, lines, evidence}")
                 continue
             li = next((li for li in lists if li["name"] == x.get("list")), None)
             if li is None:
@@ -1304,6 +1310,23 @@ class Placement:
                 self.bad(w + "/lines", f"needs the lines {{from, to}} where {self.p} compares each record with the "
                                        f"value, inside {self.p} ({span[0]}-{span[1]})")
                 continue
+            # rules: ids of the form's rules (those placed before, and this answer's) that check the field
+            known = {r["id"]: r["field"] for r in (self.form or {}).get("rules") or [] if r.get("id")}
+            known.update({r["id"]: r.get("field") for r in answer_rules if isinstance(r, dict) and r.get("id")})
+            bad = False
+            for n, rid in enumerate(x["rules"]):
+                if rid not in known:
+                    self.bad(f"{w}/rules/{n}", f"the filter on {x['field']} names the rule id {rid!r}, which is no "
+                                               f"rule of the form")
+                    bad = True
+                elif known[rid] != x["field"]:
+                    self.bad(f"{w}/rules/{n}", f"the filter on {x['field']} names the rule id {rid!r}, which checks "
+                                               f"{known[rid]}, not {x['field']}")
+                    bad = True
+            if bad or len(set(x["rules"])) != len(x["rules"]):
+                if not bad:
+                    self.bad(w + "/rules", "names a rule twice")
+                continue
             self.evidence(w + "/evidence", x.get("evidence"), self.p)
             out.append((x, li))
         return out
@@ -1312,7 +1335,7 @@ class Placement:
         for x, li in filters:
             r = self.d.program(self.p).routine_at(x["lines"]["from"])
             li.setdefault("filters", []).append({
-                "field": x["field"], "query": x["query"],
+                "field": x["field"], "query": x["query"], "rules": list(x["rules"]),
                 "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
                 "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
                 "decided_by": "judgment"})
@@ -1598,7 +1621,8 @@ class Placement:
             params = dict(x["params"])
             if "messages" in params:
                 params["messages"] = {k: texts[k] for k in params["messages"]}
-            rule = {"field": x["field"], "kind": x["kind"], "params": params,
+            rule = {"field": x["field"], **({"id": x["id"]} if x.get("id") is not None else {}),
+                    "kind": x["kind"], "params": params,
                     "message": texts["message"] if not unresolved else None, "origin": "program",
                     "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
                     "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},

@@ -268,6 +268,7 @@
                     "required": [
                       "field",
                       "query",
+                      "rules",
                       "lines",
                       "model_ids",
                       "evidence",
@@ -281,6 +282,14 @@
                       "query": {
                         "$ref": "common.schema.json#/$defs/name",
                         "description": "the request field of the list operation the value fills (its query parameter carries it as x-request-field)"
+                      },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "common.schema.json#/$defs/name"
+                        },
+                        "uniqueItems": true,
+                        "description": "the ids of the form's rules[] that check this field (references, not copies: a rule the review drops leaves no stale copy); empty when the form has no rule with an id on the field"
                       },
                       "lines": {
                         "type": "object",
@@ -651,6 +660,10 @@
               "properties": {
                 "field": {
                   "$ref": "common.schema.json#/$defs/name"
+                },
+                "id": {
+                  "$ref": "common.schema.json#/$defs/name",
+                  "description": "optional: the rule's name within its form, for a reference to it (a list filter's rules); unique in the form"
                 },
                 "kind": {
                   "enum": [

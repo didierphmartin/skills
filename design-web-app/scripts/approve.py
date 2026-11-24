@@ -445,6 +445,10 @@ class Approval:
         rule = self.entry()
         if value is False or (isinstance(value, dict) and value.get("keep") is False):
             for f in self.S["forms"]:
+                if any(r is rule for r in f["rules"]) and rule.get("id"):
+                    for li in f["lists"]:        # a list filter's reference to the dropped rule goes with it
+                        for flt in li.get("filters") or []:
+                            flt["rules"] = [x for x in flt["rules"] if x != rule["id"]]
                 f["rules"] = [r for r in f["rules"] if r is not rule]
             return
         if isinstance(value, dict) and value.get("keep") is True:
@@ -839,6 +843,10 @@ def remove_operations(docs, refs):
                 x["operations"] = kept
             rules.append(x)
         f["rules"] = rules
+        ids = {x["id"] for x in rules if x.get("id")}
+        for li in f["lists"]:                    # list filters keep references to the rules left only
+            for flt in li.get("filters") or []:
+                flt["rules"] = [x for x in flt["rules"] if x in ids]
         if f["resource"] in gone:
             f["resource"] = None
     entries = {(g["name"], e["name"]) for g in S["forms"] for e in g["entries"]}

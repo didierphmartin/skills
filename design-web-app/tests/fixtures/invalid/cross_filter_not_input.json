@@ -20,7 +20,8 @@
      "evidence": [
       "ev:a0000000003a"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "rules": []
     }
    ]
   }

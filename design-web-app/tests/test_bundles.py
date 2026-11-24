@@ -945,3 +945,45 @@ def test_a_filter_and_a_fill_are_checked(edit, expect, before_cocrdlic, tmp_path
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and expect in out, "\n".join(out)
     assert digest(design) == before
+
+
+def test_a_filter_names_the_rules_that_check_its_field(before_cocrdlic, tmp_path, capsys):
+    """S21: a filter's rules are the ids of the form's rules on its field (references): the saved answer's place
+    and stay on the list; an id no rule has, or the id of a rule on another field, is refused naming the filter."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    f = form(docs(design), "cards")
+    flt = {x["field"]: x["rules"] for x in f["lists"][0]["filters"]}
+    assert flt == {"acctsid": ["account_filter_digits"], "cardsid": ["card_filter_digits"]}
+    rule = next(r for r in f["rules"] if r.get("id") == "account_filter_digits")
+    assert (rule["field"], rule["kind"]) == ("acctsid", "pattern")
+
+
+@pytest.mark.parametrize("ids, expect", [
+    (["no_such_rule"], "answer/filters/0/rules/0: the filter on acctsid names the rule id 'no_such_rule', which is "
+                       "no rule of the form"),
+    (["card_filter_digits"], "answer/filters/0/rules/0: the filter on acctsid names the rule id "
+                             "'card_filter_digits', which checks cardsid, not acctsid"),
+])
+def test_a_filter_rule_id_is_checked(ids, expect, before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    before = digest(design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    ans["filters"][0]["rules"] = ids
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in out, "\n".join(out)
+    assert digest(design) == before
+
+
+def test_a_filter_on_a_field_with_no_rule_has_empty_rules(before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    ans["rules"] = [r for r in ans["rules"] if r["field"] != "cardsid"]
+    ans["filters"][1]["rules"] = []
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)

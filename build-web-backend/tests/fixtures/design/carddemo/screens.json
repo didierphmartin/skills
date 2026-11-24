@@ -9227,6 +9227,9 @@
       {
        "field": "acctsid",
        "query": "acctsid",
+       "rules": [
+        "account_filter_digits"
+       ],
        "lines": {
         "unit": "prog:COCRDLIC",
         "from": 1385,
@@ -9243,6 +9246,9 @@
       {
        "field": "cardsid",
        "query": "cardsid",
+       "rules": [
+        "card_filter_digits"
+       ],
        "lines": {
         "unit": "prog:COCRDLIC",
         "from": 1396,
@@ -9405,6 +9411,7 @@
     },
     {
      "field": "acctsid",
+     "id": "account_filter_digits",
      "kind": "pattern",
      "params": {
       "regex": "^[0-9]{11}$",
@@ -9430,6 +9437,7 @@
     },
     {
      "field": "cardsid",
+     "id": "card_filter_digits",
      "kind": "pattern",
      "params": {
       "regex": "^[0-9]{16}$",

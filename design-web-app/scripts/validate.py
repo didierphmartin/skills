@@ -780,7 +780,10 @@ class Cross:
             for j, u in enumerate(f.get("first_failure_only") or []):
                 if u not in f["programs"]:
                     self.bad(f"{fp}/first_failure_only/{j}", f"{u} is not one of the form's programs")
+            rule_ids = set()
             for j, r in enumerate(f["rules"]):
+                if r.get("id") is not None:
+                    self.dup(rule_ids, f"{fp}/rules/{j}/id", "rule id", r["id"], f" in form {f['name']}")
                 if r["field"] not in fields:
                     self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")
                 if r.get("screen") is not None:
@@ -882,6 +885,12 @@ class Cross:
                     self.bad(fp + "/query", f"the first exchange of {o['name']} does not type request.{flt['query']} "
                                             f"into {fl['map_field']}")
             self.rule_lines(fp + "/lines", flt["lines"], form)
+            for n, rid in enumerate(flt["rules"]):
+                rule = next((r for r in form["rules"] if r.get("id") == rid), None)
+                if rule is None:
+                    self.bad(f"{fp}/rules/{n}", f"no rule with the id {rid} in form {form['name']}")
+                elif rule["field"] != flt["field"]:
+                    self.bad(f"{fp}/rules/{n}", f"the rule {rid} checks {rule['field']}, not {flt['field']}")
 
     def rule_lines(self, path, lines, form):
         unit = lines["unit"]

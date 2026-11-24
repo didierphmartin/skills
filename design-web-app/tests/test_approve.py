@@ -1212,9 +1212,13 @@ def test_card_list_filters_are_query_parameters(approved):
     design = approved["carddemo"]
     _, _, ops = card_ops(design)
     lst = card_form(design, "cards")["lists"][0]
-    assert [(f["field"], f["query"], f["lines"]) for f in lst["filters"]] == [
-        ("acctsid", "acctsid", {"unit": "prog:COCRDLIC", "from": 1385, "to": 1394}),
-        ("cardsid", "cardsid", {"unit": "prog:COCRDLIC", "from": 1396, "to": 1405})]
+    assert [(f["field"], f["query"], f["rules"], f["lines"]) for f in lst["filters"]] == [
+        ("acctsid", "acctsid", ["account_filter_digits"], {"unit": "prog:COCRDLIC", "from": 1385, "to": 1394}),
+        ("cardsid", "cardsid", ["card_filter_digits"], {"unit": "prog:COCRDLIC", "from": 1396, "to": 1405})]
+    # S21: the filter's rules are references to the form's rules on its field
+    for flt in lst["filters"]:
+        assert all(next(r for r in card_form(design, "cards")["rules"] if r.get("id") == rid)["field"] == flt["field"]
+                   for rid in flt["rules"])
     assert source_line("prog:COCRDLIC", 1386).strip() == "IF  CARD-ACCT-ID = CC-ACCT-ID"
     first = ops["list"]["conversation"]["exchanges"][0]
     assert {"map_field": "ACCTSID", "from": "request.acctsid"} in first["fields_from"]
