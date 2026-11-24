@@ -129,7 +129,7 @@ GENERIC_FORBIDDEN = [
 
 def test_nothing_application_specific_outside_the_tests():
     for f in [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "schemas").glob("*.json"),
-              *(SKILL / "references").glob("*.md")]:
+              *(SKILL / "references").glob("*.md"), *(SKILL / "templates").glob("*")]:
         text = f.read_text()
         for word in GENERIC_FORBIDDEN:
             assert word not in text, f"{f.relative_to(SKILL)} names {word}"

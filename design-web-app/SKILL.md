@@ -3,7 +3,7 @@ name: design-web-app
 description: "Design the client-server web application of a COBOL/CICS application from its codemap transformation model (an export folder with model.json, order.json, units/, types/, screens/): which resources and CRUD operations the screen programs perform, which web forms the terminal screens become, the data-entry validation rules, the login form (or none). Writes the language-neutral design documents (resources.json, entities.json, screens.json, auth.json, decisions.json) that build-web-backend and build-web-client read, and stops for a person's approval. USE THIS when the user, or a workflow node, asks to turn a CICS/BMS application into a web application, a REST API plus web forms, or to design that application, and a codemap model of it exists. The scripts own everything deterministic; you are asked for judgment one bundle at a time. Do NOT use for: converting the programs to another language (convert-to-python, convert-to-java), generating the backend or the client (build-web-backend, build-web-client), building the model itself (codemap)."
 license: MIT
 requires-skills: []
-dependencies: [jsonschema]
+dependencies: [jsonschema, PyYAML, openapi-spec-validator]
 uses-mcp: false
 metadata:
   version: 0.1.0
@@ -43,6 +43,7 @@ context-references: references/documents.md, references/answer.md
 | the design folder (the output project's `design/`) | `--design <dir>` | `NEED_SETTINGS` |
 | the folder holds discovery's drafts (`design/draft/`, before judgment and approval) | `--draft` | final documents |
 | a judgment answer (the JSON you wrote for one bundle) | `-i <file>` (place.py) | `NEED_SETTINGS` |
+| where the review report goes | `-o <file>` (report.py) | `<design>/report.html` |
 
 ## Procedure
 
@@ -84,9 +85,27 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      and, while there are any, the cross-checks do not run. Show the lines; fix them (rule 7).
    - Exit 2 `model: ...`: the model export cannot be read; say which file and stop.
 
-This version holds the documents' contract, their validator, discovery and the judgment bundles. The review
-report and the approval are added by the next versions of this skill; until they are, say so instead of writing
-documents by other means (rule 1).
+4. **Report.** `{"script": "scripts/report.py", "argv": ["--model", "<dir>", "--project", "<dir>", "--design", "<dir>"]}`
+   - Writes `<design>/report.html` (self-contained, no external resources): per form the 3270 layout of each
+     screen, the proposed web form, its entries and operations, every validation rule with its COBOL lines and the
+     operations it runs before, and every question grouped per kind, each with its proposal, answer, evidence
+     (the COBOL lines) and where it lands. It reads the drafts until approval, the final documents after.
+   - Exit 0 `REPORT: <file> (<n> forms, <n> questions, <n> open)`: give the person the report and say how many
+     questions are open; they answer them in `decisions.json` (`answer`: `true` accepts the proposal, otherwise a
+     value shaped like it, see `references/documents.md`, "Approval") and set `approved: true`. Never answer for
+     them (rule 6). Exit 2 `model: ...` / `project: ...` / `design: ...`: say which input and stop.
+5. **Approve** (only after the person set `approved: true`).
+   `{"script": "scripts/approve.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}`
+   - Exit 0 `APPROVED: ...`, `VALID: 5 documents`, `OPENAPI: <file> (<n> paths)`: the final documents
+     (`<design>/{resources,entities,screens,auth}.json`), `decisions.json` with `approved_hash`, and
+     `<design>/openapi.yaml` are written; the build skills can run.
+   - Exit 1: one `path: problem` line per problem, nothing written: `approved is false`, a question `is
+     unanswered`, an answer approve.py `cannot apply` (it says which shape it takes), an entry still `decided_by
+     discovery-proposal`, or the final documents' validator lines. Show them to the person; they fix
+     `decisions.json` (rule 7). Never edit the documents by hand.
+   - Exit 2 `model: ...` / `design: ...`: say which input and stop.
+   - `{"script": "scripts/openapi.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}` writes
+     `openapi.yaml` again from the approved documents (exit 1 when they do not validate or their hash changed).
 
 ## The documents
 
@@ -94,4 +113,5 @@ documents by other means (rule 1).
 JSON Schema 2020-12 form. In short: `resources.json` (resources, operations and their conversations, messages,
 programs left out), `entities.json` (tables), `screens.json` (web forms: fields, lists, entries, keys,
 navigation, validation rules), `auth.json` (the login form or none, JWT claims ↔ COMMAREA fields, role access),
-`decisions.json` (questions with proposals and answers, and the approval).
+`decisions.json` (questions with proposals and answers, and the approval); `openapi.yaml` is generated from
+them at approval.

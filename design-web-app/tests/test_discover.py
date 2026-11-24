@@ -368,7 +368,7 @@ def test_no_fixture_name_in_the_scripts():
                 names.add(s["store"].split(":", 1)[1])
     names = {n for n in names if len(n) > 3 and n not in ("TERMINAL",)}
     for f in [SKILL / "SKILL.md", *(SKILL / "scripts").glob("*.py"), *(SKILL / "schemas").glob("*.json"),
-              *(SKILL / "references").glob("*.md")]:
+              *(SKILL / "references").glob("*.md"), *(SKILL / "templates").glob("*")]:
         text = f.read_text()
         for n in names:
             assert not re.search(rf"\b{re.escape(n)}\b", text), f"{f.relative_to(SKILL)} names {n}"

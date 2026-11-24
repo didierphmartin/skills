@@ -1,0 +1,12 @@
+{
+ "about": "A reviewer's answers to the questions left after the saved judgment answer of the TXSeries app-list variant (tests/fixtures/answers/orders-list), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
+ "approved": true,
+ "answers": {
+  "key_orders": "cpy:ORDREC#ORD-KEY",
+  "not_available_ordlist": {"keep": true, "operations": ["orders.count"], "forms": ["orders"]}
+ },
+ "why": {
+  "key_orders": {"judgment": true, "text": "ORDLIST browses ORDERS by an 8-byte RIDFLD (ws-key) that is no field of the record; ORDREC's first field ORD-KEY is 8 bytes at offset 0, and the file's index (ordidx) is not described in the model: the key is taken as ORD-KEY, the only field that fits."},
+  "not_available_ordlist": {"judgment": false, "text": "DUMP TRANSACTION is diagnostics: the count still runs; a request reaching the dump fails with the refusal's error, as the question says."}
+ }
+}

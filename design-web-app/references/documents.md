@@ -254,6 +254,81 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
 - **Questions** the answer adds point at the entry they are about; every question's path follows the entries it
   pointed at.
 
+## The review report (`report.py`)
+
+One self-contained HTML page (`<design>/report.html`, inline styles, no script or external resource), from the
+drafts until approval and the final documents after. Per form: each screen's 3270 layout (the model's screen
+document: literal texts and named fields at their row and column; each named field checked against the converted
+project's `screen_layouts.py` `LAYOUTS`, read as data, and marked when missing), the proposed web form (fields,
+sections, lists, keys), its entries and their operations, its navigation, every rule (field, screen, kind,
+params, message, origin, the COBOL lines with their text, the operations it runs before) and the messages the page
+shows. Per resource: each operation's request, conversation, result, paging, version and messages; its table.
+Then the login, claims, access and session; programs left out and commands not available. Every question is shown
+once, in the section of the entry it is about (its document and path; a whole-document question by its
+`model_ids`), grouped per kind, with its proposal, its answer or `open`, its evidence (ev id, file, lines and the
+source text) and where it lands (`<document><path>` and the entry). The summary counts the questions per kind.
+
+## Approval (`approve.py`)
+
+A person answers every question in `decisions.json` and sets `approved: true`; `approve.py` then applies the
+answers to the drafts and writes the final documents. It refuses (nothing written) while `approved` is false or a
+question's `answer` is null, when an answer cannot be applied, when an entry is still `decided_by:
+discovery-proposal` after the answers, and when the final documents do not validate.
+
+An answer `true`, or equal to the proposal, accepts the proposal; any other answer overrides it. Each answer is
+applied by what its question is about (its document and path):
+
+| question | answer (other than the proposal) | applied |
+|---|---|---|
+| a resource's name (`/resources/i/name`) | a name | the resource and every opRef `<old>.<op>` are renamed (entries, rules, messages, `not_available`, login, access, `uses_version`, other questions' proposals); its forms' `resource` |
+| a resource's key (`/resources/i/key`) | a field of the record | `key` and the table's `primary_key` (the column of that field) |
+| an operation's kind (`.../operations/j/kind`) | an operation kind | the kind and its form entries' kind |
+| a form (`name` kind, `/forms/i`) | `{name?, title?, labels?, keys?}` as the proposal | the form renamed everywhere (navigation, key targets, messages, `not_available`, login, access), its title, labels of fields and list columns, keys by `aid` (`{label, does, target}`) |
+| a program's messages (`condition`, `/messages/i`) | `[{id, keep, condition?, operations?, forms?}]` | each message kept with its condition and attachments, or dropped |
+| the login (`auth.json` `/login`) | `false` | no login form: `login` null, no claims and no access, `session` `browser_tab`, the login form becomes a `form`, no `password_hash` column. Accepting a near-miss proposal (`login: null`) gives no login; a proposal listing several candidates cannot be accepted, and another program as the login form is not chosen at approval (discovery drafts it) |
+| the access (`auth.json` `/access`) | `[{role, forms}]` | per role its forms (login roles, existing forms) and the operations of their entries |
+| a table decision (`/entities/i/decisions/j`) | the choice (text) | the decision's `choice` |
+| a rule (`/forms/i/rules/j`) | `false` or `{keep: false}`; `{keep: true, description?}` | the rule dropped; kept (a custom rule's description) |
+| any question about a form whose answer is a key `{aid, screen?, label?, does, target?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; any other property is refused |
+| a grouping, a blocked command (`/not_available/i`), any other | only the proposal | the drafts as they are (a merge or split is placed by the judgment; removing what reaches a blocked command is not done at approval) |
+
+Every entry an answered question is about (the nearest object on its path that has `decided_by`; for a messages
+question each of its messages, for the access each role) becomes `decided_by: review`. Questions keep their
+answers, their paths follow the entries they are about, and `approved_hash` holds the hash of each final document
+(canonical JSON, above). The final documents are `<design>/{resources,entities,screens,auth}.json`, beside
+`decisions.json` and `openapi.yaml`. Approving the same decisions again writes the same files.
+
+## `openapi.yaml` — the API document
+
+Generated at approval (and by `openapi.py` from approved documents) as OpenAPI 3.1, language-neutral like the
+documents:
+
+- **Paths:** one `POST /<resource>/<operation>` per operation (an operation is a conversation with its program,
+  its input is the screen's: the request is a JSON body), `operationId` `<resource>_<operation>`, `x-kind`,
+  `x-program`, `x-forms` (the forms offering it).
+- **Request body:** the operation's `request` fields, each the text of its map field (`type: string`,
+  `maxLength` = the map field's length, `x-numeric` for a numeric field, `x-field` = its record field) or, with no
+  form field, its record field's type; the login password and a request field holding the user record's password
+  are `format: password`, `writeOnly`. An update with `uses_version` requires `version` (the token its read
+  returned).
+- **Response (200):** the result's response fields (`to`, from their map fields), `state_to` fields (their
+  COMMAREA field's type), `message` (string or null) when the result names a message field, `rows` (a list: one
+  object per row, the columns' `to`, at most `page_size`), `next_cursor` and, when the program pages back,
+  `previous_cursor` (null at the end / start), `version` (a read with a version: the signed token), `token` (the
+  sign-on: the JWT, null when sign-on fails) and `next` (a conditional transfer: the form the program went to, an
+  enum of the forms of its units; `x-next-when` holds the conditions; an unconditional transfer is `x-next`).
+- **Cursor:** the query parameter `cursor` (opaque, absent for the first page; it carries the direction).
+- **Errors:** `components.schemas.Error` `{code, message, fields: {name: message}}` (`code` and `message`
+  required) for `400`, `401` and `403` (with a login), `409` (an update with a version token), `501` (an operation
+  that reaches a command the translation refuses, listed in `x-not-available`) and `default`.
+- **Security:** with a login, `securitySchemes.bearer` (`http`, `bearer`, `JWT`) applied to every operation but the
+  sign-on (`security: []`), and `x-roles` (the access roles whose operations hold it). Without a login: no
+  security scheme and no `security`; every operation takes the `X-Session-Id` header (the per-tab session id).
+- **Messages:** `x-messages` `[{id, text, condition, field}]`, the messages attached to the operation.
+- **Records:** `components.schemas.<resource>_record`, one per table: its columns with their types (`char` →
+  string `maxLength`, `decimal` → number with `x-precision` / `x-scale`, integers, dates), `x-field`, the
+  `password_hash` column `writeOnly`, `x-primary-key`.
+
 ## Cross-checks (`validate.py`, after the schemas pass)
 
 1. Every document's `model.index_id` is the model's.
