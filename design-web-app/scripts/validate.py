@@ -103,6 +103,8 @@ class Model:
                               for (g, mid), d in docs.items() if g == "screens"}
         self.ids = self.units | self.types | self.screens
         self.ids |= {f"transaction:{t}" for t in (self.root.get("transactions") or {})}
+        self.queues = ((self.root.get("definitions") or {}).get("queue") or {})
+        self.ids |= {f"queue:{q}" for q in self.queues}
         self.stores = set()
         self.evidence = set()
         for d in [self.root, order_doc, *docs.values()]:
@@ -414,6 +416,16 @@ class Cross:
                 self.unit(op + "/program", o["program"])
         for i, left in enumerate(R["left_out"]):
             self.unit(f"resources.json/left_out/{i}/program", left["program"])
+        qseen = set()
+        for i, q in enumerate(R.get("queues") or []):
+            qp = f"resources.json/queues/{i}"
+            self.dup(qseen, qp + "/name", "queue", q["name"])
+            d = self.m.queues.get(q["name"])
+            if d is None:
+                self.bad(qp + "/name", f"the model defines no queue {q['name']}")
+            elif (d.get("attributes") or {}).get("queue_kind") != q["kind"] or d.get("recoverable") != q["recoverable"]:
+                self.bad(qp, f"the model's queue {q['name']} is {(d.get('attributes') or {}).get('queue_kind')} with "
+                             f"recoverable {d.get('recoverable')}")
         model_tx = self.m.root.get("transactions") or {}
         seen = set()
         for i, t in enumerate(R.get("transactions") or []):

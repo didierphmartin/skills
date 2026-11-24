@@ -1011,18 +1011,16 @@ class Discovery:
     # -- entities
     def _entities(self):
         self.entities = []
-        # the record fields some statement of a unit writes by name
-        named = {x for u in self.ex.units.values() for rt in u.get("routines") or [] for x in rt.get("writes") or []}
         for r in self.resources:
             cols, taken, decisions = [], set(), []
-            # a record a program WRITEs carries, in each text field no statement writes, what its fresh storage
-            # holds (LOW-VALUES): only a bytes column keeps it on every database
-            created = any((e["command"].get("command") or "").upper() == "WRITE" for e in r["effects"])
+            unwritten = self._unwritten(r)
+            asks = []
             for fid, f, special in self.ex.leaves(r["record"]):
                 t = f.get("type") or {}
                 ev = _ev(f.get("evidence"))
-                if created and fid not in named and fid != r.get("key") and t.get("t") == "text":
-                    t = {**t, "t": "opaque"}
+                if fid in unwritten and special is None:
+                    t = {**t, "t": "opaque"}       # the proposal: bytes (a question, decided at review)
+                    asks.append((len(cols), fid, f, unwritten[fid]))
                 if special == "redefines":
                     decisions.append({"field": fid, "kind": "redefines", "choice": "not stored: the field it "
                                       "redefines holds the bytes", "why": "one column per stored byte range",
@@ -1045,6 +1043,42 @@ class Discovery:
                                   "primary_key": [key_col] if key_col else None, "indexes": [],
                                   "decisions": decisions, "model_ids": [r["store"], r["record"]], "evidence": _ev(ev),
                                   "decided_by": "discovery"})
+            i = len(self.entities) - 1
+            for j, fid, f, (writes, units) in asks:
+                col = cols[j]
+                self.ask(f"bytes_{r['name']}_{col['name']}", "other", "entities.json", f"/entities/{i}/columns/{j}/type",
+                         f"{fid} ({col['name']}): {', '.join(units)} WRITE{'s' if len(units) == 1 else ''} the "
+                         f"record of {r['store']} and no statement writes this text field (nor a group holding it): "
+                         "the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a "
+                         "text column cannot hold on every database. Proposed: store it as bytes (byte for byte); "
+                         "answer a char type to keep it text (a record holding X'00' there is then refused).",
+                         col["type"], [fid, r["store"], *units],
+                         [*(f.get("evidence") or []), *(x for c in writes for x in c.get("evidence") or [])])
+
+    def _unwritten(self, r):
+        """{field id: (WRITE commands, units)} of the record's text fields that a program creating records (a WRITE
+        of the store) never writes: no statement of that program writes the field or a group holding it (a group
+        MOVE, a READ INTO the record), and its WRITE is FROM the record itself (FROM another group fills every
+        field from it). The key is written by every WRITE (RIDFLD)."""
+        writes = [e for e in r["effects"] if (e["command"].get("command") or "").upper() == "WRITE"]
+        if not writes:
+            return {}
+        units = sorted({e["unit"] for e in writes})
+        leaves = [(fid, f) for fid, f, special in self.ex.leaves(r["record"])
+                  if special is None and (f.get("type") or {}).get("t") == "text" and fid != r.get("key")]
+        covered = set()
+        for e in writes:
+            area = e.get("area")
+            if area and self.ex.record_of(area) != r["record"]:
+                return {}                                   # WRITE FROM another group: its bytes fill the record
+        for u in units:
+            for rt in self.ex.units[u].get("routines") or []:
+                for w in rt.get("writes") or []:
+                    if w == r["record"] or self.ex.record_of(w) == r["record"]:
+                        return {}                           # the whole record is written (a group MOVE, READ INTO)
+                    covered.add(w)
+                    covered |= self.ex.all_fields(w)
+        return {fid: ([e["command"] for e in writes], units) for fid, f in leaves if fid not in covered}
 
     def _project_records(self):
         """The converted project's record codec for a store (handlers.py RECORDS) names the record's fields: one that
@@ -1147,6 +1181,21 @@ class Discovery:
                   for x in tr.get("evidence") or []]
             out.append({"transid": tx, "program": unit, "model_ids": [f"transaction:{tx}", unit],
                         "evidence": _ev(ev or self.ex.units[unit].get("evidence"))})
+        return out
+
+    def queues(self):
+        """The TS and TD queues the region defines (model.json definitions.queue: TXSeries TSD / TDD, ...) with their
+        recoverability as the model states it (null: not stated): the backend rolls a queue back with the task only
+        when it is recoverable."""
+        out = []
+        for name, d in sorted(((self.ex.root.get("definitions") or {}).get("queue") or {}).items()):
+            a = d.get("attributes") or {}
+            kind = a.get("queue_kind")
+            if kind not in ("ts", "td"):
+                continue
+            out.append({"name": name, "kind": kind, "dest_type": a.get("dest_type") if kind == "td" else None,
+                        "recoverable": d.get("recoverable"), "model_ids": [f"queue:{name}"],
+                        "evidence": _ev(d.get("evidence"))})
         return out
 
     def _transactions(self, uid):
@@ -1308,7 +1357,7 @@ class Discovery:
         return {
             "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
                                "left_out": self.left_out, "not_available": self.not_available,
-                               "transactions": self.transactions()},
+                               "transactions": self.transactions(), "queues": self.queues()},
             "entities.json": {**self.header("entities"), "entities": self.entities},
             "screens.json": {**self.header("screens"), "forms": self.forms},
             "auth.json": {**self.header("auth"), **self.auth},

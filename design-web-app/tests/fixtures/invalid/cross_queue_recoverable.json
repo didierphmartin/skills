@@ -1,0 +1,7 @@
+{
+ "why": "a queue whose recoverability is not the model's",
+ "edits": [
+  {"doc": "resources.json", "op": "set", "path": "/queues", "value": [{"name": "NOSUCHQ", "kind": "ts", "dest_type": null, "recoverable": true, "model_ids": ["prog:PDSIGN"], "evidence": ["ev:a00000000030"]}]}
+ ],
+ "expect": "resources.json/queues/0/name: the model defines no queue NOSUCHQ"
+}

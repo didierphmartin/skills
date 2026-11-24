@@ -92,5 +92,19 @@
     "ev:ed495a072c54"
    ]
   }
+ ],
+ "queues": [
+  {
+   "name": "OLOG",
+   "kind": "td",
+   "dest_type": "extrapartition",
+   "recoverable": null,
+   "model_ids": [
+    "queue:OLOG"
+   ],
+   "evidence": [
+    "ev:620f0f93ab8c"
+   ]
+  }
  ]
 }

@@ -11,7 +11,8 @@
     "messages",
     "left_out",
     "not_available",
-    "transactions"
+    "transactions",
+    "queues"
   ],
   "properties": {
     "schema_version": {
@@ -704,6 +705,52 @@
           },
           "program": {
             "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "queues": {
+      "type": "array",
+      "description": "the TS and TD queues the region defines (model.json definitions.queue) with their recoverability as the model states it (null: not stated)",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "dest_type",
+          "recoverable",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "ts",
+              "td"
+            ]
+          },
+          "dest_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recoverable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "model_ids": {
             "$ref": "common.schema.json#/$defs/modelIds"

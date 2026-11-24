@@ -81,6 +81,8 @@ def role(q):
         return "messages"
     if doc == "entities.json" and len(t) == 4 and t[0] == "entities" and t[2] == "decisions":
         return "table_decision"
+    if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "columns" and t[4] == "type":
+        return "column_type"
     if doc == "screens.json" and len(t) == 4 and t[0] == "forms" and t[2] == "rules":
         return "rule"
     if kind == "grouping":
@@ -396,6 +398,16 @@ class Approval:
             self.bad(i, q, "the answer is the decision's choice (text)")
             return
         d["choice"] = value
+
+    def apply_column_type(self, i, q, value, accepted):
+        _, chain = self.pre[self.cur]
+        col = next((obj for _, obj in reversed(chain) if "field" in obj and "type" in obj), None)
+        kinds = ("char", "varchar", "text", "bytes")
+        if col is None or not isinstance(value, dict) or value.get("sql") not in kinds or \
+                (value["sql"] != "text" and not isinstance(value.get("length"), int)):
+            self.bad(i, q, f"the answer is the column's type: {{sql: {' | '.join(kinds)}, length}}")
+            return
+        col["type"] = {k: value[k] for k in ("sql", "length") if k in value}
 
     def apply_rule(self, i, q, value, accepted):
         rule = self.entry()

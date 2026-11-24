@@ -57,6 +57,7 @@ commit; every document refuses keys outside its schema.
 | `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
 | `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
 | `transactions[]` | the model's transactions (model.json `transactions`) whose program is a unit of the export: `transid`; `program` (*unit*: the program it starts); citations (`model_ids`: the transaction and the program; `evidence`: the RETURN TRANSID commands naming it, else the program's). The backend runs a conversation's next exchange, and reads where a program went, through them: a RETURN TRANSID names the program that runs next |
+| `queues[]` | the TS and TD queues the region defines (model.json `definitions.queue`: TXSeries TSD / TDD, ...): `name`; `kind` `ts` or `td`; `dest_type` (a TD queue's destination type, e.g. `intrapartition`, `extrapartition`; null for TS); `recoverable` as the model states it (TSD `RecoverFlag`, TDD `RecoveryType`; null: not stated); citations (`model_ids`: `queue:<name>`). The backend rolls a queue back with an abended task only when it is recoverable: an unstated TS queue is not (IBM's default), an unstated TD queue follows its TDD default (not recoverable) |
 | `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
 
 ## `entities.json` — the tables
@@ -171,8 +172,11 @@ form), messages (one `condition` question per program), operations whose rule ho
   field at offset 0 with the key's length, and a question; else null and a question.
 - **Tables.** One per resource: one column per elementary field of the record (name from the field, `char(n)`
   for text, `decimal(p,s)` for zoned and packed numbers, `smallint`/`integer`/`bigint` for binary ones; in a record
-  some program WRITEs, a text field no statement writes by name is `bytes`: the new record carries in it what the
-  program's fresh storage holds, LOW-VALUES included, which only a bytes column keeps on every database); an
+  some program WRITEs, a text field that program never writes (not by name, not through a group holding it: a
+  group MOVE or READ INTO the record, or a WRITE FROM another group, counts as writing every field) is proposed as
+  `bytes` with a question (`bytes_<table>_<column>`, path `/entities/i/columns/j/type`, evidence: the field and the
+  WRITE): the new record carries in it what the program's fresh storage holds, LOW-VALUES included, which only a
+  bytes column keeps on every database; review decides); an
   OCCURS is one column with an `occurs` decision, a REDEFINES is not stored (a `redefines` decision), each with a
   question; the primary key is the key's column; `recoverable` from the model's file definition; the login
   password's column gets `role: password_hash`. Alternate indexes are not drafted.
@@ -212,6 +216,7 @@ form), messages (one `condition` question per program), operations whose rule ho
   transfer to it (is it the entry?); two or more → `login` null and a `login` question listing them; none → no
   login (`session.scope: browser_tab`), and when a program met the keyed-READ and comparison tests only (a near
   miss), a `login` question naming it with what it lacks.
+- **Queues.** model.json `definitions.queue` of kind `ts` or `td`, sorted by name, recoverability as stated.
 - **Transactions.** model.json `transactions` whose program is a unit of the export, sorted by transaction id;
   evidence: the RETURN TRANSID commands that name the transaction, else the program's.
 - **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
@@ -305,6 +310,7 @@ applied by what its question is about (its document and path):
 | the login (`auth.json` `/login`) | `false` (or `{program: null}`, `"none"`); `{program: <unit>}` | none: `login` null, no claims and no access, `session` `browser_tab`, the login form becomes a `form`, no `password_hash` column. Another program: its login is drafted again from the model (discovery run with that program as the login, which needs `--project`) and placed on the documents: its form becomes `login`, its read of the user store the sign-on action, `auth.json` (login, claims, access mapped to the documents' forms, session) and the `password_hash` column follow; a program that is no login candidate is refused (re-run discovery). Accepting a near-miss proposal (`login: null`) gives no login; a proposal listing candidates is answered with `{program}` |
 | the access (`auth.json` `/access`) | `[{role, forms}]` | per role its forms (login roles, existing forms) and the operations of their entries |
 | a table decision (`/entities/i/decisions/j`) | the choice (text) | the decision's `choice` |
+| a column's type (`/entities/i/columns/j/type`) | `{sql: char \| varchar \| text \| bytes, length}` | the column's type |
 | a rule (`/forms/i/rules/j`) | `false` or `{keep: false}`; `{keep: true, description?}` | the rule dropped; kept (a custom rule's description) |
 | any question about a form whose answer is a key `{aid, screen?, label?, does, target?, then?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; `then` `"back"` or `{does, target}`; any other property is refused |
 | a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |

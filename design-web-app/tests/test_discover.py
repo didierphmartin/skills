@@ -230,7 +230,50 @@ def test_carddemo_entity_from_the_record(carddemo):
         ("sec_usr_lname", {"sql": "char", "length": 20}), ("sec_usr_pwd", {"sql": "char", "length": 8}),
         ("sec_usr_type", {"sql": "char", "length": 1}), ("sec_usr_filler", {"sql": "bytes", "length": 23})]
     # COUSR01C WRITEs the record and no statement writes SEC-USR-FILLER: the new record carries its fresh storage
-    # (LOW-VALUES) there, which only a bytes column keeps on every database
+    # (LOW-VALUES) there, which only a bytes column keeps on every database: proposed, with a question (R28)
+    q = question(carddemo, "bytes_usrsec_sec_usr_filler")
+    assert (q["kind"], q["document"], q["path"], q["proposal"], q["answer"]) == (
+        "other", "entities.json", "/entities/0/columns/5/type", {"sql": "bytes", "length": 23}, None)
+    assert {"cpy:CSUSR01Y#SEC-USR-FILLER", "prog:COUSR01C", "file:USRSEC"} <= set(q["model_ids"])
+    assert "ev:176710275bd8" in q["evidence"]         # the WRITE
+
+
+def _creating_variant(tmp, edit):
+    """The CardDemo export with COUSR01C (the program that WRITEs USRSEC) edited by `edit(unit)`."""
+    import shutil
+    m = tmp / "model"
+    shutil.copytree(CARDDEMO / "model", m)
+    f = m / "units" / "prog_COUSR01C.json"
+    u = json.loads(f.read_text())
+    edit(u)
+    f.write_text(json.dumps(u))
+    return m
+
+
+def _group_move(u):
+    """A group MOVE into the record (e.g. MOVE SPACES TO SEC-USER-DATA) before the WRITE."""
+    u["routines"][0].setdefault("writes", []).append("prog:COUSR01C#SEC-USER-DATA")
+
+
+def _write_from_another_group(u):
+    """The WRITE takes its bytes FROM another group than the record."""
+    for r in u["routines"]:
+        for c in r.get("commands") or []:
+            if c.get("command") == "WRITE":
+                c["options"]["FROM"]["field"] = "prog:COUSR01C#WS-VARIABLES"
+
+
+@pytest.mark.parametrize("edit", [_group_move, _write_from_another_group], ids=["group_move", "write_from_group"])
+def test_a_group_write_covers_the_records_fields(edit, tmp_path, capsys):
+    """R28: a field written through a group (a group MOVE into the record, a WRITE FROM another group) is written:
+    no bytes proposal, the column stays char."""
+    m = _creating_variant(tmp_path, edit)
+    code = discover.main(["--model", str(m), "--project", str(CARDDEMO / "project"), "--design", str(tmp_path / "d")])
+    assert code == 0, capsys.readouterr().out
+    e = json.loads((tmp_path / "d" / "draft" / "entities.json").read_text())["entities"][0]
+    assert next(c["type"] for c in e["columns"] if c["name"] == "sec_usr_filler") == {"sql": "char", "length": 23}
+    qs = json.loads((tmp_path / "d" / "decisions.json").read_text())["questions"]
+    assert not [q for q in qs if q["id"].startswith("bytes_")]
 
 
 def test_records_no_program_writes_keep_their_text_columns(orders):
@@ -562,3 +605,11 @@ def test_transactions_of_the_programs_in_the_export(carddemo, orders):
 
 def test_the_login_comparison_is_left_to_the_judgment(carddemo):
     assert carddemo["auth.json"]["login"]["compare_as"] is None
+
+
+def test_queues_with_their_recoverability(carddemo, orders):
+    """R29: the region's TS and TD queues with the recoverability the model states (null: not stated)."""
+    assert carddemo["resources.json"]["queues"] == []
+    assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
+            for q in orders["resources.json"]["queues"]] == [
+        ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]

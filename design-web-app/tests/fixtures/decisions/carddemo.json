@@ -24,7 +24,8 @@
     "target": null
    }
   },
-  "application_name": "CardDemo"
+  "application_name": "CardDemo",
+  "bytes_usrsec_sec_usr_filler": true
  },
  "why": {
   "access_roles": {
@@ -54,6 +55,10 @@
   "application_name": {
    "judgment": false,
    "text": "The application's own name (the menus' titles say CardDemo); the proposal is the fixture folder's name."
+  },
+  "bytes_usrsec_sec_usr_filler": {
+   "judgment": false,
+   "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
   }
  }
 }
