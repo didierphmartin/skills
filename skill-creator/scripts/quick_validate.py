@@ -40,8 +40,12 @@ def validate_skill(skill_path):
 
     # Define allowed properties
     # + SynergyAI's dependencies: (Python libraries), requires-skills: (the other skills this one needs, [] = none)
-    # and context-references: (the skill's own files loaded with it, comma-separated paths inside the skill folder)
-    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references'}
+    # context-references: (the skill's own files loaded with it, comma-separated paths inside the skill folder)
+    # and fetches_urls: (true/false, whether the skill fetches web pages)
+    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references', 'fetches_urls'}
+
+    if 'fetches_urls' in frontmatter and not isinstance(frontmatter['fetches_urls'], bool):
+        return False, f"fetches_urls must be true or false, got {frontmatter['fetches_urls']!r}"
 
     # Check for unexpected properties (excluding nested keys under metadata)
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
