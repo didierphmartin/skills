@@ -59,19 +59,23 @@ _BUILD = {
 
 
 def run(program: str, *, commarea: bytes, aid: str, map_input: dict[str, str], stores: dict, transid: str = "",
-        clock=None, encoding: str | None = None, profile: dict | None = None) -> Result:
+        clock=None, encoding: str | None = None, profile: dict | None = None, termid: str = "", ts=None,
+        td: dict | None = None) -> Result:
     """Runs `program` once as one task: commarea (b"" for a first entry), aid (ENTER, CLEAR, PF1..PF24, PA1..PA3),
     map_input (screen field -> text the terminal sent), stores (store id, e.g. "file:ACCTDAT" -> keyed store),
     transid (the transaction that started it), clock (a callable giving the task's datetime: when given, the runtime
     clock, which FUNCTION CURRENT-DATE and ACCEPT FROM DATE/TIME read, is frozen at it for the run), encoding (the
-    attribute codes' code page; None: the profile's), profile (the platform profile to run under; None: PROFILE). XCTL,
-    RETURN and abends end it; the Result names what runs next."""
+    attribute codes' code page; None: the profile's), profile (the platform profile to run under; None: PROFILE),
+    termid (the session's terminal id, EIBTRMID: keep it stable per web session), ts (the temporary storage queues, a
+    cics.TsQueues the caller keeps across requests; None: new and empty for this run), td (the transient data queues
+    defined, name -> records; None: not known). XCTL, RETURN and abends end it; the Result names what runs next
+    (Result.ts and Result.queues: the queues after the run)."""
     if program not in _BUILD:
         raise LookupError(f"unknown program {program}; known: {', '.join(sorted(PROGRAMS))}")
     with _profiles.use(PROFILE if profile is None else profile) as prof:
         task = Cics(commarea=commarea, aid=aid, map_input=map_input, transid=transid, layouts=LAYOUTS, clock=clock,
                     programs=KNOWN_PROGRAMS, encoding=encoding, profile=prof, definitions=PROGRAM_DEFINITIONS,
-                    commarea_length=COMMAREA_LENGTHS.get(program, 0))
+                    commarea_length=COMMAREA_LENGTHS.get(program, 0), termid=termid, ts=ts, td=td)
         if clock is None:
             return run_task(lambda t: _BUILD[program](t, stores), task)
         with _clock.frozen(clock()):

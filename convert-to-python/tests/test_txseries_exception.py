@@ -169,8 +169,8 @@ def test_unknown_default_action_is_refused():
     it, ERROR included: IBM sends only a default abend to ERROR."""
     t = task()
     t.handle_condition(error=lambda: None)
-    with pytest.raises(C.RuntimeRefusal, match="QIDERR"):
-        t._respond("QIDERR")
+    with pytest.raises(C.RuntimeRefusal, match="SYSIDERR"):
+        t._respond("SYSIDERR")
 
 
 # --------------------------------------------------------------------------- IGNORE CONDITION

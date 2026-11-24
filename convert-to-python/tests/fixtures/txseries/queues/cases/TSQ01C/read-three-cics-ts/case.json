@@ -1,0 +1,34 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "52",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "ts": {
+  "TSQ1T001": {
+   "before": [
+    "4649525354204954454D",
+    "5345434F4E44",
+    "5448495244"
+   ]
+  }
+ },
+ "profile": "zos",
+ "expect": {
+  "abend": null,
+  "message": "READ        00 03 06 THIRDD",
+  "next": {
+   "transid": "TS01"
+  },
+  "commarea": "52",
+  "screen": "TERMINAL"
+ },
+ "notes": "as read-three, under the zos profile"
+}

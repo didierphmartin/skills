@@ -1,5 +1,6 @@
 """EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens (RECEIVE
-MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition (EIBRESP not
+MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN), temporary storage queues (a TsQueues store the
+caller keeps across requests) and transient data queues, and the Result of the run. A condition (EIBRESP not
 NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the condition,
 as CICS abends a task that does not handle it, unless exception control says otherwise (HANDLE CONDITION, IGNORE
 CONDITION, HANDLE AID, PUSH HANDLE / POP HANDLE, per link level: Cics.link). Python errors are never turned into
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import struct
-from typing import Callable, NamedTuple
+from typing import Callable, NamedTuple, Protocol
 
 from . import clock as _clock
 from . import dfh
@@ -49,14 +50,19 @@ def _eib_fields() -> dict:
 EIB: dict[str, Field] = _eib_fields()
 EIB_LENGTH: int = sum(f.length for f in EIB.values())
 _FULLWORD = Field("S9(8) COMP", 0, 4)
+_HALFWORD = Field("S9(4) COMP", 0, 2)
 _ABSTIME = Field("S9(15) COMP-3", 0, 8)
 _EPOCH = _dt.datetime(1900, 1, 1)
 
 # The abend CICS gives a task for a condition it does not handle (no RESP, no HANDLE CONDITION): IBM CICS TS, "AEIx
-# abend codes" (https://www.ibm.com/docs/en/cics-ts/6.1?topic=codes-aei-abend; AEIO is DUPKEY, ENDFILE is AEIT).
+# abend codes" (https://www.ibm.com/docs/en/cics-ts/6.1?topic=codes-aei-abend; AEIO is DUPKEY, ENDFILE is AEIT). The
+# queue conditions' codes are CICS TS's AExx pages ("<condition> condition not handled": AEIR NOSPACE, AEIW QZERO,
+# AEIZ ITEMERR, AEYH QIDERR; https://www.ibm.com/docs/en/SSGMCP_5.5.0/reference/abend-codes/AExx_abend_codes/AEIR.html
+# and its siblings AEIW.html, AEIZ.html, AEYH.html).
 ABEND_CODES: dict[str, str] = {"NOTFND": "AEIM", "DUPREC": "AEIN", "DUPKEY": "AEIO", "INVREQ": "AEIP",
                                "IOERR": "AEIQ", "NOTOPEN": "AEIS", "ENDFILE": "AEIT", "LENGERR": "AEIV",
-                               "MAPFAIL": "AEI9", "PGMIDERR": "AEI0"}
+                               "MAPFAIL": "AEI9", "PGMIDERR": "AEI0", "NOSPACE": "AEIR", "QZERO": "AEIW",
+                               "ITEMERR": "AEIZ", "QIDERR": "AEYH"}
 
 
 class RuntimeRefusal(Exception):
@@ -74,6 +80,91 @@ class RefusedLookup(RuntimeRefusal, LookupError):
 
 class RefusedUnsupported(RuntimeRefusal, NotImplementedError):
     pass
+
+
+class QueueCondition(Exception):
+    """Raised by a TsQueues store: the CICS condition of the request (QIDERR: no such queue; ITEMERR: no such item,
+    NEXT past the end, or the queue already holds 32767 items). Cics turns it into the command's response."""
+
+    def __init__(self, condition: str):
+        super().__init__(condition)
+        self.condition = condition
+
+
+_MAX_ITEMS = 32767          # "The maximum number of items (32767) is exceeded" (WRITEQ TS ITEMERR)
+
+
+class TsQueues(Protocol):
+    """The temporary storage queues of the application: they outlive a task (a later request, from any task, reads
+    what an earlier one wrote; P3 keeps them in its store). Items are numbered from 1 in the order written; each
+    queue has a read position: the item last retrieved by any task (0: none yet). A queue name is the one the program
+    gives, its trailing blanks dropped. Conditions are raised as QueueCondition. Result.ts reads snapshot() when the
+    store has one (optional)."""
+
+    def write(self, name: str, data: bytes, item: int | None = None, rewrite: bool = False) -> int:
+        """Appends data as the queue's next item (creating the queue) and returns its number; ITEMERR beyond 32767
+        items. rewrite: replaces item `item` (QIDERR without the queue, ITEMERR outside it) and returns it."""
+
+    def read(self, name: str, item: int | None = None, next: bool = False) -> tuple[bytes, int]:
+        """(the item's data, the number of items): item `item`, or with next the one after the read position; the
+        item read becomes the position. QIDERR without the queue, ITEMERR outside it or past the end."""
+
+    def delete(self, name: str) -> None:
+        """Deletes the queue, its items and position; QIDERR without it."""
+
+    def last_read(self, name: str) -> int:
+        """The read position (0: never read since it was created); QIDERR without the queue."""
+
+
+class InMemoryTsQueues:
+    """TsQueues in memory (tests, one process): queues: name -> items to start with (none read yet)."""
+
+    def __init__(self, queues: dict[str, list[bytes]] | None = None):
+        self._items: dict[str, list[bytes]] = {_name(n): [bytes(x) for x in v] for n, v in (queues or {}).items()}
+        self._read: dict[str, int] = {}
+
+    def _queue(self, name: str) -> list[bytes]:
+        try:
+            return self._items[name]
+        except KeyError:
+            raise QueueCondition("QIDERR") from None
+
+    def write(self, name: str, data: bytes, item: int | None = None, rewrite: bool = False) -> int:
+        if rewrite:
+            q = self._queue(name)
+            if item is None or not 1 <= item <= len(q):
+                raise QueueCondition("ITEMERR")
+            q[item - 1] = bytes(data)
+            return item
+        q = self._items.get(name, [])
+        if len(q) >= _MAX_ITEMS:
+            raise QueueCondition("ITEMERR")
+        q.append(bytes(data))
+        self._items[name] = q
+        return len(q)
+
+    def read(self, name: str, item: int | None = None, next: bool = False) -> tuple[bytes, int]:
+        q = self._queue(name)
+        n = self._read.get(name, 0) + 1 if next else item
+        if n is None or not 1 <= n <= len(q):
+            raise QueueCondition("ITEMERR")
+        self._read[name] = n
+        return q[n - 1], len(q)
+
+    def delete(self, name: str) -> None:
+        self._queue(name)
+        del self._items[name]
+        self._read.pop(name, None)
+
+    def last_read(self, name: str) -> int:
+        self._queue(name)
+        return self._read.get(name, 0)
+
+    def snapshot(self) -> dict[str, list[bytes]]:
+        """name -> its items, now."""
+        return {n: list(v) for n, v in self._items.items()}
+
+
 # keyed_store.Resp member name -> CICS condition
 _STORE_RESP = {"NORMAL": "NORMAL", "NOT_FOUND": "NOTFND", "DUPLICATE": "DUPREC", "LOCKED": "INVREQ",
                "NOT_LOCKED": "INVREQ", "ERROR": "IOERR", "ENDFILE": "ENDFILE", "INVREQ": "INVREQ",
@@ -174,7 +265,9 @@ class MapLayout(NamedTuple):
 class Result(NamedTuple):
     """What a handler run gives back. screen: "<MAPSET>.<MAP>" or "TERMINAL" for the last send (None without one);
     map_output, attributes and cursor: of that SEND MAP; message: of that SEND TEXT / SEND; next: {"program": ...}
-    after XCTL, {"transid": ...} after RETURN TRANSID, None otherwise; sends: every send of the run, in order."""
+    after XCTL, {"transid": ...} after RETURN TRANSID, None otherwise; sends: every send of the run, in order;
+    queues: the transient data queues after the run (name -> records); ts: the temporary storage queues after the run
+    (the TsQueues store's snapshot(); None when the store has none)."""
     screen: str | None
     map_output: dict[str, str]
     attributes: dict[str, dict[str, str]]
@@ -185,6 +278,7 @@ class Result(NamedTuple):
     abend: str | None
     queues: dict[str, list[bytes]]
     sends: list
+    ts: dict[str, list[bytes]] | None = None
 
 
 def _bytes(a: Area | bytes, length: int | None) -> bytes:
@@ -219,12 +313,18 @@ class Cics:
     definitions: the program definitions (handlers.PROGRAM_DEFINITIONS, from model.json `program_definitions`):
     name -> {"program": the program it names, or None; "conflict": [...] when it names two}: XCTL and INQUIRE
     PROGRAM go to the program a definition names, take one naming none as a program not available (PGMIDERR),
-    refuse one naming two, and take any other name as it is."""
+    refuse one naming two, and take any other name as it is.
+    ts: the temporary storage queues (a TsQueues; None: a new InMemoryTsQueues, for this task only); the caller keeps
+    the store across requests. td: the transient data queues defined (TDD) with their records (name -> list of
+    bytes), each an intrapartition queue; None: not known (WRITEQ TD appends to any name; READQ TD and DELETEQ TD are
+    refused). termid: the terminal id (EIBTRMID, 1-4 characters; P3 gives each web session a stable one, so queues
+    named after it stay per user); "" leaves EIBTRMID X'00'."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
                  layouts: dict[tuple[str, str], MapLayout], clock=None, applid: str = "", sysid: str = "",
                  programs: frozenset[str] = frozenset(), commit=None, encoding: str | None = None,
-                 commarea_length: int = 0, profile: dict | str | None = None, definitions: dict | None = None):
+                 commarea_length: int = 0, profile: dict | str | None = None, definitions: dict | None = None,
+                 ts: TsQueues | None = None, td: dict[str, list[bytes]] | None = None, termid: str = ""):
         from . import profiles as _profiles
         self.profile = _profiles.current() if profile is None else _profiles.resolve(profile)
         encoding = self.profile["encoding"] if encoding is None else encoding
@@ -249,13 +349,19 @@ class Cics:
             raise RefusedValue(f"transaction id {transid!r} is longer than the 4 characters of EIBTRNID")
         passed = bytes(commarea)
         self.commarea = Area.wrap(passed.ljust(max(len(passed), commarea_length), b"\x00"))
-        self.queues: dict[str, list[bytes]] = {}
+        if len(termid) > 4:
+            raise RefusedValue(f"terminal id {termid!r} is longer than the 4 characters of EIBTRMID")
+        self.ts = InMemoryTsQueues() if ts is None else ts
+        self._td_defined = None if td is None else frozenset(_name(n) for n in td)
+        self.queues: dict[str, list[bytes]] = {_name(n): [bytes(x) for x in v] for n, v in (td or {}).items()}
         self.sends: list = []
         now = self._clock()
         self.eib = e = new_eib()
         EIB["EIBTIME"].set(e, now.hour * 10000 + now.minute * 100 + now.second)
         EIB["EIBDATE"].set(e, (now.year // 100 - 19) * 100000 + now.year % 100 * 1000 + now.timetuple().tm_yday)
         EIB["EIBTRNID"].set(e, transid)
+        if termid:
+            EIB["EIBTRMID"].set(e, termid)
         EIB["EIBCALEN"].set(e, len(passed))
         set_text(EIB["EIBAID"].area(e), dfh.AID[aid])
 
@@ -744,11 +850,221 @@ class Cics:
             set_text(time, t.strftime(f"%H{timesep}%M{timesep}%S"))
         self._respond("NORMAL")
 
-    def writeq_td(self, queue: str, from_: Area, length: int | None = None, resp: Area | None = None,
+    # -- temporary storage and transient data queues ----------------------------------------------------------
+    # TXSeries 9.1 WRITEQ TS, READQ TS, DELETEQ TS, READQ TD, DELETEQ TD pages
+    # (https://www.ibm.com/docs/en/SSAL2T_9.1.0/com.ibm.cics.tx.doc/reference/r_writeq_ts.html and its siblings
+    # r_readq_ts, r_deleteq_ts, r_readq_td, r_deleteq_td); CICS TS 5.6 where marked (commands-api dfhp4_writeqts,
+    # dfhp4_readqts, dfhp4_readqtd: https://www.ibm.com/docs/en/SSGMCP_5.6.0/reference-applications/commands-api/).
+    # LENGTH left out in COBOL: "the translator can set the value of particular lengths ... optional in programs that
+    # specify data areas" (TXSeries r_length): INTO's / FROM's length. ITEM, LENGTH (READQ) and NUMITEMS are 16-bit
+    # binary data areas (PIC S9(4) COMP). SYSID (a remote region) has no parameter: such a command is reported.
+    def _queue_name(self, command: str, queue, qname, resp, resp2, nohandle) -> str | None:
+        """The TS queue name QUEUE (1-8 characters) or QNAME (1-16) gives: a literal, or an item's bytes as they are,
+        trailing blanks dropped ("If the name has less than 8 characters, you must still use an 8-character field,
+        padded with blanks"). Binary zeros only: INVREQ on CICS TS ("a queue name that consists solely of binary
+        zeros"; None returned after the response), not allowed on TXSeries ("cannot consist solely of binary zeros":
+        refused)."""
+        if (queue is None) == (qname is None):
+            raise RefusedValue(f"{command}: one of QUEUE and QNAME")
+        raw, limit, opt = (queue, 8, "QUEUE") if queue is not None else (qname, 16, "QNAME")
+        text = raw.bytes().decode("latin-1") if isinstance(raw, Area) else str(raw)
+        name = _name(text)
+        if len(name) > limit:
+            raise RefusedValue(f"{command} {opt}({name!r}): IBM gives 1-{limit} characters")
+        if not name.strip("\x00"):
+            if self._txseries is not None:
+                raise RefusedValue(f"{command}: a queue name of binary zeros is not allowed (TXSeries)")
+            self._respond("INVREQ", resp, resp2, nohandle=nohandle)
+            return None
+        return name
+
+    def _halfword(self, command: str, option: str, area: Area) -> Area:
+        if len(area) != 2:
+            raise RefusedValue(f"{command} {option}: a 16-bit binary field (PIC S9(4) COMP), not {len(area)} bytes")
+        return area
+
+    def _queue_respond(self, call, resp, resp2, nohandle):
+        """call() on the TsQueues store: its result, or None after the response to the QueueCondition it raised."""
+        try:
+            return call()
+        except QueueCondition as q:
+            self._respond(q.condition, resp, resp2, nohandle=nohandle)
+            return None
+
+    def writeq_ts(self, *, from_: Area | bytes, queue: Area | str | None = None, qname: Area | str | None = None,
+                  length: int | None = None, item: Area | None = None, rewrite=False, numitems: Area | None = None,
+                  main=False, auxiliary=False, nosuspend=False, resp: Area | None = None, resp2: Area | None = None,
+                  nohandle=False) -> None:
+        """WRITEQ TS QUEUE | QNAME FROM [LENGTH] [ITEM] [REWRITE] [NUMITEMS] [MAIN | AUXILIARY] [NOSUSPEND]: writes
+        the data as the queue's next item, creating the queue ("If the record starts a new queue, the item number
+        assigned is 1; subsequent item numbers follow on sequentially"); ITEM receives that number, NUMITEMS the
+        items "now in the queue" (CICS TS). REWRITE overwrites item ITEM (needed: "If the REWRITE option is
+        specified, the ITEM option must also be specified"; NUMITEMS "is not valid if REWRITE is specified", CICS
+        TS): QIDERR without the queue, ITEMERR outside it. LENGERR for a LENGTH of zero or less, and beyond 32763 on
+        CICS TS; ITEMERR past 32767 items. MAIN / AUXILIARY name the storage, which the store keeps as one; NOSPACE
+        never occurs here (no storage limit), so NOSUSPEND changes nothing."""
+        command = "WRITEQ TS"
+        if main and auxiliary:
+            raise RefusedValue(f"{command}: MAIN and AUXILIARY are alternatives")
+        if rewrite and item is None:
+            raise RefusedValue(f"{command} REWRITE: ITEM must also be given")
+        if rewrite and numitems is not None:
+            raise RefusedValue(f"{command}: NUMITEMS is not valid with REWRITE")
+        for opt, a in (("ITEM", item), ("NUMITEMS", numitems)):
+            if a is not None:
+                self._halfword(command, opt, a)
+        name = self._queue_name(command, queue, qname, resp, resp2, nohandle)
+        if name is None:
+            return
+        if length is not None and length <= 0:
+            return self._respond("LENGERR", resp, resp2, nohandle=nohandle)
+        data = _bytes(from_, length)
+        if self._txseries is None and len(data) > 32763:
+            return self._respond("LENGERR", resp, resp2, nohandle=nohandle)   # CICS TS: "greater than 32763"
+        at = _HALFWORD.int_value(item) if rewrite else None
+        n = self._queue_respond(lambda: self.ts.write(name, data, item=at, rewrite=rewrite), resp, resp2, nohandle)
+        if n is None:
+            return
+        if item is not None and not rewrite:
+            _HALFWORD.set(item, n)
+        if numitems is not None:
+            _HALFWORD.set(numitems, n)          # appended: its number is the count of items
+        self._respond("NORMAL", resp, resp2, nohandle=nohandle)
+
+    def _read_length(self, command: str, into: Area, length: Area | None) -> int:
+        """The most INTO takes: LENGTH's value (refused beyond INTO), INTO's length without it."""
+        if length is None:
+            return len(into)
+        n = _HALFWORD.int_value(self._halfword(command, "LENGTH", length))
+        if n > len(into):
+            raise RefusedValue(f"{command} LENGTH({n}) beyond the {len(into)} bytes of INTO")
+        return n
+
+    def _deliver(self, data: bytes, into: Area, most: int, length: Area | None) -> str:
+        """The record into INTO (the rest of INTO unchanged), cut to `most` bytes; LENGTH set to its whole length
+        ("set to the original length of the record (before any truncation)"); LENGERR when it was cut."""
+        n = min(len(data), most)
+        into.slice(0, n).set_bytes(data[:n])
+        if length is not None:
+            _HALFWORD.set(length, len(data))
+        return "LENGERR" if len(data) > most else "NORMAL"
+
+    def readq_ts(self, *, into: Area, queue: Area | str | None = None, qname: Area | str | None = None,
+                 length: Area | None = None, item: int | None = None, next=False, numitems: Area | None = None,
+                 resp: Area | None = None, resp2: Area | None = None, nohandle=False) -> None:
+        """READQ TS QUEUE | QNAME INTO [LENGTH] [ITEM | NEXT] [NUMITEMS]: item ITEM, or with NEXT "the next
+        sequential logical record that follows the last record retrieved (by any task)" (an ITEM read is a
+        retrieval too; the position is the store's). Neither: NEXT on CICS TS ("the NEXT (default) option"); TXSeries
+        states no default and lists ITEMERR "the first time the queue has been read on a READQ TS NEXT command",
+        which CICS TS does not: both refused under txseries. QIDERR without the queue; ITEMERR for an item outside
+        it or NEXT past the end. A record longer than LENGTH (INTO's length without it) is cut, LENGTH gets its
+        length and LENGERR occurs; a negative LENGTH is zero on TXSeries ("zero is assumed"), refused on CICS TS (its
+        page does not say). NUMITEMS gets the number of items, only when the command completes normally (CICS TS)."""
+        command = "READQ TS"
+        if item is not None and next:
+            raise RefusedValue(f"{command}: ITEM and NEXT are alternatives")
+        if item is None and not next:
+            if self._txseries is not None:
+                raise RefusedUnsupported(f"{command} without ITEM or NEXT: TXSeries' page gives no default")
+            next = True
+        if numitems is not None:
+            self._halfword(command, "NUMITEMS", numitems)
+        most = self._read_length(command, into, length)
+        if most < 0:
+            if self._txseries is None:
+                raise RefusedUnsupported(f"{command} LENGTH({most}): a negative length (CICS TS's page does not say)")
+            most = 0
+        name = self._queue_name(command, queue, qname, resp, resp2, nohandle)
+        if name is None:
+            return
+        if next and self._txseries is not None:
+            pos = self._queue_respond(lambda: self.ts.last_read(name), resp, resp2, nohandle)
+            if pos is None:
+                return
+            if pos == 0:
+                raise RefusedUnsupported(f"{command} NEXT on {name!r}, the first read of the queue: TXSeries' page "
+                                         f"lists ITEMERR there, CICS TS reads item 1 (nothing is chosen)")
+        got = self._queue_respond(lambda: self.ts.read(name, item=item, next=next), resp, resp2, nohandle)
+        if got is None:
+            return
+        data, count = got
+        condition = self._deliver(data, into, most, length)
+        if condition == "NORMAL" and numitems is not None:
+            _HALFWORD.set(numitems, count)
+        self._respond(condition, resp, resp2, nohandle=nohandle)
+
+    def deleteq_ts(self, *, queue: Area | str | None = None, qname: Area | str | None = None,
+                   resp: Area | None = None, resp2: Area | None = None, nohandle=False) -> None:
+        """DELETEQ TS QUEUE | QNAME: "deletes all the temporary data that is associated with" the queue; QIDERR
+        without it."""
+        name = self._queue_name("DELETEQ TS", queue, qname, resp, resp2, nohandle)
+        if name is None:
+            return
+        if self._queue_respond(lambda: self.ts.delete(name) or True, resp, resp2, nohandle):
+            self._respond("NORMAL", resp, resp2, nohandle=nohandle)
+
+    def _td_name(self, command: str, queue) -> str:
+        """A TD queue name: up to four characters ("the symbolic name, up to four characters")."""
+        name = _name(queue.bytes().decode("latin-1") if isinstance(queue, Area) else str(queue))
+        if not 1 <= len(name) <= 4:
+            raise RefusedValue(f"{command} QUEUE({name!r}): IBM gives 1-4 characters")
+        return name
+
+    def _td_queue(self, command: str, name: str, resp, resp2, nohandle) -> list[bytes] | None:
+        """The defined queue's records; QIDERR (None returned) for a name the definitions do not hold."""
+        if self._td_defined is None:
+            raise RefusedLookup(f"{command} {name}: the TD queue definitions are not given (Cics td=): whether the "
+                                f"queue is defined, and what it holds, is not known")
+        if name not in self._td_defined:
+            self._respond("QIDERR", resp, resp2, nohandle=nohandle)
+            return None
+        return self.queues.setdefault(name, [])
+
+    def writeq_td(self, queue: Area | str, from_: Area, length: int | None = None, resp: Area | None = None,
                   resp2: Area | None = None) -> None:
-        """WRITEQ TD QUEUE FROM [LENGTH]: appends the bytes to the queue of that name (Result.queues)."""
-        self.queues.setdefault(_name(queue), []).append(_bytes(from_, length))
+        """WRITEQ TD QUEUE FROM [LENGTH]: appends the bytes to the queue of that name (Result.queues). With the
+        queue definitions given (td), a name they do not hold is QIDERR."""
+        name = self._td_name("WRITEQ TD", queue)
+        if self._td_defined is not None and name not in self._td_defined:
+            return self._respond("QIDERR", resp, resp2)
+        self.queues.setdefault(name, []).append(_bytes(from_, length))
         self._respond("NORMAL", resp, resp2)
+
+    def readq_td(self, queue: Area | str, *, into: Area, length: Area | None = None, nosuspend=False,
+                 resp: Area | None = None, resp2: Area | None = None, nohandle=False) -> None:
+        """READQ TD QUEUE INTO [LENGTH] [NOSUSPEND]: the queue's first record, which is removed ("each record can be
+        read only once and CICS logically deletes the record from the queue": the queues are intrapartition ones);
+        QZERO when the queue "is empty or the end of the queue has been reached", QIDERR when it is not defined. A
+        record longer than LENGTH (INTO's length without it) is cut, LENGTH gets its length, LENGERR. CICS TS: a
+        negative LENGTH is LENGERR "and the queue will not be read", zero LENGERR "and the queue will be read";
+        TXSeries' page does not say: refused. QBUSY (another task writing) never occurs here (one task at a time),
+        so NOSUSPEND changes nothing."""
+        command = "READQ TD"
+        most = self._read_length(command, into, length)
+        if most <= 0 and self._txseries is not None:
+            raise RefusedUnsupported(f"{command} LENGTH({most}): TXSeries' page does not say what a length of zero "
+                                     f"or less does")
+        name = self._td_name(command, queue)
+        records = self._td_queue(command, name, resp, resp2, nohandle)
+        if records is None:
+            return
+        if most < 0:
+            return self._respond("LENGERR", resp, resp2, nohandle=nohandle)
+        if not records:
+            return self._respond("QZERO", resp, resp2, nohandle=nohandle)
+        condition = self._deliver(records.pop(0), into, most, length)
+        self._respond("LENGERR" if most == 0 else condition, resp, resp2, nohandle=nohandle)
+
+    def deleteq_td(self, queue: Area | str, *, resp: Area | None = None, resp2: Area | None = None,
+                   nohandle=False) -> None:
+        """DELETEQ TD QUEUE: "deletes all the transient data that is associated with an intrapartition queue" (the
+        queue stays defined); QIDERR when it is not defined."""
+        name = self._td_name("DELETEQ TD", queue)
+        records = self._td_queue("DELETEQ TD", name, resp, resp2, nohandle)
+        if records is None:
+            return
+        records.clear()
+        self._respond("NORMAL", resp, resp2, nohandle=nohandle)
 
     def syncpoint(self, rollback: bool = False) -> None:
         """SYNCPOINT [ROLLBACK]: commits (or rolls back) the task's work so far."""
@@ -772,7 +1088,8 @@ class Cics:
                       cursor=last["cursor"] if is_map else None,
                       message=None if last is None or is_map else last["message"],
                       next=nxt, commarea=transfer.commarea if transfer is not None else b"", abend=abend,
-                      queues={q: list(items) for q, items in self.queues.items()}, sends=list(self.sends))
+                      queues={q: list(items) for q, items in self.queues.items()}, sends=list(self.sends),
+                      ts=self.ts.snapshot() if hasattr(self.ts, "snapshot") else None)
 
     def end_task(self, abend: str | None) -> None:
         """The end of the task: browses closed and locks released, its work committed, or rolled back on an abend."""

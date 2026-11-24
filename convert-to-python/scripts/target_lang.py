@@ -149,6 +149,10 @@ def _operand(val, kind: str, names):
         return None                                 # a subscript or reference modification: not a plain item
     if kind == "area":
         return names(val["field"], "area") if "field" in val else None
+    if kind == "text":                              # a literal, or the item's bytes as they are
+        if "literal" in val:
+            return json.dumps(str(val["literal"]), ensure_ascii=False)
+        return names(val["field"], "area") if "field" in val else None
     if kind == "str":
         if "literal" in val:
             return json.dumps(str(val["literal"]), ensure_ascii=False)

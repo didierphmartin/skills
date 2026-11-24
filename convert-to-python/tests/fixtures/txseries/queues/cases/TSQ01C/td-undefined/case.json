@@ -1,0 +1,34 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "58",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "td": {
+  "TDQ1": [
+   "4B455054"
+  ]
+ },
+ "expect": {
+  "abend": null,
+  "message": "NO TD QUEUE 00 00 00",
+  "queues": {
+   "TDQ1": [
+    "4B455054"
+   ]
+  },
+  "next": {
+   "transid": "TS01"
+  },
+  "commarea": "52",
+  "screen": "TERMINAL"
+ },
+ "notes": "lines 131-138: READQ TD of a queue not defined: QIDERR to RESP"
+}

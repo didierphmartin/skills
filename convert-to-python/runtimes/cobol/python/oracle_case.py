@@ -5,9 +5,13 @@ file's DD resolves to a work path through DD_<dd>; the clock is frozen at the ca
 A request case (case.json `kind: cics`, written from the source or recorded) runs one task through the request
 handlers' run (run_cics) and is compared with its `expect` (compare_cics): {"kind": "cics", "origin": "written" |
 "recorded", "program", "source" (the program's source file), "transid", "request": {"commarea": hex, "aid",
-"map_input": {field: text}}, "clock": ISO date-time, "stores": {store id: {"key": the field holding the record key,
-"before": [rows], "after": [rows]}}, "expect": {"screen", "map_output" (only the fields listed; null: not sent),
-"attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend", "queues": {name: [hex]}}, "notes":
+"map_input": {field: text}, "termid" (optional: the terminal id, EIBTRMID)}, "clock": ISO date-time, "stores": {store
+id: {"key": the field holding the record key, "before": [rows], "after": [rows]}}, "ts" (optional: the temporary
+storage queues, {name: {"before": [hex] (left out: no such queue), "after": [hex] | null (no such queue; left out: as
+before)}}; every queue after the run must be listed), "td" (optional: the transient data queues defined, with their
+records before the run, {name: [hex]}; after it they are `expect.queues`), "expect": {"screen", "map_output" (only the
+fields listed; null: not sent), "attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend",
+"queues": {name: [hex]}}, "notes":
 the source lines the case walks, "profile" (optional): a built-in profile's name ("zos", "aix": the whole platform
 profile) or {"encoding", "collation"} over the application's}. Rows map the record's field names
 (as the model names them, "ACCT-ID") to values: text, numbers as exact decimal strings."""
@@ -25,6 +29,7 @@ from typing import NamedTuple
 from . import clock as _clock
 from . import console, env
 from . import profiles as _profiles
+from .cics import InMemoryTsQueues
 from .cobol_file import Key, unloaded
 from .program import exit_status
 
@@ -146,7 +151,7 @@ def compare(case_dir, r: Result) -> list:
 # --------------------------------------------------------------------------- request (CICS) cases
 
 CICS_KEYS = {"kind", "origin", "program", "source", "transid", "request", "clock", "stores", "expect", "notes",
-             "profile"}
+             "profile", "ts", "td"}
 EXPECT_KEYS = {"screen", "map_output", "attributes", "cursor", "message", "next", "commarea", "abend", "queues"}
 ORIGINS = ("written", "recorded")
 # The default platform profile: z/OS (text in code page 037, keys in EBCDIC order). The handlers' PROFILE or a case's
@@ -206,6 +211,8 @@ def check_cics(c: dict) -> list:
     _hex(probs, "request.commarea", req.get("commarea", ""))
     if not isinstance(req.get("aid"), str):
         probs.append("request.aid: the attention key (ENTER, PF3, CLEAR, ...)")
+    if not isinstance(req.get("termid", ""), str) or len(req.get("termid", "")) > 4:
+        probs.append("request.termid: at most 4 characters")
     mi = req.get("map_input", {})
     if not isinstance(mi, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mi.items()):
         probs.append("request.map_input: {field: text}")
@@ -223,6 +230,23 @@ def check_cics(c: dict) -> list:
             probs.append(f"stores.{sid}: rows are objects {{field: value}}")
         elif rows and not all(s.get("key") in r for r in rows):
             probs.append(f"stores.{sid}: key: the field each row holds the record key in")
+    ts = c.get("ts") or {}
+    for q, s in (ts.items() if isinstance(ts, dict) else [("", None)]):
+        if not isinstance(s, dict) or set(s) - {"before", "after"}:
+            probs.append(f"ts.{q}: {{before: [hex], after: [hex] | null}}")
+            continue
+        for k in ("before", "after"):
+            if s.get(k) is not None and not isinstance(s[k], list):
+                probs.append(f"ts.{q}.{k}: [hex]")
+            for n, x in enumerate(s.get(k) or []):
+                _hex(probs, f"ts.{q}.{k}[{n}]", x)
+    td = c.get("td") or {}
+    for q, items in (td.items() if isinstance(td, dict) else [("", None)]):
+        if not isinstance(items, list):
+            probs.append(f"td.{q}: [hex]")
+            continue
+        for n, x in enumerate(items):
+            _hex(probs, f"td.{q}[{n}]", x)
     exp = c.get("expect")
     if not isinstance(exp, dict):
         probs.append("expect: an object")
@@ -271,9 +295,10 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
     """Runs the request case in case_dir: its stores' `before` rows loaded into new_store(collation=...) stores (keys
     and records as bytes, through records: store id -> rows.Record), then run(program, commarea=, aid=, map_input=,
     stores=, transid=, clock=, encoding=) (the handlers' run), the runtime clock frozen at the case's clock for the
-    run (as the batch runner freezes it), and profile= the whole platform profile when run takes it. profile: the
-    application's platform profile (the handlers' PROFILE; default z/OS); the case's `profile` decides over it
-    (case_profile)."""
+    run (as the batch runner freezes it), and profile= the whole platform profile when run takes it; termid=, ts= (an
+    InMemoryTsQueues holding the case's `ts` before) and td= (the case's `td`) when the case gives them (run must
+    take them). profile: the application's platform profile (the handlers' PROFILE; default z/OS); the case's
+    `profile` decides over it (case_profile)."""
     c = _case(case_dir)
     probs = check_cics(c)
     if probs:
@@ -287,7 +312,19 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
             st.put(rec.key(row, s["key"]), rec.to_bytes(row))
     req = c["request"]
     when = _dt.datetime.fromisoformat(c["clock"]) if c.get("clock") else None
-    more = {"profile": prof} if "profile" in inspect.signature(run).parameters else {}
+    params = inspect.signature(run).parameters
+    more = {"profile": prof} if "profile" in params else {}
+    if req.get("termid"):
+        more["termid"] = req["termid"]
+    if c.get("ts") is not None:
+        more["ts"] = InMemoryTsQueues({q: [bytes.fromhex(x) for x in s["before"]]
+                                       for q, s in c["ts"].items() if s.get("before") is not None})
+    if c.get("td") is not None:
+        more["td"] = {q: [bytes.fromhex(x) for x in items] for q, items in c["td"].items()}
+    missing = sorted(set(more) - set(params))
+    if missing:
+        raise ValueError(f"{case_dir}: the case gives {', '.join(missing)}; the handlers' run does not take it "
+                         f"(regenerate them)")
     with _clock.frozen(when) if when else contextlib.nullcontext():     # FUNCTION CURRENT-DATE, ACCEPT FROM DATE/TIME too
         result = run(c["program"], commarea=bytes.fromhex(req.get("commarea") or ""), aid=req["aid"],
                      map_input=dict(req.get("map_input") or {}), stores=stores, transid=c.get("transid") or "",
@@ -348,6 +385,17 @@ def compare_cics(case_dir, r: CicsRun) -> list:
             continue
         for k, v in want.items():
             same(f"attributes.{f}.{k}", v.upper() if isinstance(v, str) else v, got.get(k))
+    if c.get("ts") is not None:
+        want = {}
+        for q, s in c["ts"].items():
+            items = s["after"] if "after" in s else s.get("before")
+            if items is not None:
+                want[q] = [x.upper() for x in items]
+        got = res.ts
+        if got is None:
+            diffs.append("ts: the run's queue store gives no snapshot")
+        else:
+            same("ts", want, {q: [x.hex().upper() for x in items] for q, items in got.items()})
     if "queues" in exp:
         same("queues", {q: [x.upper() for x in items] for q, items in exp["queues"].items()},
              {q: [x.hex().upper() for x in items] for q, items in res.queues.items()})

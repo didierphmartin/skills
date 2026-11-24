@@ -1,0 +1,114 @@
+def run(self) -> None:
+    self.main()
+
+
+def main(self) -> None:
+    self.ws.ws_tsq.ws_tsq_term = EIB["EIBTRMID"].text(self.cics.eib)
+    if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
+        self.write()
+    else:
+        action = self.cics.commarea.slice(0, 1).string()
+        if action == "R":
+            self.read()
+        elif action == "W":
+            self.rewrite()
+        elif action == "D":
+            self.delete()
+        elif action == "L":
+            self.short()
+        elif action == "T":
+            self.td()
+        else:
+            self.td_undefined()
+    self.send()
+
+
+def write(self) -> None:
+    @1000-WRITE:1@
+    self.ws.ws_data = "FIRST ITEM"
+    @1000-WRITE:2@
+    self.ws.ws_data = "SECOND"
+    @1000-WRITE:3@
+    self.ws.ws_msg.ws_msg_text = "WRITTEN"
+    self.ws.ws_msg.ws_msg_item = self.ws.ws_item
+    self.ws.ws_msg.ws_msg_num = self.ws.ws_num
+
+
+def read(self) -> None:
+    @2000-READ:1@
+    self.ws.ws_len = 10
+    @2000-READ:2@
+    self.ws.ws_msg.ws_msg_num = self.ws.ws_num
+    self.ws.ws_msg.ws_msg_len = self.ws.ws_len
+    @2000-READ:3@
+    self.ws.ws_msg.ws_msg_text = "READ"
+    self.ws.ws_msg.ws_msg_data = self.ws.ws_data
+
+
+def itemerr(self) -> None:
+    self.ws.ws_msg.ws_msg_text = "END OF QUEUE"
+    self.ws.ws_msg.ws_msg_data = self.ws.ws_data
+    self.send()
+
+
+def rewrite(self) -> None:
+    self.ws.ws_item = 1
+    self.ws.ws_data = "REWRITTEN"
+    @3000-REWRITE:1@
+    if self.ws.ws_resp == dfh.RESP["QIDERR"]:
+        self.ws.ws_msg.ws_msg_text = "NO QUEUE"
+    else:
+        self.ws.ws_msg.ws_msg_text = "REWRITTEN"
+
+
+def delete(self) -> None:
+    @4000-DELETE:1@
+    @4000-DELETE:2@
+    if self.ws.ws_resp == dfh.RESP["QIDERR"]:
+        self.ws.ws_msg.ws_msg_text = "DELETED"
+
+
+def short(self) -> None:
+    self.ws.ws_len = 4
+    @5000-SHORT:1@
+    if self.ws.ws_resp == dfh.RESP["LENGERR"]:
+        self.ws.ws_msg.ws_msg_text = "TRUNCATED"
+    self.ws.ws_msg.ws_msg_len = self.ws.ws_len
+    self.ws.ws_msg.ws_msg_data = self.ws.ws_short
+
+
+def td(self) -> None:
+    @6000-TD:1@
+    self.ws.ws_data = "TD NEW"
+    @6000-TD:2@
+    while not self.ws.ws_num > 9:
+        self.td_read()
+    self.ws.ws_msg.ws_msg_text = "TD FULL"
+
+
+def td_read(self) -> None:
+    self.ws.ws_len = 10
+    self.ws.ws_data = ""
+    @6100-TD-READ:1@
+    self.ws.ws_num = self.ws.ws_num + 1
+    self.ws.ws_msg.ws_msg_data = self.ws.ws_data
+    self.ws.ws_msg.ws_msg_len = self.ws.ws_len
+
+
+def td_empty(self) -> None:
+    @6900-TD-EMPTY:1@
+    self.ws.ws_msg.ws_msg_text = "TD EMPTY"
+    self.ws.ws_msg.ws_msg_num = self.ws.ws_num
+    self.send()
+
+
+def td_undefined(self) -> None:
+    self.ws.ws_len = 10
+    @7000-TD-UNDEFINED:1@
+    if self.ws.ws_resp == dfh.RESP["QIDERR"]:
+        self.ws.ws_msg.ws_msg_text = "NO TD QUEUE"
+
+
+def send(self) -> None:
+    @9000-SEND:1@
+    @9000-SEND:2@

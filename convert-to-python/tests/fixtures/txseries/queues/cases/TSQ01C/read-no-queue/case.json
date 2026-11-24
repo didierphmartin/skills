@@ -1,0 +1,19 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "TSQ01C",
+ "source": "TSQ01C.cbl",
+ "transid": "TS01",
+ "request": {
+  "commarea": "52",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "clock": "2026-11-23T10:00:00",
+ "ts": {},
+ "expect": {
+  "abend": "AEYH"
+ },
+ "notes": "lines 65-70: READQ TS of a queue that is not there, no RESP: QIDERR, not handled: abend AEYH"
+}

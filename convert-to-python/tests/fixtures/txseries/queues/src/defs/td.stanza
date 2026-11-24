@@ -1,0 +1,6 @@
+* Transaction definitions (TD) of the queues fixture, stanza form, written from IBM's TXSeries 9.1
+* TD attribute list (r_trans_defns). The stanza layout is not shown by IBM (unverified).
+TS01:
+	ResourceDescription="Temporary storage and transient data"
+	ActivateOnStartup=yes
+	ProgName=TSQ01C
