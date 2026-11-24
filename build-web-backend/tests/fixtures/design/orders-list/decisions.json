@@ -1,0 +1,80 @@
+{
+ "schema_version": "0.1",
+ "document": "decisions",
+ "model": {
+  "index_id": "9257e706fb20"
+ },
+ "approved": true,
+ "questions": [
+  {
+   "id": "key_orders",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/resources/0/key",
+   "question": "The commands on file:ORDERS name no key field inside the record cpy:ORDREC (keys of [8] bytes): which field is the key? (Judgment of prog:ORDLIST left it for review: the commands browse by an 8-byte RIDFLD (ws-key) that is no field of the record; the record's first field ORD-KEY has that length, but the file's index (IndexName ordidx) is not described in the model, so the source cannot confirm it)",
+   "proposal": "cpy:ORDREC#ORD-KEY",
+   "answer": "cpy:ORDREC#ORD-KEY",
+   "model_ids": [
+    "cpy:ORDREC",
+    "file:ORDERS"
+   ],
+   "evidence": [
+    "ev:91d5b71a7975",
+    "ev:695baba6d523",
+    "ev:9e7d9be5143a"
+   ]
+  },
+  {
+   "id": "not_available_ordlist",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/not_available/0",
+   "question": "prog:ORDLIST runs DUMP TRANSACTION, which the translation cannot run (diagnostics: the backend's logging decides): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "proposal": {
+    "keep": true,
+    "operations": [
+     "orders.count"
+    ],
+    "forms": [
+     "orders"
+    ]
+   },
+   "answer": {
+    "keep": true,
+    "operations": [
+     "orders.count"
+    ],
+    "forms": [
+     "orders"
+    ]
+   },
+   "model_ids": [
+    "prog:ORDLIST"
+   ],
+   "evidence": [
+    "ev:258cc1bd759c"
+   ]
+  },
+  {
+   "id": "application_name",
+   "kind": "name",
+   "document": "resources.json",
+   "path": "",
+   "question": "What is the application's name (the API's and the web pages' title)? It is proposed from the folder the model was made from.",
+   "proposal": "orders-list",
+   "answer": "Order list",
+   "model_ids": [
+    "file:ORDERS"
+   ],
+   "evidence": [
+    "ev:ed495a072c54"
+   ]
+  }
+ ],
+ "approved_hash": {
+  "resources.json": "ee0e179b9c0d002f486ed1db0fae4d8cec8eb0ebe170bca7a36750b86d447b13",
+  "entities.json": "15798b9f1b03aaf772eee4dc97c5ca98b1b46bd09eb6cc505bc4a07b0dceb096",
+  "screens.json": "9e29f6f91127215395cc4c6d982c17dd794e0d5e7f3c11ce059fd6797b7c5765",
+  "auth.json": "62524eae5e097306e1c701d40be6b3321701096a9aa06d6bd03bc98d6df98d63"
+ }
+}

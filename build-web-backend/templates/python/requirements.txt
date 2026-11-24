@@ -1,0 +1,11 @@
+# The generated backend's pinned requirements (build-web-backend). Install into the project's own venv:
+#   python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+fastapi==0.115.6
+starlette==0.41.3
+uvicorn==0.34.0
+pydantic==2.10.4
+PyJWT==2.10.1
+argon2-cffi==23.1.0
+SQLAlchemy==2.0.36
+alembic==1.14.0
+httpx==0.28.1

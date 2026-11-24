@@ -1,0 +1,2813 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "bf611d0f32f9"
+ },
+ "forms": [
+  {
+   "name": "admin_menu",
+   "title": "Admin Menu",
+   "kind": "menu",
+   "programs": [
+    "prog:COADM01C"
+   ],
+   "screens": [
+    "screen:COADM01.COADM1A"
+   ],
+   "resource": null,
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:caee6875b805"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:dabb90f70f13"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:8cd20b97ad36"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:2aa5dc60434b"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:6c437af68d95"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:dd3604c69b24"
+     ]
+    },
+    {
+     "name": "option",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "OPTION",
+     "label": "Option",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 20,
+     "col": 41,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:5c246e7c1b3d"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COADM01.COADM1A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:29f99718896a"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "rows",
+     "screen": "screen:COADM01.COADM1A",
+     "rows": 12,
+     "columns": [
+      {
+       "name": "optn",
+       "label": "Admin Menu",
+       "length": 40,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "OPTN001",
+        "OPTN002",
+        "OPTN003",
+        "OPTN004",
+        "OPTN005",
+        "OPTN006",
+        "OPTN007",
+        "OPTN008",
+        "OPTN009",
+        "OPTN010",
+        "OPTN011",
+        "OPTN012"
+       ]
+      }
+     ],
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:ab777e902460",
+      "ev:266e83f76e24"
+     ]
+    }
+   ],
+   "entries": [],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Continue",
+     "does": "submit",
+     "target": null,
+     "model_ids": [
+      "prog:COADM01C"
+     ],
+     "evidence": [
+      "ev:d6daeaee111b"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Sign off",
+     "does": "exit",
+     "target": null,
+     "model_ids": [
+      "prog:COADM01C"
+     ],
+     "evidence": [
+      "ev:c3a6795e51a1"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "User List (Security)",
+     "option": "1",
+     "to": "users",
+     "model_ids": [
+      "prog:COADM01C",
+      "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:74bba4bd0169"
+     ],
+     "entry": "list"
+    },
+    {
+     "label": "User Add (Security)",
+     "option": "2",
+     "to": "users",
+     "model_ids": [
+      "prog:COADM01C",
+      "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:74bba4bd0169"
+     ],
+     "entry": "create"
+    },
+    {
+     "label": "User Update (Security)",
+     "option": "3",
+     "to": "users",
+     "model_ids": [
+      "prog:COADM01C",
+      "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:74bba4bd0169"
+     ],
+     "entry": "read_for_update"
+    },
+    {
+     "label": "User Delete (Security)",
+     "option": "4",
+     "to": "users",
+     "model_ids": [
+      "prog:COADM01C",
+      "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:74bba4bd0169"
+     ],
+     "entry": "read_for_delete"
+    },
+    {
+     "label": "COSGN0A",
+     "option": null,
+     "to": "sign_on",
+     "model_ids": [
+      "prog:COADM01C",
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:1c164a1af04f"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "option",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:5c246e7c1b3d"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "option",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COADM01.COADM1A"
+     ],
+     "evidence": [
+      "ev:5c246e7c1b3d"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "option",
+     "kind": "range",
+     "params": {
+      "min": 1,
+      "max": 6
+     },
+     "message": "Please enter a valid option number...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COADM01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:2b3fb170ace7"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COADM01C",
+      "from": 131,
+      "to": 138
+     },
+     "operations": []
+    }
+   ],
+   "model_ids": [
+    "prog:COADM01C",
+    "screen:COADM01.COADM1A"
+   ],
+   "evidence": [
+    "ev:28ce23dcc80d",
+    "ev:d6daeaee111b",
+    "ev:c3a6795e51a1",
+    "ev:1c164a1af04f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "name": "main_menu",
+   "title": "Main Menu",
+   "kind": "menu",
+   "programs": [
+    "prog:COMEN01C"
+   ],
+   "screens": [
+    "screen:COMEN01.COMEN1A"
+   ],
+   "resource": null,
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:a2c2fe0e6bf1"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:19c299c7d4aa"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:12cd10e799f2"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:cde2209b3075"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:0128e396b86c"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:8ded8a7632de"
+     ]
+    },
+    {
+     "name": "option",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "OPTION",
+     "label": "Option",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 20,
+     "col": 41,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:e9fc546baeb9"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COMEN01.COMEN1A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:c499851b7e85"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "rows",
+     "screen": "screen:COMEN01.COMEN1A",
+     "rows": 12,
+     "columns": [
+      {
+       "name": "optn",
+       "label": "Main Menu",
+       "length": 40,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "OPTN001",
+        "OPTN002",
+        "OPTN003",
+        "OPTN004",
+        "OPTN005",
+        "OPTN006",
+        "OPTN007",
+        "OPTN008",
+        "OPTN009",
+        "OPTN010",
+        "OPTN011",
+        "OPTN012"
+       ]
+      }
+     ],
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:56f185add155",
+      "ev:8536daf6ff61"
+     ]
+    }
+   ],
+   "entries": [],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Continue",
+     "does": "submit",
+     "target": null,
+     "model_ids": [
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:33680daef229"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Sign off",
+     "does": "exit",
+     "target": null,
+     "model_ids": [
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:bc1e299ea75f"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "COSGN0A",
+     "option": null,
+     "to": "sign_on",
+     "model_ids": [
+      "prog:COMEN01C",
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:4aa6c3653e34"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "option",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:e9fc546baeb9"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "option",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COMEN01.COMEN1A"
+     ],
+     "evidence": [
+      "ev:e9fc546baeb9"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "option",
+     "kind": "range",
+     "params": {
+      "min": 1,
+      "max": 11
+     },
+     "message": "Please enter a valid option number...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COMEN01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:6870a28a31d3"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COMEN01C",
+      "from": 127,
+      "to": 134
+     },
+     "operations": []
+    }
+   ],
+   "model_ids": [
+    "prog:COMEN01C",
+    "screen:COMEN01.COMEN1A"
+   ],
+   "evidence": [
+    "ev:a5c0d75d2fe0",
+    "ev:33680daef229",
+    "ev:bc1e299ea75f",
+    "ev:4aa6c3653e34"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "name": "sign_on",
+   "title": "Sign on",
+   "kind": "login",
+   "programs": [
+    "prog:COSGN00C"
+   ],
+   "screens": [
+    "screen:COSGN00.COSGN0A"
+   ],
+   "resource": "users",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 8,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:8eedbe07e043"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:058ec9d4da46"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:3ca0e942a373"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 8,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:613c39ff5e00"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:ba0fd9ae0eab"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 9,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:c1074eb1bee2"
+     ]
+    },
+    {
+     "name": "applid",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "APPLID",
+     "label": "AppID",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 3,
+     "col": 8,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:978119fbeddd"
+     ]
+    },
+    {
+     "name": "sysid",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "SYSID",
+     "label": "SysID",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 3,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:6c3b446a2746"
+     ]
+    },
+    {
+     "name": "userid",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "USERID",
+     "label": "User ID",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 19,
+     "col": 43,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:dd1b1e502a8e"
+     ]
+    },
+    {
+     "name": "passwd",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "PASSWD",
+     "label": "Password",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 20,
+     "col": 43,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:49fdd00fc611"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COSGN00.COSGN0A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:2f1cd2177d53"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "operation": "users.sign_on"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Sign on",
+     "does": "entry",
+     "target": "sign_on",
+     "model_ids": [
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:96c7a5579d95"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Exit",
+     "does": "exit",
+     "target": null,
+     "model_ids": [
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:337f18ef8028"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Admin Menu",
+     "option": null,
+     "to": "admin_menu",
+     "model_ids": [
+      "prog:COSGN00C",
+      "prog:COADM01C"
+     ],
+     "evidence": [
+      "ev:5885093373ec"
+     ]
+    },
+    {
+     "label": "Main Menu",
+     "option": null,
+     "to": "main_menu",
+     "model_ids": [
+      "prog:COSGN00C",
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:daaa0cc5f642"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "userid",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:dd1b1e502a8e"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "passwd",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COSGN00.COSGN0A"
+     ],
+     "evidence": [
+      "ev:49fdd00fc611"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "userid",
+     "kind": "required",
+     "params": {},
+     "message": "Please enter User ID ...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COSGN00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:340ae4ccd2d6"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COSGN00C",
+      "from": 118,
+      "to": 122
+     },
+     "operations": [
+      "users.sign_on"
+     ]
+    },
+    {
+     "field": "passwd",
+     "kind": "required",
+     "params": {},
+     "message": "Please enter Password ...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COSGN00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:340ae4ccd2d6"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COSGN00C",
+      "from": 123,
+      "to": 127
+     },
+     "operations": [
+      "users.sign_on"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COSGN00C",
+    "screen:COSGN00.COSGN0A"
+   ],
+   "evidence": [
+    "ev:da72c7d57676",
+    "ev:96c7a5579d95",
+    "ev:337f18ef8028",
+    "ev:340ae4ccd2d6"
+   ],
+   "decided_by": "judgment",
+   "first_failure_only": [
+    "prog:COSGN00C"
+   ]
+  },
+  {
+   "name": "users",
+   "title": "Users",
+   "kind": "form",
+   "programs": [
+    "prog:COUSR00C",
+    "prog:COUSR01C",
+    "prog:COUSR02C",
+    "prog:COUSR03C"
+   ],
+   "screens": [
+    "screen:COUSR00.COUSR0A",
+    "screen:COUSR01.COUSR1A",
+    "screen:COUSR02.COUSR2A",
+    "screen:COUSR03.COUSR3A"
+   ],
+   "resource": "users",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:5b5e0a2943a6"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:f35491a85b27"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:d259521b2add"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:1c5b14bfcfd4"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:fdec971b24bf"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:bae15987ccc1"
+     ]
+    },
+    {
+     "name": "pagenum",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "PAGENUM",
+     "label": "Page",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 4,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:6e0e47a4099b"
+     ]
+    },
+    {
+     "name": "usridin",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "USRIDIN",
+     "label": "Search User ID",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:16e3bea1f2a4"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COUSR00.COUSR0A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:53f3364c8c06"
+     ]
+    },
+    {
+     "name": "trnname",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:0952f577a9a1"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:35229f4d0f64"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:ed7efa43de63"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:5ef0c9039c10"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:1f4e922388aa"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:7fa8373c411e"
+     ]
+    },
+    {
+     "name": "fname",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "FNAME",
+     "label": "First Name",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 8,
+     "col": 18,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:2d0ffc3b32ef"
+     ]
+    },
+    {
+     "name": "lname",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "LNAME",
+     "label": "Last Name",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 8,
+     "col": 56,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:3dbf253d3b59"
+     ]
+    },
+    {
+     "name": "userid",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "USERID",
+     "label": "User ID",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 15,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:9157267ac93e"
+     ]
+    },
+    {
+     "name": "passwd",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "PASSWD",
+     "label": "Password",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 55,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:cfc56f21cdc4"
+     ]
+    },
+    {
+     "name": "usrtype",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "USRTYPE",
+     "label": "User Type (A=Admin, U=User)",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 14,
+     "col": 17,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:e317a0614089"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COUSR01.COUSR1A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:d1a87ace2d3e"
+     ]
+    },
+    {
+     "name": "trnname",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:75d42b89ac1c"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:1618450b3dda"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:45a817f26740"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:e526898e6566"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:471a1a72b050"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:d415016326b4"
+     ]
+    },
+    {
+     "name": "usridin",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "USRIDIN",
+     "label": "User ID",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:1cf767999d3a"
+     ]
+    },
+    {
+     "name": "fname",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "FNAME",
+     "label": "First Name",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 18,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:b52b5e313776"
+     ]
+    },
+    {
+     "name": "lname",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "LNAME",
+     "label": "Last Name",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 56,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:1c7257e6f259"
+     ]
+    },
+    {
+     "name": "passwd",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "PASSWD",
+     "label": "Password",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 13,
+     "col": 16,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:759e3130c7dd"
+     ]
+    },
+    {
+     "name": "usrtype",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "USRTYPE",
+     "label": "User Type",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 15,
+     "col": 17,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:306813cd07c9"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COUSR02.COUSR2A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:7cb123dda9c6"
+     ]
+    },
+    {
+     "name": "trnname",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:d8933decc33a"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:a4b88378f4cd"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:0d714c5825bb"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:df5547cdba1b"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:9d9cebe1e7df"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:76563016dbd0"
+     ]
+    },
+    {
+     "name": "usridin",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "USRIDIN",
+     "label": "User ID",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:d0f1813ab37c"
+     ]
+    },
+    {
+     "name": "fname",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "FNAME",
+     "label": "First Name",
+     "length": 20,
+     "type": "text",
+     "input": false,
+     "row": 11,
+     "col": 18,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:a964a6448e4a"
+     ]
+    },
+    {
+     "name": "lname",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "LNAME",
+     "label": "Last Name",
+     "length": 20,
+     "type": "text",
+     "input": false,
+     "row": 13,
+     "col": 18,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:bc6f1a32855e"
+     ]
+    },
+    {
+     "name": "usrtype",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "USRTYPE",
+     "label": "User Type",
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 15,
+     "col": 17,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:f06b64e3d2f4"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COUSR03.COUSR3A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:7621854121b2"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "rows",
+     "screen": "screen:COUSR00.COUSR0A",
+     "rows": 10,
+     "columns": [
+      {
+       "name": "sel",
+       "label": "Select",
+       "length": 1,
+       "type": "text",
+       "input": true,
+       "map_fields": [
+        "SEL0001",
+        "SEL0002",
+        "SEL0003",
+        "SEL0004",
+        "SEL0005",
+        "SEL0006",
+        "SEL0007",
+        "SEL0008",
+        "SEL0009",
+        "SEL0010"
+       ]
+      },
+      {
+       "name": "usrid",
+       "label": "User ID",
+       "length": 8,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "USRID01",
+        "USRID02",
+        "USRID03",
+        "USRID04",
+        "USRID05",
+        "USRID06",
+        "USRID07",
+        "USRID08",
+        "USRID09",
+        "USRID10"
+       ]
+      },
+      {
+       "name": "fname",
+       "label": "First Name",
+       "length": 20,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "FNAME01",
+        "FNAME02",
+        "FNAME03",
+        "FNAME04",
+        "FNAME05",
+        "FNAME06",
+        "FNAME07",
+        "FNAME08",
+        "FNAME09",
+        "FNAME10"
+       ]
+      },
+      {
+       "name": "lname",
+       "label": "Last Name",
+       "length": 20,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "LNAME01",
+        "LNAME02",
+        "LNAME03",
+        "LNAME04",
+        "LNAME05",
+        "LNAME06",
+        "LNAME07",
+        "LNAME08",
+        "LNAME09",
+        "LNAME10"
+       ]
+      },
+      {
+       "name": "utype",
+       "label": "Type",
+       "length": 1,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "UTYPE01",
+        "UTYPE02",
+        "UTYPE03",
+        "UTYPE04",
+        "UTYPE05",
+        "UTYPE06",
+        "UTYPE07",
+        "UTYPE08",
+        "UTYPE09",
+        "UTYPE10"
+       ]
+      }
+     ],
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:efc92392e089",
+      "ev:f9d447b3efb9"
+     ]
+    }
+   ],
+   "entries": [
+    {
+     "name": "list",
+     "kind": "list",
+     "operation": "users.list"
+    },
+    {
+     "name": "create",
+     "kind": "add",
+     "operation": "users.create"
+    },
+    {
+     "name": "read_for_update",
+     "kind": "view",
+     "operation": "users.read"
+    },
+    {
+     "name": "update",
+     "kind": "edit",
+     "operation": "users.update"
+    },
+    {
+     "name": "read_for_delete",
+     "kind": "view",
+     "operation": "users.read"
+    },
+    {
+     "name": "delete",
+     "kind": "delete",
+     "operation": "users.delete"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Search",
+     "does": "entry",
+     "target": "list",
+     "model_ids": [
+      "prog:COUSR00C"
+     ],
+     "evidence": [
+      "ev:45576f299dee"
+     ],
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "navigate",
+     "target": "admin_menu",
+     "model_ids": [
+      "prog:COUSR00C"
+     ],
+     "evidence": [
+      "ev:d3f3d96d9d51"
+     ],
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "aid": "PF7",
+     "label": "Previous page",
+     "does": "page_previous",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR00C"
+     ],
+     "evidence": [
+      "ev:6509853cad3e"
+     ],
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "aid": "PF8",
+     "label": "Next page",
+     "does": "page_next",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR00C"
+     ],
+     "evidence": [
+      "ev:d34fadd39453"
+     ],
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "aid": "ENTER",
+     "label": "Add user",
+     "does": "entry",
+     "target": "create",
+     "model_ids": [
+      "prog:COUSR01C"
+     ],
+     "evidence": [
+      "ev:16affd2bc144"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "navigate",
+     "target": "admin_menu",
+     "model_ids": [
+      "prog:COUSR01C"
+     ],
+     "evidence": [
+      "ev:c4210444513a"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "aid": "PF4",
+     "label": "Clear",
+     "does": "clear",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR01C"
+     ],
+     "evidence": [
+      "ev:777f2e391c7f"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "aid": "ENTER",
+     "label": "Fetch",
+     "does": "entry",
+     "target": "read_for_update",
+     "model_ids": [
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:7e48fa267ffb"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "aid": "PF3",
+     "label": "Save and back",
+     "does": "entry",
+     "target": "update",
+     "model_ids": [
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:13f634dd8460"
+     ],
+     "screen": "screen:COUSR02.COUSR2A",
+     "then": {
+      "does": "back",
+      "target": null
+     }
+    },
+    {
+     "aid": "PF4",
+     "label": "Clear",
+     "does": "clear",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:ac199c5db3d7"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "aid": "PF5",
+     "label": "Save",
+     "does": "entry",
+     "target": "update",
+     "model_ids": [
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:833daa2fcb92"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "aid": "PF12",
+     "label": "Cancel",
+     "does": "navigate",
+     "target": "admin_menu",
+     "model_ids": [
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:0520647b74eb"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "aid": "ENTER",
+     "label": "Fetch",
+     "does": "entry",
+     "target": "read_for_delete",
+     "model_ids": [
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:03e2e2b09f25"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:6e8b2107b546"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "aid": "PF4",
+     "label": "Clear",
+     "does": "clear",
+     "target": null,
+     "model_ids": [
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:0106d6ae6fc8"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "aid": "PF5",
+     "label": "Delete",
+     "does": "entry",
+     "target": "delete",
+     "model_ids": [
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:b9fb12dbf520"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "aid": "PF12",
+     "label": "Cancel",
+     "does": "navigate",
+     "target": "admin_menu",
+     "model_ids": [
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:f9cf99932132"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    }
+   ],
+   "navigation": [
+    {
+     "label": "COSGN0A",
+     "option": null,
+     "to": "sign_on",
+     "model_ids": [
+      "prog:COUSR00C",
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:2692d8ca7457"
+     ]
+    },
+    {
+     "label": "Admin Menu",
+     "option": null,
+     "to": "admin_menu",
+     "model_ids": [
+      "prog:COUSR00C",
+      "prog:COADM01C"
+     ],
+     "evidence": [
+      "ev:2692d8ca7457"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "usridin",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:16e3bea1f2a4"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "field": "sel",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR00.COUSR0A"
+     ],
+     "evidence": [
+      "ev:865b27385759"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "field": "fname",
+     "kind": "length",
+     "params": {
+      "max": 20
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:2d0ffc3b32ef"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "lname",
+     "kind": "length",
+     "params": {
+      "max": 20
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:3dbf253d3b59"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "userid",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:9157267ac93e"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "passwd",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:cfc56f21cdc4"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "usrtype",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR01.COUSR1A"
+     ],
+     "evidence": [
+      "ev:e317a0614089"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "usridin",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:1cf767999d3a"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "fname",
+     "kind": "length",
+     "params": {
+      "max": 20
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:b52b5e313776"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "lname",
+     "kind": "length",
+     "params": {
+      "max": 20
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:1c7257e6f259"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "passwd",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:759e3130c7dd"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "usrtype",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR02.COUSR2A"
+     ],
+     "evidence": [
+      "ev:306813cd07c9"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "usridin",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COUSR03.COUSR3A"
+     ],
+     "evidence": [
+      "ev:d0f1813ab37c"
+     ],
+     "decided_by": "discovery",
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "field": "sel",
+     "kind": "in",
+     "params": {
+      "values": [
+       "U",
+       "u",
+       "D",
+       "d"
+      ],
+      "allow_blank": true
+     },
+     "message": "Invalid selection. Valid values are U and D",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:2019c04d1c75"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR00C",
+      "from": 187,
+      "to": 215
+     },
+     "operations": [
+      "users.list"
+     ],
+     "screen": "screen:COUSR00.COUSR0A"
+    },
+    {
+     "field": "fname",
+     "kind": "required",
+     "params": {},
+     "message": "First Name can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR01C",
+      "from": 118,
+      "to": 123
+     },
+     "operations": [
+      "users.create"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "lname",
+     "kind": "required",
+     "params": {},
+     "message": "Last Name can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR01C",
+      "from": 124,
+      "to": 129
+     },
+     "operations": [
+      "users.create"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "userid",
+     "kind": "required",
+     "params": {},
+     "message": "User ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR01C",
+      "from": 130,
+      "to": 135
+     },
+     "operations": [
+      "users.create"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "passwd",
+     "kind": "required",
+     "params": {},
+     "message": "Password can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR01C",
+      "from": 136,
+      "to": 141
+     },
+     "operations": [
+      "users.create"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "usrtype",
+     "kind": "required",
+     "params": {},
+     "message": "User Type can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR01C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR01C",
+      "from": 142,
+      "to": 147
+     },
+     "operations": [
+      "users.create"
+     ],
+     "screen": "screen:COUSR01.COUSR1A"
+    },
+    {
+     "field": "usridin",
+     "kind": "required",
+     "params": {},
+     "message": "User ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR02C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:4a33e38ab7b9"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR02C",
+      "from": 145,
+      "to": 151
+     },
+     "operations": [
+      "users.read"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "usridin",
+     "kind": "required",
+     "params": {},
+     "message": "User ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR02C#UPDATE-USER-INFO"
+     ],
+     "evidence": [
+      "ev:d8381c567672"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR02C",
+      "from": 179,
+      "to": 185
+     },
+     "operations": [
+      "users.update"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "fname",
+     "kind": "required",
+     "params": {},
+     "message": "First Name can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR02C#UPDATE-USER-INFO"
+     ],
+     "evidence": [
+      "ev:d8381c567672"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR02C",
+      "from": 186,
+      "to": 191
+     },
+     "operations": [
+      "users.update"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "lname",
+     "kind": "required",
+     "params": {},
+     "message": "Last Name can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR02C#UPDATE-USER-INFO"
+     ],
+     "evidence": [
+      "ev:d8381c567672"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR02C",
+      "from": 192,
+      "to": 197
+     },
+     "operations": [
+      "users.update"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "usrtype",
+     "kind": "required",
+     "params": {},
+     "message": "User Type can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR02C#UPDATE-USER-INFO"
+     ],
+     "evidence": [
+      "ev:d8381c567672"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR02C",
+      "from": 204,
+      "to": 209
+     },
+     "operations": [
+      "users.update"
+     ],
+     "screen": "screen:COUSR02.COUSR2A"
+    },
+    {
+     "field": "usridin",
+     "kind": "required",
+     "params": {},
+     "message": "User ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR03C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:de447bdfc813"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR03C",
+      "from": 145,
+      "to": 150
+     },
+     "operations": [
+      "users.read"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    },
+    {
+     "field": "usridin",
+     "kind": "required",
+     "params": {},
+     "message": "User ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COUSR03C#DELETE-USER-INFO"
+     ],
+     "evidence": [
+      "ev:a2ac2102cad0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COUSR03C",
+      "from": 177,
+      "to": 182
+     },
+     "operations": [
+      "users.delete"
+     ],
+     "screen": "screen:COUSR03.COUSR3A"
+    }
+   ],
+   "model_ids": [
+    "prog:COUSR00C",
+    "screen:COUSR00.COUSR0A",
+    "prog:COUSR01C",
+    "screen:COUSR01.COUSR1A",
+    "prog:COUSR02C",
+    "screen:COUSR02.COUSR2A",
+    "prog:COUSR03C",
+    "screen:COUSR03.COUSR3A"
+   ],
+   "evidence": [
+    "ev:4928a57ba2c3",
+    "ev:c94906cc3a2c",
+    "ev:749d4be7e8d9",
+    "ev:fa286ba5a60c",
+    "ev:2692d8ca7457",
+    "ev:784ab8561743",
+    "ev:68199151a80d",
+    "ev:45576f299dee",
+    "ev:d3f3d96d9d51",
+    "ev:6509853cad3e",
+    "ev:d34fadd39453",
+    "ev:16affd2bc144",
+    "ev:c4210444513a",
+    "ev:777f2e391c7f",
+    "ev:7e48fa267ffb",
+    "ev:13f634dd8460",
+    "ev:ac199c5db3d7",
+    "ev:833daa2fcb92",
+    "ev:0520647b74eb",
+    "ev:03e2e2b09f25",
+    "ev:6e8b2107b546",
+    "ev:0106d6ae6fc8",
+    "ev:b9fb12dbf520",
+    "ev:f9cf99932132"
+   ],
+   "decided_by": "review",
+   "first_failure_only": [
+    "prog:COUSR01C",
+    "prog:COUSR02C",
+    "prog:COUSR03C"
+   ]
+  }
+ ]
+}
