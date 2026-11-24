@@ -278,6 +278,42 @@ def test_link_level_scope():
         go(task(), lambda x: x.link(lambda: x.return_(transid="T2")))
 
 
+def test_link_passes_the_commarea_and_restores_the_eib():
+    """LINK COMMAREA LENGTH: the linked program's DFHCOMMAREA is the caller's area (a pointer is passed: what it
+    changes, the caller sees), EIBCALEN its length; back in the caller, EIBCALEN is the caller's again and EIBRESP /
+    EIBRESP2 are the LINK command's (NORMAL), not those of the linked program's last command."""
+    seen = []
+    mine = Area.wrap(b"ABCDEFGH")
+
+    def linked(x):
+        seen.append((C.EIB["EIBCALEN"].int_value(x.eib), x.commarea.bytes()))
+        x.commarea.slice(0, 2).set_bytes(b"zz")
+        x._respond("NOTFND", nohandle=True)
+
+    def body(x):
+        x.link(lambda: linked(x), commarea=mine, length=4)
+        seen.append((C.EIB["EIBCALEN"].int_value(x.eib), resp(x), C.EIB["EIBRESP2"].int_value(x.eib)))
+        x.link(lambda: seen.append(C.EIB["EIBCALEN"].int_value(x.eib)))
+    t = C.Cics(commarea=b"12345", aid="ENTER", map_input={}, transid="T1", layouts={}, profile="zos")
+    go(t, body)
+    assert seen == [(4, b"ABCD"), (5, dfh.RESP["NORMAL"], 0), 0] and mine.bytes() == b"zzCDEFGH"
+    assert t.commarea.bytes() == b"12345"
+    with pytest.raises(C.RuntimeRefusal, match="LENGTH"):
+        go(task(), lambda x: x.link(lambda: None, commarea=Area.of(2), length=3))
+
+
+def test_abend_exit_branches_at_its_level():
+    """A HANDLE ABEND exit runs at the level that set it (here the task's, after a linked program's abend went up):
+    a condition the exit raises takes that level's HANDLE CONDITION label."""
+    seen = []
+
+    def body(x):
+        x.handle_condition(notfnd=lambda: seen.append("label"))
+        x.handle_abend(lambda: (seen.append("exit"), x._respond("NOTFND"), seen.append("not reached")))
+        x.link(lambda: x.abend("X1"))
+    assert go(task(), body).abend is None and seen == ["exit", "label"]
+
+
 # --------------------------------------------------------------------------- HANDLE AID
 
 
@@ -296,16 +332,34 @@ def test_handle_aid_branches():
         r = go(task(aid=aid, map_input={"F1": "AB"}), body(seen))
         assert seen == want and r.abend is None, aid
 
-    def plain(seen):
+    def later(seen):
         def b(x):
-            x.handle_aid(pf3=lambda: seen.append("pf3"), pf10=None)
             x.handle_aid(anykey=lambda: seen.append("any"))
+            x.handle_aid(pf3=lambda: seen.append("pf3"), pf10=None)     # set after ANYKEY: the key's own entry
             x.receive_map("M1", "MS1", Area.of(19))
             seen.append("after")
         return b
     for aid, want in (("PF3", ["pf3"]), ("PF10", ["after"]), ("PF4", ["any"])):
         seen = []
-        go(task(aid=aid, map_input={"F1": "AB"}), plain(seen))
+        go(task(aid=aid, map_input={"F1": "AB"}), later(seen))
+        assert seen == want, aid
+
+
+def test_handle_aid_anykey_after_the_key_is_refused():
+    """ANYKEY registered by a later HANDLE AID than a key's own entry: IBM states neither which one wins, so the
+    runtime refuses rather than choose; a key ANYKEY does not cover, and ANYKEY alone, still work."""
+    def earlier(seen):
+        def b(x):
+            x.handle_aid(pf3=lambda: seen.append("pf3"), pf10=None, enter=lambda: seen.append("enter"))
+            x.handle_aid(anykey=lambda: seen.append("any"))
+            x.receive_map("M1", "MS1", Area.of(19))
+        return b
+    for aid in ("PF3", "PF10"):
+        with pytest.raises(C.RuntimeRefusal, match="ANYKEY"):
+            go(task(aid=aid, map_input={"F1": "AB"}), earlier([]))
+    for aid, want in (("PF4", ["any"]), ("ENTER", ["enter"])):
+        seen = []
+        go(task(aid=aid, map_input={"F1": "AB"}), earlier(seen))
         assert seen == want, aid
 
 
@@ -387,6 +441,23 @@ def test_rendered_calls():
                                              "INTO": {"field": "x"}, "NOHANDLE": True}),
                          lambda i, k="area": "self.ws.x_area()") == \
         'self.cics.receive_map("M1", "MS1", into=self.ws.x_area(), nohandle=True)'
+    # LINK: the program the model resolved, run through the platform's link (its own handler level)
+    link = _cmd("LINK", {"PROGRAM": {"literal": "SUB"}, "COMMAREA": {"field": "x"},
+                         "LENGTH": {"length_of": "x", "bytes": 20}})
+    link["target"] = "prog:SUB"
+    nm = lambda i, k="area": {"program": "self.sub.run", "area": "self.ws.x_area()"}.get(k)   # noqa: E731
+    assert T.render_cics(link, nm) == "self.cics.link(self.sub.run, commarea=self.ws.x_area(), length=20)"
+    assert T.render_cics(dict(link, target=None), nm) is None
+    assert T.render_cics(link, lambda i, k="area": None if k == "program" else "self.ws.x_area()") is None
+    # a condition or key the source names twice: no call with a repeated keyword (nothing is chosen)
+    twice = _cmd("HANDLE CONDITION", {"NOTFND": lab})
+    twice["text"] = "EXEC CICS HANDLE CONDITION NOTFND(9000-ERR) ERROR(X) NOTFND END-EXEC"
+    assert T.render_cics(twice, names) is None
+    once = dict(twice, text="EXEC CICS HANDLE CONDITION NOTFND(9000-ERROR) ERROR END-EXEC")
+    assert T.render_cics(once, names) is not None             # ERROR inside a label is not the option
+    aid2 = _cmd("HANDLE AID", {"PF3": lab})
+    aid2["text"] = "EXEC CICS HANDLE AID PF3(A) PF3(B) END-EXEC"
+    assert T.render_cics(aid2, names) is None
     # a label that cannot be named is not written by guess
     assert T.render_cics(_cmd("HANDLE CONDITION", {"NOTFND": {"unresolved": True, "text": "X"}}), names) is None
 
@@ -418,37 +489,65 @@ def test_fixture_obligations():
         assert want in calls
     assert any(c.startswith("self.cics.handle_aid(pf3=self.") and "pa1=None" in c for c in calls), calls
     assert any(c.startswith("self.cics.handle_condition(mapfail=self.") and "eof=self." in c for c in calls), calls
+    # the LINK is an exact call through the platform (its own handler level); the model's call edge stays
+    assert o[f"cics:{UNIT}#0000-MAIN:42"]["call"] == LINK_CALL
+    main = next(r for r in m.units[UNIT]["routines"] if r["name"] == "0000-MAIN")
+    assert any(c.get("target") == "prog:EXC02C" and c.get("line") == 42 for c in main["calls"])
 
 
-def _answer(repo, bundle):
+LINK_CALL = "self.cics.link(self.exc02c.run, commarea=self.ws.ws_commarea_area(), length=20)"
+
+
+def _answer(repo, bundle, edit=None):
     pkg = common.load_state(repo)[0]["package"]
     rtm = f"{pkg}.runtime.cobol"
+    name = bundle["item"]["unit"].split(":", 1)[1]
     a = bundle["answer_template"]
-    members = (FIX / "translation.py.txt").read_text()
-    calls = {o["id"]: o["call"] for o in bundle["obligations"] if o.get("call")}
-    for oid, call in calls.items():
-        members = members.replace("@" + oid.split("#")[-1] + "@", call)
-    assert "@" not in members.replace("@property", ""), [ln for ln in members.splitlines() if "@" in ln]
-    a["members"] = members
-    a["imports"] = [f"from {rtm} import dfh", f"from {rtm}.cics import EIB"]
+    members = (FIX / f"translation-{name}.py.txt").read_text()
+    for o in bundle["obligations"]:
+        if o.get("call"):
+            members = members.replace("@" + o["id"].split("#")[-1] + "@", o["call"])
+    assert "@" not in members, [ln for ln in members.splitlines() if "@" in ln]
+    a["members"] = edit(members) if edit else members
+    a["imports"] = [f"from {rtm} import dfh", f"from {rtm}.cics import EIB", f"from {rtm}.move import set_text"]
     covers = "".join(f"# covers: {o['id']}\n" for o in bundle["obligations"] if o["test_required"])
-    a["tests"] = [{"path": "tests/app/test_exc01c.py", "text": covers + "def test_placeholder():\n    pass\n"}]
+    a["tests"] = [{"path": f"tests/app/test_{name.lower()}.py", "text": covers + "def test_placeholder():\n    pass\n"}]
     a["obligations"] = [{"id": o["id"], "how": "as the source", "where": "its method"} for o in bundle["obligations"]]
     a["signatures"] = ["def run(self) -> None:"]
     return a
 
 
-@pytest.fixture(scope="module")
-def project(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("exception")
+def _place_all(tmp, edit=None):
+    """Plans the fixture with its cases and places each item's hand translation (edit: changes EXC01C's); returns
+    (repo, cases, the last place run)."""
     cases = tmp / "cases"
     shutil.copytree(FIX / "cases", cases)
     repo = tmp / "repo"
     run("plan.py", "--model", EXPORT, "--repo", repo, "--start", "cli", "--mode", "workflow", "--cases", cases, check=0)
-    b = json.loads(run("next.py", "--repo", repo, "--mode", "workflow", check=0).stdout)
-    f = tmp / "answer.json"
-    f.write_text(json.dumps(_answer(repo, b)))
-    p = run("place.py", "--repo", repo, "-i", f, "--mode", "workflow")
+    p = None
+    while True:
+        b = json.loads(run("next.py", "--repo", repo, "--mode", "workflow", check=0).stdout)
+        if b["status"] != "ITEM":
+            return repo, cases, p
+        f = tmp / "answer.json"
+        f.write_text(json.dumps(_answer(repo, b, edit if b["item"]["unit"] == UNIT else None)))
+        p = run("place.py", "--repo", repo, "-i", f, "--mode", "workflow")
+        if p.returncode != 0:
+            return repo, cases, p
+
+
+def test_place_refuses_a_link_written_as_a_plain_call(tmp_path):
+    """The translator cannot call the linked program directly (its handlers would leak into it): place refuses an
+    answer without the exact LINK call."""
+    _, _, p = _place_all(tmp_path, lambda m: m.replace(LINK_CALL, "self.exc02c.run()"))
+    assert p.returncode == 1, p.stdout
+    assert f"obligations: cics:{UNIT}#0000-MAIN:42 call missing or changed" in p.stdout
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("exception")
+    repo, cases, p = _place_all(tmp)
     assert p.returncode == 0, p.stdout + p.stderr
     fin = run("finish.py", "--repo", repo, "--mode", "chat", "--no-git",
               env={**__import__("os").environ, "CONVERT_PYTHON": PY})

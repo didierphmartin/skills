@@ -4,19 +4,23 @@ def run(self) -> None:
 
 
 def main(self) -> None:
-    @0000-MAIN:21@
-    @0000-MAIN:25@
+    @0000-MAIN:22@
+    @0000-MAIN:26@
     self.ws.ws_message = ""
     if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
         self.send_screen()
     self.ws.ws_commarea_area().move_from(self.cics.commarea)
-    @0000-MAIN:35@
+    @0000-MAIN:36@
     self.ws.ws_acct_id = self.ws.excai.acctidi
+    if self.ws.ws_acct_id == "88888888888":
+        @0000-MAIN:42@
+        self.ws.ws_message = self.ws.ws_commarea
+        self.send_screen()
     if self.ws.ws_acct_id == "99999999999":
-        @0000-MAIN:41@
+        @0000-MAIN:50@
     self.read_ignored()
     if self.ws.ws_resp == dfh.RESP["NOTFND"]:
-        @0000-MAIN:45@
+        @0000-MAIN:54@
     self.ws.excao.stato = self.ws.acct_record.acct_status
     self.ws.ws_message = "Account found"
     self.send_screen()
@@ -24,16 +28,16 @@ def main(self) -> None:
 
 def send_screen(self) -> None:
     self.ws.excao.errmsgo = self.ws.ws_message
-    @1000-SEND-SCREEN:55@
-    @1000-SEND-SCREEN:60@
+    @1000-SEND-SCREEN:64@
+    @1000-SEND-SCREEN:69@
 
 
 def read_ignored(self) -> None:
-    @2000-READ-IGNORED:65@
-    @2000-READ-IGNORED:66@
-    @2000-READ-IGNORED:67@
+    @2000-READ-IGNORED:74@
+    @2000-READ-IGNORED:75@
+    @2000-READ-IGNORED:76@
     self.ws.ws_resp = EIB["EIBRESP"].int_value(self.cics.eib)
-    @2000-READ-IGNORED:72@
+    @2000-READ-IGNORED:81@
 
 
 def no_input(self) -> None:
@@ -48,8 +52,8 @@ def not_found(self) -> None:
 
 
 def exit(self) -> None:
-    @8000-EXIT:81@
-    @8000-EXIT:82@
+    @8000-EXIT:90@
+    @8000-EXIT:91@
 
 
 def bad_key(self) -> None:

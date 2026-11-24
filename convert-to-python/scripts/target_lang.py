@@ -164,6 +164,17 @@ def _operand(val, kind: str, names):
     return None
 
 
+def _repeated_option(text: str, options: set) -> bool:
+    """True when the command's source text names one of `options` twice (outside the parentheses of the values)."""
+    top, depth = [], 0
+    for ch in text:
+        depth += ch == "("
+        top.append(ch if depth == 0 else " ")
+        depth -= ch == ")" and depth > 0
+    words = [w.upper() for w in re.split(r"[\s(]+", "".join(top)) if w]
+    return any(words.count(o) > 1 for o in options)
+
+
 def render_cics(command: dict, names) -> str | None:
     """The exact call of one platform command on the runtime's collaborator, e.g. `self.<collaborator>.read(
     self.acctdat, into=self.ws.acct_record.area(), ridfld=self.ws.ws_acct_id_area(), update=True, resp=...)`, from
@@ -171,7 +182,8 @@ def render_cics(command: dict, names) -> str | None:
     an option with no parameter that is not a derived length, a store or label with no name; a label? option given
     bare is written None, a name option as its own name, positional). names(id, kind):
     the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
-    routine: its bound method), "named" (a storage item given by its name: an option the command leaves out
+    routine: its bound method), "program" (a program unit a call command runs: its collaborator's bound entry),
+    "named" (a storage item given by its name: an option the command leaves out
     that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
     collaborator."""
     lang, table = _table_for(command.get("command"))
@@ -183,7 +195,15 @@ def render_cics(command: dict, names) -> str | None:
         or next((x for x in variants if not x.get("when")), None)
     if v is None:
         return None
+    if _repeated_option(command.get("text") or "", set(opts) | set(v.get("options") or {})):
+        return None                                 # one option named twice: no call with a repeated keyword
     used, args = ({v["when"]} if v.get("when") else set()), []
+    if v.get("program"):
+        used.add(v["program"])
+        callee = names(command["target"], "program") if command.get("target") else None
+        if not callee:
+            return None
+        args.append(callee)
     if v.get("store"):
         used |= set(v["store"])
         store = names(command["target"], "area") if command.get("target") else None
@@ -258,6 +278,7 @@ def cics_names(model, unit):
                                        "value": x["value"] and f"{prefix}.{x['value']}"})
     sk = pygen.skeleton(model, unit, ctx, {}) or {}
     stores = {c["store"]: c["name"] for c in sk.get("collaborators", []) if c.get("store")}
+    programs = {c["unit"]: c["name"] for c in sk.get("collaborators", []) if c.get("unit")}
     rids = [r["id"] for r in unit.get("routines") or []]
     methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
     areas = table.get("areas") or {}
@@ -272,6 +293,11 @@ def cics_names(model, unit):
             return names(ids[0], "area") if len(ids) == 1 else None
         if kind == "label":
             return f"self.{methods[ident]}" if ident in methods else None
+        if kind == "program":                       # a program a call command runs: its collaborator's entry
+            if ident in programs and common.command_unit(model.units[ident]):
+                entry = re.match(r"def (\w+)", table.get("signature") or "")
+                return f"self.{programs[ident]}.{entry.group(1)}" if entry else None
+            return None
         if ident in stores:
             return f"self.{stores[ident]}"
         if by_name.get(ident) in areas:
@@ -922,15 +948,15 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
 
     w = pystart.Wiring(model, ctx, done, common.bindings(repo, model, sys.modules[__name__]))
     sig = _sig(table["signature"])
-    progs, build, store_ids, lengths = [], [], [], []
-    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
-        items = model.unit_items(uid)
-        if not items or any(i not in done for i in items):
-            continue
-        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
-            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
-            continue
-        sk = pygen.skeleton(model, u, ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
+
+    def placed(x):
+        items = model.unit_items(x)
+        return bool(items) and all(i in done for i in items)
+
+    def request_args(uid, depth=0):
+        """The constructor arguments of a program run on the task `t`: the task, its stores, and a program it
+        calls (LINK) that is itself run on the task, built the same way."""
+        sk = pygen.skeleton(model, model.units[uid], ctx, common.bindings(repo, model, sys.modules[__name__])) or {}
         args = []
         for c in sk.get("collaborators") or []:
             if c.get("platform"):
@@ -939,6 +965,8 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                 args.append(f"_store(stores, {c['store']!r})")
                 if c["store"] not in store_ids:
                     store_ids.append(c["store"])
+            elif c.get("unit") and common.command_unit(model.units[c["unit"]]) and placed(c["unit"]) and depth < 8:
+                args.append(f"{w.cls(c['unit'])}({', '.join(request_args(c['unit'], depth + 1))})")
             else:
                 before = set(w.stores)
                 expr = w.build(c["unit"]) if c.get("unit") else None
@@ -952,6 +980,16 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
                                  f"handlers: build it by hand")
                     expr = f"_missing({c['name']!r})"
                 args.append(expr)
+        return args
+    progs, build, store_ids, lengths = [], [], [], []
+    for uid, u in sorted(units.items(), key=lambda kv: kv[1]["name"]):
+        items = model.unit_items(uid)
+        if not items or any(i not in done for i in items):
+            continue
+        if sig not in [_sig(s) for led in done.values() for s in (led.get("signatures") or {}).get(uid, [])]:
+            notes.append(f"{uid}: placed without `{table['signature']}`: not in the request handlers")
+            continue
+        args = request_args(uid)
         progs.append((u["name"], w.cls(uid)))
         area = next((f for f in u.get("fields") or [] if f.get("name") == spec.get("request_area")), None)
         if area is not None:

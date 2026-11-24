@@ -54,17 +54,26 @@ def command_obligations(out, model, item, unit, r, T, names):
     """One obligation per platform command of routine r (a command that is also a call, e.g. a link to another
     program, stays that call: its form is one of the platform's call commands, or a call at its line targets the
     command's target): the exact call the target renders, else the command written from its source text; a target
-    that renders none says the runtime does not provide it yet."""
+    that renders none says the runtime does not provide it yet. A call command the target renders as an exact call
+    (the platform runs the called program, e.g. at its own handler level) gets that obligation too; the call edge
+    stays the model's call."""
     cat = common.command_category(T, unit.get("language"))
     call_forms = common.call_commands(T, unit.get("language"))
     render = getattr(T, "render_cics", None)
     calls = {(c.get("line"), c.get("target")) for c in r.get("calls") or []}
     for c in common.routine_commands(item, r):
         line = c.get("line", "?")
-        if c.get("command") in call_forms or (c.get("target") and (line, c["target"]) in calls):
-            continue
         head = f"{r['name']} line {line} ({c.get('command')})"
         ev = c.get("evidence") or r.get("evidence", [])
+        if c.get("command") in call_forms:
+            call = render(c, names) if render is not None and c.get("supported") is not False \
+                and not c.get("unsupported") else None
+            if call:
+                _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("call", call=call), ev, test_required=False,
+                    call=call)
+            continue
+        if c.get("target") and (line, c["target"]) in calls:
+            continue
         if render is None:
             _ob(out, cat, r["id"], line,
                 f"{head}: the platform command `{c.get('text')}`: not provided yet by the converted runtime: put this "

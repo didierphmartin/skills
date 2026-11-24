@@ -47,5 +47,5 @@
    }
   }
  },
- "notes": "lines 64-72 then 44-48, 76-79: the READ under IGNORE CONDITION NOTFND returns (EIBRESP NOTFND); after POP HANDLE the same READ without RESP goes to NOTFND's label"
+ "notes": "lines 73-81 then 53-57, 85-88: the READ under IGNORE CONDITION NOTFND returns (EIBRESP NOTFND); after POP HANDLE the same READ without RESP goes to NOTFND's label"
 }

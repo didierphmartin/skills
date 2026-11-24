@@ -42,5 +42,5 @@
    "ERRMSG": "Unexpected condition"
   }
  },
- "notes": "lines 40-42, 86-88: POP HANDLE with no PUSH HANDLE is INVREQ; with no label of its own (default: abend) it goes to ERROR's"
+ "notes": "lines 49-51, 95-97: POP HANDLE with no PUSH HANDLE is INVREQ; with no label of its own (default: abend) it goes to ERROR's"
 }

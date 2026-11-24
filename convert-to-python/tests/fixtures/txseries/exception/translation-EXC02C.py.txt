@@ -1,0 +1,15 @@
+
+def run(self) -> None:
+    self.main()
+
+
+def main(self) -> None:
+    @0000-MAIN:13@
+    @0000-MAIN:14@
+    set_text(self.cics.commarea, "FOUND IN EXC02C")
+    @0000-MAIN:19@
+
+
+def not_found(self) -> None:
+    set_text(self.cics.commarea, "NOT FOUND IN EXC02C")
+    @1000-NOT-FOUND:22@

@@ -190,9 +190,11 @@ when the bundle has `runtime`:
   its condition's; what the platform never raises is inert): never test for it yourself. A handler routine runs in
   place of the rest of the routine that issued the command (a branch, not a call): write its method as the source
   routine and its continuation (its `fallthrough` obligation). Handlers belong to a call level of the platform: a
-  program the platform calls in the same task runs through the platform object's `link(<its run>)` (API.md), so
-  the caller's handlers never reach it; a transfer or a return with data from such a program is refused by the
-  runtime (not implemented).
+  command that calls another program in the same task gets an exact call too, through the platform object's
+  `link(<the callee's entry>, ...)` (its own handler level, the data area passed by reference), never a direct call
+  of the callee; with no exact call it stays the model's call. A transfer or a return with data from such a
+  program, and its own abend handler, are refused by the runtime (not implemented). Handlers named twice in one
+  command get no exact call.
 - **Platform values.** The bundle's `platform_values` lists each platform value the routines compare against, with
   the runtime constant to write for it (`write`): write the constant, never its number or character; a value with
   `write: null` has no constant: report it.

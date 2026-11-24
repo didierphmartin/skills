@@ -137,7 +137,7 @@ class _Handles:
 
     def __init__(self):
         self.conditions: dict[str, object] = {}      # condition -> label | _IGNORE | _DEFAULT
-        self.aids: dict[str, object] = {}            # attention key or "ANYKEY" -> label | None (taken out)
+        self.aids: dict[str, tuple] = {}             # attention key or "ANYKEY" -> (label | None, command number)
         self.abend: Callable[[], None] | None = None
 
 
@@ -235,6 +235,7 @@ class Cics:
         self._txseries = _profiles.txseries() if self.profile["cics"] == "txseries" else None
         self.definitions = dict(definitions or {})
         self._levels: list[_Level] = [_Level()]
+        self._aid_commands = 0                       # HANDLE AID commands run: the order of their entries
         if aid not in dfh.AID:
             raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
@@ -322,7 +323,7 @@ class Cics:
 
     def handled_aids(self) -> frozenset[str]:
         """The attention keys (dfh.AID names, or ANYKEY) HANDLE AID has a label for, at this link level."""
-        return frozenset(k for k, a in self._handles.aids.items() if a is not None)
+        return frozenset(k for k, (a, _) in self._handles.aids.items() if a is not None)
 
     def program_for(self, name: str) -> str | None:
         """The program an XCTL or INQUIRE PROGRAM of `name` reaches: the one its program definition names; None for a
@@ -381,10 +382,19 @@ class Cics:
         self._respond(condition, resp, resp2, nohandle=nohandle)
 
     def _aid_label(self):
+        """The HANDLE AID label of the key pressed: its own entry (None: taken out) when it was set by the same or a
+        later HANDLE AID than ANYKEY (IBM's example: PA1(LAB1) ANYKEY(LAB2) PF10 in one command; "deactivates the
+        effect of that option in any previously-issued HANDLE AID"), else ANYKEY's. ANYKEY set by a later command
+        than the key's own entry: IBM states neither which one wins, so it is refused."""
         aids = self._handles.aids
-        if self.aid in aids:
-            return aids[self.aid]               # its own option (None: taken out, also from ANYKEY)
-        return aids.get("ANYKEY") if _anykey(self.aid) else None
+        own = aids.get(self.aid)
+        anykey = aids.get("ANYKEY") if _anykey(self.aid) else None
+        if own is None:
+            return anykey[0] if anykey else None
+        if anykey is not None and anykey[1] > own[1]:
+            raise RefusedUnsupported(f"HANDLE AID: ANYKEY was set after {self.aid}'s own option; IBM does not say "
+                                     f"which one is taken")
+        return own[0]
 
     def send_map(self, map: str, mapset: str, from_: Area | None = None, *, erase=False, freekb=False,
                  cursor: int | bool | None = None, maponly=False, dataonly=False, eraseaup=False, alarm=False,
@@ -592,9 +602,12 @@ class Cics:
         trigger=, pa1=..pa3=, pf1=..pf24=; after an input command (RECEIVE MAP) without RESP or NOHANDLE completes,
         control goes to the label of the key pressed, its own option before ANYKEY (any PA or PF key or CLEAR, not
         ENTER); None (the key named without a label) takes the key out, ANYKEY's too, and control returns after the
-        input command. Keys the platform never raises (TXSeries: LIGHTPEN, OPERID, TRIGGER) are inert."""
+        input command. A key's own option set by an earlier HANDLE AID than ANYKEY is refused when that key is
+        pressed (IBM does not say which is taken). Keys the platform never raises (TXSeries: LIGHTPEN, OPERID,
+        TRIGGER) are inert."""
         self._at_most_16("HANDLE AID", len(labels))
         never = set((self._txseries or {}).get("forms", {}).get("HANDLE AID", {}).get("never_raised", ()))
+        self._aid_commands += 1
         for name, label in labels.items():
             opt = name.upper()
             if opt != "ANYKEY" and opt not in _AID_OPTIONS:
@@ -605,7 +618,7 @@ class Cics:
             if label is None and key == "ANYKEY":
                 self._handles.aids.pop(key, None)
             else:
-                self._handles.aids[key] = label
+                self._handles.aids[key] = (label, self._aid_commands)
 
     def push_handle(self) -> None:
         """PUSH HANDLE: suspends the HANDLE CONDITION, IGNORE CONDITION, HANDLE AID and HANDLE ABEND in effect (the
@@ -624,27 +637,43 @@ class Cics:
         lvl.handles = lvl.pushed.pop()
         self._respond("NORMAL")
 
-    def link(self, run: Callable[[], None]) -> None:
-        """Runs a LINKed program (run: its entry, e.g. the linked program object's bound run) at a new link level:
-        "when you link to another program, an EXEC CICS PUSH HANDLE is implied" and the return pops it (TXSeries,
-        "The PUSH HANDLE and POP HANDLE commands"; CICS TS: the caller's HANDLE CONDITIONs are deactivated and
-        reactivated on return). A HANDLE CONDITION / HANDLE AID branch of the linked program runs its label at its
-        level; a plain RETURN ends the linked program and control comes back here. Its abend goes up to the caller
-        (and the task's HANDLE ABEND). Not implemented, so refused: XCTL or RETURN TRANSID / COMMAREA from the linked
-        program, and an abend in it while it has its own HANDLE ABEND exit."""
+    def link(self, run: Callable[[], None], commarea: Area | None = None, length: int | None = None) -> None:
+        """LINK PROGRAM [COMMAREA [LENGTH]]: runs the linked program (run: its entry, the bound run of the program
+        collaborator) at the next logical level. TXSeries' LINK page: "The linked-to program operates independently
+        of the program that issues the LINK command with regard to handling conditions, attention identifiers, and
+        abends" (an implied PUSH HANDLE, popped on its return: "The PUSH HANDLE and POP HANDLE commands"); COMMAREA:
+        "a pointer to the data area is passed" (the linked program's DFHCOMMAREA is the caller's area, LENGTH bytes
+        of it, EIBCALEN that length; a negative LENGTH is taken as zero; LENGTH beyond the area is refused); a RETURN
+        in it returns "at the next sequential executable instruction". A HANDLE CONDITION / HANDLE AID branch of
+        the linked program runs its label at its level. Back in the caller, its own commarea and EIBCALEN are in
+        effect again and EIBRESP/EIBRESP2 are the LINK command's (NORMAL: EIB fields, "EIBRESP ... the RESP
+        condition that has been raised" by the last command). An abend in the linked program goes up to the caller
+        ("You can use the HANDLE ABEND command to deal with abnormal terminations in other link levels"). Not
+        implemented, so refused: XCTL or RETURN TRANSID / COMMAREA from the linked program, and an abend in it while
+        it has its own HANDLE ABEND exit (the exit would run at its level)."""
+        if commarea is None:
+            passed = Area.of(0)
+        else:
+            n = len(commarea) if length is None else max(length, 0)
+            if n > len(commarea):
+                raise RefusedValue(f"LINK LENGTH({n}) beyond the {len(commarea)} bytes of COMMAREA")
+            passed = commarea.slice(0, n)
+        saved = self.commarea, EIB["EIBCALEN"].int_value(self.eib)
+        self.commarea = passed
+        EIB["EIBCALEN"].set(self.eib, len(passed))
         self._levels.append(_Level())
         try:
             body = run
             while True:
                 try:
                     body()
-                    return
+                    break
                 except _Branch as b:
                     body = b.label
                 except Transfer as t:
                     if t.program or t.transid or t.commarea:
                         raise RefusedUnsupported(f"{t} from a LINKed program: not implemented") from None
-                    return
+                    break
                 except Abend:
                     if self._handles.abend is not None:
                         raise RefusedUnsupported("an abend in a LINKed program with its own HANDLE ABEND exit: "
@@ -652,6 +681,9 @@ class Cics:
                     raise
         finally:
             self._levels.pop()
+            self.commarea = saved[0]
+            EIB["EIBCALEN"].set(self.eib, saved[1])
+        self._respond("NORMAL")
 
     # -- system, time, queues, syncpoint -----------------------------------------------------------------------
     def assign(self, *, applid: Area | None = None, sysid: Area | None = None, **fixed: Area) -> None:
@@ -763,7 +795,9 @@ def _guarded(cics: Cics, body: Callable[[], None], asra: bool) -> tuple[Transfer
 def run_task(make_program: Callable[[Cics], object], cics: Cics) -> Result:
     """Runs make_program(cics).run() as one CICS task: XCTL / RETURN (Transfer) and an abend end it. An abend (or, with
     a HANDLE ABEND handler active, any Python error: ASRA) cancels the handler and runs it once: a Transfer from it
-    ends the task normally, an abend in it ends the task with that code (a Python error there propagates). The task's
+    ends the task normally, an abend in it ends the task with that code (a Python error there propagates); the exit
+    runs at the level that set it (the task's first: a linked program's own exit is refused by link), so a condition
+    it raises takes that level's HANDLE CONDITION, and a label it branches to runs in place of the rest of the exit. The task's
     work is committed at the end, rolled back when the task ends abended. Without a handler a Python error (or a
     RuntimeRefusal) propagates, after the task has ended as an abended one: browses closed, locks released, rolled
     back."""

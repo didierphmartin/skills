@@ -1,0 +1,56 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "EXC01C",
+ "source": "EXC01C.cbl",
+ "transid": "EX01",
+ "request": {
+  "commarea": "4141414141414141414141414141414141414141",
+  "aid": "ENTER",
+  "map_input": {
+   "ACCTID": "88888888888"
+  }
+ },
+ "clock": "2026-11-23T10:00:00",
+ "stores": {
+  "file:ACCTDAT": {
+   "key": "ACCT-ID",
+   "before": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    },
+    {
+     "ACCT-ID": "00000000000",
+     "ACCT-BALANCE": "0.00",
+     "ACCT-STATUS": "N"
+    }
+   ],
+   "after": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    },
+    {
+     "ACCT-ID": "00000000000",
+     "ACCT-BALANCE": "0.00",
+     "ACCT-STATUS": "N"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "next": {
+   "transid": "EX01"
+  },
+  "abend": null,
+  "commarea": "464F554E4420494E204558433032432020202020",
+  "screen": "EXCMAP.EXCA",
+  "map_output": {
+   "ERRMSG": "FOUND IN EXC02C"
+  }
+ },
+ "notes": "lines 41-48; EXC02C lines 13-19: the LINKed program finds its record and RETURNs to the caller"
+}

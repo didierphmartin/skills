@@ -1,0 +1,46 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "EXC01C",
+ "source": "EXC01C.cbl",
+ "transid": "EX01",
+ "request": {
+  "commarea": "4141414141414141414141414141414141414141",
+  "aid": "ENTER",
+  "map_input": {
+   "ACCTID": "88888888888"
+  }
+ },
+ "clock": "2026-11-23T10:00:00",
+ "stores": {
+  "file:ACCTDAT": {
+   "key": "ACCT-ID",
+   "before": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ],
+   "after": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "next": {
+   "transid": "EX01"
+  },
+  "abend": null,
+  "commarea": "4E4F5420464F554E4420494E2045584330324320",
+  "screen": "EXCMAP.EXCA",
+  "map_output": {
+   "ERRMSG": "NOT FOUND IN EXC02C"
+  }
+ },
+ "notes": "lines 41-48; EXC02C lines 13-22: the LINKed program does not inherit the caller's NOTFND label; its own takes it and changes the caller's COMMAREA in place"
+}
