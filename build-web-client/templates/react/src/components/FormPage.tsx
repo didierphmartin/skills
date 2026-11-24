@@ -9,7 +9,7 @@ import { shortcutLabel, useShortcuts } from '../runtime/keys';
 import { model, routeOf, screenOf, type Form, type Key, type RowAction } from '../runtime/model';
 import { rulesFor, validate, type Rule } from '../runtime/rules';
 import {
-  applyResult, buildInput, emptyKeys, emptyState, fieldErrors, menuChoice, nextForm, pickKey, without,
+  applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, menuChoice, nextForm, pickKey, without,
   type FormState, type Row,
 } from '../runtime/run';
 import { home, mayOpen, signIn, signOut } from '../runtime/session';
@@ -75,7 +75,7 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     if (!en) return;
     const op = model.operations[en.operation];
     const from = base ?? current.current;
-    const errors = { ...check(from, en.operation), ...emptyKeys(en, from) };
+    const errors = { ...check(from, en.operation), ...emptyKeys(en, from), ...badBytes(en, from) };
     if (Object.keys(errors).length) {
       setTouched((t) => new Set([...t, ...Object.keys(errors)]));
       setState((s) => ({ ...s, errors, error: null }));

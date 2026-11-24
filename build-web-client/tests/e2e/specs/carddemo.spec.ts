@@ -10,19 +10,22 @@ type Scenario = {
   users: string[]; page: number; next_message: string; previous_message: string;
   add_invalid: Input; add_invalid_message: string; add: Input; add_message: string;
   edit_read_message: string; edit: Input; edit_message: string; edit_sign_on: Input; edit_form: string;
-  delete: string; delete_message: string;
+  delete: string; delete_read_message: string; delete_message: string; map_names: string[];
 };
 const S: Scenario = JSON.parse(readFileSync(process.env.E2E_SCENARIO as string, 'utf8'));
 /** The list's pages of these user ids (the store's key order: the ids are of one length and case). */
 const pages = (ids: string[]) => {
   const sorted = [...ids].sort();
-  return [sorted.slice(0, S.page), sorted.slice(S.page, 2 * S.page)];
+  const out: string[][] = [];
+  for (let i = 0; i < sorted.length; i += S.page) out.push(sorted.slice(i, i + S.page));
+  return out;
 };
 
-/** The page never scrolls sideways (the phone width included). */
+/** The page never scrolls sideways (the phone width included), and shows no map name as a label (R33). */
 async function fits(page: Page) {
   const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(width);
+  for (const name of S.map_names) await expect(page.getByText(name, { exact: true }), name).toHaveCount(0);
 }
 
 /** Each map field of a case's input typed into the form field of that name. */
@@ -96,8 +99,19 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   await expect(status(page)).toHaveText(S.add_message);
   expect(posts).toHaveLength(1);
 
-  // edit from the list's row action, the password left empty
+  // the added user is in the list, on its page
   const added = [...S.users, S.add.USERID];
+  await openList(page, added, () => page.getByRole('link', { name: 'List', exact: true }).click());
+  const at = pages(added).findIndex((p) => p.includes(S.add.USERID));
+  expect(at).toBeGreaterThanOrEqual(0);
+  for (let k = 1; k <= at; k++) {
+    await page.getByRole('button', { name: 'F8 Next page' }).click();
+    await expect.poll(() => userIds(page)).toEqual(pages(added)[k]);
+  }
+  expect(await userIds(page)).toContain(S.add.USERID);
+  await fits(page);
+
+  // edit from the list's row action, the password left empty
   await openList(page, added, () => page.getByRole('link', { name: 'List', exact: true }).click());
   await page.getByRole('button', { name: `Update ${S.edit.USRIDIN}`, exact: true }).click();
   await expect(page).toHaveURL(/\/users\/read_for_update$/);
@@ -125,6 +139,9 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   await page.getByRole('button', { name: `Delete ${S.delete}`, exact: true }).click();
   await expect(page).toHaveURL(/\/users\/read_for_delete$/);
   await expect(page.locator('[name="usridin"]')).toHaveValue(S.delete);
+  // the delete program's own read (R36): its message, not the update program's
+  await expect(status(page)).toHaveText(S.delete_read_message);
+  await fits(page);
   await page.getByRole('button', { name: 'F5 Delete', exact: true }).click();
   await expect(status(page)).toHaveText(S.delete_message);
   const listed = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/users(\?|$)/.test(r.url()));

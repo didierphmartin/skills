@@ -1,12 +1,18 @@
 // What the client shows, as build-web-client wrote it from the approved design documents (src/generated/app.json).
 import app from '../generated/app.json';
 
+/** A number's picture (openapi.yaml x-cobol-type): every value is a string on the wire (R40), formatted here. */
+export type CobolType = { numeric: boolean; digits: number | null; scale: number; signed: boolean | null };
+
 export type Param = {
   in: 'path' | 'query' | 'body';
   name: string;
   request: string;
   password: boolean;
   required: boolean;
+  /** base64 of its bytes on the wire (contentEncoding base64): one latin-1 character per byte on the form */
+  bytes: boolean;
+  cobol: CobolType | null;
   field: string | null;
 };
 
@@ -22,6 +28,8 @@ export type Operation = {
   cursor: boolean;
   version: boolean;
   response: string[];
+  /** response fields that are base64 of their bytes: decoded to one latin-1 character per byte */
+  response_bytes: string[];
   next: string | null;
   next_when: { when: unknown; form: string | null }[];
   not_available: string[];

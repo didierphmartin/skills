@@ -2,22 +2,24 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Operation } from '../runtime/model';
 import type { Form } from '../runtime/model';
-import { applyResult, buildInput, emptyKeys, emptyState, fieldErrors, menuChoice } from '../runtime/run';
+import {
+  applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, toBase64,
+} from '../runtime/run';
 
 const op: Operation = {
   operation: 'things.update', operation_id: 'things_update', method: 'PUT', path: '/things/{key}', kind: 'update',
   sign_on: false, session_header: false, cursor: true, version: true, response: ['message', 'name', 'rows', 'next_cursor'],
   params: [
-    { in: 'path', name: 'key', request: 'kin', password: false, required: true },
-    { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false },
+    { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null },
+    { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, bytes: false, cobol: null },
   ],
-  next: 'elsewhere', next_when: [], not_available: [],
+  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [],
 };
 const entry: Entry = {
   name: 'update', kind: 'edit', operation: 'things.update', screen: 's', label: 'Update',
   params: [
-    { in: 'path', name: 'key', request: 'kin', password: false, required: true, field: 'kin' },
-    { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, field: 'nm' },
+    { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null, field: 'kin' },
+    { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, bytes: false, cobol: null, field: 'nm' },
   ],
   fill: { name: ['nm', 'nm2'] }, rows: { list: 'rows', columns: { name: 'col' } }, message: true, notes: [],
 };
@@ -75,4 +77,37 @@ describe('a menu option', () => {
     expect(menuChoice(menu, '3', may)).toEqual({ to: null, error: 'Option 3 (C) is not available.' }));
   it('says when there is no such option', () =>
     expect(menuChoice(menu, '9', may)).toEqual({ to: null, error: 'There is no option 9.' }));
+});
+
+describe('values on the wire (R40)', () => {
+  const bytesOp: Operation = { ...op, response: ['note', 'qty'], response_bytes: ['note'] };
+  const bytesEntry: Entry = {
+    ...entry,
+    params: [
+      { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null, field: 'kin' },
+      { in: 'body', name: 'qty', request: 'q', password: false, required: false, bytes: false,
+        cobol: { numeric: true, digits: 4, scale: 0, signed: false }, field: 'q' },
+      { in: 'body', name: 'note', request: 'n', password: false, required: false, bytes: true, cobol: null, field: 'n' },
+    ],
+    fill: { note: ['n'], qty: ['q'] }, rows: null,
+  };
+
+  it('sends a number as the text typed (leading zeros, empty, not a number) and bytes as base64', () => {
+    for (const typed of ['0012', '', 'abc']) {
+      const state = { ...emptyState(), fields: { kin: 'K1', q: typed, n: '\u0001A\u00ffB' } };
+      expect(buildInput(bytesEntry, bytesOp, state, null).body).toEqual({ qty: typed, note: btoa('\u0001A\u00ffB') });
+    }
+  });
+
+  it('decodes a bytes response field and keeps a number as returned', () => {
+    const { state } = applyResult(bytesEntry, bytesOp, emptyState(), { note: btoa('\u0001A\u00ffB'), qty: '0012' });
+    expect(state.fields).toEqual({ n: '\u0001A\u00ffB', q: '0012' });
+  });
+
+  it('round-trips bytes and refuses a character of more than one byte on the form', () => {
+    expect(fromBase64(toBase64('\u0000\u00e9z'))).toBe('\u0000\u00e9z');
+    expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'caf\u00e9' } })).toEqual({});
+    expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'snow \u2603' } })).toEqual({
+      n: 'Only characters of one byte (latin-1)' });
+  });
 });

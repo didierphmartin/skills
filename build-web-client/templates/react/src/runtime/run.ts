@@ -26,14 +26,50 @@ export const emptyState = (): FormState => ({
   version: null,
 });
 
-/** The call's input: each API input from the form field it is typed in, the list cursor and the version token. */
+/** A bytes value on the wire (R40): the base64 of its bytes, one latin-1 character per byte on the form. */
+export function toBase64(text: string): string {
+  let bytes = '';
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code > 0xff) throw new RangeError(`${ch} is not one byte`);
+    bytes += String.fromCharCode(code);
+  }
+  return btoa(bytes);
+}
+
+/** A bytes value from the wire: its bytes as text (one latin-1 character each); a value that is not base64 as is. */
+export function fromBase64(text: string): string {
+  try {
+    return atob(text);
+  } catch {
+    return text;
+  }
+}
+
+/** The fields whose value cannot go as bytes (a character beyond one byte): the call is refused on the form. */
+export function badBytes(entry: Entry, state: FormState): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of entry.params) {
+    if (!p.bytes || !p.field) continue;
+    try {
+      toBase64(state.fields[p.field] ?? '');
+    } catch {
+      out[p.field] = 'Only characters of one byte (latin-1)';
+    }
+  }
+  return out;
+}
+
+/** The call's input: each API input from the form field it is typed in (a string, as typed: R40; a bytes field as
+ * the base64 of its bytes), the list cursor and the version token. */
 export function buildInput(entry: Entry, op: Operation, state: FormState, cursor: string | null): AnyInput {
   const path: Record<string, string> = {};
   const query: Record<string, string> = {};
   const body: Record<string, unknown> = {};
   for (const p of entry.params) {
     if (!p.field) continue;
-    const value = state.fields[p.field] ?? '';
+    const typed = state.fields[p.field] ?? '';
+    const value = p.bytes ? toBase64(typed) : typed;
     if (p.in === 'path') path[p.name] = value;
     else if (p.in === 'query') query[p.name] = value;
     else body[p.name] = value;
@@ -53,7 +89,8 @@ export function buildInput(entry: Entry, op: Operation, state: FormState, cursor
 /** The form after a successful call: response fields into their form fields, rows into the list, the message as
  * returned, the cursors and the version token; and the form the program went to (null: it stays). */
 export function applyResult(entry: Entry, op: Operation, state: FormState, data: unknown): { state: FormState; next: string | null } {
-  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const d = { ...((data && typeof data === 'object' ? data : {}) as Record<string, unknown>) };
+  for (const name of op.response_bytes ?? []) if (typeof d[name] === 'string') d[name] = fromBase64(d[name] as string);
   const fields = { ...state.fields };
   for (const [to, names] of Object.entries(entry.fill)) {
     if (to in d) for (const n of names) fields[n] = d[to] === null || d[to] === undefined ? '' : String(d[to]);

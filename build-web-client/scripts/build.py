@@ -4,8 +4,8 @@
     build.py --design <dir> --out <dir>
 
 Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
-`openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash is the approved one
-(design-web-app's `validate.py` `document_hash`), and writes a Vite + React + TypeScript project into `--out`:
+`openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash, openapi.yaml's
+included (R41), is the approved one (design-web-app's `validate.py` `document_hash`), and writes a Vite + React + TypeScript project into `--out`:
 the generic runtime (templates/react: routes, guard, forms, lists, keys, the HTTP client and the error model),
 `src/generated/app.json` (what the runtime shows: forms, screens, entries, keys, navigation, the operations'
 routes, the login), `src/validation/<form>.ts` (the form's data-entry validators, with the original messages) and
@@ -100,8 +100,22 @@ def check_approval(docs):
     if not isinstance(hashes, dict):
         return ["decisions.json/approved_hash: missing (run design-web-app's approve.py)"]
     document_hash = _validate_module().document_hash
-    return [f"{name}: does not match decisions.json approved_hash (changed since approval)"
-            for name in DOCS if hashes.get(name) != document_hash(docs[name])]
+    problems = []
+    for name in DOCS + ["openapi.yaml"]:
+        if name not in hashes:
+            problems.append(f"decisions.json/approved_hash: no hash of {name} (approved before {name} was part of "
+                            "the approval: run design-web-app's approve.py again)")
+        elif hashes[name] != document_hash(docs[name]):
+            problems.append(f"{name}: does not match decisions.json approved_hash (changed since approval)")
+    return problems
+
+
+def _wire(api, prop):
+    """How a value goes on the wire (R40, every value a string): `bytes` (base64 of its bytes, contentEncoding
+    base64) and `cobol` (a number's x-cobol-type {numeric, digits, scale, signed}, or null) for the client's own
+    formatting; nothing is converted."""
+    sch = {**_ref(api, prop), **{k: v for k, v in prop.items() if k != "$ref"}}
+    return {"bytes": sch.get("contentEncoding") == "base64", "cobol": sch.get("x-cobol-type")}
 
 
 def _ref(api, node):
@@ -151,7 +165,8 @@ def api_operations(docs):
                 elif p.get("in") in ("path", "query"):
                     params.append({"in": p["in"], "name": p["name"],
                                    "request": p.get("x-request-field") or p["name"], "password": False,
-                                   "required": p["in"] == "path" or bool(p.get("required"))})
+                                   "required": p["in"] == "path" or bool(p.get("required")),
+                                   **_wire(api, p.get("schema") or {})})
             schema = _ref(api, _json(op.get("requestBody")).get("schema") or {})
             version = False
             for name, prop in (schema.get("properties") or {}).items():
@@ -161,16 +176,17 @@ def api_operations(docs):
                 params.append({"in": "body", "name": name, "request": prop.get("x-request-field") or name,
                                "password": prop.get("format") == "password"
                                            or _ref(api, prop).get("format") == "password",
-                               "required": name in (schema.get("required") or [])})
+                               "required": name in (schema.get("required") or []), **_wire(api, prop)})
             ok = _ref(api, _json((op.get("responses") or {}).get("200")).get("schema") or {})
             response = sorted((ok.get("properties") or {}).keys())
+            response_bytes = sorted(n for n, x in (ok.get("properties") or {}).items() if _wire(api, x)["bytes"])
             nxt = op.get("x-next") or {}
             out[ref] = {
                 "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
                 "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],
                 "sign_on": bool(login) and ref == login.get("operation"),
                 "session_header": session, "params": params, "cursor": cursor, "version": version,
-                "response": response, "next": nxt.get("form"),
+                "response": response, "response_bytes": response_bytes, "next": nxt.get("form"),
                 "next_when": [{"when": x.get("when"), "form": x.get("form")} for x in op.get("x-next-when") or []],
                 "not_available": [x.get("reason") for x in op.get("x-not-available") or []],
             }

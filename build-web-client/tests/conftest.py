@@ -4,6 +4,7 @@ The designs are build-web-backend's checked-in fixtures (tests/fixtures/design/<
 output for its test applications; build-web-backend's test_fixtures_are_design_web_apps_approval keeps them equal
 to what approve.py writes), used by reference: CardDemo has a login form, the order list has none.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,7 @@ SKILL = Path(__file__).resolve().parents[1]
 DESIGN_FIX = SKILL.parent / "build-web-backend" / "tests" / "fixtures" / "design"
 DESIGNS = {"carddemo": DESIGN_FIX / "carddemo", "orders-list": DESIGN_FIX / "orders-list"}
 KEEPER = DESIGN_FIX / "keeper"
+GATE = DESIGN_FIX / "gate"
 sys.path.insert(0, str(SKILL / "scripts"))
 
 
@@ -39,6 +41,8 @@ def npm(project, *args, timeout=600):
 def installed(built):
     """The generated clients with their pinned packages installed (`npm ci` from the template's lockfile)."""
     if shutil.which("npm") is None:
+        if os.environ.get("E2E_REQUIRED") == "1":
+            pytest.fail("E2E_REQUIRED=1: npm is not installed: the generated projects are not built")
         pytest.skip("npm is not installed: the generated projects are not built")
     for app, project in built.items():
         code, out = npm(project, "ci", "--no-audit", "--no-fund")

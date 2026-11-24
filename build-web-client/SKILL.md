@@ -18,7 +18,7 @@ context-references: references/client.md
 
 1. **Scripts first, never prose.** The client is written by `build.py` only. Never write or edit a generated file
    by hand (`src/`, `design/`): change the design (design-web-app) and build again.
-2. **Approved documents only.** `build.py` refuses documents that are not approved or whose hash differs from
+2. **Approved documents only.** `build.py` refuses documents (openapi.yaml included) that are not approved or whose hash differs from
    `decisions.json` `approved_hash` (design-web-app's `validate.py` computes the hash). Never "fix" a hash or set
    `approved` yourself: the person approves, and design-web-app's `approve.py` writes the documents and hashes.
 3. **The documents only.** The client depends on the design documents and `openapi.yaml`, never on a backend's

@@ -24,6 +24,10 @@ Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGE
 `/api/*` proxied to `API_TARGET` as the dev server's: the built app against a local backend, as the end-to-end tests
 run it); `npm test` (Vitest, jsdom, fetch mocked: no backend).
 
+**One origin.** The backend sends no CORS headers: in production serve `dist/` and the API under one origin, a
+reverse proxy sending `/api/*` to the backend (as the dev and preview servers do); a client served from another
+origin is refused by the browser.
+
 A rebuild replaces `src/`, `design/` and the project files above; only files outside them (`node_modules/`,
 `dist/`, a `.env`, ...) are kept: never add code inside `src/`.
 
@@ -41,7 +45,8 @@ routes built from the design.
   list entry runs it (with its validators), as the list program's first show sends its first page.
 - **With a login form** (`auth.json` `login`): `/` and every unauthenticated visit go to the login form; every other
   route needs a JWT that has not expired. A form `auth.json` access does not offer the user's role (the role claim's
-  stored value read through `login.roles`) sends the user to their start form.
+  stored value read through `login.roles`, both compared without trailing spaces: R37) sends the user to their start
+  form.
 - **Sign-on** (`POST /session`): the JWT is kept in memory and in the tab's `sessionStorage`; the user goes to the
   form the response's `next` names. On a reload the start form is that stored `next`, else the sign-on's
   conditional next (`x-next-when`) evaluated on the JWT's claims (a `when` on a COMMAREA field is read through the
@@ -62,6 +67,11 @@ routes built from the design.
   the login's password field and every API input marked `format: password` are password inputs (an update shows the
   password empty: empty keeps it, the backend's rule; `autocomplete` is `current-password` on the login form,
   `new-password` elsewhere).
+- **Values on the wire** (R40): every API value is a string, sent as typed (a number keeps its leading zeros; an
+  empty or wrong value reaches the program, whose message answers); a number's `x-cobol-type` (digits, scale, sign)
+  is in the model's params for the client's own formatting (no check is drawn from it: the data-entry checks are
+  the form's rules). A bytes value (`contentEncoding: base64`) is the base64 of its bytes, one latin-1 character per
+  byte on the form, both ways; a character beyond one byte is refused on the form before any call.
 - **Lists.** A list an entry fills (`result.rows`) is a table, cards on phones; its input columns are inputs,
   validated by their rules (a cell's message is linked to it). A menu's option table is shown as its navigation.
 - **Row actions** (`screens.json` list `actions`, R31): the selection column they read is not shown; each row gets

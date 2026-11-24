@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 import build
-from conftest import DESIGNS, KEEPER, SKILL, npm
+from conftest import DESIGNS, GATE, KEEPER, SKILL, npm
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
 
@@ -21,6 +21,17 @@ def copy_design(app, tmp):
     dst = tmp / "design"
     shutil.copytree(DESIGNS[app], dst)
     return dst
+
+
+def approve_api(design, api):
+    """Write an edited openapi.yaml and its hash into approved_hash (as if approved so: R41), so that the checks
+    after the approval's see it."""
+    p = design / "openapi.yaml"
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    D["approved_hash"]["openapi.yaml"] = build._validate_module().document_hash(yaml.safe_load(p.read_text()))
+    d.write_text(json.dumps(D, indent=1))
 
 
 def run_build(design, out, capsys):
@@ -50,6 +61,45 @@ def test_refuses_a_document_changed_since_approval(tmp_path, capsys):
     assert code == 1
     assert out == ["screens.json: does not match decisions.json approved_hash (changed since approval)"]
     assert not (tmp_path / "client").exists()
+
+
+def test_refuses_a_changed_openapi(tmp_path, capsys):
+    """R41: openapi.yaml is part of the approval: one changed since (or approved before it joined) is refused."""
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    p.write_text(p.read_text().replace("CardDemo API", "Another API", 1))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert out == ["openapi.yaml: does not match decisions.json approved_hash (changed since approval)"]
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    del D["approved_hash"]["openapi.yaml"]
+    d.write_text(json.dumps(D))
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and out[0].startswith("decisions.json/approved_hash: no hash of openapi.yaml")
+    assert not (tmp_path / "client").exists()
+
+
+def test_the_delete_entry_runs_the_delete_programs_read(built):
+    """R36: the entry the delete screen opens with runs its own program's read, not the update program's."""
+    m = app_model(built["carddemo"])
+    users = form(m, "users")
+    assert users["entries"]["read_for_delete"]["operation"] == "users.read_for_delete"
+    assert users["entries"]["read_for_update"]["operation"] == "users.read"
+    assert m["operations"]["users.read_for_delete"]["path"] == "/users/{key}/read_for_delete"
+
+
+def test_values_go_as_strings_bytes_as_base64(tmp_path, capsys):
+    """R40: every API input is a string; one whose schema is contentEncoding base64 is marked bytes (the runtime
+    sends and reads its base64), so is a response field; a number's x-cobol-type is kept for the client's own
+    formatting (build-web-backend's fictional gate design has both)."""
+    code, out = run_build(GATE, tmp_path / "client", capsys)
+    assert code == 0, out
+    ops = app_model(tmp_path / "client")["operations"]
+    save = {p["name"]: (p["bytes"], p["cobol"]) for p in ops["users.gt_save"]["params"]}
+    assert save == {"gu_limit": (False, {"numeric": True, "digits": 4, "scale": 0, "signed": False}),
+                    "gu_note": (True, None)}
+    assert ops["users.gt_show"]["response_bytes"] == ["gt_note"]
 
 
 def test_refuses_documents_not_approved(tmp_path, capsys):
@@ -83,7 +133,7 @@ def test_refuses_an_api_document_not_written_from_the_approved_documents(tmp_pat
     api = yaml.safe_load(p.read_text())
     api["info"]["version"] = "0.1+000000000000"
     del api["paths"]["/users"]["post"]
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path / "client", capsys)
     assert code == 1
     assert out[0].startswith("openapi.yaml/info/version: '0.1+000000000000' is not")
@@ -156,7 +206,8 @@ def test_routes_and_the_login(built):
         ("POST", "/session")
     assert {r: (o["method"], o["path"]) for r, o in ops.items() if not o["sign_on"]} == {
         "users.list": ("GET", "/users"), "users.create": ("POST", "/users"), "users.read": ("GET", "/users/{key}"),
-        "users.update": ("PUT", "/users/{key}"), "users.delete": ("DELETE", "/users/{key}")}
+        "users.update": ("PUT", "/users/{key}"), "users.delete": ("DELETE", "/users/{key}"),
+        "users.read_for_delete": ("GET", "/users/{key}/read_for_delete")}     # R36: the delete program's own read
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -238,7 +289,7 @@ def test_refuses_a_required_input_no_field_fills(tmp_path, capsys):
     p = design / "openapi.yaml"
     api = yaml.safe_load(p.read_text())
     api["paths"]["/users/{key}"]["get"]["parameters"][0]["x-request-field"] = "nosuch"
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path / "client", capsys)
     assert code == 1 and not (tmp_path / "client").exists()
     S = json.loads((design / "screens.json").read_text())
@@ -283,7 +334,7 @@ def test_a_program_rule_runs_before_the_operations_it_lists(built):
     text = (built["carddemo"] / "src" / "validation" / "users.ts").read_text()
     # the same check before the read and before the delete (two paragraphs of one program): one rule, both
     assert ('{ field: "usridin", screen: "screen:COUSR03.COUSR3A", kind: "required", origin: "program", '
-            'operations: ["users.read", "users.delete"], chain: "prog:COUSR03C",') in text
+            'operations: ["users.read_for_delete", "users.delete"], chain: "prog:COUSR03C",') in text
     assert ('{ field: "sel", screen: "screen:COUSR00.COUSR0A", kind: "in", origin: "program", operations: '
             '["users.list"], chain: null,') in text
     assert 'test: oneOf(["U", "u", "D", "d"], true)' in text
@@ -316,7 +367,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 6
+    assert text.count('as unknown as Call,') == 7
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -361,15 +412,16 @@ SKILLS = [SKILL.parent / n for n in ("design-web-app", "build-web-backend", "bui
 
 def fixture_names():
     """Every name of the test applications (with the pattern it is looked for with), taken from their approved designs (slice 1's CardDemo and order list,
-    and the fictional keeper): programs, copybooks, maps and map sets, files, transactions and queues (the model
-    ids), resources, operations, forms, fields, list columns and response fields; and their message texts."""
+    and the fictional keeper and gate): programs, copybooks, maps and map sets, files, transactions and queues (the
+    model ids), resources, operations, forms, fields, list columns, response fields and the map fields every one of
+    them names (fields, list columns, exchanges, results); and their message texts."""
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update"}                  # the converted runtime's KeyedStore call
-    names, texts = set(), set()
-    for d in [*DESIGNS.values(), KEEPER]:
+    names, texts, maps = set(), set(), set()
+    for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
         for mid in re.findall(r'"((?:prog|cpy|screen|file|transaction|queue):[^"]+)"', text):
             names |= set(re.split(r"[:.#]", mid)[1:])
@@ -383,12 +435,27 @@ def fixture_names():
         for f in S["forms"]:
             names |= {f["name"]} | {x["name"] for x in f["fields"]} | {e["name"] for e in f["entries"]}
             names |= {c["name"] for li in f["lists"] for c in li["columns"]}
+            maps |= {x["map_field"] for x in f["fields"]}
+            maps |= {m for li in f["lists"] for c in li["columns"] for m in c["map_fields"]}
+        for r in R["resources"]:
+            for o in r["operations"]:
+                conv = o.get("conversation") or {}
+                xs = [*(conv.get("exchanges") or []),
+                      *[x for x in ((o.get("paging") or {}).get(k) for k in ("next_exchange", "previous_exchange")) if x]]
+                maps |= {f["map_field"] for x in xs for f in x.get("fields_from") or []}
+                res = conv.get("result") or {}
+                maps |= {f["map_field"] for f in res.get("fields") or []}
+                maps |= {res["message"]} if res.get("message") else set()
         texts |= {m["text"].strip() for m in R["messages"]}
-    names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL"}
+    names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
     names = {n for n in names if len(n) > 2 and n not in generic}
     # a name spelled like a generic word in another case (the file ORDERS) is looked for in its own case only
-    return {n: re.compile(rf"\b{re.escape(n)}\b", 0 if n.lower() in generic else re.IGNORECASE)
-            for n in names}, texts
+    out = {n: re.compile(rf"\b{re.escape(n)}\b", 0 if n.lower() in generic else re.IGNORECASE) for n in names}
+    # map fields as the maps spell them (their own case: a map field like NAME is no generic word name), also with
+    # the symbolic map's I / O suffix (PASSWD: PASSWDI)
+    out.update({n: re.compile(rf"\b{re.escape(n)}[IO]?\b") for n in maps
+                if len(n) > 2 and n not in out and n.lower() not in generic | {"msg"}})
+    return out, texts
 
 
 def test_no_fixture_name_in_the_three_skills():

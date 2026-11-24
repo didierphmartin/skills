@@ -90,7 +90,10 @@ export function role(): string | null {
   const login = model.login;
   if (!login?.role_claim) return null;
   const value = claims()[login.role_claim];
-  return typeof value === 'string' ? (login.roles[value] ?? null) : null;
+  // compared as the value it holds (R37: the server reads claims back with trailing spaces dropped; trimmed here too)
+  if (typeof value !== 'string') return null;
+  const stored = Object.keys(login.roles).find((k) => k.replace(/ +$/, '') === value.replace(/ +$/, ''));
+  return stored === undefined ? null : login.roles[stored];
 }
 
 /** May the signed-on user open this form (auth.json access; no access list: every form)? */
@@ -111,7 +114,8 @@ export function home(): string | null {
   const c = claims();
   for (const n of login.next_when) {
     if (n.unknown) break;
-    if (n.claim === null || (n.values ?? []).includes(String(c[n.claim] ?? ''))) {
+    const held = n.claim === null ? '' : String(c[n.claim] ?? '').replace(/ +$/, '');
+    if (n.claim === null || (n.values ?? []).some((v) => v.replace(/ +$/, '') === held)) {
       if (n.form && mayOpen(n.form)) return n.form;
       break;
     }

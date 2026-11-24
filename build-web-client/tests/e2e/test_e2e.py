@@ -14,12 +14,16 @@ expected values (inputs, messages, rows) come from the written cases, handed to 
   browse-three-orders of convert-to-python's TXSeries app-list fixture.
 
 Needs Node/npx and Playwright's Chromium (`npm ci` here and `npx playwright install chromium`); skipped, and said,
-without them. The backend's venv is made per session as build-web-backend's tests make theirs (pip needs the
-network). Run: `~/tools/py312-convert/bin/python -m pytest tests/e2e` from the skill folder.
+without them, unless E2E_REQUIRED=1 is set: then what is missing (Node, the npm install, the browser, a converted
+project or its cases) fails the run. Each application's servers are built and run on their own (the order list runs
+without CardDemo's project); each server runs in a process group of its own, stopped whole (npx's children
+included) at the end. The backend's venv is made per session as build-web-backend's tests make theirs (pip needs
+the network). Run: `~/tools/py312-convert/bin/python -m pytest tests/e2e` from the skill folder.
 """
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -44,7 +48,16 @@ ORDERS_CASES = CONVERT / "tests" / "fixtures" / "txseries" / "app-list" / "cases
 SECRET = "e2e-secret-0123456789abcdef0123456789abcdef"
 WIDTHS = {"phone": 390, "desktop": 1280}
 
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+
 pytestmark = pytest.mark.npm
+
+
+def unavailable(why):
+    """What the run needs is not there: a skip that says why, or a failure when E2E_REQUIRED=1."""
+    if REQUIRED:
+        pytest.fail(f"E2E_REQUIRED=1: {why}")
+    pytest.skip(why)
 
 
 # --------------------------------------------------------------------------- what the tests need
@@ -54,16 +67,16 @@ pytestmark = pytest.mark.npm
 def playwright():
     """This folder's pinned Playwright (npm ci) with its Chromium; skipped when Node or the browser is absent."""
     if shutil.which("npx") is None or shutil.which("node") is None:
-        pytest.skip("node/npx is not installed: no end-to-end run")
+        unavailable("node/npx is not installed: no end-to-end run")
     if not (E2E / "node_modules" / "@playwright" / "test").is_dir():
         code, out = npm(E2E, "ci", "--no-audit", "--no-fund")
         if code:
-            pytest.skip(f"npm ci of tests/e2e failed (the registry or a filled npm cache is needed): {out[-500:]}")
+            unavailable(f"npm ci of tests/e2e failed (the registry or a filled npm cache is needed): {out[-500:]}")
     p = subprocess.run(["node", "-e", "const { chromium } = require('@playwright/test');"
                         "process.stdout.write(chromium.executablePath())"],
                        cwd=E2E, capture_output=True, text=True)
     if p.returncode or not Path(p.stdout.strip()).exists():
-        pytest.skip("Playwright's Chromium is not installed: run `npx playwright install chromium` in tests/e2e")
+        unavailable("Playwright's Chromium is not installed: run `npx playwright install chromium` in tests/e2e")
     return E2E
 
 
@@ -91,7 +104,7 @@ def converted_package(root, src):
     shutil.copytree(src, dst, ignore=ignore)
     if not (dst / "runtime").exists():
         if not (CONVERT / "runtimes" / "cobol" / "python").is_dir():
-            pytest.skip("convert-to-python is not beside this skill (its runtime runs the programs)")
+            unavailable("convert-to-python is not beside this skill (its runtime runs the programs)")
         (dst / "runtime").mkdir()
         (dst / "runtime" / "__init__.py").write_text("")
         shutil.copytree(CONVERT / "runtimes" / "cobol" / "python", dst / "runtime" / "cobol", ignore=ignore)
@@ -101,28 +114,33 @@ def converted_package(root, src):
 def case(cases, program, name):
     p = cases / program / name / "case.json"
     if not p.is_file():
-        pytest.skip(f"the written case {p} is not there (CARDDEMO_CASES / convert-to-python's fixtures)")
+        unavailable(f"the written case {p} is not there (CARDDEMO_CASES / convert-to-python's fixtures)")
     return json.loads(p.read_text())
 
 
 @pytest.fixture(scope="session")
 def apps(tmp_path_factory, installed, playwright):
-    """Each application's backend (build-web-backend's build.py over its converted project) and client (this
-    skill's build, `npm run build`)."""
+    """An application's backend (build-web-backend's build.py over its converted project) and client (this skill's
+    build, `npm run build`), each built when its test first asks for it: the order list needs nothing of CardDemo."""
     sources = {"carddemo": CARDDEMO_PY, "orders-list": ORDERS_PY}
-    if not (CARDDEMO_PY / "handlers.py").is_file():
-        pytest.skip(f"the CardDemo converted project is not at {CARDDEMO_PY} (set CARDDEMO_PY)")
     out = {}
-    for app, src in sources.items():
-        root = tmp_path_factory.mktemp(f"e2e-{app}")
-        pkg = converted_package(root / "src", src)
-        p = subprocess.run([sys.executable, str(BACKEND / "scripts" / "build.py"), "--design", str(DESIGNS[app]),
-                            "--project", str(pkg), "--out", str(root / "backend")], capture_output=True, text=True)
-        assert p.returncode == 0, p.stdout + p.stderr
-        code, log = npm(installed[app], "run", "build")
-        assert code == 0, log[-3000:]
-        out[app] = {"backend": root / "backend", "client": installed[app]}
-    return out
+
+    def get(app):
+        if app not in out:
+            src = sources[app]
+            if not (src / "handlers.py").is_file():
+                unavailable(f"the converted project of {app} is not at {src} (CardDemo's: set CARDDEMO_PY)")
+            root = tmp_path_factory.mktemp(f"e2e-{app}")
+            pkg = converted_package(root / "src", src)
+            p = subprocess.run([sys.executable, str(BACKEND / "scripts" / "build.py"), "--design", str(DESIGNS[app]),
+                                "--project", str(pkg), "--out", str(root / "backend")], capture_output=True,
+                               text=True)
+            assert p.returncode == 0, p.stdout + p.stderr
+            code, log = npm(installed[app], "run", "build")
+            assert code == 0, log[-3000:]
+            out[app] = {"backend": root / "backend", "client": installed[app]}
+        return out[app]
+    return get
 
 
 # --------------------------------------------------------------------------- the scenarios' data, from the cases
@@ -147,6 +165,7 @@ def carddemo_scenario():
     page = next(li["rows"] for f in screens["forms"] if any(e["kind"] == "list" for e in f["entries"])
                 for li in f["lists"])                                       # the users list's page size
     assert len(rows) > page, "the scenario pages forward: more users than one page"
+    deleting = case(CARDDEMO_CASES, "COUSR03C", "first-entry-selected")  # the delete screen opened from the list
     edited = update["request"]["map_input"]
     msg = lambda c: c["expect"]["map_output"]["ERRMSG"]                     # noqa: E731
 
@@ -178,7 +197,10 @@ def carddemo_scenario():
             # the edited user signs on with the password it had (typed in lower case: the program upper-cases it)
             "edit_sign_on": {"USERID": edited["USRIDIN"].lower(), "PASSWD": users[edited["USRIDIN"]]["SEC-USR-PWD"].lower()},
             "delete": delete["request"]["map_input"]["USRIDIN"],
+            "delete_read_message": msg(deleting),
             "delete_message": msg(delete),
+            # a map name is never a label (R33): none is shown on any page
+            "map_names": sorted({s.split(".")[-1] for f in screens["forms"] for s in f["screens"]}),
         },
     }
 
@@ -238,9 +260,27 @@ def load_records(py, backend, env, tmp, records):
         assert p.returncode == 0 and p.stdout.startswith(f"LOADED: {store} {len(rows)} records"), p.stdout + p.stderr
 
 
+def stop(procs):
+    """Each server's whole process group (npx starts vite as its child): SIGTERM, then SIGKILL after 10 s."""
+    for proc in procs:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    for proc in procs:
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=10)
+
+
 def run(app, width, apps, backend_python, playwright, tmp_path, data):
     """One application at one width: fresh database, both servers, the Playwright spec. Returns the backend's log."""
-    a = apps[app]
+    a = apps(app)
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'app.db'}", "JWT_SECRET": SECRET,
            "PYTHONDONTWRITEBYTECODE": "1"}
     py = backend_python
@@ -258,13 +298,13 @@ def run(app, width, apps, backend_python, playwright, tmp_path, data):
             procs.append(subprocess.Popen(
                 [str(py), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(api_port),
                  "--log-config", str(tmp_path / "log.json")], cwd=a["backend"], env=env, stdout=bl,
-                stderr=subprocess.STDOUT))
+                stderr=subprocess.STDOUT, start_new_session=True))
         wait_for(f"http://127.0.0.1:{api_port}/openapi.yaml", procs[0], be_log)
         with open(fe_log, "w") as fl:
             procs.append(subprocess.Popen(
                 ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(web_port), "--strictPort"],
                 cwd=a["client"], env={**os.environ, "API_TARGET": f"http://127.0.0.1:{api_port}"}, stdout=fl,
-                stderr=subprocess.STDOUT))
+                stderr=subprocess.STDOUT, start_new_session=True))
         wait_for(f"http://127.0.0.1:{web_port}/", procs[1], fe_log)
         p = subprocess.run(
             ["npx", "playwright", "test", f"specs/{app}.spec.ts", f"--project={width}", "--reporter=list"],
@@ -274,13 +314,7 @@ def run(app, width, apps, backend_python, playwright, tmp_path, data):
         assert p.returncode == 0, (p.stdout + p.stderr)[-6000:] + "\n--- backend\n" + be_log.read_text()[-3000:]
         assert " passed" in p.stdout and " failed" not in p.stdout and "skipped" not in p.stdout, p.stdout[-3000:]
     finally:
-        for proc in procs:
-            proc.terminate()
-        for proc in procs:
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        stop(procs)
     return (tmp_path / "backend.log").read_text()
 
 
