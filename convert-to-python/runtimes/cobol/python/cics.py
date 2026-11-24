@@ -329,8 +329,9 @@ class Cics:
     ts: the temporary storage queues (a TsQueues; None: a new InMemoryTsQueues, for this task only); the caller keeps
     the store across requests. td: the transient data queues defined (TDD) with their records (name -> list of
     bytes), each an intrapartition queue; None: not known (WRITEQ TD appends to any name; READQ TD and DELETEQ TD are
-    refused). td_other: the TD queues defined as another kind (extrapartition, remote, an unknown destination type):
-    WRITEQ TD appends to them, READQ TD and DELETEQ TD are refused. termid: the terminal id (EIBTRMID, 1-4 characters; P3 gives each web session a stable one, so queues
+    refused). td_other: the TD queues defined as another kind (extrapartition, remote, ...): WRITEQ TD appends to
+    them, READQ TD and DELETEQ TD are refused. td_unknown: the TD queues defined with no known destination type
+    (definitions that disagree, or none stated): what the queue is is not known, so every command on it is refused. termid: the terminal id (EIBTRMID, 1-4 characters; P3 gives each web session a stable one, so queues
     named after it stay per user); "" leaves EIBTRMID X'00'."""
 
     def __init__(self, *, commarea: bytes, aid: str, map_input: dict[str, str], transid: str,
@@ -338,7 +339,7 @@ class Cics:
                  programs: frozenset[str] = frozenset(), commit=None, encoding: str | None = None,
                  commarea_length: int = 0, profile: dict | str | None = None, definitions: dict | None = None,
                  ts: TsQueues | None = None, td: dict[str, list[bytes]] | None = None, termid: str = "",
-                 td_other: frozenset[str] = frozenset()):
+                 td_other: frozenset[str] = frozenset(), td_unknown: frozenset[str] = frozenset()):
         from . import profiles as _profiles
         self.profile = _profiles.current() if profile is None else _profiles.resolve(profile)
         encoding = self.profile["encoding"] if encoding is None else encoding
@@ -368,6 +369,7 @@ class Cics:
         self.ts = InMemoryTsQueues() if ts is None else ts
         self._td_defined = None if td is None else frozenset(_name(n) for n in td)
         self._td_other = frozenset(_name(n) for n in td_other)
+        self._td_unknown = frozenset(_name(n) for n in td_unknown)
         self.queues: dict[str, list[bytes]] = {_name(n): [bytes(x) for x in v] for n, v in (td or {}).items()}
         self.sends: list = []
         now = self._clock()
@@ -1047,10 +1049,14 @@ class Cics:
             self._respond("NORMAL", resp, resp2, nohandle=nohandle)
 
     def _td_name(self, command: str, queue) -> str:
-        """A TD queue name: up to four characters ("the symbolic name, up to four characters")."""
+        """A TD queue name: up to four characters ("the symbolic name, up to four characters"). A queue defined with
+        no known destination type (td_unknown) is refused: what the command does on it is not known."""
         name = _name(queue.bytes().decode("latin-1") if isinstance(queue, Area) else str(queue))
         if not 1 <= len(name) <= 4:
             raise RefusedValue(f"{command} QUEUE({name!r}): IBM gives 1-4 characters")
+        if name in self._td_unknown:
+            raise RefusedLookup(f"{command} {name}: the queue's definitions give no known destination type (they "
+                                f"disagree, or state none): what the command does on it is not known")
         return name
 
     def _td_queue(self, command: str, name: str, resp, resp2, nohandle) -> list[bytes] | None:

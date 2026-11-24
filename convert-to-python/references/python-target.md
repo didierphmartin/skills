@@ -110,7 +110,10 @@ the overlaid field (when not generated, the plan said `Not generated`: report it
   (`num`), never by generated code: the sign byte of signed character-digit numbers (`sign`), how far a binary
   receiver keeps a value (`trunc`), the byte order of native binary items on the original machine (`comp5`: `big`
   or `little`, never the host's) and the binary sizes the layouts were computed with (`binary_size`; an item whose
-  size differs under `mf` is refused: the model gives its record no layout). The runtime's API entry for `num`
+  size differs under `mf` is refused: the model gives its record no layout, and the generated views of that record
+  refuse any use of its bytes). A binary item's size error (ON SIZE ERROR) is decided by its PICTURE's digits under
+  dialect `ibm` whatever TRUNC says, COMP-5 too (IBM's rule; the oracle's GnuCOBOL looks at the bytes there:
+  `python-test/divergences.json`); under `mf` a value beyond the PICTURE that fits the bytes is refused. The runtime's API entry for `num`
   states each value's rule and its source. A recorded case states the TRUNC it was recorded under (`trunc`);
   `oracle_case.run` refuses one that differs from the profile's. Generated code assigns values; it never writes a sign byte or masks
   a binary value itself.
@@ -175,7 +178,8 @@ when the bundle has `runtime`:
   bound method (`self.<method>`: the runtime calls it later, never call it there); a length the runtime takes from
   the area is left out. "write this command from its source text": write the call yourself on the runtime's API
   (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`" (a command not supported
-  for the platform profile, or one "not provided by the runtime yet"): report it (`place` refuses it answered as
+  for the platform profile, one "not provided by the runtime yet", a call command the runtime cannot run as its
+  exact call, or one whose RESP item the runtime would write in the wrong byte order): report it (`place` refuses it answered as
   written) and write, where it stands, the exact call its obligation gives (`self.<platform object>.refuse(<source text>, <line>,
   <the model's reason>, program=...)`: the run is refused there instead of going on without the command; place checks
   it like any exact call).

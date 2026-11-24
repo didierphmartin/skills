@@ -22,7 +22,7 @@ def scratch(lang: str, root: Path) -> Path:
         shutil.copy(f, pkg / f.name)
     tests = root / "tests"
     tests.mkdir()
-    for f in (src / "python-test").glob("*.py"):
+    for f in [*(src / "python-test").glob("*.py"), *(src / "python-test").glob("*.json")]:
         shutil.copy(f, tests / f.name)
     shutil.copytree(src / "vectors", tests / "vectors")
     return root

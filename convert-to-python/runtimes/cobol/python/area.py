@@ -59,3 +59,24 @@ class Area:
         return self.bytes().decode("latin-1")
 
     __str__ = string
+
+
+class NoLayout:
+    """The bytes of a record the model gives no layout for (its binary items take another size under the platform
+    profile, numbers.binary_size, and that layout is not computed): any use of it (a field, its bytes, a MOVE of the
+    record, a view over it) is refused, naming why; the unit's other items work."""
+    __slots__ = ("why",)
+
+    def __init__(self, why: str):
+        self.why = why
+
+    def _refuse(self):
+        from .cics import RuntimeRefusal
+        raise RuntimeRefusal(f"no layout: {self.why}")
+
+    def __getattr__(self, name: str):
+        self._refuse()
+
+    def __len__(self) -> int:
+        self._refuse()
+

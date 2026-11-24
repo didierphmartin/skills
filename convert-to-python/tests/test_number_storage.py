@@ -61,7 +61,13 @@ def read(pic: str, b: bytes) -> Decimal:
     return num.get(Area.wrap(b), Pic.of(pic))
 
 
-def replay(v) -> None:
+DIVERGENT = {(d["file"], d["index"]): d for d in json.loads(
+    (SKILL / "runtimes" / "cobol" / "python-test" / "divergences.json").read_text())["vectors"]}
+
+
+def replay(v, at=None) -> None:
+    """at: (file, index) of a recorded vector; one listed in divergences.json gives the runtime's (IBM's) result."""
+    v = {**v, **{k: x for k, x in DIVERGENT.get(at, {}).items() if k == "size_error"}}
     op = v["op"]
     if op == "set":
         assert store_bytes(v["pic"], v["value"]).hex().upper() == v["hex"], v
@@ -110,11 +116,11 @@ def test_ebcdic_vectors_unchanged():
         assert hashlib.sha256((VECTORS / f"{name}.json").read_bytes()).hexdigest() == digest, name
     assert P.current()["numbers"] == {"sign": "ebcdic", "trunc": "std", "comp5": "big", "binary_size": "ibm"}
     for name in P1B:
-        for v in json.loads((VECTORS / f"{name}.json").read_text()):
+        for i, v in enumerate(json.loads((VECTORS / f"{name}.json").read_text())):
             with P.use(prof("ebcdic", "bin", "little")):  # the oracle's mode (a little-endian host): every vector
-                replay(v)
+                replay(v, (name, i))
             if not _binary_overflow(v) and not _comp5(v):  # the default profile (zos: TRUNC(STD), COMP-5 big)
-                replay(v)
+                replay(v, (name, i))
 
 
 def test_numbers_vectors_replay_in_their_mode():
@@ -122,9 +128,9 @@ def test_numbers_vectors_replay_in_their_mode():
     assert {(v["numbers"]["sign"], v["numbers"]["trunc"]) for v in vs} == {
         ("ascii-mf", "std"), ("ascii-ibm", "std"), ("ebcdic", "std"), ("ebcdic", "bin"), ("ascii-mf", "bin")}
     assert {(v["numbers"]["comp5"], v["numbers"]["binary_size"]) for v in vs} == {("little", "ibm"), ("little", "mf")}
-    for v in vs:
+    for i, v in enumerate(vs):
         with P.use(prof(**v["numbers"])):
-            replay(v)
+            replay(v, ("numbers", i))
 
 
 # --------------------------------------------------------------------------- signs
@@ -181,7 +187,9 @@ def test_trunc_modes():
     with P.use(prof("ebcdic", "bin")):
         assert store_bytes("PIC S99 BINARY", "123451") == bytes.fromhex("E23B")
         assert store_bytes("PIC 9(6) BINARY", "1234567891") == bytes.fromhex("499602D3")
-        assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP"), False) == (Decimal(12345), False)
+        # R24: IBM decides the size error by the PICTURE's digits whatever TRUNC says (AIX LR p. 295); the value
+        # stored is the halfword's (GnuCOBOL says no size error here: a known divergence, divergences.json)
+        assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP"), False) == (Decimal(12345), True)
     with P.use(prof("ebcdic", "opt")):
         # Within the PICTURE every mode stores the same; beyond it IBM states no result.
         assert store_bytes("PIC S9(4) COMP", "-1234") == bytes.fromhex("FB2E")
@@ -214,11 +222,34 @@ def test_comp5_native():
                 assert store_bytes("PIC S9(4) COMP-5", "-12345").hex().upper() == neg
                 assert store_bytes("PIC 9(4) COMP-5", "60000").hex().upper() == big_unsigned
                 assert read("PIC S9(4) COMP-5", bytes.fromhex(neg)) == -12345
-                assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP-5"), False) == (Decimal(12345), False)
+                # the size error by the PICTURE (R24, AIX LR p. 295), the value the halfword's
+                assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP-5"), False) == (Decimal(12345), True)
                 assert store_bytes("PIC S9(4) COMP", "1234") == bytes.fromhex("04D2")  # COMP: big-endian always
     with P.use("aix") as p:
         assert p["numbers"]["comp5"] == "big" and store_bytes("PIC S9(4) COMP-5", "12345") == bytes.fromhex("3039")
     assert P.current()["numbers"]["comp5"] == "big" and store_bytes("PIC S9(4) COMP-5", "1") == bytes.fromhex("0001")
+
+
+def test_size_error_by_the_picture_under_ibm_refused_between_under_mf():
+    """R24: under dialect ibm a binary item's size error is decided by its PICTURE's digits whatever TRUNC says, and
+    COMP-5's too (COBOL for AIX Language Reference p. 295); under dialect mf, where IBM looks at the bytes GnuCOBOL
+    does too, but Micro Focus' own rule was not read: a value beyond the PICTURE that fits the bytes is refused, one
+    beyond the bytes is a size error, one within the PICTURE is none."""
+    ibm = {**P.builtin("zos"), "numbers": {"sign": "ebcdic", "trunc": "bin", "comp5": "big", "binary_size": "ibm"}}
+    mf = {**ibm, "dialect": "mf"}
+    with P.use(ibm):
+        for pic in ("PIC S9(4) COMP", "PIC S9(4) COMP-5"):
+            assert arith.fit(Decimal(12345), Pic.of(pic), False).size_error is True
+            assert arith.fit(Decimal(9999), Pic.of(pic), False).size_error is False
+            assert arith.store_on_size_error(Area.of(2), Pic.of(pic), Decimal(12345)) is True
+    with P.use(mf):
+        for pic in ("PIC S9(4) COMP", "PIC S9(4) COMP-5"):
+            with pytest.raises(RuntimeRefusal, match="Micro Focus"):
+                arith.fit(Decimal(12345), Pic.of(pic), False)
+            assert arith.fit(Decimal(40000), Pic.of(pic), False).size_error is True
+            assert arith.fit(Decimal(9999), Pic.of(pic), False).size_error is False
+    with P.use({**mf, "numbers": {**mf["numbers"], "trunc": "std"}}):     # TRUNC(STD) COMP: the PICTURE, both
+        assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP"), False) == (Decimal(2345), True)
 
 
 def test_binary_size_mf_refuses_a_size_the_model_does_not_give():

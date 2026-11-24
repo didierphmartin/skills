@@ -33,7 +33,7 @@ from core_obligations import obligations
 FIX = FIXTURES / "txseries" / "app"
 EXPORT = FIX / "export"
 PY = PROJECT_PY if Path(PROJECT_PY).exists() else sys.executable
-NOT_BUILT = "is not provided by the runtime yet"
+NOT_BUILT = "family not built yet: deferred until client code shows it is used"   # the model's reason
 
 
 def model():
@@ -52,7 +52,11 @@ def test_export_is_aix():
     prof = m.platform_profile()
     assert (prof["name"], prof["cics"], prof["dialect"], prof["numbers"]["sign"]) == \
         ("aix", "txseries", "mf", "ascii-mf")
-    assert [(b["unit"], b["commands"]) for b in m.order["blockers"]] == [("prog:ORDLIST", ["DUMP TRANSACTION"])]
+    # I1: every command the converter cannot run is a blocker of order.json, the deferred families' too
+    assert sorted((b["unit"], b["commands"]) for b in m.order["blockers"]) == [
+        ("prog:ORDCALC", ["RETRIEVE"]), ("prog:ORDLIST", ["DUMP TRANSACTION"]), ("prog:ORDLIST", ["ENQ", "DEQ", "START"]),
+        ("prog:ORDMENU", ["SEND CONTROL"])]
+    assert (prof["source"], prof["defaults"][:2]) == ("builtin", ["arith", "collation"])
     assert m.program_definitions()["ORDPRICE"]["unit"] == "prog:ORDCALC"
 
 
@@ -102,13 +106,13 @@ def test_a_definition_naming_two_programs_is_refused():
     assert o["call"].startswith('self.cics.refuse("EXEC CICS LINK PROGRAM(\'ORDPRICE\')') and ", 35, " in o["call"]
 
 BLOCKED = {                                         # obligation -> what the bundle says of it
-    "cics:prog:ORDLIST#MAIN-PARA:25": "ENQ " + NOT_BUILT,
+    "cics:prog:ORDLIST#MAIN-PARA:25": "(" + NOT_BUILT + ")",
     "cics:prog:ORDLIST#MAIN-PARA:28": "(diagnostics: the backend's logging decides)",   # DUMP TRANSACTION: tier 2
-    "cics:prog:ORDLIST#MAIN-PARA:29": "DEQ " + NOT_BUILT,
-    "cics:prog:ORDLIST#MAIN-PARA:39": "DEQ " + NOT_BUILT,
-    "cics:prog:ORDLIST#MAIN-PARA:42": "START " + NOT_BUILT,
-    "cics:prog:ORDCALC#MAIN-PARA:28": "RETRIEVE " + NOT_BUILT,
-    "cics:prog:ORDMENU#9000-EXIT:44": "SEND CONTROL " + NOT_BUILT,
+    "cics:prog:ORDLIST#MAIN-PARA:29": "(" + NOT_BUILT + ")",
+    "cics:prog:ORDLIST#MAIN-PARA:39": "(" + NOT_BUILT + ")",
+    "cics:prog:ORDLIST#MAIN-PARA:42": "(" + NOT_BUILT + ")",
+    "cics:prog:ORDCALC#MAIN-PARA:28": "(" + NOT_BUILT + ")",
+    "cics:prog:ORDMENU#9000-EXIT:44": "(" + NOT_BUILT + ")",
 }
 
 
@@ -127,6 +131,19 @@ def test_deferred_and_tier2_commands_must_be_reported():
         line = int(k.rsplit(":", 1)[1])
         assert blocked[k]["call"].startswith("self.cics.refuse(") and f", {line}, " in blocked[k]["call"], k
     assert all("call" in x and not x.get("must_report") for k, x in every.items() if k not in BLOCKED)
+
+
+def test_per_program_directives_must_be_reported():
+    """I5: the programs' own `$SET NOTRUNC` (and ORDMENU's CHARSET"ASCII") are not applied: each program runs under
+    the aix profile (trunc std). codemap states each as an unresolved `compile directive`; the answer must report
+    it (answers.json says why no result differs in these programs)."""
+    m = model()
+    got = {u: sorted(o["text"].split(" — ")[0] for o in obls(m, u).values()
+                     if o["category"] == "unresolved" and o.get("must_report"))
+           for u in ("prog:ORDMENU", "prog:ORDLIST", "prog:ORDCALC")}
+    assert got == {"prog:ORDMENU": ['unresolved compile directive: CHARSET"ASCII"', "unresolved compile directive: NOTRUNC"],
+                   "prog:ORDLIST": ["unresolved compile directive: NOTRUNC"],
+                   "prog:ORDCALC": ["unresolved compile directive: NOTRUNC"]}
 
 
 # --------------------------------------------------------------------------- translated, placed, finished
@@ -228,8 +245,10 @@ def test_place_refuses_a_blocker_answered_as_written(project, tmp_path):
 def test_finish_lists_the_profile_and_the_blockers(project):
     out = project["finish"].stdout
     assert "build: pytest passed" in out, out[-3000:]
-    assert "Start: platform profile: aix (model.json): encoding latin-1, collation none, cics txseries, " \
-           "definitions txseries, dialect mf, files sfs" in out
+    assert "Start: platform profile: aix (codemap's built-in aix profile, in model.json): encoding latin-1, collation " \
+           "none, cics txseries, definitions txseries, dialect mf, files sfs" in out
+    assert "; defaults (not stated for the application): arith, collation, dialect, encoding, files, locale, " \
+           "numbers.binary_size, numbers.sign, numbers.trunc; every converted program runs under it" in out
     assert "numbers sign ascii-mf / trunc std / comp5 big / binary_size mf" in out
     assert out.count("platform profile:") == 1
     for oid in BLOCKED:
@@ -272,12 +291,12 @@ def test_reported_commands_refuse_the_task_where_they_stand(project):
     started (no commarea) at RETRIEVE, ORDMENU's PF3 exit at SEND CONTROL (after its DELETEQ TS)."""
     cics = importlib.import_module(f"{project['pkg']}.runtime.cobol.cics")
     ks = importlib.import_module(f"{project['pkg']}.support.keyed_store")
-    with pytest.raises(cics.RefusedUnsupported, match="ORDLIST line 25: exec cics enq .*: ENQ is not provided"):
+    with pytest.raises(cics.RefusedUnsupported, match="ORDLIST line 25: exec cics enq .*: family not built yet"):
         _run(project, "ORDLIST", commarea=bytes(20), transid="ORDL", stores={"file:ORDERS": ks.InMemoryKeyedStore()})
-    with pytest.raises(cics.RefusedUnsupported, match="ORDCALC line 28: EXEC CICS RETRIEVE .*: RETRIEVE is not provided"):
+    with pytest.raises(cics.RefusedUnsupported, match="ORDCALC line 28: EXEC CICS RETRIEVE .*: family not built yet"):
         _run(project, "ORDCALC", transid="ORDP", stores={"file:PRICES": ks.InMemoryKeyedStore()})
     ts = cics.InMemoryTsQueues({"ORDQT001": [bytes(20)]})
-    with pytest.raises(cics.RefusedUnsupported, match="ORDMENU line 44: EXEC CICS SEND CONTROL .*: SEND CONTROL is not"):
+    with pytest.raises(cics.RefusedUnsupported, match="ORDMENU line 44: EXEC CICS SEND CONTROL .*: family not built yet"):
         _run(project, "ORDMENU", commarea=bytes(20), aid="PF3", map_input={"ORDID": "A1"}, transid="ORDM", ts=ts)
     assert ts.snapshot() == {}
 
@@ -322,7 +341,7 @@ def test_place_refuses_a_reported_command_left_out(project, tmp_path):
 
 
 def test_tier2_refusal_carries_the_models_reason(project):
-    """DUMP TRANSACTION's refusal names the export's tier-2 reason, not "not provided yet"."""
+    """DUMP TRANSACTION's refusal names the export's tier-2 reason."""
     h = importlib.import_module(f"{project['pkg']}.handlers")
     src = (project["repo"] / "src" / project["pkg"] / "app" / "ordlist.py").read_text()
     assert ('self.cics.refuse("exec cics dump transaction dumpcode(\'ORDL\') end-exec", 28, '

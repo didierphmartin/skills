@@ -129,17 +129,83 @@ def test_command_the_runtime_does_not_provide_is_reported():
     assert T.cics_not_provided({"command": "READ"}) is None
 
 
-def test_a_command_that_is_a_call_stays_that_call():
-    # a link to another program is a command and a call at the same line: its call obligation covers it
-    m = model()
+def _link(m, target="prog:SUB", program=None, **cmd):
     main = routine(m, "0000-MAIN")
     main["commands"].append({"command": "LINK", "line": 23, "text": "EXEC CICS LINK PROGRAM('SUB') END-EXEC",
-                             "options": {"PROGRAM": {"literal": "SUB"}}, "target": "prog:SUB", "supported": True,
-                             "evidence": []})
-    main["calls"].append({"target": "prog:SUB", "dispatch": "static", "candidates": ["prog:SUB"], "how": "parsed",
-                          "expr": "EXEC CICS LINK PROGRAM('SUB')", "line": 23, "evidence": []})
-    o = obls(m)
-    assert f"cics:{UNIT}#0000-MAIN:23" not in o and f"cics:{UNIT}#0000-MAIN:18" in o
+                             "options": {"PROGRAM": program or {"literal": "SUB"}}, "target": target,
+                             "supported": True, "evidence": [], **cmd})
+    if target:
+        main["calls"].append({"target": target, "dispatch": "static", "candidates": [target], "how": "parsed",
+                              "expr": "EXEC CICS LINK PROGRAM('SUB')", "line": 23, "evidence": []})
+    return f"cics:{UNIT}#0000-MAIN:23"
+
+
+def test_a_link_to_a_program_not_translated_is_reported():
+    """I2: a LINK the target cannot write as its exact call is a blocker the answer reports, refused where it stands
+    (it was dropped: no obligation, so the translator wrote a plain call). The callee prog:SUB is not in the model:
+    the runtime runs a LINK only through the callee's factory."""
+    m = model()
+    oid = _link(m)
+    o = obls(m)[oid]
+    assert o["must_report"] is True
+    why = "LINK to a program not translated (prog:SUB: the model holds no such program): not supported"
+    assert o["call"] == f'self.cics.refuse("EXEC CICS LINK PROGRAM(\'SUB\') END-EXEC", 23, "{why}", program="COACT00C")'
+    assert why in o["text"]
+
+
+def test_a_link_to_a_program_not_named_by_a_literal_is_reported():
+    m = model()
+    oid = _link(m, target=None, program={"field": f"{UNIT}#WS-MESSAGE"})
+    o = obls(m)[oid]
+    assert o["must_report"] is True
+    assert "LINK to a program not named by a literal: dispatch by name not built" in o["call"]
+
+
+def test_an_unsupported_link_is_reported():
+    """A LINK the model does not support (CHANNEL: the channels reason in order.json) is reported with that reason,
+    never dropped."""
+    m = model()
+    m.order.setdefault("blockers", []).append({"unit": UNIT, "reason": "channels: not verified", "commands":
+                                               ["LINK CHANNEL"], "evidence": []})
+    oid = _link(m, supported=False, unsupported=["CHANNEL"])
+    routine(m, "0000-MAIN")["commands"][-1]["options"]["CHANNEL"] = {"literal": "CH1"}
+    o = obls(m)[oid]
+    assert o["must_report"] is True and "channels: not verified" in o["call"]
+
+
+def test_unsupported_reason_matches_the_form_with_its_options():
+    """M2: order.json's row names the form with the options its reason blocks (READQ TS SET): a command of that form
+    whose unsupported options include them gets that reason, not the generic one."""
+    from core_obligations import unsupported_reason
+    m = model()
+    m.order["blockers"] = [{"unit": UNIT, "reason": "pointer storage", "commands": ["READQ TS SET"]},
+                           {"unit": UNIT, "reason": "channels: x", "commands": ["RETURN CHANNEL"]}]
+    unit = m.units[UNIT]
+    assert unsupported_reason(m, unit, {"command": "READQ TS", "unsupported": ["SET"]}) == "pointer storage"
+    assert unsupported_reason(m, unit, {"command": "RETURN", "unsupported": ["CHANNEL"]}) == "channels: x"
+    assert unsupported_reason(m, unit, {"command": "READQ TS", "unsupported": ["SYSID"]}) == \
+        "not supported under the platform profile: SYSID"
+    m.order["blockers"] = [{"unit": UNIT, "reason": "a", "commands": ["READ SET"]},
+                           {"unit": UNIT, "reason": "b", "commands": ["READ GENERIC"]}]
+    assert unsupported_reason(m, unit, {"command": "READ", "unsupported": ["SET", "GENERIC"]}) == "a; b"
+
+
+def test_resp_into_a_native_binary_item_off_its_byte_order_is_reported():
+    """R36: RESP/RESP2 are written big-endian (a COMP fullword); an item declared COMP-5 under a profile whose comp5
+    is little would get swapped bytes: the command is reported; under comp5 big it is the exact call."""
+    m = model()
+    for f in m.units[UNIT]["fields"]:
+        if f["name"] == "WS-RESP-CD":
+            f["type"]["source_type"] = "PIC S9(9) COMP-5"
+    prof = {"name": "x", "source": "file", "encoding": "latin-1", "collation": None, "cics": "txseries",
+            "definitions": "txseries", "dialect": "mf", "files": "sfs", "locale": "C", "arith": "compat",
+            "numbers": {"sign": "ascii-mf", "trunc": "std", "comp5": "little", "binary_size": "ibm"}}
+    m.model["platform_profile"] = prof
+    o = obls(m)[READ_ID]
+    assert o["must_report"] is True
+    assert "RESP into a native binary item (PIC S9(9) COMP-5) under numbers.comp5 little" in o["call"]
+    prof["numbers"]["comp5"] = "big"
+    assert obls(m)[READ_ID]["call"] == READ_CALL
 
 
 def test_cics_entry_replaces_entry():

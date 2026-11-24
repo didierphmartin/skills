@@ -300,9 +300,13 @@ LINK = {"command": "LINK", "text": "EXEC CICS LINK PROGRAM('SUB') END-EXEC", "op
         "target": "prog:SUB", "supported": True}
 
 
-def test_link_with_its_call_stays_that_call():
-    o = _with(common.load_model(CICS), LINK, 23, "prog:SUB")
-    assert f"cics:{UNIT}#0000-MAIN:23" not in o and f"cics:{UNIT}#0000-MAIN:18" in o
+def test_link_to_a_program_not_translated_is_reported():
+    # I2: the callee prog:SUB is not in the model, so the runtime has no factory to LINK to: a blocker the answer
+    # reports, refused where it stands (it was dropped, leaving the translator a plain call)
+    m = common.load_model(CICS)
+    assert f"cics:{UNIT}#0000-MAIN:23" in _with(m, LINK, 23, "prog:SUB")
+    link = next(o for o in obligations(m, m.items[ITEM], {}, "none", T) if o["id"] == f"cics:{UNIT}#0000-MAIN:23")
+    assert link["must_report"] is True and "LINK to a program not translated" in link["call"]
 
 
 def test_a_command_at_the_line_of_another_call_is_kept():

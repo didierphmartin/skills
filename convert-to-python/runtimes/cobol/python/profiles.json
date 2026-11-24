@@ -1,5 +1,5 @@
 {
- "about": "The platform profiles this runtime knows by name and the TXSeries command data it applies, copied from codemap-java (tests/test_platform_profile.py checks the copy against it): `profiles` are codemap-java's built-in model/profiles/<name>.json without their `_notes` (what model.json's `platform_profile` holds, but `source`); `txseries` is from plugins/cobol/cics_txseries.json (TXSeries for Multiplatforms 9.1's command reference, each entry citing its IBM page): the conditions TXSeries accepts but never raises (`never_raised`), the fixed values ASSIGN returns (`assign_fixed`: hex bytes, or a binary number of `bytes`), the blocker reasons, and per command form the options whose operand it writes (`writes`), the options TXSeries ignores (`ignored`) or does not support (`txseries_unsupported`), options blocked by a reason (`option_reasons`) and HANDLE AID's never-raised keys (`never_raised`). Read by profiles.py and cics.py; never edited by hand: re-copy it when codemap-java's data changes.",
+ "about": "The platform profiles this runtime knows by name and the TXSeries command data it applies, copied from codemap-java (tests/test_platform_profile.py checks the copy against it): `profiles` are codemap-java's built-in model/profiles/<name>.json without their `_notes` (what model.json's `platform_profile` holds, but `source` and `defaults`); `txseries` is from plugins/cobol/cics_txseries.json (TXSeries for Multiplatforms 9.1's command reference, each entry citing its IBM page): the conditions TXSeries accepts but never raises (`never_raised`), the fixed values ASSIGN returns (`assign_fixed`: hex bytes, or a binary number of `bytes`), the blocker reasons, and per command form the options whose operand it writes (`writes`), the options TXSeries ignores (`ignored`) or does not support (`txseries_unsupported`), options blocked by a reason (`option_reasons`, and per platform `platform_option_reasons`) and HANDLE AID's never-raised keys (`never_raised`). Read by profiles.py and cics.py; never edited by hand: re-copy it when codemap-java's data changes.",
  "profiles": {
   "zos": {
    "name": "zos",
@@ -125,9 +125,22 @@
    "diagnostics": "diagnostics: the backend's logging decides",
    "channels": "channels: not verified on TXSeries 9.1; decided when a program uses them",
    "pointer": "pointer storage",
-   "return_immediate": "refused: TXSeries limits it to CICS Transaction Gateway terminals"
+   "return_immediate": "refused: TXSeries limits it to CICS Transaction Gateway terminals",
+   "not_built": "family not built yet: deferred until client code shows it is used",
+   "option_not_built": "option not built yet: deferred until client code shows it is used",
+   "txseries_unsupported": "not supported on TXSeries: the command's TXSeries page says so"
   },
   "forms": {
+   "ABEND": {
+    "option_reasons": {
+     "CANCEL": "option_not_built",
+     "NODUMP": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
    "ADDRESS": {
     "writes": [
      "COMMAREA",
@@ -153,7 +166,13 @@
    "ASKTIME": {
     "writes": [
      "ABSTIME"
-    ]
+    ],
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
    },
    "ASSIGN": {
     "writes": [
@@ -203,7 +222,45 @@
      "VALIDATION"
     ],
     "option_reasons": {
-     "CHANNEL": "channels"
+     "ABCODE": "option_not_built",
+     "CHANNEL": "channels",
+     "COLOR": "option_not_built",
+     "CWALENG": "option_not_built",
+     "EXTDS": "option_not_built",
+     "FACILITY": "option_not_built",
+     "FCI": "option_not_built",
+     "HILIGHT": "option_not_built",
+     "KATAKANA": "option_not_built",
+     "MAPCOLUMN": "option_not_built",
+     "MAPHEIGHT": "option_not_built",
+     "MAPLINE": "option_not_built",
+     "MAPWIDTH": "option_not_built",
+     "NETNAME": "option_not_built",
+     "NEXTTRANSID": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "ODBCHNDLLIST": "option_not_built",
+     "ODBCLISTLEN": "option_not_built",
+     "OPERKEYS": "option_not_built",
+     "OPID": "option_not_built",
+     "OPSECURITY": "option_not_built",
+     "OUTLINE": "option_not_built",
+     "PRINSYSID": "option_not_built",
+     "PROGRAM": "option_not_built",
+     "PS": "option_not_built",
+     "QNAME": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "SCRNHT": "option_not_built",
+     "SCRNWD": "option_not_built",
+     "SIGDATA": "option_not_built",
+     "SOSI": "option_not_built",
+     "STARTCODE": "option_not_built",
+     "TCTUALENG": "option_not_built",
+     "TERMCODE": "option_not_built",
+     "TWALENG": "option_not_built",
+     "USERID": "option_not_built",
+     "VALIDATION": "option_not_built"
     }
    },
    "CHANGE PASSWORD": {
@@ -246,7 +303,28 @@
    "DELETE": {
     "writes": [
      "NUMREC"
-    ]
+    ],
+    "option_reasons": {
+     "GENERIC": "option_not_built",
+     "KEYLENGTH": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "NUMREC": "option_not_built",
+     "RRN": "option_not_built",
+     "SYSID": "option_not_built"
+    }
+   },
+   "DELETEQ TD": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "SYSID": "option_not_built"
+    }
+   },
+   "DELETEQ TS": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "SYSID": "option_not_built"
+    }
    },
    "DUMP TRANSACTION": {
     "ignored": [
@@ -256,6 +334,16 @@
      "SEGMENTLIST",
      "TRT"
     ]
+   },
+   "ENDBR": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "REQID": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "SYSID": "option_not_built"
+    }
    },
    "ENTER": {
     "ignored": [
@@ -313,7 +401,30 @@
      "YYYYDDD",
      "YYYYDDMM",
      "YYYYMMDD"
-    ]
+    ],
+    "option_reasons": {
+     "DATE": "option_not_built",
+     "DATEFORM": "option_not_built",
+     "DAYCOUNT": "option_not_built",
+     "DAYOFMONTH": "option_not_built",
+     "DAYOFWEEK": "option_not_built",
+     "DDMMYY": "option_not_built",
+     "DDMMYYYY": "option_not_built",
+     "FULLDATE": "option_not_built",
+     "MMDDYY": "option_not_built",
+     "MMDDYYYY": "option_not_built",
+     "MONTHOFYEAR": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "YEAR": "option_not_built",
+     "YYDDD": "option_not_built",
+     "YYDDMM": "option_not_built",
+     "YYMMDD": "option_not_built",
+     "YYYYDDD": "option_not_built",
+     "YYYYDDMM": "option_not_built"
+    }
    },
    "FREE": {
     "writes": [
@@ -328,12 +439,44 @@
      "NOSUSPEND"
     ]
    },
+   "HANDLE ABEND": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "PROGRAM": "option_not_built",
+     "RESET": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
    "HANDLE AID": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    },
     "never_raised": [
      "LIGHTPEN",
      "OPERID",
      "TRIGGER"
     ]
+   },
+   "HANDLE CONDITION": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
+   "IGNORE CONDITION": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
    },
    "INQUIRE CONNECTION": {
     "writes": [
@@ -471,8 +614,35 @@
      "USECOUNT"
     ],
     "option_reasons": {
+     "CEDFSTATUS": "option_not_built",
+     "COBOLTYPE": "option_not_built",
+     "COPY": "option_not_built",
+     "DATALOCATION": "option_not_built",
      "ENTRYPOINT": "pointer",
-     "LOADPOINT": "pointer"
+     "EXECKEY": "option_not_built",
+     "EXECUTIONSET": "option_not_built",
+     "HOLDSTATUS": "option_not_built",
+     "LANGUAGE": "option_not_built",
+     "LENGTH": "option_not_built",
+     "LOADPOINT": "pointer",
+     "LPASTATUS": "option_not_built",
+     "NOEDF": "option_not_built",
+     "PROGTYPE": "option_not_built",
+     "REMOTENAME": "option_not_built",
+     "REMOTESYSTEM": "option_not_built",
+     "RESCOUNT": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "SHARESTATUS": "option_not_built",
+     "STATUS": "option_not_built",
+     "TRANSID": "option_not_built",
+     "USECOUNT": "option_not_built"
+    },
+    "platform_option_reasons": {
+     "txseries": {
+      "RESCOUNT": "txseries_unsupported",
+      "USECOUNT": "txseries_unsupported"
+     }
     }
    },
    "INQUIRE PROGRAM (browse)": {
@@ -880,7 +1050,17 @@
      "COMMAREA"
     ],
     "option_reasons": {
-     "CHANNEL": "channels"
+     "CHANNEL": "channels",
+     "DATALENGTH": "option_not_built",
+     "INPUTMSG": "option_not_built",
+     "INPUTMSGLEN": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "SYNCONRETURN": "option_not_built",
+     "SYSID": "option_not_built",
+     "TRANSID": "option_not_built"
     }
    },
    "LOAD": {
@@ -895,10 +1075,26 @@
      "SET": "pointer"
     }
    },
+   "POP HANDLE": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
    "POST": {
     "writes": [
      "SET"
     ]
+   },
+   "PUSH HANDLE": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
    },
    "READ": {
     "writes": [
@@ -908,7 +1104,15 @@
      "RIDFLD"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "EQUAL": "option_not_built",
+     "GENERIC": "option_not_built",
+     "GTEQ": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RBA": "option_not_built",
+     "RRN": "option_not_built",
+     "SET": "pointer",
+     "SYSID": "option_not_built"
     }
    },
    "READNEXT": {
@@ -919,7 +1123,13 @@
      "RIDFLD"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RBA": "option_not_built",
+     "REQID": "option_not_built",
+     "RRN": "option_not_built",
+     "SET": "pointer",
+     "SYSID": "option_not_built"
     }
    },
    "READPREV": {
@@ -930,7 +1140,13 @@
      "RIDFLD"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RBA": "option_not_built",
+     "REQID": "option_not_built",
+     "RRN": "option_not_built",
+     "SET": "pointer",
+     "SYSID": "option_not_built"
     }
    },
    "READQ TD": {
@@ -940,7 +1156,9 @@
      "LENGTH"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "NOEDF": "option_not_built",
+     "SET": "pointer",
+     "SYSID": "option_not_built"
     }
    },
    "READQ TS": {
@@ -951,7 +1169,9 @@
      "NUMITEMS"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "NOEDF": "option_not_built",
+     "SET": "pointer",
+     "SYSID": "option_not_built"
     }
    },
    "RECEIVE": {
@@ -980,7 +1200,11 @@
      "SET"
     ],
     "option_reasons": {
-     "SET": "pointer"
+     "ASIS": "option_not_built",
+     "FROM": "option_not_built",
+     "NOEDF": "option_not_built",
+     "SET": "pointer",
+     "TERMINAL": "option_not_built"
     }
    },
    "RETRIEVE": {
@@ -999,7 +1223,59 @@
    "RETURN": {
     "option_reasons": {
      "CHANNEL": "channels",
-     "IMMEDIATE": "return_immediate"
+     "IMMEDIATE": "option_not_built",
+     "INPUTMSG": "option_not_built",
+     "INPUTMSGLEN": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    },
+    "platform_option_reasons": {
+     "txseries": {
+      "IMMEDIATE": "return_immediate"
+     }
+    }
+   },
+   "REWRITE": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "SYSID": "option_not_built"
+    }
+   },
+   "SEND MAP": {
+    "option_reasons": {
+     "FORMFEED": "option_not_built",
+     "FRSET": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "PRINT": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
+   "SEND TEXT": {
+    "option_reasons": {
+     "ALARM": "option_not_built",
+     "CURSOR": "option_not_built",
+     "FORMFEED": "option_not_built",
+     "NLEOM": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "PRINT": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "TEXT": "option_not_built"
+    }
+   },
+   "SEND": {
+    "option_reasons": {
+     "CTLCHAR": "option_not_built",
+     "FLENGTH": "option_not_built",
+     "NOEDF": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built",
+     "WAIT": "option_not_built"
     }
    },
    "SEND (APPC)": {
@@ -1071,6 +1347,26 @@
      "ESMRESP"
     ]
    },
+   "STARTBR": {
+    "option_reasons": {
+     "EQUAL": "option_not_built",
+     "GENERIC": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RBA": "option_not_built",
+     "REQID": "option_not_built",
+     "RRN": "option_not_built",
+     "SYSID": "option_not_built"
+    }
+   },
+   "SYNCPOINT": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
+    }
+   },
    "VERIFY PASSWORD": {
     "writes": [
      "CHANGETIME",
@@ -1101,7 +1397,14 @@
     ],
     "txseries_unsupported": [
      "MASSINSERT"
-    ]
+    ],
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RBA": "option_not_built",
+     "RRN": "option_not_built",
+     "SYSID": "option_not_built"
+    }
    },
    "WRITE OPERATOR": {
     "ignored": [
@@ -1125,15 +1428,32 @@
      "TIMEOUT"
     ]
    },
+   "WRITEQ TD": {
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "SYSID": "option_not_built"
+    }
+   },
    "WRITEQ TS": {
     "writes": [
      "ITEM",
      "NUMITEMS"
-    ]
+    ],
+    "option_reasons": {
+     "NOEDF": "option_not_built",
+     "SYSID": "option_not_built"
+    }
    },
    "XCTL": {
     "option_reasons": {
-     "CHANNEL": "channels"
+     "CHANNEL": "channels",
+     "INPUTMSG": "option_not_built",
+     "INPUTMSGLEN": "option_not_built",
+     "NOEDF": "option_not_built",
+     "NOHANDLE": "option_not_built",
+     "RESP": "option_not_built",
+     "RESP2": "option_not_built"
     }
    }
   }

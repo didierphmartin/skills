@@ -459,6 +459,17 @@ def test_td_queue_definitions():
         other.deleteq_td("LOGA")
 
 
+def test_a_td_queue_of_unknown_destination_type_is_refused():
+    """A queue whose definitions disagree, or give no DestType (TD_DEFINITIONS value None): what it is, and so what
+    any command on it does, is not known: every command on it is refused (it was taken as a write-only queue)."""
+    t = task(td={"TDQ1": []}, td_unknown=frozenset({"ODDQ"}))
+    for call in (lambda: t.writeq_td("ODDQ", Area.text("A")), lambda: t.readq_td("ODDQ", into=Area.of(1)),
+                 lambda: t.deleteq_td("ODDQ")):
+        with pytest.raises(C.RuntimeRefusal, match="ODDQ.*destination type"):
+            call()
+    assert t.queues == {"TDQ1": []}
+
+
 # --------------------------------------------------------------------------- the converter's calls
 
 
@@ -635,7 +646,7 @@ def test_handlers_keep_a_terminals_queue_across_requests(project):
 
 
 def test_handlers_take_the_td_queues_from_the_model(project):
-    """R31. The model's queue_definitions (the region's TDD) give the handlers their TD queues: an intrapartition
+    """R31. The model's `definitions` (the region's TDD queue definitions) give the handlers their TD queues: an intrapartition
     one starts empty and is read and written; an extrapartition one is written to only; a caller's td= overrides."""
     h = importlib.import_module(f"{project['pkg']}.handlers")
     assert h.TD_DEFINITIONS == {"LOGQ": "extrapartition", "TDQ1": "intrapartition"}
@@ -644,6 +655,14 @@ def test_handlers_take_the_td_queues_from_the_model(project):
     r = h.run("TSQ01C", commarea=b"T", aid="ENTER", map_input={}, stores={}, transid="TS01", termid="T001",
               td={"TDQ1": [b"GIVEN"]})
     assert r.message.startswith("TD EMPTY    00 02 06 TD NEW")
+    # a definition of no known destination type (conflicting files, or no DestType): every command on it refused
+    refusal = importlib.import_module(f"{project['pkg']}.runtime.cobol.cics").RuntimeRefusal
+    h.TD_DEFINITIONS["TDQ1"] = None
+    try:
+        with pytest.raises(refusal, match="TDQ1.*destination type"):
+            h.run("TSQ01C", commarea=b"T", aid="ENTER", map_input={}, stores={}, transid="TS01", termid="T001")
+    finally:
+        h.TD_DEFINITIONS["TDQ1"] = "intrapartition"
 
 
 def test_case_shape_of_queues():

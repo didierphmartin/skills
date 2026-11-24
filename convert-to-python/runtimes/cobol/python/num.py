@@ -109,15 +109,22 @@ def _trunc(p: Pic, u: int, trunc: str) -> int:
 
 
 def fits(p: Pic, u: int) -> bool:
-    """No size error: a BINARY item under trunc std or opt holds its PICTURE's digits; under bin, and COMP-5, its
-    bytes (as GnuCOBOL -fno-binary-truncate decides); other items their PICTURE's digits."""
-    if p.storage == BINARY and numbers()["trunc"] != "bin":
-        return abs(u) < 10 ** p.digits
-    if p.storage in (BINARY, NATIVE):
-        bits = 8 * p.length
-        lo, hi = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if p.signed else (0, (1 << bits) - 1)
-        return lo <= u <= hi
-    return abs(u) < 10 ** p.digits
+    """No size error. Every item but a binary one under trunc bin and COMP-5: its PICTURE's digits hold the value.
+    Those two under dialect ibm: the PICTURE's digits too, "regardless of the TRUNC compiler option" (COBOL for AIX
+    Language Reference p. 295; GnuCOBOL -fno-binary-truncate looks at the bytes instead: divergences.json). Under
+    dialect mf: a value beyond the bytes is a size error, one within the PICTURE is none, and one beyond the PICTURE
+    that fits the bytes is refused (Micro Focus' rule for it was not read)."""
+    digits = abs(u) < 10 ** p.digits
+    if p.storage not in (BINARY, NATIVE) or (p.storage == BINARY and numbers()["trunc"] != "bin"):
+        return digits
+    if _runtime()[0].current()["dialect"] != "mf":
+        return digits
+    bits = 8 * p.length
+    lo, hi = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if p.signed else (0, (1 << bits) - 1)
+    if lo <= u <= hi and not digits:
+        _refuse(f"dialect mf: {u} has more digits than {p.source!r} holds but fits its {p.length} bytes; whether "
+                "Micro Focus raises a size error there was not read (IBM: the PICTURE decides)")
+    return lo <= u <= hi
 
 
 def _zoned_get(a: Area, p: Pic, sign: str = "ebcdic") -> int:

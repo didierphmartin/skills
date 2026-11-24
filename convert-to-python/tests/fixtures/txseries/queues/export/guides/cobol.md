@@ -31,6 +31,13 @@ Counts in a report come from `index`'s `nodes_by_type` (programs, copybooks, fil
   has `$SET` lines it is an unresolved fact of type `source format` (ISO or Micro Focus free is not decided; the
   lines are read as ISO free), as is a SOURCEFORMAT value other than FIXED, FREE, VARIABLE (e.g. `"TERMINAL"`:
   the lines after it keep their format).
+- Every other directive option of the program's source (`$SET NOTRUNC IBMCOMP`, `CBL TRUNC(BIN),ARITH(EXTEND)`,
+  `PROCESS NUMPROC(PFD)`, ...) is not applied: every program runs under the application's platform profile. Each is
+  an unresolved fact of type `compile directive` of the program, naming the option as written, its line and, where
+  the documentation says, the profile key it bears on (`numbers.trunc` for TRUNC/NOTRUNC, `numbers.binary_size` for
+  IBMCOMP/NOIBMCOMP, `numbers.sign` for SIGN and IBM's CHAR, `encoding` for CHARSET, `dialect`, `arith` for IBM's
+  ARITH). A program compiled with options its profile does not state needs a decision (a profile file for the
+  application, or a change): a converter reports it, never runs it as if it did not say so.
 - A copybook is read in the format in effect where it is copied (Micro Focus carries the includer's format into
   the copybook; a `$SET` in the copybook holds inside it). A copybook nothing copies is read by its own lines; one
   copied under two formats too, and each COPY of it (and the copybook) has an unresolved `source format` fact
@@ -294,14 +301,15 @@ holds TXSeries 10.1's `GET CONTAINER` and `PUT CONTAINER` (`release: "10.1"`, th
 recorded): tier 2 with the channels reason.
 
 **Supported is decided at export**, from the application's platform profile (`cics`: `cics-ts` or `txseries`); the
-manifest hands the table to the core as the plug-in's platform command rules. A command is supported when its
-form is tier 1 and every option it names is on the form's page (or common) and none is blocked with a reason; the
-options that are not go in `unsupported`. The program is then an `order.json` blocker:
+manifest hands the table to the core as the plug-in's platform command rules. A command is supported when the
+converter runs it: its form is tier 1 with no `reason`, every option it names is on the form's page (or common),
+and none is blocked with a reason (the profile's platform's `platform_option_reasons` first, then
+`option_reasons`); the options that are not go in `unsupported`. The program is then an `order.json` blocker:
 
 - a form not in the table, or an option not on its page: reason `unsupported platform command: <form> <option>,
   ...` (one row per program, as in P1b);
-- a tier-2 form, or an option blocked on a tier-1 form: the reason below, one row per reason with `commands`
-  (the forms, and the options blocked);
+- a tier-2 form, a tier-1 form not built yet, or an option blocked on a tier-1 form: the reason below, one row
+  per reason with `commands` (the forms, and the options blocked);
 - a tier-1 form whose options are not verified (none today): reason `options not verified`; a tier-2 form whose
   page shows none (`SET TRANCLASS`, the container commands) is blocked by its reason.
 
@@ -313,8 +321,21 @@ HANDLE, READ, READNEXT, READPREV, READQ TD, READQ TS, RECEIVE, RECEIVE MAP, RELE
 REWRITE, SEND, SEND CONTROL, SEND MAP, SEND TEXT, SIGNOFF, SIGNON, START, STARTBR, SYNCPOINT, UNLOCK, VERIFY
 PASSWORD, WRITE, WRITE OPERATOR, WRITEQ TD, WRITEQ TS, XCTL. On these, an option that sets a pointer (`SET`,
 `ENTRY`, ADDRESS `CWA`/`TWA`/`TCTUA`, INQUIRE PROGRAM `ENTRYPOINT`/`LOADPOINT`) is blocked with "pointer storage",
-`CHANNEL` (ASSIGN, LINK, XCTL, RETURN) with the channels reason, and RETURN `IMMEDIATE` with "refused: TXSeries
-limits it to CICS Transaction Gateway terminals" (the RETURN page; the runtime refuses it too).
+`CHANNEL` (ASSIGN, LINK, XCTL, RETURN) with the channels reason, and, under `txseries` only, RETURN `IMMEDIATE`
+with "refused: TXSeries limits it to CICS Transaction Gateway terminals" (the RETURN page; the runtime refuses it
+too) and INQUIRE PROGRAM `RESCOUNT`/`USECOUNT` with "not supported on TXSeries: the command's TXSeries page says so"
+(the options a page says TXSeries does not support, `txseries_unsupported`, but those it ignores: WRITE MASSINSERT
+stays supported, the runtime ignores it).
+
+**Not built yet.** Tier 1 is the API a request handler can run; the converter builds it family by family, and the
+families no application has shown yet are deferred (P1c Tasks 9-12) until client code shows they are used. Until
+then a tier-1 form of such a family has `reason: "not_built"` ("family not built yet: deferred until client code
+shows it is used"): ADDRESS, CANCEL, DELAY, DEQ, ENQ, INQUIRE FILE, INQUIRE TRANSACTION, LOAD, RECEIVE, RELEASE,
+RESETBR, RETRIEVE, SEND CONTROL, SIGNOFF, SIGNON, START, UNLOCK, VERIFY PASSWORD, WRITE OPERATOR; and an option of a
+built form that the converter has not built is blocked with `option_not_built` ("option not built yet: deferred
+until client code shows it is used": FORMATTIME `MMDDYYYY`, `NOHANDLE` on ASKTIME or LINK, READ `GENERIC`, RETURN
+`IMMEDIATE` under `cics-ts`, ...). P1b's options (the table below) are never among them. These are blockers in
+`order.json`, so the model lists every command a conversion must report.
 
 | tier 2 | forms | reason |
 |---|---|---|

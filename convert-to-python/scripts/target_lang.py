@@ -287,25 +287,50 @@ def cics_refuse_call(unit, command: dict, why: str) -> str | None:
 
 def cics_call_refusal(model, unit, command: dict) -> str | None:
     """Why a call command the platform runs (a variant with `program`) cannot be written as its exact call, when the
-    target knows: its callee, a translated program the platform runs, is also called directly by the unit (one
-    collaborator cannot be both a fresh program per platform call and a plain object). None otherwise (a callee not
-    named by a literal or not translated: the command stays the model's call)."""
+    target knows: a program definition of its name names two programs; its callee is not named by a literal (no
+    target: the runtime runs a call only through the callee's factory, dispatch by name is not built) or is not a
+    program the model holds (not translated: no factory); its callee, a translated program the platform runs, is
+    also called directly by the unit (one collaborator cannot be both a fresh program per platform call and a plain
+    object). None otherwise (the caller gives its own reason)."""
     _lang, table = _table_for(command.get("command"))
     variants = (table or {}).get("commands", {}).get(command.get("command")) or []
     if not any(v.get("program") for v in variants):
         return None
+    texts, form = table.get("texts") or {}, command.get("command")
+    if not command.get("target"):
+        return texts.get("call_by_name", "").format(form=form) or None
     two = pygen.definition_conflict(model, command.get("target"))
     if two:
         return (f"the program definition {command['target'].split(':', 1)[-1]} names two programs "
                 f"({', '.join(two)}): never chosen")
     tgt = pygen.resolve_callee(model, command.get("target"))
     if not tgt or tgt not in model.units:
-        return None
+        return texts.get("call_untranslated", "").format(form=form, program=command["target"]) or None
     if not common.command_unit(model.units[tgt]) or tgt in pygen._factory_callees(unit,
                                                                                    pygen.platform_collaborator(unit),
                                                                                    model):
         return None
     return (table.get("texts") or {}).get("called_and_run") or "the callee is also called directly: not supported"
+
+
+def cics_command_refusal(model, unit, command: dict, names) -> str | None:
+    """Why a platform command would be written wrong on the model's platform profile, from the commands table's
+    `native_binary` rule: an option it names (RESP, RESP2) whose item is declared native binary (COMP-5) while the
+    profile's numbers.comp5 is not the byte order the runtime writes that option in. None otherwise."""
+    lang, table = _table_for(command.get("command"))
+    rule = (table or {}).get("native_binary")
+    if not rule or names is None:
+        return None
+    prof, _note = platform_profile(model, lang)
+    order = (prof.get("numbers") or {}).get(rule["profile"])
+    if order == rule["order"]:
+        return None
+    for opt in rule["options"]:
+        val = (command.get("options") or {}).get(opt)
+        declared = names(val["field"], "declared") if isinstance(val, dict) and "field" in val else None
+        if declared and re.search(rule["declared"], declared, re.I):
+            return rule["reason"].format(option=opt, declared=declared, comp5=order)
+    return None
 
 
 def cics_names(model, unit):
@@ -945,12 +970,16 @@ def platform_profile(model, lang: str) -> tuple:
 def profile_summary(prof: dict, note) -> str:
     """finish's summary line naming the platform profile every converted program runs under."""
     where = ("the runtime's built-in default: the model states none" if note else
-             "codemap's default: the export was given none" if prof.get("source") == "default" else "model.json")
+             "codemap's default: the export was given none" if prof.get("source") == "default" else
+             f"codemap's built-in {prof.get('name')} profile, in model.json" if prof.get("source") == "builtin" else
+             "model.json")
     nums = prof.get("numbers") or {}
     keys = ", ".join(f"{k} {'none' if v is None else v}" for k, v in prof.items()
-                     if k not in ("name", "source", "numbers") and not k.startswith("_"))
+                     if k not in ("name", "source", "numbers", "defaults") and not k.startswith("_"))
+    dflt = (f"; defaults (not stated for the application): {', '.join(prof['defaults'])}"
+            if prof.get("defaults") else "")
     return (f"platform profile: {prof.get('name')} ({where}): {keys}, numbers "
-            + " / ".join(f"{k} {v}" for k, v in nums.items()) + "; every converted program runs under it")
+            + " / ".join(f"{k} {v}" for k, v in nums.items()) + dflt + "; every converted program runs under it")
 
 
 def _profile_note(prof: dict, note) -> str:
@@ -959,7 +988,11 @@ def _profile_note(prof: dict, note) -> str:
     if prof.get("source") == "default":
         return (f"The export was given no profile: this is codemap's default ({prof['name']}), as model.json states "
                 f"it.")
-    return f"From model.json (the application's profile file, {prof['name']})."
+    dflt = (f" Its defaults (not stated for the application): {', '.join(prof['defaults'])}."
+            if prof.get("defaults") else "")
+    if prof.get("source") == "builtin":
+        return f"From model.json (codemap's built-in {prof['name']} profile).{dflt}"
+    return f"From model.json (the application's profile file, {prof['name']}).{dflt}"
 
 
 def program_definitions(model, notes: list | None = None) -> dict:
@@ -985,7 +1018,8 @@ def td_definitions(model, lang: str) -> dict:
     """The region's TD queues as the request handlers read them, from model.json `definitions` (0.7): the runtime
     pack's `handlers.td_queues` names the definition type and attributes (the scripts name no platform): each queue
     whose kind attribute is the TD value -> its destination type (None when not given, or definitions disagree:
-    a conflict entry keeps no attributes, so it is taken as defined, of an unknown type)."""
+    a conflict entry keeps no attributes; the handlers refuse every command on such a queue, never take it as one
+    kind)."""
     spec = ((_command_tables().get(lang) or {}).get("handlers") or {}).get("td_queues") or {}
     if not spec:
         return {}

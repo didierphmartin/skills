@@ -1,11 +1,12 @@
 """Storing an arithmetic result (COMPUTE, ADD, ... [ROUNDED] [ON SIZE ERROR]) as GnuCOBOL -std=ibm does. A BINARY
 target's size error follows the platform profile's trunc (num): std, the value has more digits than its PICTURE
 (GnuCOBOL -fbinary-truncate); bin, it does not fit its bytes (GnuCOBOL -fno-binary-truncate); opt, a value beyond the
-PICTURE is refused without ON SIZE ERROR (with it the target keeps its value, which is defined). COMP-5 targets:
-their bytes, whatever trunc says. IBM's own size-error rule (AIX Language Reference p. 295: for BINARY, COMP, COMP-4
-and COMP-5 results "the largest value that the resultant data item can contain is the value implied by the item's
-decimal PICTURE character-string, regardless of the TRUNC compiler option") differs from GnuCOBOL's under bin and for
-COMP-5; the oracle's (GnuCOBOL's) is kept here."""
+PICTURE is refused without ON SIZE ERROR (with it the target keeps its value, which is defined). Under bin and for
+COMP-5 targets the size error follows IBM's rule under dialect ibm (AIX Language Reference p. 295: for BINARY, COMP,
+COMP-4 and COMP-5 results "the largest value that the resultant data item can contain is the value implied by the
+item's decimal PICTURE character-string, regardless of the TRUNC compiler option"), not GnuCOBOL's (the bytes: the
+recorded vectors where they differ are listed in python-test/divergences.json); under dialect mf a value between the
+PICTURE's limit and the bytes' is refused (num.fits). The value stored is the same either way."""
 from __future__ import annotations
 
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal

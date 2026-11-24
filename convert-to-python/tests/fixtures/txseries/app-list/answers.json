@@ -32,13 +32,9 @@
    ]
   },
   "reported": {
-   "cics:prog:ORDLIST#MAIN-PARA:26": "DUMP TRANSACTION is tier 2 (diagnostics: the backend's logging decides): not translated; where it stands the exact call self.cics.refuse(...) refuses the run with that reason"
+   "cics:prog:ORDLIST#MAIN-PARA:26": "DUMP TRANSACTION is tier 2 (diagnostics: the backend's logging decides): not translated; where it stands the exact call self.cics.refuse(...) refuses the run with that reason",
+   "unresolved:item:prog:ORDLIST:0": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting: ADD 1 TO WS-COUNT (S9(4) COMP) past 9999 keeps 0000 here, NOTRUNC would give 10000 (codemap reports it: the compile directive is not applied)"
   },
-  "notes": [
-   {
-    "what": "directive $SET NOTRUNC (line 5)",
-    "why": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting: ADD 1 TO WS-COUNT (S9(4) COMP) past 9999 keeps 0000 here, NOTRUNC would give 10000"
-   }
-  ]
+  "notes": []
  }
 }

@@ -488,7 +488,9 @@ class _Class:
         for n in nodes:
             self.member(n)
 
-    def render(self, length):
+    def render(self, length, no_layout=None):
+        """The class; `no_layout`: why the model gives the record no layout (its area is then the runtime's NoLayout,
+        refusing any use, and no initial value is written)."""
         name = self.name
         out = [f"class {name}:", f'    """{name}: a view over its bytes (generated from the model\'s layout)."""']
         if length is not None:
@@ -498,9 +500,10 @@ class _Class:
             out += ["    " + x if x else x for x in s.splitlines()] + [""]
         out += [f"    _INIT_ITEMS = {' + '.join(self.items) or '()'}", ""]
         new = (f"Area.of(self.LENGTH)" if length is not None else "Area.of(0)")
-        out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:",
-                f"        self._area = {new} if area is None else area",
-                "        if area is None:", "            self._init()",
+        start = ([f"        self._area = NoLayout({json.dumps(no_layout)})"] if no_layout else
+                 [f"        self._area = {new} if area is None else area", "        if area is None:",
+                  "            self._init()"])
+        out += ["    def __init__(self, area: Area | None = None, **values: object) -> None:"] + start + [
                 "        for k, v in values.items():", "            if k not in self._FIELDS:",
                 f"                raise TypeError(f\"{name}() has no field {{k!r}}; fields: {{', '.join(self._FIELDS)}}\")",
                 "            setattr(self, k, v)", "",
@@ -546,21 +549,37 @@ def _fits(ctx, n, s) -> bool:
 
 def _module(header, imp, runtime, code):
     lines = [header, "from __future__ import annotations", ""] + imp.render() + \
-        [f"from {runtime} import Area, Field, Table",
+        [f"from {runtime} import Area, Field, Table"] + \
+        ([f"from {runtime}.area import NoLayout"] if "NoLayout(" in code else []) + [
          f"from {runtime}.initialize import Refused as _Refused, check as _check, initialize as _initialize, "
          f"occurrences as _occurs"]
     return "\n".join(lines) + "\n\n\n" + code + "\n"
 
 
+def no_layout(ctx) -> dict:
+    """{record id: why}: the records the model gives no layout for (the units' unresolved facts of type `binary size`:
+    a unit's top-level item or a type), whose bytes the generated code never lays out by another size."""
+    out = {}
+    for u in ctx.model.units.values():
+        for x in u.get("unresolved") or []:
+            if x.get("type") == "binary size" and x.get("expr"):
+                out.setdefault(x["expr"], f"{x['expr']}: {x.get('reason') or 'binary size'}")
+    return out
+
+
 def record_class(name, t, module, header, ctx, runtime, paths=None):
-    """A record type as a byte view. Returns (source, api, notes); `paths` (a dict) gets each field's expressions."""
+    """A record type as a byte view. Returns (source, api, notes); `paths` (a dict) gets each field's expressions.
+    A type the model gives no layout for (no_layout) gets no LENGTH and its views refuse any use (runtime NoLayout)."""
     notes, imp = [], Imports()
     c = _Class(name, ctx, notes, imp)
     nodes = [L.node(f) for f in t.get("fields") or []]
     c.members(nodes)
     if paths is not None:
         paths.update(c.paths)
-    code = c.render(t.get("length") or L._extent(nodes))
+    why = no_layout(ctx).get(t.get("id"))
+    code = c.render(None if why else (t.get("length") or L._extent(nodes)), no_layout=why)
+    if why:
+        notes.append(f"type {t.get('id')}: no layout under the platform profile: its views refuse any use")
     imp.lines.discard(f"from {module} import {name}")
     return _module(header, imp, runtime, code), c.api, notes
 
@@ -574,9 +593,15 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
     consts, props, nested, init, api, slots = [], [], [], [], [], []
     storage = L.storage(fields)
     scope.reserve([n for s in storage for n in [s.base] + s.overlays])
+    unlaid = no_layout(ctx)
     for s in storage:
         var = None
-        if s.length is not None and s.base.kind not in ("named", "ref"):
+        why = unlaid.get(s.base.id)
+        if why and s.base.kind not in ("named", "ref"):     # no layout: its bytes refuse any use, no initial value
+            var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
+            slots.append(f"        {var} = NoLayout({json.dumps(why)})")
+            notes.append(f"field {s.base.id}: no layout under the platform profile: its views refuse any use")
+        elif s.length is not None and s.base.kind not in ("named", "ref"):
             var = "self._" + scope.take(py_ident(s.base.name) + "_bytes")
             slots.append(f"        {var} = Area.of({s.length})")
         for n in [s.base] + s.overlays:
@@ -604,7 +629,7 @@ def storage_class(name, fields, module, header, ctx, runtime, paths=None):
                 paths.update(c.paths)
             nested += c.nested
             api += c.api
-            if n is s.base:
+            if n is s.base and not why:
                 init += c.init
     out = [f"class {name}:", f'    """{name}: the unit\'s storage, as views over its bytes (generated)."""'] + consts + [""]
     for s in nested:

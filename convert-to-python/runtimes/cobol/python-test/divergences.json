@@ -1,0 +1,41 @@
+{
+ "about": "Recorded vectors (vectors/<file>.json, by index) where the runtime's result differs from the oracle's (GnuCOBOL's) on purpose, and what the runtime gives instead (under dialect ibm, the profile the replays run under). Read by test_vectors.py and the skill's tests/test_number_storage.py.",
+ "why": "GnuCOBOL decides a size error on a binary item under binary-truncate no (TRUNC(BIN)) and on COMP-5 by its bytes; IBM by the PICTURE's digits whatever TRUNC says (COBOL for AIX Language Reference p. 295: \"the largest value that the resultant data item can contain is the value implied by the item's decimal PICTURE character-string, regardless of the TRUNC compiler option\"): the runtime follows IBM under dialect ibm (a known divergence from the oracle; the value stored is the same)",
+ "vectors": [
+  {
+   "file": "arith",
+   "index": 6,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 43,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 57,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 59,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 75,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 88,
+   "size_error": true
+  },
+  {
+   "file": "numbers",
+   "index": 90,
+   "size_error": true
+  }
+ ]
+}

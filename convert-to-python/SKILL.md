@@ -121,12 +121,19 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
   program runs: the runtime's rules, the generated request handlers (`PROFILE`) and the request cases (a case may name
   another built-in profile). An export without one runs under the runtime's default and finish says so. `finish.py`
   prints the profile in its summary (`Start: platform profile: <name> (...)`). Never write a profile's rule into the
-  code (no hand-made sign byte, code page or truncation); a compiler directive that differs from the profile (e.g. a
-  program compiled without binary truncation under a profile that truncates) is a note in `reported`.
+  code (no hand-made sign byte, code page or truncation). A compiler directive in the program's source that codemap
+  does not apply (`$SET NOTRUNC`, `CBL TRUNC(BIN)`, ...: an unresolved `compile directive`) and a record codemap gives
+  no layout under the profile (an unresolved `binary size`: its generated views refuse any use) are obligations to
+  put in `reported` (`place.py` refuses them answered). Model.json's `platform_profile.defaults` lists the values
+  its profile file labels as defaults (finish's summary names them): choices, not facts about the application.
 - **Tier 2.** A command the model marks unsupported for the profile (its blocker in `plan.py`'s report names the
   reason) is an obligation to put in `reported`; `place.py` refuses it answered as written.
-- **Families not built.** A command the model supports but the runtime has no method for yet (its obligation says
-  "is not provided by the runtime yet") is reported the same way; `place.py` refuses it answered as written. Where
+- **Families not built.** A command whose family (or option) the converter has not built yet is a blocker in the
+  model (reason "family not built yet: ..." / "option not built yet: ..."; an export before that marked such a
+  command supported and its obligation says "is not provided by the runtime yet") and is reported the same way;
+  so is a call command the runtime cannot run as its exact call (a LINK to a program not named by a literal or
+  not translated, a callee both called and linked) and a RESP/RESP2 into a native binary item off the runtime's
+  byte order; `place.py` refuses them answered as written. Where
   either stands, write the exact call its obligation gives (the runtime's `refuse`, naming the command, its line and
   the model's reason): the run stops there instead of going on without it, and `place.py` refuses an answer that
   leaves it out. finish lists every reported obligation.

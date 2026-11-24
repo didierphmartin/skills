@@ -31,7 +31,7 @@ from prof_rt import cics as C, dfh, intrinsic as F, profiles as P  # noqa: E402
 from prof_rt.area import Area  # noqa: E402
 
 DATA = json.loads((PACK / "profiles.json").read_text(encoding="utf-8"))
-FORM_KEYS = ("writes", "ignored", "txseries_unsupported", "option_reasons", "never_raised")
+FORM_KEYS = ("writes", "ignored", "txseries_unsupported", "option_reasons", "platform_option_reasons", "never_raised")
 
 
 # --------------------------------------------------------------------------- the copy of codemap-java's data
@@ -47,6 +47,25 @@ def test_quirks_match_codemap():
     assert tx["forms"] == {n: e for n, e in want.items() if e}
     assert tx["forms"]["WRITE"]["ignored"] == ["MASSINSERT"]
     assert "EOF" in tx["never_raised"]["conditions"]
+
+
+@pytest.mark.skipif(not TXSERIES.exists(), reason=f"{TXSERIES} is absent: the copy cannot be checked")
+def test_codemap_marks_what_the_runtime_does_not_build():
+    """I1: codemap's command table says what this converter runs: a tier-1 form whose family the runtime's commands
+    table does not have carries the reason not_built (a blocker in order.json), every other tier-1 form is in the
+    commands table; an option the commands table writes is never marked option_not_built."""
+    d = json.loads(TXSERIES.read_text(encoding="utf-8"))
+    built = json.loads((PACK / "commands.json").read_text(encoding="utf-8"))["commands"]
+    tier1 = {n: f for n, f in d["forms"].items() if f["tier"] == 1}
+    assert {n for n, f in tier1.items() if f.get("reason") == "not_built"} == set(tier1) - set(built)
+    assert {n for n, f in tier1.items() if not f.get("reason")} <= set(built)
+    for name, variants in built.items():
+        written = set()
+        for v in variants:
+            written |= {o for o, _ in v.get("args") or []} | set(v.get("options") or {}) | set(v.get("store") or [])
+            written |= {v[k] for k in ("program", "when") if v.get(k)}
+        marked = {o for o, r in (tier1[name].get("option_reasons") or {}).items() if r == "option_not_built"}
+        assert not marked & written, (name, marked & written)
 
 
 @pytest.mark.skipif(not (CODEMAP / "model" / "profiles").is_dir(), reason="codemap-java's profiles are absent")
@@ -98,6 +117,22 @@ def test_a_profile_missing_a_key_or_with_an_unknown_value_is_refused():
         P.resolve(dict(P.builtin("zos"), dialect="acu"))
     with pytest.raises(C.RuntimeRefusal, match="vms"):
         P.resolve("vms")
+
+
+def test_a_builtin_profile_with_its_defaults_is_read_and_summarised():
+    """I6: model.json records a built-in profile as `source: builtin` with the key paths its file labels as
+    defaults (`defaults`): the runtime accepts both, and finish's summary names the defaults, so they never pass as
+    the application's stated platform."""
+    import target_lang as T
+    prof = {**P.builtin("aix"), "source": "builtin", "defaults": ["dialect", "numbers.sign"]}
+    assert P.resolve(prof)["defaults"] == ["dialect", "numbers.sign"]
+    with pytest.raises(C.RuntimeRefusal, match="defaults"):
+        P.resolve({**prof, "defaults": "dialect"})
+    line = T.profile_summary(prof, None)
+    assert line.startswith("platform profile: aix (codemap's built-in aix profile, in model.json): ")
+    assert "defaults (not stated for the application): dialect, numbers.sign" in line and "defaults [" not in line
+    assert T.profile_summary({**prof, "source": "file"}, None).startswith("platform profile: aix (model.json): ")
+    assert "defaults" not in T.profile_summary({k: v for k, v in prof.items() if k != "defaults"}, None)
 
 
 # --------------------------------------------------------------------------- COBOL rules from the profile

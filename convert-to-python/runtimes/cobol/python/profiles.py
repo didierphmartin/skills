@@ -14,7 +14,9 @@ from pathlib import Path
 from .cics import RuntimeRefusal
 
 DATA: dict = json.loads((Path(__file__).with_name("profiles.json")).read_text(encoding="utf-8"))
-# The keys of a profile and the values each may take (None: any codec name, or a locale name); `source` is optional.
+# The keys of a profile and the values each may take (None: any codec name, or a locale name); `source` (builtin,
+# file, default: where the export took it from) and `defaults` (the key paths its file labels as defaults) are
+# optional.
 _VALUES = {"name": None, "encoding": "codec", "collation": "codec|null", "cics": ("cics-ts", "txseries"),
            "definitions": ("csd", "txseries"), "dialect": ("ibm", "mf"), "files": ("vsam", "sfs", "db2", "mf-indexed"),
            "numbers": None, "locale": None, "arith": ("compat", "extend")}
@@ -44,7 +46,10 @@ def resolve(profile) -> dict:
         return builtin(profile)
     if not isinstance(profile, dict):
         raise RuntimeRefusal(f"platform profile: a name or a dict, not {type(profile).__name__}")
-    keys = set(profile) - {"source"}
+    keys = set(profile) - {"source", "defaults"}
+    d = profile.get("defaults", [])
+    if not (isinstance(d, list) and all(isinstance(x, str) and x for x in d)):
+        raise RuntimeRefusal("platform profile: defaults must be a list of key paths")
     for k in sorted(set(_VALUES) - keys):
         raise RuntimeRefusal(f"platform profile: the key {k} is missing")
     for k in sorted(keys - set(_VALUES)):
