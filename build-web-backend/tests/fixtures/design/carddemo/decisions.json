@@ -183,8 +183,7 @@
    ],
    "evidence": [
     "ev:d8381c567672"
-   ],
-   "final_path": "/resources/0/operations/4"
+   ]
   },
   {
    "id": "update_pf3_save_and_back",
@@ -218,9 +217,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "1a03d0488b43b6265e6ebc2fb7c57173b683ec1ccc37a5941be47af483e018ab",
+  "resources.json": "a4a3c631e3fdbbdc24e2dd07249a205134acf074e3eb8ff74e1499be18f18c37",
   "entities.json": "e9b660f6dd00af1e16c4c6a67f21c9e05392ff09c8ff6479d8186a4b254e3491",
-  "screens.json": "7220d3aee2976ffeb7208a1228717ecf353fcc7bf828e39250fbb05d3d5fdb40",
-  "auth.json": "dfde2e399cfa5f7576af064f0d56b4f49aa2850893281ef61e5723eba8ee9e7c"
+  "screens.json": "126bfb0bafef266edea177b39958f07594075d5c841073b714086a53ff58ec55",
+  "auth.json": "e2ef8e7bafd611b547528abf44a9fdc0a47d95f215507bbd9960f78193adb9c2",
+  "openapi.yaml": "47ec4d8b3ce10a9abe930cf382c465297e49f6bbfad3484519bc4866f4deb2d9"
  }
 }

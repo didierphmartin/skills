@@ -281,7 +281,7 @@
      "entry": "read_for_delete"
     },
     {
-     "label": "COSGN0A",
+     "label": "Sign on",
      "option": null,
      "to": "sign_on",
      "model_ids": [
@@ -584,7 +584,7 @@
    ],
    "navigation": [
     {
-     "label": "COSGN0A",
+     "label": "Sign on",
      "option": null,
      "to": "sign_on",
      "model_ids": [
@@ -2027,7 +2027,7 @@
     {
      "name": "read_for_delete",
      "kind": "view",
-     "operation": "users.read"
+     "operation": "users.read_for_delete"
     },
     {
      "name": "delete",
@@ -2264,7 +2264,7 @@
    ],
    "navigation": [
     {
-     "label": "COSGN0A",
+     "label": "Sign on",
      "option": null,
      "to": "sign_on",
      "model_ids": [
@@ -2790,7 +2790,7 @@
       "to": 150
      },
      "operations": [
-      "users.read"
+      "users.read_for_delete"
      ],
      "screen": "screen:COUSR03.COUSR3A"
     },

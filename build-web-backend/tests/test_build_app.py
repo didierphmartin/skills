@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 import build
-from conftest import DESIGNS, FIX, KEEPER, SECRET, SKILL, drive, make_package
+from conftest import DESIGNS, FIX, GATE, KEEPER, SECRET, SKILL, drive, make_package
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
 DESIGN_WEB_APP = SKILL.parent / "design-web-app"
@@ -25,6 +25,17 @@ def copy_design(app, tmp):
     dst = tmp / "design"
     shutil.copytree(DESIGNS[app], dst)
     return dst
+
+
+def approve_api(design, api):
+    """Write an edited openapi.yaml and its hash into approved_hash (as if approved so: R41), so that the checks
+    after the approval's see it."""
+    p = design / "openapi.yaml"
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    D["approved_hash"]["openapi.yaml"] = build.document_hash(yaml.safe_load(p.read_text()))
+    d.write_text(json.dumps(D, indent=1))
 
 
 def run_build(design, tmp, capsys):
@@ -76,17 +87,33 @@ def test_a_reformatted_document_is_still_approved(tmp_path, capsys):
     assert code == 0, out
 
 
+def test_refuses_a_changed_openapi(tmp_path, capsys):
+    """R41: openapi.yaml is part of the approval: one changed since, or approved before it joined, is refused."""
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    p.write_text(p.read_text().replace("CardDemo API", "Another API", 1))
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1 and out == ["openapi.yaml: does not match decisions.json approved_hash (changed since approval)"]
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    del D["approved_hash"]["openapi.yaml"]
+    d.write_text(json.dumps(D))
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1 and out[0].startswith("decisions.json/approved_hash: no hash of openapi.yaml")
+    assert not (tmp_path / "backend").exists()
+
+
 def test_refuses_an_api_document_not_written_from_the_approved_documents(tmp_path, capsys):
     design = copy_design("carddemo", tmp_path)
     p = design / "openapi.yaml"
     api = yaml.safe_load(p.read_text())
     del api["paths"]["/users/{key}"]["delete"]
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path, capsys)
     assert code == 1 and "openapi.yaml: no route for users.delete (write it again with design-web-app's openapi.py)" \
         in out
     api["info"]["version"] = "0.1+000000000000"
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path, capsys)
     assert code == 1 and any(line.startswith("openapi.yaml/info/version: ") for line in out)
 
@@ -206,21 +233,21 @@ def test_a_failed_rebuild_leaves_the_previous_build(tmp_path, capsys, monkeypatc
 
 
 def test_roles_come_from_the_approved_access(tmp_path, capsys):
-    """x-roles in openapi.yaml (not hashed) must agree with auth.json access (approved); the build uses access."""
+    """x-roles in openapi.yaml must agree with auth.json access (both approved); the build uses access."""
     design = copy_design("carddemo", tmp_path)
     p = design / "openapi.yaml"
     text = p.read_text()
     api = yaml.safe_load(text)
     api["paths"]["/users"]["get"]["x-roles"] = ["admin", "user"]
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path, capsys)
     assert code == 1 and "openapi.yaml/paths/~1users/get/x-roles: ['admin', 'user'] is not ['admin'], the roles " \
         "auth.json access offers users.list" in out[0], out
     del api["paths"]["/users"]["get"]["x-roles"]
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     code, out = run_build(design, tmp_path, capsys)
     assert code == 1 and out[0].startswith("openapi.yaml/paths/~1users/get/x-roles: missing"), out
-    p.write_text(text)
+    approve_api(design, yaml.safe_load(text))
     assert run_build(design, tmp_path, capsys)[0] == 0
     ops = runpy.run_path(str(tmp_path / "backend" / "app" / "api.py"))["OPERATIONS"]
     assert ops["users.list"]["roles"] == ["admin"] and ops["users.sign_on"]["roles"] is None
@@ -234,7 +261,7 @@ def test_path_parameters_given_by_reference(tmp_path, capsys):
     api["components"].setdefault("parameters", {})["users_key"] = ops["get"]["parameters"][0]
     for op in ops.values():
         op["parameters"] = [{"$ref": "#/components/parameters/users_key"}]
-    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    approve_api(design, api)
     assert run_build(design, tmp_path, capsys)[0] == 0
     o = runpy.run_path(str(tmp_path / "backend" / "app" / "api.py"))["OPERATIONS"]
     assert o["users.read"]["key"] == "usridin" and o["users.read"]["key_param"] == "key"
@@ -298,7 +325,7 @@ def test_bad_or_insufficient_token_never_runs_a_program(venv, built):
     api = yaml.safe_load((DESIGNS["carddemo"] / "openapi.yaml").read_text())
     calls = [(m.upper(), path.replace("{key}", "USER0001"), "x-roles" in op)
              for path, ops in api["paths"].items() for m, op in ops.items() if op.get("security") != []]
-    assert len(calls) == 5
+    assert len(calls) == 6
     got = drive(venv, built["carddemo"], f"""
 import jwt
 calls = {calls!r}
@@ -306,18 +333,20 @@ spy = Spy()
 c = client(spy)
 now = int(time.time())
 good = {{"user_id": "USER0001", "role": "A", "session_id": "s1", "iat": now, "exp": now + 600, "iss": auth.ISSUER}}
+KEY = settings.key("jwt")       # the JWT's own key (HKDF from JWT_SECRET): a token signed with the secret itself is refused
 tokens = {{
     "missing": None,
     "garbage": "not.a.jwt",
-    "expired": jwt.encode({{**good, "iat": now - 7200, "exp": now - 3600}}, {SECRET!r}, algorithm="HS256"),
-    "tampered": jwt.encode(good, {SECRET!r}, algorithm="HS256")[:-2] + "AA",
+    "expired": jwt.encode({{**good, "iat": now - 7200, "exp": now - 3600}}, KEY, algorithm="HS256"),
+    "tampered": jwt.encode(good, KEY, algorithm="HS256")[:-2] + "AA",
+    "raw_secret": jwt.encode(good, {SECRET!r}, algorithm="HS256"),
     "foreign": jwt.encode(good, "another-secret-0123456789abcdef0123456789", algorithm="HS256"),
     "unsigned": jwt.encode(good, None, algorithm="none"),
-    "no_exp": jwt.encode({{k: v for k, v in good.items() if k != "exp"}}, {SECRET!r}, algorithm="HS256"),
-    "no_claim": jwt.encode({{k: v for k, v in good.items() if k != "role"}}, {SECRET!r}, algorithm="HS256"),
-    "no_session": jwt.encode({{k: v for k, v in good.items() if k != "session_id"}}, {SECRET!r}, algorithm="HS256"),
-    "no_iss": jwt.encode({{k: v for k, v in good.items() if k != "iss"}}, {SECRET!r}, algorithm="HS256"),
-    "other_iss": jwt.encode({{**good, "iss": "another API"}}, {SECRET!r}, algorithm="HS256"),
+    "no_exp": jwt.encode({{k: v for k, v in good.items() if k != "exp"}}, KEY, algorithm="HS256"),
+    "no_claim": jwt.encode({{k: v for k, v in good.items() if k != "role"}}, KEY, algorithm="HS256"),
+    "no_session": jwt.encode({{k: v for k, v in good.items() if k != "session_id"}}, KEY, algorithm="HS256"),
+    "no_iss": jwt.encode({{k: v for k, v in good.items() if k != "iss"}}, KEY, algorithm="HS256"),
+    "other_iss": jwt.encode({{**good, "iss": "another API"}}, KEY, algorithm="HS256"),
     "regular_user": auth.issue({{"user_id": "USER0002", "role": "U"}}),
     "unknown_role": auth.issue({{"user_id": "USER0003", "role": "Z"}}),
 }}
@@ -331,7 +360,7 @@ out["calls"] = len(spy.calls)
 """)
     assert got.pop("calls") == 0
     assert got.pop("basic") == 401
-    assert len(got) == 13 * 5
+    assert len(got) == 14 * 6
     for k, (status, body, www) in got.items():
         name = k.split()[0]
         if name in ("regular_user", "unknown_role"):
@@ -512,14 +541,14 @@ def test_no_fixture_name_in_the_skill():
     """No program, copybook, map, map set, file or resource name of the test applications appears in the skill's
     SKILL.md, scripts, templates or references (application names live in tests and fixtures only)."""
     names = set()
-    for d in [*DESIGNS.values(), KEEPER]:
+    for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
         for mid in re.findall(r'"((?:prog|cpy|screen|file):[^"]+)"', text):
             names |= set(re.split(r"[:.#]", mid)[1:])
         R = json.loads((d / "resources.json").read_text())
         names |= {r["name"] for r in R["resources"]}
         names |= {f["name"] for f in json.loads((d / "screens.json").read_text())["forms"]}
-    names |= {"CardDemo", "carddemo", "ORDERS", "orders", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL"}
+    names |= {"CardDemo", "carddemo", "ORDERS", "orders", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
     names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on")}
     files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
              *[f for f in (SKILL / "templates").rglob("*") if f.is_file()]]

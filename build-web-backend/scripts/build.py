@@ -4,7 +4,8 @@
     build.py [--lang python] --design <dir> --project <converted package dir> --out <dir>
 
 Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
-`openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash is the approved one,
+`openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash, openapi.yaml's
+included (R41), is the approved one,
 and writes the backend project into `--out`: `app/` (FastAPI app, settings, JWT, error model, the adapter protocol,
 one router per resource following openapi.yaml's paths), `adapter/` (ScreenIO: each operation runs the converted
 programs' conversation), `data/` (the tables of entities.json, the KeyedStore on
@@ -107,8 +108,11 @@ def check_approval(docs):
     if not isinstance(hashes, dict):
         return ["decisions.json/approved_hash: missing (run design-web-app's approve.py)"]
     problems = []
-    for name in DOCS:
-        if hashes.get(name) != document_hash(docs[name]):
+    for name in DOCS + ["openapi.yaml"]:
+        if name not in hashes:
+            problems.append(f"decisions.json/approved_hash: no hash of {name} (approved before {name} was part of "
+                            "the approval: run design-web-app's approve.py again)")
+        elif hashes[name] != document_hash(docs[name]):
             problems.append(f"{name}: does not match decisions.json approved_hash (changed since approval)")
     return problems
 
@@ -128,14 +132,26 @@ def _ref(api, ref):
     return node
 
 
-def _json_type(api, schema):
-    """string, number, integer or boolean: the JSON type of a property schema ($ref followed)."""
-    while "$ref" in schema:
-        schema = _ref(api, schema["$ref"])
-    t = schema.get("type", "string")
-    if isinstance(t, list):
-        t = next((x for x in t if x != "null"), "string")
-    return t if t in ("string", "number", "integer", "boolean") else "string"
+def _resolved(api, schema):
+    """The property schema with its $refs followed (the outer keys kept over the referenced ones)."""
+    out = dict(schema)
+    while "$ref" in out:
+        ref = out.pop("$ref")
+        out = {**_ref(api, ref), **out}
+    return out
+
+
+def _wire(api, schema, at):
+    """How a value goes on the wire (R40): "text", or "bytes" (base64 of its bytes: contentEncoding base64). Every
+    value is a JSON string: the programs check what is typed (no server-side data-entry validation), so a number is
+    its text as typed (leading zeros kept) and nothing is converted."""
+    sch = _resolved(api, schema)
+    t = sch.get("type", "string")
+    types_ = [x for x in (t if isinstance(t, list) else [t]) if x != "null"]
+    if types_ != ["string"]:
+        raise Refused([f"{at}: type {t!r}: every value of the API is a string (write openapi.yaml again with "
+                       "design-web-app's openapi.py)"])
+    return "bytes" if sch.get("contentEncoding") == "base64" else "text"
 
 
 def operations(docs):
@@ -173,7 +189,7 @@ def operations(docs):
                     cursor = True
                 elif p.get("in") == "query":
                     query.append({"name": p["name"], "request_field": p.get("x-request-field") or p["name"],
-                                  "type": _json_type(api, p.get("schema") or {})})
+                                  "wire": _wire(api, p.get("schema") or {}, f"{at}/parameters/{p['name']}")})
             body, version = [], False
             schema = (((op.get("requestBody") or {}).get("content") or {}).get("application/json") or {}) \
                 .get("schema") or {}
@@ -182,10 +198,12 @@ def operations(docs):
                     version = True
                     continue
                 body.append({"name": name, "request_field": prop.get("x-request-field") or name,
-                             "type": _json_type(api, prop)})
+                             "wire": _wire(api, prop, f"{at}/requestBody/{name}")})
             ok = (((op.get("responses") or {}).get("200") or {}).get("content") or {}).get("application/json") \
                 or {}
-            response = sorted(((ok.get("schema") or {}).get("properties") or {}).keys())
+            props = (ok.get("schema") or {}).get("properties") or {}
+            response = sorted(props.keys())
+            response_bytes = sorted(n for n, x in props.items() if _resolved(api, x).get("contentEncoding") == "base64")
             sign_on = bool(login) and ref == login.get("operation")
             if login and not sign_on and op.get("security") == []:
                 problems.append(f"{at}: {ref} has no security but is not the sign-on")
@@ -210,6 +228,7 @@ def operations(docs):
                 "version": version,
                 "roles": roles,
                 "response": response,
+                "response_bytes": response_bytes,
             }
     for ref in refs:
         if ref not in out:

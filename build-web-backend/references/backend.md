@@ -18,7 +18,9 @@ them (exit 1, nothing written) when:
 - `openapi.yaml` was not written from the approved documents: its `info.version` is not `0.1+` and the first 12
   hex digits of the approved `resources.json` hash, an operation of `resources.json` has no route, a route names an
   operation `resources.json` does not have, or an operation other than the sign-on has `security: []` with a login;
-- an operation's `x-roles` (openapi.yaml is not hashed) is missing or differs from the roles `auth.json` `access`
+- `openapi.yaml`'s hash is not `approved_hash`'s `openapi.yaml` (R41: the API document is part of the approval; one
+  approved before it joined has no such hash: approve again);
+- an operation's `x-roles` is missing or differs from the roles `auth.json` `access`
   offers it (`<pointer>/x-roles: ...`). The routes' role checks are built from `access` (approved, hashed), never
   from `x-roles`.
 
@@ -51,7 +53,7 @@ Reformatting a document (indentation, key order) does not change its hash.
     screen_io.py          the conversation runner (handlers.run per exchange, XCTL chain, the response)
     design.py             what it reads from design/ (operations, transactions, claims, recoverability, lists)
     commarea.py           where a COMMAREA field lies in the program's storage (its COMMAREA group)
-    tokens.py             the list cursor and the version token (HMAC-SHA256 with JWT_SECRET)
+    tokens.py             the list cursor and the version token (HMAC-SHA256, each with its key derived from JWT_SECRET)
     work.py               the unit of work (the runtime's commit collaborator), the session's TS / TD queues
   scripts/load.py         the data loader (fixed-length records -> rows, and back)
   alembic.ini             `alembic upgrade head` (URL: DATABASE_URL)
@@ -79,11 +81,15 @@ One per operation of `openapi.yaml` (method and path as written there; a concret
    (`auth.require(roles)`); without one: no authentication, the `X-Session-Id` header (the per-tab session id) is
    required (`auth.session()`). A refused caller never reaches the adapter.
 2. **Shape.** Path key, query parameters (and `cursor` for a list) and the JSON body as openapi.yaml gives them:
-   an unknown parameter or body field, a JSON type other than the property's, or a body that is not JSON is 400.
-   The only required body value is an update's `version` token (the API's own, not a program input). No length,
-   required-field or value check: the translated programs keep their data-entry checks and messages
-   (the generator adds no server-side validation). A text outside latin-1 is 400 (the runtime cannot hold it),
-   each such field named.
+   an unknown parameter or body field, a value that is not a JSON string, or a body that is not JSON is 400.
+   Every value is a string on the wire (R40), requests and responses alike, and nothing is converted: a number is
+   the text typed (`"0012"` keeps its zeros; `""` and `"abc"` reach the program, whose own message answers), its
+   `x-cobol-type` (digits, scale, sign) is for the client. A bytes value (`contentEncoding: base64`) is the base64
+   of its bytes: decoded on the way in (one latin-1 character per byte; not base64: 400 naming it), encoded on the
+   way out. The only required body value is an update's `version` token (the API's own, not a program input). No
+   length, required-field or value check: the translated programs keep their data-entry checks and messages (the
+   generator adds no server-side validation). A text outside latin-1 is 400 (the runtime cannot hold it), each
+   such field named.
 3. **Adapter.** One `Call(operation, request, claims, session_id, cursor, version)`: `request` keyed by the request
    field names of `resources.json` (the API's names map back through `x-request-field`), `claims` the JWT's named
    claims (`{}` without a login), `session_id` the JWT's session claim or the tab's header, `version` the token an
@@ -99,8 +105,8 @@ generated `adapter:create` (ScreenIO, below); `none`: every operation is 501.
 
 ## Authentication (`auth.json`)
 
-- **Login form** (`login` set): `issue(claims)` signs an HS256 JWT with `JWT_SECRET` holding every claim of
-  `auth.json` `claims` (values as the COMMAREA holds them, e.g. the role's stored value), the session claim
+- **Login form** (`login` set): `issue(claims)` signs an HS256 JWT holding every claim of `auth.json` `claims`
+  (values as the COMMAREA holds them, trailing spaces dropped: R37, e.g. the role's stored value), the session claim
   (`session.claim`: the random id the sign-on ran with, standing for the terminal id), `iss` (the API's title and
   approved version, e.g. `<title> 0.1+<hash>`), `iat` and `exp` (`iat` + `JWT_TTL_SECONDS`). On expiry the user signs on again (no refresh). The backend keeps no session.
 - `require(roles)`: 401 `unauthenticated` (with `WWW-Authenticate: Bearer`) for no token, another scheme, an
@@ -110,6 +116,16 @@ generated `adapter:create` (ScreenIO, below); `none`: every operation is 501.
   claim taken `from` the `login.role` field; a login with a role and no such claim is refused at build time.
 - The app does not start (`create_app` raises `JWT_SECRET: ...`) with a login and a `JWT_SECRET` shorter than
   32 bytes.
+- **Keys.** `JWT_SECRET` signs nothing itself: each use has a 32-byte key derived from it with HKDF-SHA256
+  (`settings.derive_key(secret, purpose)`, purposes `jwt`, `cursor`, `version`), so a token of one kind never
+  verifies as another. The list cursor and the version token are signed, not encrypted: the client can read the
+  paging keys and kept values they carry (base64url JSON), it cannot change them.
+- **No sign-on rate limit.** The sign-on route does not count failed attempts (the program may record them: a
+  refused sign-on commits its work, R35); put the API behind a reverse proxy that limits the rate of `POST
+  /session` per client (e.g. nginx `limit_req`) and terminates TLS.
+- **Same origin.** The backend sends no CORS headers: a browser calls it only from the origin that serves the
+  client. Serve both under one origin through a reverse proxy (the client's `/api` prefix to the backend, as the
+  client's dev and preview servers do); a client on another origin is refused by the browser.
 - **No login form**: no route has an authentication dependency; a token, if sent, is ignored.
 
 ## Error model (`errors.py`)
@@ -189,8 +205,11 @@ request's session. `sign_on` gets the typed value as the program will compare it
 (judged from the program's lines, e.g. `upper` for a `FUNCTION UPPER-CASE` of the input) is applied first, through
 the converted runtime's intrinsic function. It is called when the program reads a user (with the key the program
 reads by, whatever it did to the typed id), not before. An update of the user store that gives a password verifies
-it the same way (as typed) before the program reads the user, so the program finds it unchanged when it is the
-current one; an empty one is sent as the placeholder (kept).
+it the same way (`compare_as` applied) before the program reads the user, so the program finds it unchanged when it
+is the current one; an empty one is sent as the placeholder (kept). Which of its outcomes the program answers ("no
+change" or updated) therefore tells whether the given password is the current one: that is the program's own
+behaviour, kept as it is, and only the roles the update is offered to (`auth.json` access, e.g. administrators) can
+call it.
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
 with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
@@ -222,7 +241,7 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | variable | default | |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./app.db` | SQLAlchemy URL (MySQL 8 or Postgres 16) |
-| `JWT_SECRET` | none | at least 32 bytes; required with a login form (the JWTs) and by an operation with a list cursor or a version token (signed with it) |
+| `JWT_SECRET` | none | at least 32 bytes; required with a login form (the JWTs) and by an operation with a list cursor or a version token; each is signed with its own key derived from it (HKDF-SHA256) |
 | `JWT_TTL_SECONDS` | 3600 | a positive number of seconds |
 | `ADAPTER` | `adapter:create` | `<module>:<factory>`: the adapter `uvicorn app.main:app` uses (`none`: none, every operation 501) |
 | `APPLID` | empty | the region's application id the programs see (`ASSIGN APPLID`; up to 8 characters) |
@@ -245,16 +264,20 @@ values). Nothing in it names an application: every name comes from `design/` and
   (`<package>.app.<program>_storage.<Program>Storage`, convert-to-python's views, `_F_<NAME>` fields) holding every
   COMMAREA field the operation names (`state_from`, `state_to`, the `next` conditions, the paging keys, the
   version values, every `auth.json` claim's `commarea_field`). The exchange starts from that group's fresh bytes
-  (its initial values) "as if the user had come through the menus", then every claim's field gets the JWT's value
-  and each `state_from` its source (`literal:` and `request.` values moved as COBOL moves them: a number into a
-  numeric field; `cursor.`, `version.`, `claim.` and `session.id` byte for byte). A later exchange starts from the
+  (its initial values) "as if the user had come through the menus", then each `state_from` gets its source
+  (`literal:` and `request.` values moved as COBOL moves them: a number into a numeric field; `cursor.`,
+  `version.`, `claim.` and `session.id` byte for byte), then every claim's field the JWT's value, padded to the
+  field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
+  refuses a `state_from` on a claim's field). A later exchange starts from the
   COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A field the
   storage does not hold once, or fields in no single item, stop the start (or the request: 500) naming them.
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
   the program; a later exchange: the previous one's RETURN TRANSID, whose program it runs); the terminal id
-  (`EIBTRMID`: 4 characters from the session id); the session's TS and TD queues; `APPLID` / `SYSID`; the unit of
+  (`EIBTRMID`: 4 characters, A-Z and 0-9, allocated when the session starts and unique among the live sessions,
+  R39; freed when the session goes; a request with no session holds one of its own meanwhile); the session's TS
+  and TD queues; `APPLID` / `SYSID`; the unit of
   work as its commit collaborator. What `handlers.run` does not take (APPLID, SYSID and the commit collaborator,
   and the terminal and queues for a `handlers.py` that predates them) reaches the task through a subclass of
   handlers' `Cics` the adapter installs once.
@@ -272,10 +295,15 @@ back by each resource's recoverability, as CICS backs out only recoverable resou
 - stores (`entities.json` `recoverable`; null is recoverable, logged at the start): the records a non-recoverable
   store wrote, rewrote or deleted are put back as the task left them once the transaction is rolled back, and
   committed;
-- the session's queues (`resources.json` `queues`, as the model states them: TSD RecoverFlag, TDD RecoveryType):
-  a recoverable TS or intrapartition TD queue goes back to what it held at the last commit, the others keep the
-  task's writes. Unstated, a TS queue is not recoverable (IBM's default) and a TD queue follows its TDD default
-  (RecoveryType none: not recoverable); an extrapartition TD queue never is.
+- the session's queues (`resources.json` `queues`, as the model states them: TSD RecoverFlag, TDD RecoveryType;
+  an attribute a definition leaves out is IBM's documented default, which the model states: RecoverFlag no, not
+  recoverable; RecoveryType logical, recoverable): a recoverable TS or intrapartition TD queue goes back to what it
+  held at the last commit, the others keep the task's writes. A queue whose recoverability is null (no definition,
+  or a value the model could not read) is treated as not recoverable, with a warning at the start; an
+  extrapartition TD queue never is.
+
+On SQLite (pysqlite) the database session begins its transaction itself (`data/schema.engine()`), so a WRITE's
+savepoint is inside it and a rollback undoes the write.
 
 **Session state:** per session id (the JWT's session claim, or the `X-Session-Id` of a tab) the TS queues (the
 runtime's `InMemoryTsQueues`) and the intrapartition TD queues are kept across requests; records written to other
@@ -301,8 +329,10 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.
 - **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
-  program is a sign-on: the claims are read from the COMMAREA it passed (`auth.json` claims' `commarea_field`, as
-  stored), `next` is that program's form; staying on its screen is 401 `sign_on_refused` with its message.
+  program is a sign-on: the claims are read from the COMMAREA it passed (`auth.json` claims' `commarea_field`,
+  trailing spaces dropped: R37), `next` is that program's form; staying on its screen is 401 `sign_on_refused`
+  with its message. That refusal is the program's normal end on its own screen: its task's work (e.g. a failed
+  attempt it records) is committed first (R35), as CICS commits at a task's normal end.
 
 **Errors:** an abend is 500 `ABEND` with its code; a runtime refusal (a command the translation does not run, a
 value it cannot hold) is raised as it is (422, its kind); a program or store the converted project lacks is 501;
@@ -311,6 +341,8 @@ expect) is 500 naming it. The adapter needs `JWT_SECRET` (32 bytes) when an oper
 token: without it the start stops (`JWT_SECRET: ...`).
 
 Tests: `tests/test_adapter.py` (a small fictional application in `tests/fixtures/`: the version token, rollback
-per recoverability, RETURN TRANSID, XCTL in one unit of work, TS per session, APPLID) and `tests/test_slice1_api.py`
+per recoverability, RETURN TRANSID, XCTL in one unit of work, TS per session, APPLID), `tests/test_gate.py`
+(another, with a sign-on: a refused sign-on's work committed, claims trimmed and re-applied last, values as
+strings and bytes as base64, terminal ids) and `tests/test_slice1_api.py`
 (the slice's two test applications, their converted projects and written cases; where they are is set in
 `tests/conftest.py`: skipped, and said, when they are not there).

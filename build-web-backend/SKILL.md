@@ -18,7 +18,7 @@ context-references: references/backend.md
 
 1. **Scripts first, never prose.** The backend is written by `build.py` only. Never write or edit a generated
    file by hand (`app/`, `design/`): change the design (design-web-app) and build again.
-2. **Approved documents only.** `build.py` refuses documents that are not approved or whose hash differs from
+2. **Approved documents only.** `build.py` refuses documents (openapi.yaml included) that are not approved or whose hash differs from
    `decisions.json` `approved_hash`. Never "fix" a hash or set `approved` yourself: the person approves, and
    design-web-app's `approve.py` writes the documents and their hashes.
 3. **Nothing guessed, nothing added.** Every route, claim and role comes from the documents. The server adds no
