@@ -29,5 +29,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 110-130: WRITEQ TD appends, READQ TD reads each record once (oldest first) until QZERO goes to HANDLE CONDITION QZERO's label, which DELETEQ TDs the queue"
+ "notes": "lines 112-132: WRITEQ TD appends, READQ TD reads each record once (oldest first) until QZERO goes to HANDLE CONDITION QZERO's label, which DELETEQ TDs the queue"
 }

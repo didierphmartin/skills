@@ -1,0 +1,11 @@
+* Transient data queue definitions (TDD) of the queues fixture, stanza form, written from IBM's TXSeries 9.1
+* TDD attribute list (DestType). The stanza layout is not shown by IBM (unverified).
+TDQ1:
+	ActivateOnStartup=yes
+	DestType=intrapartition
+	RecoveryType=none
+
+LOGQ:
+	ActivateOnStartup=yes
+	DestType=extrapartition
+	IOMode=output

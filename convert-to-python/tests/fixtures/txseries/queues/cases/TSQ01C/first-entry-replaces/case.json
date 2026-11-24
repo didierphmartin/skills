@@ -33,5 +33,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 52-64: the terminal's old queue is deleted, then written again"
+ "notes": "lines 54-66: the terminal's old queue is deleted, then written again"
 }

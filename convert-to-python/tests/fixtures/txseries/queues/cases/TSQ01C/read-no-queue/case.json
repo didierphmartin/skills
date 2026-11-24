@@ -15,5 +15,5 @@
  "expect": {
   "abend": "AEYH"
  },
- "notes": "lines 65-70: READQ TS of a queue that is not there, no RESP: QIDERR, not handled: abend AEYH"
+ "notes": "lines 67-72: READQ TS of a queue that is not there, no RESP: QIDERR, not handled: abend AEYH"
 }

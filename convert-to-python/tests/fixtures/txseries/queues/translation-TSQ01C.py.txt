@@ -18,6 +18,8 @@ def main(self) -> None:
             self.short()
         elif action == "T":
             self.td()
+        elif action == "N":
+            self.next()
         else:
             self.td_undefined()
     self.send()
@@ -107,6 +109,13 @@ def td_undefined(self) -> None:
     @7000-TD-UNDEFINED:1@
     if self.ws.ws_resp == dfh.RESP["QIDERR"]:
         self.ws.ws_msg.ws_msg_text = "NO TD QUEUE"
+
+
+def next(self) -> None:
+    @8000-NEXT:1@
+    @8000-NEXT:2@
+    self.ws.ws_msg.ws_msg_text = "NEXT"
+    self.ws.ws_msg.ws_msg_data = self.ws.ws_data
 
 
 def send(self) -> None:

@@ -69,14 +69,22 @@ def go(t, body):
     return C.run_task(lambda x: Prog(x, body), t)
 
 
-def half(v=0):
+HALF = "PIC S9(4) COMP"
+
+
+def half(v=0, pic=HALF):
+    """A 16-bit binary option field as the converter writes it: (its bytes, its declared type)."""
     a = Area.of(2)
-    C._HALFWORD.set(a, v)
-    return a
+    C.Field(pic, 0, 2).set(a, v)
+    return a, pic
 
 
 def hv(a):
-    return C._HALFWORD.int_value(a)
+    return C.Field(a[1], 0, 2).int_value(a[0])
+
+
+def items(snap):
+    return {n: q["items"] for n, q in snap.items()}
 
 
 def fullword():
@@ -128,7 +136,7 @@ def test_writeq_ts_creates_and_appends():
     t.writeq_ts(queue="Q1", from_=Area.text("BBBBBB"), length=3, numitems=num, auxiliary=True)
     t.writeq_ts(queue="Q1", from_=Area.text("CC"), item=item, numitems=num)
     assert hv(item) == 3 and hv(num) == 3
-    assert t.ts.snapshot() == {"Q1": [b"AAAA", b"BBB", b"CC"]}
+    assert items(t.ts.snapshot()) == {"Q1": [b"AAAA", b"BBB", b"CC"]}
     assert eib(t, "EIBRESP") == 0
     with pytest.raises(C.RuntimeRefusal, match="MAIN"):
         t.writeq_ts(queue="Q1", from_=Area.text("X"), main=True, auxiliary=True)
@@ -139,7 +147,7 @@ def test_writeq_ts_rewrite():
     REWRITE needs ITEM and takes no NUMITEMS (CICS TS)."""
     t = task(ts=C.InMemoryTsQueues({"Q1": [b"A", b"B"]}))
     t.writeq_ts(queue="Q1", from_=Area.text("Z"), item=half(2), rewrite=True)
-    assert t.ts.snapshot() == {"Q1": [b"A", b"Z"]}
+    assert items(t.ts.snapshot()) == {"Q1": [b"A", b"Z"]}
     r = fullword()
     t.writeq_ts(queue="NOQ", from_=Area.text("Z"), item=half(1), rewrite=True, resp=r)
     assert rv(r) == dfh.RESP["QIDERR"] == 44
@@ -160,7 +168,7 @@ def test_writeq_ts_lengerr_and_item_limit():
         t = task(profile)
         t.writeq_ts(queue="Q1", from_=Area.text("AB"), length=0, resp=r)
         assert rv(r) == dfh.RESP["LENGERR"]
-        assert t.ts.snapshot() == {}
+        assert items(t.ts.snapshot()) == {}
     big = Area.of(32764)
     r = fullword()
     task("zos").writeq_ts(queue="Q1", from_=big, resp=r)
@@ -170,7 +178,7 @@ def test_writeq_ts_lengerr_and_item_limit():
     assert rv(r) == 0
     full = C.InMemoryTsQueues({"Q1": [b"x"] * 32767})
     task(ts=full).writeq_ts(queue="Q1", from_=Area.text("y"), resp=r)
-    assert rv(r) == dfh.RESP["ITEMERR"] and len(full.snapshot()["Q1"]) == 32767
+    assert rv(r) == dfh.RESP["ITEMERR"] and len(items(full.snapshot())["Q1"]) == 32767
 
 
 # --------------------------------------------------------------------------- READQ TS
@@ -200,23 +208,27 @@ def test_readq_ts_item_and_next():
         t2.readq_ts(queue="Q1", into=into, item=1, next=True)
 
 
-def test_readq_ts_neither_item_nor_next():
-    """CICS TS takes NEXT ("the NEXT (default) option"): its first read starts at item 1. TXSeries' page states no
-    default and lists ITEMERR "the first time the queue has been read on a READQ TS NEXT command": both refused
-    under txseries (nothing is chosen)."""
-    into = Area.of(3)
+def test_readq_ts_next_on_a_fresh_queue_and_the_default():
+    """R30. Neither ITEM nor NEXT: NEXT, IBM's stated default (CICS TS: "the NEXT (default) option"; TXSeries: ITEMERR
+    for an item "specified or implied"). The first NEXT of a queue never read: item 1 on CICS TS ("NEXT starts at
+    the first record"), ITEMERR on TXSeries ("If this is the first time the queue has been read on a READQ TS NEXT
+    command"); after an ITEM read, NEXT follows it on both."""
+    into, r = Area.of(3), fullword()
     t = task("zos", ts=C.InMemoryTsQueues({"Q1": [b"ONE", b"TWO"]}))
     t.readq_ts(queue="Q1", into=into)
     assert into.bytes() == b"ONE"
     t.readq_ts(queue="Q1", into=into)
     assert into.bytes() == b"TWO"
     t = task("aix", ts=C.InMemoryTsQueues({"Q1": [b"ONE", b"TWO"]}))
-    with pytest.raises(C.RuntimeRefusal, match="no default"):
-        t.readq_ts(queue="Q1", into=into)
-    with pytest.raises(C.RuntimeRefusal, match="first"):
+    t.readq_ts(queue="Q1", into=into, resp=r)
+    assert rv(r) == dfh.RESP["ITEMERR"] and into.bytes() == b"TWO"
+    with pytest.raises(C.Abend, match="AEIZ"):
         t.readq_ts(queue="Q1", into=into, next=True)
     t.readq_ts(queue="Q1", into=into, item=1)
-    t.readq_ts(queue="Q1", into=into, next=True)        # after a retrieval NEXT is defined
+    t.readq_ts(queue="Q1", into=into, next=True)        # after a retrieval NEXT follows it
+    assert into.bytes() == b"TWO"
+    t = task("aix", ts=C.InMemoryTsQueues({"Q1": [b"ONE", b"TWO"]}, read={"Q1": 1}))
+    t.readq_ts(queue="Q1", into=into, next=True)        # a queue read before (by any task)
     assert into.bytes() == b"TWO"
 
 
@@ -265,15 +277,16 @@ def test_deleteq_ts():
     t = task(ts=store)
     t.readq_ts(queue="Q1", into=Area.of(1), item=1)
     t.deleteq_ts(queue="Q1")
-    assert store.snapshot() == {"Q2": [b"B"]}
+    assert items(store.snapshot()) == {"Q2": [b"B"]}
     r = fullword()
     t.deleteq_ts(queue="Q1", resp=r)
     assert rv(r) == 44
     with pytest.raises(C.Abend, match="AEYH"):
         t.deleteq_ts(queue="Q1")
     t.writeq_ts(queue="Q1", from_=Area.text("N"))
-    with pytest.raises(C.RuntimeRefusal):           # a new queue: never read yet
-        task("aix", ts=store).readq_ts(queue="Q1", into=Area.of(1), next=True)
+    r = fullword()
+    task("aix", ts=store).readq_ts(queue="Q1", into=Area.of(1), next=True, resp=r)
+    assert rv(r) == dfh.RESP["ITEMERR"]                 # a new queue: never read yet (TXSeries)
 
 
 def test_queue_names():
@@ -283,7 +296,7 @@ def test_queue_names():
     t = task()
     t.writeq_ts(queue=Area.text("AB      "), from_=Area.text("1"))
     t.writeq_ts(qname="AB", from_=Area.text("2"))
-    assert t.ts.snapshot() == {"AB": [b"1", b"2"]}
+    assert items(t.ts.snapshot()) == {"AB": [b"1", b"2"]}
     for bad in ({"queue": "ABCDEFGHI"}, {"qname": "A" * 17}, {}, {"queue": "A", "qname": "A"}):
         with pytest.raises(C.RuntimeRefusal):
             t.writeq_ts(from_=Area.text("1"), **bad)
@@ -321,14 +334,43 @@ def test_queue_named_from_termid_persists_across_runs():
         x.return_()
     r1 = go(task(ts=store, termid="T001"), first)
     go(task(ts=store, termid="T002"), first)
-    assert r1.ts == {"SAVET001": [b"STATE-T001"]}
+    assert items(r1.ts) == {"SAVET001": [b"STATE-T001"]}
     r = go(task(ts=store, termid="T001"), second)
     go(task(ts=store, termid="T002"), second)
     assert got == {"T001": b"STATE-T001", "T002": b"STATE-T002"}
-    assert r.ts == {"SAVET001": [b"STATE-T001"], "SAVET002": [b"STATE-T002"]}
+    assert items(r.ts) == {"SAVET001": [b"STATE-T001"], "SAVET002": [b"STATE-T002"]}
+    assert r.ts["SAVET001"]["read"] == 1
     with pytest.raises(C.RuntimeRefusal, match="4"):
         task(termid="T0001")
     assert C.EIB["EIBTRMID"].area(task().eib).bytes() == b"\x00" * 4      # no terminal id given
+
+
+def test_option_fields_follow_their_declared_type():
+    """R32. ITEM, LENGTH and NUMITEMS are read and written through the field codec of their declared type: COMP is
+    big-endian, COMP-5 in the profile's byte order (numbers.comp5); bare bytes, whose type is not known, are
+    refused."""
+    for order in ("big", "little"):
+        prof = {**rt.profiles.builtin("aix"), "numbers": {**rt.profiles.builtin("aix")["numbers"], "comp5": order}}
+        with rt.profiles.use(prof):
+            t = task(prof, ts=C.InMemoryTsQueues({"Q1": [b"ABCDEFGH"] * 3}))
+            ln, num = half(4, "PIC S9(4) COMP-5"), half(0, "PIC S9(4) COMP-5")
+            assert ln[0].bytes() == (b"\x00\x04" if order == "big" else b"\x04\x00")
+            t.readq_ts(queue="Q1", into=Area.of(8), length=ln, item=1, numitems=num, resp=fullword())
+            assert hv(ln) == 8 and ln[0].bytes() == (b"\x00\x08" if order == "big" else b"\x08\x00")
+            item = half(0, "PIC S9(4) COMP")
+            t.writeq_ts(queue="Q1", from_=Area.text("X"), item=item)
+            assert item[0].bytes() == b"\x00\x04"
+    with pytest.raises(C.RuntimeRefusal, match="declared type"):
+        task().writeq_ts(queue="Q1", from_=Area.text("X"), item=Area.of(2))
+
+
+def test_writeq_ts_empty_from_is_lengerr():
+    """FROM of no bytes, LENGTH left out: the data's length is zero, LENGERR (the stored data's length "is zero or
+    negative", CICS TS; TXSeries: a length of zero)."""
+    r = fullword()
+    t = task()
+    t.writeq_ts(queue="Q1", from_=b"", resp=r)
+    assert rv(r) == dfh.RESP["LENGERR"] and items(t.ts.snapshot()) == {}
 
 
 # --------------------------------------------------------------------------- transient data
@@ -357,7 +399,8 @@ def test_readq_td_reads_each_record_once_then_qzero():
 
 def test_readq_td_length_zero_or_negative():
     """CICS TS: a negative LENGTH is LENGERR and the queue is not read; zero is LENGERR and the queue is read.
-    TXSeries' page does not say: refused."""
+    TXSeries: "If the value that is specified is less than zero, zero is assumed"; the record, longer, is then
+    truncated (to nothing) with LENGERR, and LENGTH set to its length."""
     t = task("zos", td={"TDQ1": [b"A", b"B"]})
     r = fullword()
     t.readq_td("TDQ1", into=Area.of(1), length=half(-1), resp=r)
@@ -365,8 +408,24 @@ def test_readq_td_length_zero_or_negative():
     ln = half(0)
     t.readq_td("TDQ1", into=Area.of(1), length=ln, resp=r)
     assert rv(r) == dfh.RESP["LENGERR"] and t.queues["TDQ1"] == [b"B"] and hv(ln) == 1
-    with pytest.raises(C.RuntimeRefusal, match="TXSeries"):
-        task("aix", td={"TDQ1": [b"A"]}).readq_td("TDQ1", into=Area.of(1), length=half(0))
+    t = task("aix", td={"TDQ1": [b"AB", b"C"]})
+    into, ln = Area.text("."), half(-5)
+    t.readq_td("TDQ1", into=into, length=ln, resp=r)
+    assert rv(r) == dfh.RESP["LENGERR"] and hv(ln) == 2 and into.bytes() == b"." and t.queues["TDQ1"] == [b"C"]
+
+
+def test_readq_td_into_without_length():
+    """R34. TXSeries: LENGERR when "The LENGTH option is omitted for a READQ TD INTO operation that involves an
+    intrapartition queue" (r_readq_td; r_length: the translator sets only "particular lengths"); the record stays.
+    CICS TS: the translator supplies INTO's length."""
+    r = fullword()
+    t = task("aix", td={"TDQ1": [b"AB"]})
+    t.readq_td("TDQ1", into=Area.of(4), resp=r)
+    assert rv(r) == dfh.RESP["LENGERR"] and t.queues["TDQ1"] == [b"AB"]
+    t = task("zos", td={"TDQ1": [b"AB"]})
+    into = Area.of(4)
+    t.readq_td("TDQ1", into=into, resp=r)
+    assert rv(r) == 0 and into.bytes() == b"AB\x00\x00"
 
 
 def test_td_queue_definitions():
@@ -391,6 +450,13 @@ def test_td_queue_definitions():
         bare.readq_td("ANY", into=Area.of(1))
     with pytest.raises(C.RuntimeRefusal, match="definitions"):
         bare.deleteq_td("ANY")
+    other = task(td={"TDQ1": []}, td_other=frozenset({"LOGA"}))   # defined, not intrapartition (R31)
+    other.writeq_td("LOGA", Area.text("LINE"))
+    assert other.queues == {"TDQ1": [], "LOGA": [b"LINE"]}
+    with pytest.raises(C.RuntimeRefusal, match="intrapartition"):
+        other.readq_td("LOGA", into=Area.of(4))
+    with pytest.raises(C.RuntimeRefusal, match="intrapartition"):
+        other.deleteq_td("LOGA")
 
 
 # --------------------------------------------------------------------------- the converter's calls
@@ -401,6 +467,8 @@ def _cmd(command, options):
 
 
 def names(ident, kind="area"):
+    if kind == "declared":
+        return "PIC S9(4) COMP-5" if ident.endswith("-N") else "PIC S9(4) COMP"
     return f"self.ws.{ident.split('#')[-1].lower().replace('-', '_')}" + ("_area()" if kind == "area" else "")
 
 
@@ -408,16 +476,16 @@ def test_rendered_calls():
     f = lambda n: {"field": f"prog:X#{n}"}       # noqa: E731
     assert T.render_cics(_cmd("WRITEQ TS", {"QUEUE": f("WS-Q"), "FROM": f("WS-D"), "LENGTH": {"literal": 6},
                                             "ITEM": f("WS-I"), "NUMITEMS": f("WS-N"), "MAIN": True}), names) == \
-        "self.cics.writeq_ts(queue=self.ws.ws_q_area(), from_=self.ws.ws_d_area(), length=6, " \
-        "item=self.ws.ws_i_area(), numitems=self.ws.ws_n_area(), main=True)"
+        'self.cics.writeq_ts(queue=self.ws.ws_q_area(), from_=self.ws.ws_d_area(), length=6, ' \
+        'item=(self.ws.ws_i_area(), "PIC S9(4) COMP"), numitems=(self.ws.ws_n_area(), "PIC S9(4) COMP-5"), main=True)'
     assert T.render_cics(_cmd("WRITEQ TS", {"QNAME": {"literal": "LONG-QUEUE-NAME"}, "FROM": f("WS-D"),
                                             "ITEM": f("WS-I"), "REWRITE": True, "RESP": f("WS-R")}), names) == \
-        'self.cics.writeq_ts(qname="LONG-QUEUE-NAME", from_=self.ws.ws_d_area(), item=self.ws.ws_i_area(), ' \
-        'rewrite=True, resp=self.ws.ws_r_area())'
+        'self.cics.writeq_ts(qname="LONG-QUEUE-NAME", from_=self.ws.ws_d_area(), ' \
+        'item=(self.ws.ws_i_area(), "PIC S9(4) COMP"), rewrite=True, resp=self.ws.ws_r_area())'
     assert T.render_cics(_cmd("READQ TS", {"QUEUE": {"literal": "Q1"}, "INTO": f("WS-D"), "LENGTH": f("WS-L"),
                                            "ITEM": {"literal": 2}, "NUMITEMS": f("WS-N")}), names) == \
-        'self.cics.readq_ts(queue="Q1", into=self.ws.ws_d_area(), length=self.ws.ws_l_area(), item=2, ' \
-        'numitems=self.ws.ws_n_area())'
+        'self.cics.readq_ts(queue="Q1", into=self.ws.ws_d_area(), length=(self.ws.ws_l_area(), "PIC S9(4) COMP"), ' \
+        'item=2, numitems=(self.ws.ws_n_area(), "PIC S9(4) COMP-5"))'
     assert T.render_cics(_cmd("READQ TS", {"QUEUE": {"literal": "Q1"}, "INTO": f("WS-D"), "ITEM": f("WS-I")}),
                          names) == 'self.cics.readq_ts(queue="Q1", into=self.ws.ws_d_area(), item=self.ws.ws_i)'
     assert T.render_cics(_cmd("READQ TS", {"QUEUE": f("WS-Q"), "INTO": f("WS-D"), "NEXT": True,
@@ -427,9 +495,12 @@ def test_rendered_calls():
         "self.cics.deleteq_ts(queue=self.ws.ws_q_area(), resp=self.ws.ws_r_area())"
     assert T.render_cics(_cmd("READQ TD", {"QUEUE": {"literal": "TDQ1"}, "INTO": f("WS-D"), "LENGTH": f("WS-L"),
                                            "NOSUSPEND": True}), names) == \
-        'self.cics.readq_td("TDQ1", into=self.ws.ws_d_area(), length=self.ws.ws_l_area(), nosuspend=True)'
+        'self.cics.readq_td("TDQ1", into=self.ws.ws_d_area(), length=(self.ws.ws_l_area(), "PIC S9(4) COMP"), ' \
+        'nosuspend=True)'
     assert T.render_cics(_cmd("DELETEQ TD", {"QUEUE": f("WS-Q")}), names) == \
         "self.cics.deleteq_td(self.ws.ws_q_area())"
+    assert T.render_cics(_cmd("READQ TD", {"QUEUE": {"literal": "TDQ1"}, "INTO": f("WS-D"), "LENGTH": f("WS-L")}),
+                         lambda i, k="area": None if k == "declared" else names(i, k)) is None
     # not written: SYSID (a remote region), SET (pointer storage), LENGTH OF for a written LENGTH
     assert T.render_cics(_cmd("READQ TS", {"QUEUE": f("WS-Q"), "INTO": f("WS-D"), "SYSID": {"literal": "R1"}}),
                          names) is None
@@ -462,13 +533,16 @@ def test_fixture_obligations():
     o = {x["id"]: x for x in obligations(m, m.items[ITEM], {}, "none", T)}
     assert not [k for k, x in o.items() if k.startswith("cics:") and "call" not in x]
     calls = {k.rsplit(":", 1)[1]: x["call"] for k, x in o.items() if k.startswith("cics:")}
-    assert calls["55"] == "self.cics.writeq_ts(queue=self.ws.ws_tsq.area(), from_=self.ws.ws_data_area(), " \
-        "item=self.ws.ws_item_area(), main=True)"
-    assert calls["68"] == "self.cics.readq_ts(queue=self.ws.ws_tsq.area(), into=self.ws.ws_data_area(), " \
-        "length=self.ws.ws_len_area(), item=2, numitems=self.ws.ws_num_area())"
-    assert calls["120"] == 'self.cics.readq_td("TDQ1", into=self.ws.ws_data_area(), length=self.ws.ws_len_area())'
-    assert calls["127"] == 'self.cics.deleteq_td("TDQ1")'
-    assert calls["111"].startswith("self.cics.handle_condition(qzero=self.")
+    comp = '"PIC S9(4) COMP"'
+    assert calls["57"] == "self.cics.writeq_ts(queue=self.ws.ws_tsq.area(), from_=self.ws.ws_data_area(), " \
+        f"item=(self.ws.ws_item_area(), {comp}), main=True)"
+    assert calls["70"] == "self.cics.readq_ts(queue=self.ws.ws_tsq.area(), into=self.ws.ws_data_area(), " \
+        f"length=(self.ws.ws_len_area(), {comp}), item=2, numitems=(self.ws.ws_num_area(), {comp}))"
+    assert calls["122"] == 'self.cics.readq_td("TDQ1", into=self.ws.ws_data_area(), ' \
+        f'length=(self.ws.ws_len_area(), {comp}))'
+    assert calls["129"] == 'self.cics.deleteq_td("TDQ1")'
+    assert calls["113"].startswith("self.cics.handle_condition(qzero=self.")
+    assert m.model["queue_definitions"]["TDQ1"]["dest_type"] == "intrapartition"
 
 
 def _answer(repo, bundle):
@@ -550,7 +624,7 @@ def test_handlers_keep_a_terminals_queue_across_requests(project):
     first = h.run("TSQ01C", commarea=b"", aid="ENTER", map_input={}, stores={}, transid="TS01", termid="T001",
                   ts=store)
     assert first.next == {"transid": "TS01"} and first.commarea == b"R"
-    assert first.ts == {"TSQ1T001": [b"FIRST ITEM", b"SECOND"]}
+    assert first.ts == {"TSQ1T001": {"items": [b"FIRST ITEM", b"SECOND"], "read": 0}}
     store.write("TSQ1T001", b"THIRD")
     second = h.run("TSQ01C", commarea=first.commarea, aid="ENTER", map_input={}, stores={}, transid="TS01",
                    termid="T001", ts=store)
@@ -560,11 +634,25 @@ def test_handlers_keep_a_terminals_queue_across_requests(project):
     assert other.abend == "AEYH"            # no queue for T002: QIDERR, not handled
 
 
+def test_handlers_take_the_td_queues_from_the_model(project):
+    """R31. The model's queue_definitions (the region's TDD) give the handlers their TD queues: an intrapartition
+    one starts empty and is read and written; an extrapartition one is written to only; a caller's td= overrides."""
+    h = importlib.import_module(f"{project['pkg']}.handlers")
+    assert h.TD_DEFINITIONS == {"LOGQ": "extrapartition", "TDQ1": "intrapartition"}
+    r = h.run("TSQ01C", commarea=b"X", aid="ENTER", map_input={}, stores={}, transid="TS01", termid="T001")
+    assert r.message.startswith("NO TD QUEUE") and r.queues == {"TDQ1": []}
+    r = h.run("TSQ01C", commarea=b"T", aid="ENTER", map_input={}, stores={}, transid="TS01", termid="T001",
+              td={"TDQ1": [b"GIVEN"]})
+    assert r.message.startswith("TD EMPTY    00 02 06 TD NEW")
+
+
 def test_case_shape_of_queues():
     """A case's `ts` ({queue: {before, after}}), `td` ({queue: [hex]}) and request.termid are checked."""
     oc = rt.oracle_case
     base = json.loads(next((FIX / "cases").rglob("case.json")).read_text())
     for bad, why in (({"ts": {"Q": {"before": ["zz"]}}}, "ts.Q"), ({"ts": {"Q": {"other": []}}}, "ts.Q"),
+                     ({"ts": {"Q": {"before": {"items": ["41"], "read": 2}}}}, "ts.Q.before.read"),
+                     ({"ts": {"Q": {"before": {"items": ["41"], "read": "x"}}}}, "ts.Q.before.read"),
                      ({"td": {"Q": "41"}}, "td.Q"), ({"request": {**base["request"], "termid": "TOOLONG"}},
                                                      "termid")):
         assert any(why in p for p in oc.check_cics({**base, **bad})), bad

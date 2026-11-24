@@ -149,6 +149,11 @@ def _operand(val, kind: str, names):
         return None                                 # a subscript or reference modification: not a plain item
     if kind == "area":
         return names(val["field"], "area") if "field" in val else None
+    if kind == "binary":                            # a numeric field the command reads or writes: its declared type too
+        if "field" not in val:
+            return None
+        area, declared = names(val["field"], "area"), names(val["field"], "declared")
+        return f"({area}, {json.dumps(declared)})" if area and declared else None
     if kind == "text":                              # a literal, or the item's bytes as they are
         if "literal" in val:
             return json.dumps(str(val["literal"]), ensure_ascii=False)
@@ -185,7 +190,8 @@ def render_cics(command: dict, names) -> str | None:
     the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
     an option with no parameter that is not a derived length, a store or label with no name; a label? option given
     bare is written None, a name option as its own name, positional). names(id, kind):
-    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
+    the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "declared"
+    (an elementary item's declared type as the source writes it, a plain string, not code), "label" (a
     routine: its bound method), "program" (a program unit a call command runs: its collaborator, a factory building
     a fresh one per call),
     "named" (a storage item given by its name: an option the command leaves out
@@ -304,6 +310,17 @@ def cics_names(model, unit):
     methods = common.method_names(model, [unit["id"]], set(rids), sys.modules[__name__])
     areas = table.get("areas") or {}
     by_name = {f.get("id"): f.get("name") for f in fields}
+    declared = {}                                   # elementary item id -> its declared type (source_type)
+
+    def walk(fs):
+        for f in fs or []:
+            t = f.get("type") or {}
+            if t.get("source_type") and f.get("id"):
+                declared[f["id"]] = t["source_type"]
+            walk(t.get("fields"))
+    walk(fields)
+    for t in model.types.values():
+        walk(t.get("fields"))
     ids_by_name = {}
     for fid, n in by_name.items():
         ids_by_name.setdefault(n, []).append(fid)
@@ -316,6 +333,8 @@ def cics_names(model, unit):
             return f"self.{methods[ident]}" if ident in methods else None
         if kind == "program":                       # a program a call command runs: its collaborator's factory
             return f"self.{factories[ident]}" if ident in factories else None
+        if kind == "declared":
+            return declared.get(ident) if ident in paths else None
         if ident in stores:
             return f"self.{stores[ident]}"
         if by_name.get(ident) in areas:
@@ -921,6 +940,14 @@ def program_definitions(model, notes: list | None = None) -> dict:
     return out
 
 
+def td_definitions(model) -> dict:
+    """model.json `queue_definitions` (0.7, the region's queue definitions) as the request handlers read them: each
+    TD queue -> its destination type (None when the definition gives none, or definitions disagree)."""
+    defs = model.model.get("queue_definitions") or {}
+    return {n: (None if d.get("conflict") else d.get("dest_type")) for n, d in sorted(defs.items())
+            if d.get("kind") == "td" or (d.get("conflict") and d.get("kind") is None)}
+
+
 def known_programs(model) -> list:
     """The names of every program the model knows: its program units (modules) and the programs its transactions
     start (model.json `transactions`: transaction id -> unit id), sorted."""
@@ -1050,6 +1077,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
            .replace("@PROFILE_NOTE@", _profile_note(prof, note))
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
            .replace("@DEFINITIONS@", repr(program_definitions(model, notes)))
+           .replace("@TD_DEFINITIONS@", repr(td_definitions(model)))
            .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))

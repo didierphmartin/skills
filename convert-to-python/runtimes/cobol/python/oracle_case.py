@@ -7,8 +7,10 @@ handlers' run (run_cics) and is compared with its `expect` (compare_cics): {"kin
 "recorded", "program", "source" (the program's source file), "transid", "request": {"commarea": hex, "aid",
 "map_input": {field: text}, "termid" (optional: the terminal id, EIBTRMID)}, "clock": ISO date-time, "stores": {store
 id: {"key": the field holding the record key, "before": [rows], "after": [rows]}}, "ts" (optional: the temporary
-storage queues, {name: {"before": [hex] (left out: no such queue), "after": [hex] | null (no such queue; left out: as
-before)}}; every queue after the run must be listed), "td" (optional: the transient data queues defined, with their
+storage queues, {name: {"before": queue (left out: no such queue), "after": queue | null (no such queue; left out: as
+before)}}, a queue being its items [hex] or {"items": [hex], "read": the item last retrieved, by any task (the
+position READQ TS NEXT goes on from; 0 or left out: none before the run; after it, compared only when given)};
+every queue after the run must be listed), "td" (optional: the transient data queues defined, with their
 records before the run, {name: [hex]}; after it they are `expect.queues`), "expect": {"screen", "map_output" (only the
 fields listed; null: not sent), "attributes" (likewise), "cursor", "message", "next", "commarea": hex, "abend",
 "queues": {name: [hex]}}, "notes":
@@ -189,6 +191,15 @@ def _hex(problems, where, v) -> None:
         problems.append(f"{where}: not hex: {v[:40]!r}")
 
 
+def _ts_queue(q):
+    """(items, read) of a case's TS queue: [hex], or {"items": [hex], "read": n}; (None, None) for neither."""
+    if isinstance(q, list):
+        return q, None
+    if isinstance(q, dict) and isinstance(q.get("items"), list) and set(q) <= {"items", "read"}:
+        return q["items"], q.get("read")
+    return None, None
+
+
 def check_cics(c: dict) -> list:
     """The problems of a request case's shape (empty when it can run): its keys, the request, stores and expect."""
     probs = []
@@ -233,13 +244,20 @@ def check_cics(c: dict) -> list:
     ts = c.get("ts") or {}
     for q, s in (ts.items() if isinstance(ts, dict) else [("", None)]):
         if not isinstance(s, dict) or set(s) - {"before", "after"}:
-            probs.append(f"ts.{q}: {{before: [hex], after: [hex] | null}}")
+            probs.append(f"ts.{q}: {{before: queue, after: queue | null}}")
             continue
         for k in ("before", "after"):
-            if s.get(k) is not None and not isinstance(s[k], list):
-                probs.append(f"ts.{q}.{k}: [hex]")
-            for n, x in enumerate(s.get(k) or []):
+            if s.get(k) is None:
+                continue
+            items, read = _ts_queue(s[k])
+            if items is None:
+                probs.append(f"ts.{q}.{k}: [hex] or {{items: [hex], read: n}}")
+                continue
+            for n, x in enumerate(items):
                 _hex(probs, f"ts.{q}.{k}[{n}]", x)
+            if read is not None and not (isinstance(read, int) and not isinstance(read, bool)
+                                         and 0 <= read <= len(items)):
+                probs.append(f"ts.{q}.{k}.read: an item number of the queue (0 to {len(items)})")
     td = c.get("td") or {}
     for q, items in (td.items() if isinstance(td, dict) else [("", None)]):
         if not isinstance(items, list):
@@ -317,8 +335,9 @@ def run_cics(case_dir, run, records: dict, new_store, profile: dict | None = Non
     if req.get("termid"):
         more["termid"] = req["termid"]
     if c.get("ts") is not None:
-        more["ts"] = InMemoryTsQueues({q: [bytes.fromhex(x) for x in s["before"]]
-                                       for q, s in c["ts"].items() if s.get("before") is not None})
+        before = {q: _ts_queue(s["before"]) for q, s in c["ts"].items() if s.get("before") is not None}
+        more["ts"] = InMemoryTsQueues({q: [bytes.fromhex(x) for x in items] for q, (items, _r) in before.items()},
+                                      read={q: r for q, (_i, r) in before.items() if r})
     if c.get("td") is not None:
         more["td"] = {q: [bytes.fromhex(x) for x in items] for q, items in c["td"].items()}
     missing = sorted(set(more) - set(params))
@@ -386,16 +405,22 @@ def compare_cics(case_dir, r: CicsRun) -> list:
         for k, v in want.items():
             same(f"attributes.{f}.{k}", v.upper() if isinstance(v, str) else v, got.get(k))
     if c.get("ts") is not None:
-        want = {}
+        want, reads = {}, {}
         for q, s in c["ts"].items():
-            items = s["after"] if "after" in s else s.get("before")
-            if items is not None:
+            queue = s["after"] if "after" in s else s.get("before")
+            if queue is not None:
+                items, read = _ts_queue(queue)
                 want[q] = [x.upper() for x in items]
+                if "after" in s and read is not None:
+                    reads[q] = read             # the position after the run: compared only when the case gives it
         got = res.ts
         if got is None:
             diffs.append("ts: the run's queue store gives no snapshot")
         else:
-            same("ts", want, {q: [x.hex().upper() for x in items] for q, items in got.items()})
+            same("ts", want, {q: [x.hex().upper() for x in g["items"]] for q, g in got.items()})
+            for q, read in reads.items():
+                if q in got:
+                    same(f"ts.{q}.read", read, got[q]["read"])
     if "queues" in exp:
         same("queues", {q: [x.upper() for x in items] for q, items in exp["queues"].items()},
              {q: [x.hex().upper() for x in items] for q, items in res.queues.items()})

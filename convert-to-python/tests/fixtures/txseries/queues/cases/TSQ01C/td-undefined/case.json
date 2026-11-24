@@ -11,18 +11,11 @@
   "termid": "T001"
  },
  "clock": "2026-11-23T10:00:00",
- "td": {
-  "TDQ1": [
-   "4B455054"
-  ]
- },
  "expect": {
   "abend": null,
   "message": "NO TD QUEUE 00 00 00",
   "queues": {
-   "TDQ1": [
-    "4B455054"
-   ]
+   "TDQ1": []
   },
   "next": {
    "transid": "TS01"
@@ -30,5 +23,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 131-138: READQ TD of a queue not defined: QIDERR to RESP"
+ "notes": "lines 133-140: READQ TD of a queue the region does not define (the model's TDD: TDQ1, LOGQ): QIDERR to RESP"
 }

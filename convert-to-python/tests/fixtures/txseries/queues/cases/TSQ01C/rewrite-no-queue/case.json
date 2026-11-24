@@ -21,5 +21,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 81-89: REWRITE of a queue that is not there: QIDERR to RESP"
+ "notes": "lines 83-91: REWRITE of a queue that is not there: QIDERR to RESP"
 }

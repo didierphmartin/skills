@@ -44,6 +44,8 @@
                        PERFORM 5000-SHORT
                    WHEN 'T'
                        PERFORM 6000-TD
+                   WHEN 'N'
+                       PERFORM 8000-NEXT
                    WHEN OTHER
                        PERFORM 7000-TD-UNDEFINED
                END-EVALUATE
@@ -136,6 +138,12 @@
            IF WS-RESP = DFHRESP(QIDERR)
                MOVE 'NO TD QUEUE' TO WS-MSG-TEXT
            END-IF.
+       8000-NEXT.
+           EXEC CICS HANDLE CONDITION ITEMERR(2900-ITEMERR) END-EXEC
+           EXEC CICS READQ TS QUEUE(WS-TSQ) INTO(WS-DATA) NEXT
+           END-EXEC
+           MOVE 'NEXT' TO WS-MSG-TEXT
+           MOVE WS-DATA TO WS-MSG-DATA.
        9000-SEND.
            EXEC CICS SEND TEXT FROM(WS-MSG) ERASE END-EXEC
            EXEC CICS RETURN TRANSID('TS01') COMMAREA(WS-COMMAREA)

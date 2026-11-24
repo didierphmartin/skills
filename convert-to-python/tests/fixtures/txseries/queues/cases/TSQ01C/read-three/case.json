@@ -17,7 +17,15 @@
     "4649525354204954454D",
     "5345434F4E44",
     "5448495244"
-   ]
+   ],
+   "after": {
+    "items": [
+     "4649525354204954454D",
+     "5345434F4E44",
+     "5448495244"
+    ],
+    "read": 3
+   }
   }
  },
  "expect": {
@@ -29,5 +37,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 65-76: READQ TS ITEM(2) (LENGTH 6, NUMITEMS 3), then NEXT reads item 3 into the first 5 bytes of WS-DATA (the rest stays: SECOND's D)"
+ "notes": "lines 67-78: READQ TS ITEM(2) (LENGTH 6, NUMITEMS 3), then NEXT reads item 3 into the first 5 bytes of WS-DATA (the rest stays: SECOND's D)"
 }

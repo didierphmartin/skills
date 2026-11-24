@@ -28,5 +28,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 100-109: READQ TS into 4 bytes of a 10-byte item: cut, LENGTH 10, LENGERR to RESP"
+ "notes": "lines 102-111: READQ TS into 4 bytes of a 10-byte item: cut, LENGTH 10, LENGERR to RESP"
 }

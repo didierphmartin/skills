@@ -31,6 +31,12 @@ KNOWN_PROGRAMS: frozenset[str] = frozenset(@KNOWN@)
 # of that name
 PROGRAM_DEFINITIONS: dict[str, dict] = @DEFINITIONS@
 
+# TD queue -> its destination type, as the region's definitions give it (model.json `queue_definitions`, kind td;
+# None: not given, or definitions that disagree): an "intrapartition" queue starts empty and is read and written;
+# the others are written to only (reading or deleting them is refused). Empty: the model holds no TD definitions
+# (the TD queues are not known)
+TD_DEFINITIONS: dict[str, str | None] = @TD_DEFINITIONS@
+
 # program name -> the length its linkage DFHCOMMAREA is declared with (read as X'00' beyond EIBCALEN)
 COMMAREA_LENGTHS: dict[str, int] = {
 @COMMAREA_LENGTHS@
@@ -68,14 +74,19 @@ def run(program: str, *, commarea: bytes, aid: str, map_input: dict[str, str], s
     attribute codes' code page; None: the profile's), profile (the platform profile to run under; None: PROFILE),
     termid (the session's terminal id, EIBTRMID: keep it stable per web session), ts (the temporary storage queues, a
     cics.TsQueues the caller keeps across requests; None: new and empty for this run), td (the transient data queues
-    defined, name -> records; None: not known). XCTL, RETURN and abends end it; the Result names what runs next
+    defined, name -> records, each an intrapartition queue; None: TD_DEFINITIONS' intrapartition queues, empty, or not
+    known when the model holds none). XCTL, RETURN and abends end it; the Result names what runs next
     (Result.ts and Result.queues: the queues after the run)."""
     if program not in _BUILD:
         raise LookupError(f"unknown program {program}; known: {', '.join(sorted(PROGRAMS))}")
+    other = frozenset(n for n, kind in TD_DEFINITIONS.items() if kind != "intrapartition")
+    if td is None and TD_DEFINITIONS:
+        td = {n: [] for n, kind in TD_DEFINITIONS.items() if kind == "intrapartition"}
     with _profiles.use(PROFILE if profile is None else profile) as prof:
         task = Cics(commarea=commarea, aid=aid, map_input=map_input, transid=transid, layouts=LAYOUTS, clock=clock,
                     programs=KNOWN_PROGRAMS, encoding=encoding, profile=prof, definitions=PROGRAM_DEFINITIONS,
-                    commarea_length=COMMAREA_LENGTHS.get(program, 0), termid=termid, ts=ts, td=td)
+                    commarea_length=COMMAREA_LENGTHS.get(program, 0), termid=termid, ts=ts, td=td,
+                    td_other=other - set(td or ()))
         if clock is None:
             return run_task(lambda t: _BUILD[program](t, stores), task)
         with _clock.frozen(clock()):

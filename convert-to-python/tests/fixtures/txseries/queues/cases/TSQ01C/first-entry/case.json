@@ -28,5 +28,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 31-34, 52-64, 139-143: DELETEQ TS of a queue that is not there (QIDERR to RESP), two WRITEQ TS: ITEM gets 1, NUMITEMS 2; the queue is named after EIBTRMID"
+ "notes": "lines 31-36, 54-66, 147-151: DELETEQ TS of a queue that is not there (QIDERR to RESP), two WRITEQ TS: ITEM gets 1, NUMITEMS 2; the queue is named after EIBTRMID"
 }

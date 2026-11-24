@@ -200,9 +200,11 @@ when the bundle has `runtime`:
 - **Queue commands** (the platform's named queues: ones that outlive the request, read by item number or in
   sequence, and ones whose records are read once, in order). Exact calls like the others; a queue named by a storage
   item is passed as its bytes (`queue=self.ws.<group>.area()`), so a name built from the terminal id stays as the
-  program built it. The item number, length and item count options the command sets are areas the runtime reads and
-  writes. Where the queues live (a store the caller keeps across requests, the queues the region defines) is the
-  runtime's and the request handlers' concern: never keep queue data in the program object. A command naming a
+  program built it. A numeric option the command reads or writes (an item number, a length, an item count) is
+  passed as its bytes with its declared type (`(self.ws.<item>_area(), "<declared type>")`): the runtime reads and
+  writes it with that type's codec. Where the queues live (a store the caller keeps across requests, the queues the
+  region defines: the request handlers take them from the model) is the runtime's and the request handlers'
+  concern: never keep queue data in the program object. A command naming a
   remote region has no exact call: report it.
 - **Platform values.** The bundle's `platform_values` lists each platform value the routines compare against, with
   the runtime constant to write for it (`write`): write the constant, never its number or character; a value with

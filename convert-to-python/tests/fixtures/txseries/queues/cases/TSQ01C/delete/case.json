@@ -29,5 +29,5 @@
   "commarea": "52",
   "screen": "TERMINAL"
  },
- "notes": "lines 92-99: DELETEQ TS, then READQ TS of it: QIDERR to RESP"
+ "notes": "lines 94-101: DELETEQ TS, then READQ TS of it: QIDERR to RESP"
 }
