@@ -710,7 +710,8 @@ components:
           x-field: cpy:CSUSR01Y#SEC-USR-TYPE
         sec_usr_filler:
           type: string
-          maxLength: 23
+          contentEncoding: base64
+          x-max-bytes: 23
           x-field: cpy:CSUSR01Y#SEC-USR-FILLER
       x-primary-key:
       - sec_usr_id

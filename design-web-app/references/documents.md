@@ -170,7 +170,9 @@ form), messages (one `condition` question per program), operations whose rule ho
   commands on the store name. The key is the key field the commands name inside the record; else the record's
   field at offset 0 with the key's length, and a question; else null and a question.
 - **Tables.** One per resource: one column per elementary field of the record (name from the field, `char(n)`
-  for text, `decimal(p,s)` for zoned and packed numbers, `smallint`/`integer`/`bigint` for binary ones); an
+  for text, `decimal(p,s)` for zoned and packed numbers, `smallint`/`integer`/`bigint` for binary ones; in a record
+  some program WRITEs, a text field no statement writes by name is `bytes`: the new record carries in it what the
+  program's fresh storage holds, LOW-VALUES included, which only a bytes column keeps on every database); an
   OCCURS is one column with an `occurs` decision, a REDEFINES is not stored (a `redefines` decision), each with a
   question; the primary key is the key's column; `recoverable` from the model's file definition; the login
   password's column gets `role: password_hash`. Alternate indexes are not drafted.

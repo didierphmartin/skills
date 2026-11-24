@@ -1011,11 +1011,18 @@ class Discovery:
     # -- entities
     def _entities(self):
         self.entities = []
+        # the record fields some statement of a unit writes by name
+        named = {x for u in self.ex.units.values() for rt in u.get("routines") or [] for x in rt.get("writes") or []}
         for r in self.resources:
             cols, taken, decisions = [], set(), []
+            # a record a program WRITEs carries, in each text field no statement writes, what its fresh storage
+            # holds (LOW-VALUES): only a bytes column keeps it on every database
+            created = any((e["command"].get("command") or "").upper() == "WRITE" for e in r["effects"])
             for fid, f, special in self.ex.leaves(r["record"]):
                 t = f.get("type") or {}
                 ev = _ev(f.get("evidence"))
+                if created and fid not in named and fid != r.get("key") and t.get("t") == "text":
+                    t = {**t, "t": "opaque"}
                 if special == "redefines":
                     decisions.append({"field": fid, "kind": "redefines", "choice": "not stored: the field it "
                                       "redefines holds the bytes", "why": "one column per stored byte range",

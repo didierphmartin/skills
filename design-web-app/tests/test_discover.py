@@ -228,7 +228,16 @@ def test_carddemo_entity_from_the_record(carddemo):
     assert [(c["name"], c["type"]) for c in e["columns"]] == [
         ("sec_usr_id", {"sql": "char", "length": 8}), ("sec_usr_fname", {"sql": "char", "length": 20}),
         ("sec_usr_lname", {"sql": "char", "length": 20}), ("sec_usr_pwd", {"sql": "char", "length": 8}),
-        ("sec_usr_type", {"sql": "char", "length": 1}), ("sec_usr_filler", {"sql": "char", "length": 23})]
+        ("sec_usr_type", {"sql": "char", "length": 1}), ("sec_usr_filler", {"sql": "bytes", "length": 23})]
+    # COUSR01C WRITEs the record and no statement writes SEC-USR-FILLER: the new record carries its fresh storage
+    # (LOW-VALUES) there, which only a bytes column keeps on every database
+
+
+def test_records_no_program_writes_keep_their_text_columns(orders):
+    """ORDERS is never written: its text fields stay char columns (the loader refuses X'00' in them)."""
+    e = orders["entities.json"]["entities"]
+    assert all(c["type"]["sql"] != "bytes" for t in e for c in t["columns"] if c["field"] != "cpy:ORDREC#ORD-KEY"
+               and t["store"] == "file:ORDERS")
 
 
 # --------------------------------------------------------------------------- the order application

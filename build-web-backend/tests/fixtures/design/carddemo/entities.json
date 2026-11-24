@@ -90,7 +90,7 @@
     {
      "name": "sec_usr_filler",
      "type": {
-      "sql": "char",
+      "sql": "bytes",
       "length": 23
      },
      "nullable": false,
