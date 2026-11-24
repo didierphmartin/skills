@@ -1,0 +1,12 @@
+{
+ "why": "documents belong to the model given",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/model/index_id",
+   "value": "other-app"
+  }
+ ],
+ "expect": "screens.json/model/index_id: other-app is not the model's index_id parts-depot"
+}

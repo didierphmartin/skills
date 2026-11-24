@@ -1,0 +1,124 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.ADDM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "ADDM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  1,
+  40
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "fields": [
+  {
+   "name": null,
+   "row": 3,
+   "col": 1,
+   "length": 8,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000001c"
+   ],
+   "initial": "Part Id:"
+  },
+  {
+   "name": "PARTID",
+   "row": 3,
+   "col": 12,
+   "length": 6,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a0000000001d"
+   ]
+  },
+  {
+   "name": null,
+   "row": 4,
+   "col": 1,
+   "length": 5,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000001e"
+   ],
+   "initial": "Name:"
+  },
+  {
+   "name": "PNAME",
+   "row": 4,
+   "col": 12,
+   "length": 20,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a0000000001f"
+   ]
+  },
+  {
+   "name": null,
+   "row": 5,
+   "col": 1,
+   "length": 9,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000020"
+   ],
+   "initial": "Quantity:"
+  },
+  {
+   "name": "PQTY",
+   "row": 5,
+   "col": 12,
+   "length": 5,
+   "attrb": [
+    "UNPROT",
+    "NUM"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a00000000021"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000022"
+   ]
+  }
+ ],
+ "repeats": [],
+ "evidence": [
+  "ev:a00000000028"
+ ]
+}

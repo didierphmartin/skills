@@ -1,0 +1,12 @@
+{
+ "why": "a form field's screen is one of the form's",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/0/fields/0/screen",
+   "value": "screen:PDSET.MENUM"
+  }
+ ],
+ "expect": "screens.json/forms/0/fields/0/screen: screen:PDSET.MENUM is not one of the form's screens"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "every entry cites model ids",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/model_ids",
+   "value": []
+  }
+ ],
+ "expect": "resources.json/resources/0/model_ids: needs at least 1 item"
+}

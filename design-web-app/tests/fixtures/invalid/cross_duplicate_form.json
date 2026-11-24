@@ -1,0 +1,12 @@
+{
+ "why": "form names are unique",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/name",
+   "value": "login"
+  }
+ ],
+ "expect": "screens.json/forms/1/name: duplicate form name login"
+}

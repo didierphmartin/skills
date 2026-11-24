@@ -1,0 +1,12 @@
+{
+ "why": "a resource's record is a type",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/record",
+   "value": "prog:PDLIST"
+  }
+ ],
+ "expect": "resources.json/resources/1/record: prog:PDLIST is not a type of the model"
+}

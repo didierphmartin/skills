@@ -1,0 +1,37 @@
+{
+ "schema_version": "0.1",
+ "document": "decisions",
+ "model": {
+  "index_id": "parts-depot"
+ },
+ "approved": true,
+ "questions": [
+  {
+   "id": "merge_parts_forms",
+   "kind": "grouping",
+   "document": "screens.json",
+   "path": "/forms/2",
+   "question": "Do the part list and the add-part screens form one web form?",
+   "proposal": {
+    "programs": [
+     "prog:PDLIST",
+     "prog:PDADD"
+    ]
+   },
+   "answer": {
+    "programs": [
+     "prog:PDLIST",
+     "prog:PDADD"
+    ]
+   },
+   "model_ids": [
+    "prog:PDLIST",
+    "prog:PDADD"
+   ],
+   "evidence": [
+    "ev:a00000000039",
+    "ev:a00000000042"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "why": "a rule names a field of its form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/0/field",
+   "value": "qty"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/0/field: no field or list column named qty in form parts"
+}

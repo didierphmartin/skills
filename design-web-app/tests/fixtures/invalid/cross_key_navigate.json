@@ -1,0 +1,12 @@
+{
+ "why": "a navigate key names a form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/keys/0/target",
+   "value": "logout"
+  }
+ ],
+ "expect": "screens.json/forms/1/keys/0/target: no form named logout"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "claim names are unique",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/claims/1/name",
+   "value": "user_id"
+  }
+ ],
+ "expect": "auth.json/claims/1/name: duplicate claim name user_id"
+}

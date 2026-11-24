@@ -1,0 +1,12 @@
+{
+ "why": "every evidence id resolves",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/evidence/0",
+   "value": "ev:ffffffffffff"
+  }
+ ],
+ "expect": "screens.json/forms/1/evidence/0: unknown evidence id ev:ffffffffffff"
+}

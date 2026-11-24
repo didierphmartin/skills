@@ -1,0 +1,12 @@
+{
+ "why": "the user id field is a field of the login form",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/user_id_field",
+   "value": "user"
+  }
+ ],
+ "expect": "auth.json/login/user_id_field: no field named user in form login"
+}

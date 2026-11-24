@@ -1,0 +1,95 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.SIGNM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "SIGNM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  1,
+  40
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "fields": [
+  {
+   "name": null,
+   "row": 3,
+   "col": 1,
+   "length": 8,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000000d"
+   ],
+   "initial": "User Id:"
+  },
+  {
+   "name": "USERID",
+   "row": 3,
+   "col": 12,
+   "length": 8,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a0000000000e"
+   ]
+  },
+  {
+   "name": null,
+   "row": 4,
+   "col": 1,
+   "length": 9,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000000f"
+   ],
+   "initial": "Password:"
+  },
+  {
+   "name": "PASSWD",
+   "row": 4,
+   "col": 12,
+   "length": 8,
+   "attrb": [
+    "UNPROT",
+    "DRK"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a00000000010"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000011"
+   ]
+  }
+ ],
+ "repeats": [],
+ "evidence": [
+  "ev:a00000000025"
+ ]
+}

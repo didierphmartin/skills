@@ -1,0 +1,12 @@
+{
+ "why": "the login program is a program of the login form",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/program",
+   "value": "prog:PDMENU"
+  }
+ ],
+ "expect": "auth.json/login/program: prog:PDMENU is not a program of form login"
+}

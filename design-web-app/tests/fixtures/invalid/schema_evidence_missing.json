@@ -1,0 +1,11 @@
+{
+ "why": "every entry cites evidence",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "delete",
+   "path": "/entities/0/evidence"
+  }
+ ],
+ "expect": "entities.json/entities/0: missing 'evidence'"
+}

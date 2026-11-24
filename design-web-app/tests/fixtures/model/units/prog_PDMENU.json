@@ -1,0 +1,107 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDMENU",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDMENU",
+ "file": "cbl/PDMENU.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDMENU#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a00000000032"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDMENU#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDLIST",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDLIST"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a00000000033"
+     ]
+    },
+    {
+     "target": "prog:PDADD",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDADD"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a00000000034"
+     ]
+    },
+    {
+     "target": "prog:PDRPT",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDRPT"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a00000000035"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a00000000036"
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "screen:PDSET.MENUM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a00000000031"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.MENUM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDMENU#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a00000000037"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000038"
+ ]
+}

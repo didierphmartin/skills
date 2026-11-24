@@ -1,0 +1,12 @@
+{
+ "why": "every model id resolves",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/model_ids/1",
+   "value": "cpy:NOSUCH"
+  }
+ ],
+ "expect": "resources.json/resources/1/model_ids/1: unknown model id cpy:NOSUCH"
+}

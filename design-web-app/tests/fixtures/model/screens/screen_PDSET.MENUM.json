@@ -1,0 +1,66 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.MENUM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "MENUM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  1,
+  40
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "fields": [
+  {
+   "name": null,
+   "row": 3,
+   "col": 1,
+   "length": 7,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000012"
+   ],
+   "initial": "Option:"
+  },
+  {
+   "name": "OPTION",
+   "row": 3,
+   "col": 10,
+   "length": 2,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a00000000013"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000014"
+   ]
+  }
+ ],
+ "repeats": [],
+ "evidence": [
+  "ev:a00000000026"
+ ]
+}

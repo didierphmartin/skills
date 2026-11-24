@@ -1,0 +1,12 @@
+{
+ "why": "the document names itself",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/document",
+   "value": "screens"
+  }
+ ],
+ "expect": "auth.json/document: must be \"auth\""
+}

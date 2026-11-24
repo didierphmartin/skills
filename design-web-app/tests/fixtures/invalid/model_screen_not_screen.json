@@ -1,0 +1,12 @@
+{
+ "why": "a form's screens are screens",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/screens/0",
+   "value": "prog:PDMENU"
+  }
+ ],
+ "expect": "screens.json/forms/1/screens/0: prog:PDMENU is not a screen of the model"
+}

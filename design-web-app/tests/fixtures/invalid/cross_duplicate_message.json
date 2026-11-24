@@ -1,0 +1,12 @@
+{
+ "why": "message ids are unique",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/1/id",
+   "value": "wrong_password"
+  }
+ ],
+ "expect": "resources.json/messages/1/id: duplicate message id wrong_password"
+}

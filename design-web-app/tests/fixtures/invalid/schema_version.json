@@ -1,0 +1,12 @@
+{
+ "why": "the contract version is fixed",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/schema_version",
+   "value": "9"
+  }
+ ],
+ "expect": "resources.json/schema_version: must be \"0.1\""
+}

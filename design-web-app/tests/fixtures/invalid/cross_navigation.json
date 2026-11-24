@@ -1,0 +1,12 @@
+{
+ "why": "a menu entry leads to a form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/navigation/0/to",
+   "value": "stock"
+  }
+ ],
+ "expect": "screens.json/forms/1/navigation/0/to: no form named stock"
+}

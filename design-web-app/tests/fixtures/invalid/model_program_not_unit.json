@@ -1,0 +1,12 @@
+{
+ "why": "an operation's program is a unit",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/program",
+   "value": "file:PARTS"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/program: file:PARTS is not a unit of the model"
+}

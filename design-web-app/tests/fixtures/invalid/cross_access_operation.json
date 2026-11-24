@@ -1,0 +1,12 @@
+{
+ "why": "access names known operations",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/access/1/operations/0",
+   "value": "parts.remove"
+  }
+ ],
+ "expect": "auth.json/access/1/operations/0: unknown operation parts.remove"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "only MySQL and Postgres common types",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/columns/1/type/sql",
+   "value": "nvarchar2"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/1/type/sql: \"nvarchar2\" is not one of [\"char\", \"varchar\", \"smallint\", \"integer\", \"bigint\", \"decimal\", \"date\", \"time\", \"timestamp\", \"binary\", \"varbinary\", \"text\"]"
+}

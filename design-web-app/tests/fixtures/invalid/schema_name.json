@@ -1,0 +1,12 @@
+{
+ "why": "names are language-neutral identifiers",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/name",
+   "value": "Parts"
+  }
+ ],
+ "expect": "resources.json/resources/1/name: \"Parts\" does not match ^[a-z][a-z0-9_]*$"
+}

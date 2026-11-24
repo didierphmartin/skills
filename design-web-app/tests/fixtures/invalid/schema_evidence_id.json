@@ -1,0 +1,12 @@
+{
+ "why": "evidence ids are ev: + 12 hex",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/0/evidence/0",
+   "value": "ev:xyz"
+  }
+ ],
+ "expect": "resources.json/messages/0/evidence/0: \"ev:xyz\" does not match ^ev:[0-9a-f]{12}$"
+}

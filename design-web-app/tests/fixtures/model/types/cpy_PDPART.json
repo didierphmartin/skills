@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.7",
+ "id": "cpy:PDPART",
+ "kind": "type",
+ "lang_kind": "cobol.copybook",
+ "name": "PDPART",
+ "file": "cpy/PDPART.cpy",
+ "lines": [
+  1,
+  3
+ ],
+ "fields": [
+  {
+   "id": "cpy:PDPART#PART-ID",
+   "name": "PART-ID",
+   "type": {
+    "t": "text",
+    "length": 6,
+    "fixed": true,
+    "source_type": "PIC X(6)"
+   },
+   "evidence": [
+    "ev:a00000000005"
+   ]
+  },
+  {
+   "id": "cpy:PDPART#PART-NAME",
+   "name": "PART-NAME",
+   "type": {
+    "t": "text",
+    "length": 20,
+    "fixed": true,
+    "source_type": "PIC X(20)"
+   },
+   "evidence": [
+    "ev:a00000000006"
+   ]
+  },
+  {
+   "id": "cpy:PDPART#PART-QTY",
+   "name": "PART-QTY",
+   "type": {
+    "t": "decimal",
+    "precision": 5,
+    "scale": 0,
+    "signed": false,
+    "storage": "zoned",
+    "source_type": "PIC 9(5)"
+   },
+   "evidence": [
+    "ev:a00000000007"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000008"
+ ]
+}

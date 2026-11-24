@@ -1,0 +1,12 @@
+{
+ "why": "an entry key names its entry",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/keys/0/target",
+   "value": null
+  }
+ ],
+ "expect": "screens.json/forms/2/keys/0/target: null is not of type string"
+}

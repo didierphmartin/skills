@@ -1,0 +1,12 @@
+{
+ "why": "the login operation exists",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/operation",
+   "value": "users.login"
+  }
+ ],
+ "expect": "auth.json/login/operation: unknown operation users.login"
+}

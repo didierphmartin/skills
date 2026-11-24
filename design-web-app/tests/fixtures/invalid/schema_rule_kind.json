@@ -1,0 +1,12 @@
+{
+ "why": "rule kinds are fixed",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/0/rules/0/kind",
+   "value": "email"
+  }
+ ],
+ "expect": "screens.json/forms/0/rules/0/kind: \"email\" is not one of [\"required\", \"length\", \"numeric\", \"decimal\", \"date\", \"in\", \"range\", \"pattern\", \"custom\"]"
+}

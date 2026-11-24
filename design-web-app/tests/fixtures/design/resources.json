@@ -1,0 +1,240 @@
+{
+ "schema_version": "0.1",
+ "document": "resources",
+ "model": {
+  "index_id": "parts-depot"
+ },
+ "resources": [
+  {
+   "name": "users",
+   "store": "file:USERS",
+   "record": "cpy:PDUSER",
+   "key": "cpy:PDUSER#USR-ID",
+   "operations": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "program": "prog:PDSIGN",
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USERID",
+          "from": "request.user_id"
+         },
+         {
+          "map_field": "PASSWD",
+          "from": "request.password"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program returns its screen"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "MSG",
+       "next": "prog:PDMENU"
+      }
+     },
+     "model_ids": [
+      "prog:PDSIGN",
+      "file:USERS"
+     ],
+     "evidence": [
+      "ev:a0000000002a"
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "file:USERS",
+    "cpy:PDUSER"
+   ],
+   "evidence": [
+    "ev:a0000000002a"
+   ],
+   "decided_by": "discovery"
+  },
+  {
+   "name": "parts",
+   "store": "file:PARTS",
+   "record": "cpy:PDPART",
+   "key": "cpy:PDPART#PART-ID",
+   "operations": [
+    {
+     "name": "list",
+     "kind": "list",
+     "program": "prog:PDLIST",
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "PSTART",
+          "from": "request.start"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:PDCOMM#CM-PART",
+          "from": "cursor.part_id"
+         }
+        ],
+        "ends_when": "the program returns its screen"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PID1",
+         "to": "part_id"
+        },
+        {
+         "map_field": "PNM1",
+         "to": "name"
+        },
+        {
+         "map_field": "PID2",
+         "to": "part_id"
+        },
+        {
+         "map_field": "PNM2",
+         "to": "name"
+        }
+       ],
+       "message": "MSG",
+       "next": null
+      }
+     },
+     "model_ids": [
+      "prog:PDLIST",
+      "file:PARTS"
+     ],
+     "evidence": [
+      "ev:a00000000039"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "create",
+     "kind": "create",
+     "program": "prog:PDADD",
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "PARTID",
+          "from": "request.part_id"
+         },
+         {
+          "map_field": "PNAME",
+          "from": "request.name"
+         },
+         {
+          "map_field": "PQTY",
+          "from": "request.quantity"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program returns its screen"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "MSG",
+       "next": null
+      }
+     },
+     "model_ids": [
+      "prog:PDADD",
+      "file:PARTS"
+     ],
+     "evidence": [
+      "ev:a00000000042"
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "file:PARTS",
+    "cpy:PDPART"
+   ],
+   "evidence": [
+    "ev:a00000000039",
+    "ev:a00000000042"
+   ],
+   "decided_by": "review"
+  }
+ ],
+ "messages": [
+  {
+   "id": "wrong_password",
+   "text": "Wrong Password. Try again ...",
+   "program": "prog:PDSIGN",
+   "field": "prog:PDSIGN#WS-MSG",
+   "condition": "the password typed differs from the stored one",
+   "operations": [
+    "users.sign_on"
+   ],
+   "model_ids": [
+    "prog:PDSIGN#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a0000000002c"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "end_of_parts",
+   "text": "You are at the bottom of the page...",
+   "program": "prog:PDLIST",
+   "field": "prog:PDLIST#WS-MSG",
+   "condition": null,
+   "operations": [
+    "parts.list"
+   ],
+   "model_ids": [
+    "prog:PDLIST#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a0000000003b"
+   ],
+   "decided_by": "discovery"
+  },
+  {
+   "id": "part_added",
+   "text": "Part added",
+   "program": "prog:PDADD",
+   "field": "prog:PDADD#WS-MSG",
+   "condition": "the part was written",
+   "operations": [
+    "parts.create"
+   ],
+   "model_ids": [
+    "prog:PDADD#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a00000000044"
+   ],
+   "decided_by": "judgment"
+  }
+ ],
+ "left_out": [
+  {
+   "program": "prog:PDRPT",
+   "reason": "family not built yet: deferred",
+   "model_ids": [
+    "prog:PDRPT"
+   ],
+   "evidence": [
+    "ev:a0000000004f"
+   ]
+  }
+ ]
+}

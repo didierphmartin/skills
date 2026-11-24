@@ -1,0 +1,12 @@
+{
+ "why": "approved is a boolean",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "set",
+   "path": "/approved",
+   "value": "yes"
+  }
+ ],
+ "expect": "decisions.json/approved: \"yes\" is not of type boolean"
+}

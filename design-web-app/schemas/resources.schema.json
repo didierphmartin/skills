@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/resources.schema.json",
+  "title": "resources.json: CRUD discovery, operations and their conversations",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "resources",
+    "messages",
+    "left_out"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "resources"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "store",
+          "record",
+          "key",
+          "operations",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "store": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "record": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "key": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "kind",
+                "program",
+                "conversation",
+                "model_ids",
+                "evidence",
+                "decided_by"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "kind": {
+                  "enum": [
+                    "list",
+                    "create",
+                    "read",
+                    "update",
+                    "delete",
+                    "action"
+                  ]
+                },
+                "program": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "conversation": {
+                  "type": "object",
+                  "required": [
+                    "exchanges",
+                    "result"
+                  ],
+                  "properties": {
+                    "exchanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "aid",
+                          "fields_from",
+                          "state_from",
+                          "ends_when"
+                        ],
+                        "properties": {
+                          "aid": {
+                            "$ref": "common.schema.json#/$defs/aid"
+                          },
+                          "fields_from": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "map_field",
+                                "from"
+                              ],
+                              "properties": {
+                                "map_field": {
+                                  "$ref": "common.schema.json#/$defs/mapField"
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "state_from": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "field",
+                                "from"
+                              ],
+                              "properties": {
+                                "field": {
+                                  "$ref": "common.schema.json#/$defs/modelId"
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "ends_when": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "fields",
+                        "message",
+                        "next"
+                      ],
+                      "properties": {
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "map_field",
+                              "to"
+                            ],
+                            "properties": {
+                              "map_field": {
+                                "$ref": "common.schema.json#/$defs/mapField"
+                              },
+                              "to": {
+                                "$ref": "common.schema.json#/$defs/name"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "description": "a field name of a screen document"
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+                          "description": "a codemap model id: <prefix>:<name>[#member]"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "decided_by": {
+                  "$ref": "common.schema.json#/$defs/decidedBy"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "program",
+          "field",
+          "condition",
+          "operations",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+            "description": "a codemap model id: <prefix>:<name>[#member]"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "left_out": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "reason",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

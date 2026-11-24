@@ -1,0 +1,12 @@
+{
+ "why": "a conversation has at least one exchange",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/exchanges",
+   "value": []
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/exchanges: needs at least 1 item"
+}

@@ -1,0 +1,437 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "parts-depot"
+ },
+ "forms": [
+  {
+   "name": "login",
+   "title": "Sign on",
+   "kind": "login",
+   "programs": [
+    "prog:PDSIGN"
+   ],
+   "screens": [
+    "screen:PDSET.SIGNM"
+   ],
+   "resource": "users",
+   "sections": [],
+   "fields": [
+    {
+     "name": "user_id",
+     "screen": "screen:PDSET.SIGNM",
+     "map_field": "USERID",
+     "label": "User Id:",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 3,
+     "col": 12,
+     "section": null,
+     "model_ids": [
+      "screen:PDSET.SIGNM"
+     ],
+     "evidence": [
+      "ev:a0000000000e"
+     ]
+    },
+    {
+     "name": "password",
+     "screen": "screen:PDSET.SIGNM",
+     "map_field": "PASSWD",
+     "label": "Password:",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 4,
+     "col": 12,
+     "section": null,
+     "model_ids": [
+      "screen:PDSET.SIGNM"
+     ],
+     "evidence": [
+      "ev:a00000000010"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "operation": "users.sign_on"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Sign on",
+     "does": "entry",
+     "target": "sign_on",
+     "model_ids": [
+      "prog:PDSIGN"
+     ],
+     "evidence": [
+      "ev:a0000000002b"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Exit",
+     "does": "exit",
+     "target": null,
+     "model_ids": [
+      "prog:PDSIGN"
+     ],
+     "evidence": [
+      "ev:a0000000002f"
+     ]
+    }
+   ],
+   "navigation": [],
+   "rules": [
+    {
+     "field": "user_id",
+     "kind": "length",
+     "params": {
+      "max": 8
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:PDSET.SIGNM"
+     ],
+     "evidence": [
+      "ev:a0000000000e"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "user_id",
+     "kind": "required",
+     "params": {},
+     "message": "Please enter User ID ...",
+     "origin": "program",
+     "model_ids": [
+      "prog:PDSIGN#MAIN-PARA"
+     ],
+     "evidence": [
+      "ev:a0000000002c"
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "prog:PDSIGN",
+    "screen:PDSET.SIGNM"
+   ],
+   "evidence": [
+    "ev:a0000000002b"
+   ],
+   "decided_by": "discovery"
+  },
+  {
+   "name": "menu",
+   "title": "Main menu",
+   "kind": "menu",
+   "programs": [
+    "prog:PDMENU"
+   ],
+   "screens": [
+    "screen:PDSET.MENUM"
+   ],
+   "resource": null,
+   "sections": [],
+   "fields": [],
+   "lists": [],
+   "entries": [],
+   "keys": [
+    {
+     "aid": "PF3",
+     "label": "Sign off",
+     "does": "navigate",
+     "target": "login",
+     "model_ids": [
+      "prog:PDMENU"
+     ],
+     "evidence": [
+      "ev:a00000000037"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Parts",
+     "option": "1",
+     "to": "parts",
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a00000000033"
+     ]
+    }
+   ],
+   "rules": [],
+   "model_ids": [
+    "prog:PDMENU",
+    "screen:PDSET.MENUM"
+   ],
+   "evidence": [
+    "ev:a00000000031"
+   ],
+   "decided_by": "discovery"
+  },
+  {
+   "name": "parts",
+   "title": "Parts",
+   "kind": "form",
+   "programs": [
+    "prog:PDLIST",
+    "prog:PDADD"
+   ],
+   "screens": [
+    "screen:PDSET.LISTM",
+    "screen:PDSET.ADDM"
+   ],
+   "resource": "parts",
+   "sections": [
+    {
+     "name": "part",
+     "title": null
+    }
+   ],
+   "fields": [
+    {
+     "name": "start",
+     "screen": "screen:PDSET.LISTM",
+     "map_field": "PSTART",
+     "label": "Start:",
+     "length": 6,
+     "type": "text",
+     "input": true,
+     "row": 3,
+     "col": 8,
+     "section": null,
+     "model_ids": [
+      "screen:PDSET.LISTM"
+     ],
+     "evidence": [
+      "ev:a00000000016"
+     ]
+    },
+    {
+     "name": "part_id",
+     "screen": "screen:PDSET.ADDM",
+     "map_field": "PARTID",
+     "label": "Part Id:",
+     "length": 6,
+     "type": "text",
+     "input": true,
+     "row": 3,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.ADDM"
+     ],
+     "evidence": [
+      "ev:a0000000001d"
+     ]
+    },
+    {
+     "name": "name",
+     "screen": "screen:PDSET.ADDM",
+     "map_field": "PNAME",
+     "label": "Name:",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 4,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.ADDM"
+     ],
+     "evidence": [
+      "ev:a0000000001f"
+     ]
+    },
+    {
+     "name": "quantity",
+     "screen": "screen:PDSET.ADDM",
+     "map_field": "PQTY",
+     "label": "Quantity:",
+     "length": 5,
+     "type": "numeric",
+     "input": true,
+     "row": 5,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.ADDM"
+     ],
+     "evidence": [
+      "ev:a00000000021"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "parts",
+     "screen": "screen:PDSET.LISTM",
+     "rows": 2,
+     "columns": [
+      {
+       "name": "part_id",
+       "label": null,
+       "length": 6,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "PID1",
+        "PID2"
+       ]
+      },
+      {
+       "name": "name",
+       "label": null,
+       "length": 20,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "PNM1",
+        "PNM2"
+       ]
+      }
+     ],
+     "model_ids": [
+      "screen:PDSET.LISTM"
+     ],
+     "evidence": [
+      "ev:a00000000017"
+     ]
+    }
+   ],
+   "entries": [
+    {
+     "name": "list",
+     "kind": "list",
+     "operation": "parts.list"
+    },
+    {
+     "name": "add",
+     "kind": "add",
+     "operation": "parts.create"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Search",
+     "does": "entry",
+     "target": "list",
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003e"
+     ]
+    },
+    {
+     "aid": "PF7",
+     "label": "Previous page",
+     "does": "page_previous",
+     "target": null,
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003f"
+     ]
+    },
+    {
+     "aid": "PF8",
+     "label": "Next page",
+     "does": "page_next",
+     "target": null,
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a00000000040"
+     ]
+    }
+   ],
+   "navigation": [],
+   "rules": [
+    {
+     "field": "quantity",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:PDSET.ADDM"
+     ],
+     "evidence": [
+      "ev:a00000000021"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "part_id",
+     "kind": "required",
+     "params": {},
+     "message": "Part Id can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:PDADD#MAIN-PARA"
+     ],
+     "evidence": [
+      "ev:a00000000044"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "field": "quantity",
+     "kind": "range",
+     "params": {
+      "min": 1,
+      "max": 99999
+     },
+     "message": "Quantity must be 1 to 99999",
+     "origin": "program",
+     "model_ids": [
+      "prog:PDADD#MAIN-PARA"
+     ],
+     "evidence": [
+      "ev:a00000000044"
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "prog:PDLIST",
+    "prog:PDADD"
+   ],
+   "evidence": [
+    "ev:a0000000003a",
+    "ev:a00000000043"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "why": "every operation has its conversation",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation",
+   "value": null
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation: null is not of type object"
+}

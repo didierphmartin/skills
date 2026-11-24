@@ -1,0 +1,12 @@
+{
+ "why": "next is a unit",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/operations/0/conversation/result/next",
+   "value": "prog:NOWHERE"
+  }
+ ],
+ "expect": "resources.json/resources/0/operations/0/conversation/result/next: prog:NOWHERE is not a unit of the model"
+}

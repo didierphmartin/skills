@@ -1,0 +1,12 @@
+{
+ "why": "one login form at most (two candidates are a question)",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/kind",
+   "value": "login"
+  }
+ ],
+ "expect": "screens.json/forms/1/kind: a second login form (the first is login)"
+}

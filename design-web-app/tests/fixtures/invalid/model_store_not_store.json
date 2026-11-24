@@ -1,0 +1,12 @@
+{
+ "why": "a resource's store is a store",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/store",
+   "value": "cpy:PDPART"
+  }
+ ],
+ "expect": "resources.json/resources/1/store: cpy:PDPART is not a store of the model"
+}

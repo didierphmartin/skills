@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/common.schema.json",
+  "title": "Definitions shared by the design documents",
+  "$defs": {
+    "modelId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+      "description": "a codemap model id: <prefix>:<name>[#member]"
+    },
+    "modelIds": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/modelId"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "evidenceId": {
+      "type": "string",
+      "pattern": "^ev:[0-9a-f]{12}$"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/evidenceId"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "decidedBy": {
+      "enum": [
+        "discovery",
+        "judgment",
+        "review"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "a language-neutral identifier: lower case, digits, underscores"
+    },
+    "opRef": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+      "description": "<resource>.<operation>"
+    },
+    "aid": {
+      "type": "string",
+      "pattern": "^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$"
+    },
+    "mapField": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a field name of a screen document"
+    },
+    "modelRef": {
+      "type": "object",
+      "required": [
+        "index_id"
+      ],
+      "properties": {
+        "index_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

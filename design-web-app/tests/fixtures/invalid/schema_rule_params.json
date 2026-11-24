@@ -1,0 +1,12 @@
+{
+ "why": "a length rule has max",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/0/rules/0/params",
+   "value": {}
+  }
+ ],
+ "expect": "screens.json/forms/0/rules/0/params: missing 'max'"
+}

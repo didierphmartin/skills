@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/entities.schema.json",
+  "title": "entities.json: tables from stored record types, record <-> row mapping",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "entities"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "entities"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "table",
+          "store",
+          "record",
+          "recoverable",
+          "columns",
+          "primary_key",
+          "indexes",
+          "decisions",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "table": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "store": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "record": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "recoverable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "nullable",
+                "field",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "type": {
+                  "type": "object",
+                  "required": [
+                    "sql"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "sql": {
+                      "enum": [
+                        "char",
+                        "varchar",
+                        "smallint",
+                        "integer",
+                        "bigint",
+                        "decimal",
+                        "date",
+                        "time",
+                        "timestamp",
+                        "binary",
+                        "varbinary",
+                        "text"
+                      ]
+                    },
+                    "length": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "precision": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "scale": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "sql": {
+                            "enum": [
+                              "char",
+                              "varchar",
+                              "binary",
+                              "varbinary"
+                            ]
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "length"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "sql": {
+                            "const": "decimal"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "precision",
+                          "scale"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "nullable": {
+                  "type": "boolean"
+                },
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "primary_key": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "indexes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "columns",
+                "unique"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/name"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "unique": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "kind",
+                "choice",
+                "why",
+                "model_ids",
+                "evidence",
+                "decided_by"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "kind": {
+                  "enum": [
+                    "redefines",
+                    "occurs"
+                  ]
+                },
+                "choice": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "decided_by": {
+                  "$ref": "common.schema.json#/$defs/decidedBy"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

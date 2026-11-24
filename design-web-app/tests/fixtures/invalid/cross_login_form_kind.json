@@ -1,0 +1,12 @@
+{
+ "why": "auth's login form is a form of kind login",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/form",
+   "value": "menu"
+  }
+ ],
+ "expect": "auth.json/login/form: form menu is not of kind login"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "a form's resource exists",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/resource",
+   "value": "stock"
+  }
+ ],
+ "expect": "screens.json/forms/2/resource: no resource named stock"
+}

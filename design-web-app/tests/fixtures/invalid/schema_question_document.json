@@ -1,0 +1,12 @@
+{
+ "why": "a question names one of the four documents",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "set",
+   "path": "/questions/0/document",
+   "value": "x.json"
+  }
+ ],
+ "expect": "decisions.json/questions/0/document: \"x.json\" is not one of [\"resources.json\", \"entities.json\", \"screens.json\", \"auth.json\"]"
+}

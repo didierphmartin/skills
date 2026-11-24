@@ -1,0 +1,12 @@
+{
+ "why": "an entry key names an entry of its form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/keys/0/target",
+   "value": "remove"
+  }
+ ],
+ "expect": "screens.json/forms/2/keys/0/target: no entry named remove in form parts"
+}

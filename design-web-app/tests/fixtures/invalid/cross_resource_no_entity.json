@@ -1,0 +1,11 @@
+{
+ "why": "a resource's store has a table",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "delete",
+   "path": "/entities/1"
+  }
+ ],
+ "expect": "resources.json/resources/1/store: no entity has store file:PARTS"
+}

@@ -1,0 +1,11 @@
+{
+ "why": "a login object is complete",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "delete",
+   "path": "/login/password"
+  }
+ ],
+ "expect": "auth.json/login: missing 'password'"
+}

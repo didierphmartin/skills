@@ -1,0 +1,12 @@
+{
+ "why": "access names a role of the login",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/access/1/role",
+   "value": "guest"
+  }
+ ],
+ "expect": "auth.json/access/1/role: no role named guest"
+}

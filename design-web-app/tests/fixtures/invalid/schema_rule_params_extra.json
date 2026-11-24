@@ -1,0 +1,14 @@
+{
+ "why": "params are the kind's own",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/0/params",
+   "value": {
+    "max": 3
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/0/params: unknown key 'max'"
+}

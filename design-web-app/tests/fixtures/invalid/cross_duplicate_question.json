@@ -1,0 +1,26 @@
+{
+ "why": "question ids are unique",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "append",
+   "path": "/questions",
+   "value": {
+    "id": "merge_parts_forms",
+    "kind": "other",
+    "document": "auth.json",
+    "path": "",
+    "question": "?",
+    "proposal": null,
+    "answer": 1,
+    "model_ids": [
+     "prog:PDSIGN"
+    ],
+    "evidence": [
+     "ev:a0000000002a"
+    ]
+   }
+  }
+ ],
+ "expect": "decisions.json/questions/1/id: duplicate question id merge_parts_forms"
+}

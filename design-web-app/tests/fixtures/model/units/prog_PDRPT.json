@@ -1,0 +1,85 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDRPT",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDRPT",
+ "file": "cbl/PDRPT.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDRPT#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a0000000004a"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDRPT#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDMENU",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDMENU"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a0000000004b"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a0000000004c"
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "screen:PDSET.RPTM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a00000000049"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.RPTM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDRPT#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a0000000004d"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a0000000004e"
+ ]
+}

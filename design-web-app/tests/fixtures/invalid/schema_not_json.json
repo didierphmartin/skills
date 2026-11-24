@@ -1,0 +1,11 @@
+{
+ "why": "a document must be JSON",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "write_text",
+   "value": "{\n  \"forms\": [\n"
+  }
+ ],
+ "expect": "screens.json: not JSON (line 3, column 1)"
+}

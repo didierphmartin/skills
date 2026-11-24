@@ -1,0 +1,12 @@
+{
+ "why": "no login form: no authentication at all",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login",
+   "value": null
+  }
+ ],
+ "expect": "auth.json/claims: must be empty"
+}
