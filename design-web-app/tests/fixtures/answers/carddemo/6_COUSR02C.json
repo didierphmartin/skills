@@ -110,6 +110,7 @@
   "labels": {
    "usridin": "User ID"
   },
+  "first_failure_only": true,
   "keys": {
    "ENTER": {
     "label": "Fetch",

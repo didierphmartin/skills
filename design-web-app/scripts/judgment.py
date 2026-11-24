@@ -496,9 +496,10 @@ def stored_data(design, p, lines, message):
 
 
 def reached_by(design, p, line, ops):
-    """The opRefs of ops (p's operations, [(ref, operation)]) whose exchanges reach the paragraph holding `line`:
-    for each exchange's key, the paragraphs the program performs in the branch that tests that key (WHEN DFH<key>),
-    and those they perform; a program that tests no key: every paragraph from its entry."""
+    """(opRefs, keys not derived): the opRefs of ops (p's operations, [(ref, operation)]) whose exchanges reach
+    the paragraph holding `line`: for each exchange's key, the paragraphs the program performs in the branch that
+    tests that key (WHEN DFH<key>), and those they perform. A key the program tests no WHEN branch for (e.g. an
+    IF EIBAID program, or none at all) cannot be derived: it is listed, never guessed."""
     prog = design.program(p)
     u = design.ex.units[p]
     _, routines = file_routines(design, p)
@@ -524,8 +525,8 @@ def reached_by(design, p, line, ops):
     def reaches(aid):
         keys = [k for k in u.get("keys") or [] if k.get("aid") == aid and str(k.get("test") or "").startswith("WHEN")]
         if not keys:
-            entry = (u.get("interface") or {}).get("entry") or [r for r in routines][:1]
-            return target["id"] in closure(entry, fall=True)
+            return None
+        found = False
         for k in keys:
             r = routines.get(k.get("routine"))
             if r is None:
@@ -535,6 +536,7 @@ def reached_by(design, p, line, ops):
             at = next((n for n, t in text if lo <= n <= hi and test.search(t.upper())), None)
             if at is None:
                 continue
+            found = True
             body = next((n for n in code if n > at), None)
             branch = (prog.scan.branches.get(body) or ())[-1:] if body else ()
             if not branch:
@@ -545,17 +547,19 @@ def reached_by(design, p, line, ops):
             starts = [c.get("target") for c in r.get("calls") or [] if g in prog.scan.branches.get(c.get("line"), ())]
             if target["id"] in closure(starts):
                 return True
-        return False
+        return False if found else None
 
-    out = []
+    out, unknown = [], []
     for ref, o in ops:
         conv = o.get("conversation") or {}
         aids = [x["aid"] for x in conv.get("exchanges") or []]
         aids += [x["aid"] for x in ((o.get("paging") or {}).get("next_exchange"),
                                     (o.get("paging") or {}).get("previous_exchange")) if x]
-        if any(reaches(aid) for aid in dedupe(aids)):
+        got = [(aid, reaches(aid)) for aid in dedupe(aids)]
+        unknown += [aid for aid, r in got if r is None and aid not in unknown]
+        if any(r for _, r in got):
             out.append(ref)
-    return out
+    return out, unknown
 
 
 # ------------------------------------------------------------------------------------------- placing an answer
@@ -838,7 +842,7 @@ class Placement:
                      for g in self.d.S["forms"]):
                 self.bad(w + "/name", f"another form is named {x['name']}")
         if "first_failure_only" in x and not isinstance(x["first_failure_only"], bool):
-            self.bad(w + "/first_failure_only", "is true or false")
+            self.bad(w + "/first_failure_only", "is true or false (for this program's checks)")
         if "title" in x and named and x["title"] != current_title:
             self.bad(w + "/title", f"the form already has the title {current_title!r}")
         fields = set(self.d.fields_of(f, self.p))
@@ -965,7 +969,23 @@ class Placement:
                 self.bad(w, "reads a store or depends on stored data, so it is no data-entry rule: it stays on the "
                             "server (" + "; ".join(why) + ")")
                 continue
-            ops = reached_by(self.d, self.p, lines["from"], self._answered_ops())
+            ops, unknown = reached_by(self.d, self.p, lines["from"], self._answered_ops())
+            given = x.get("operations")
+            refs = {f"{r['name']}.{o['name']}" for r, o in self.own_ops}
+            if given is not None and (not isinstance(given, list) or any(g not in refs for g in given)):
+                self.bad(w + "/operations", f"names operations that are not {self.p}'s ({', '.join(sorted(refs))})")
+                continue
+            if unknown:
+                if given is None:
+                    self.bad(w + "/operations", f"the scope of the check at line {lines['from']} cannot be derived: "
+                                                f"{self.p} tests no WHEN DFH<key> branch for {', '.join(unknown)}; "
+                                                f"give the operations the rule runs before")
+                    continue
+                ops = dedupe(given)
+            elif given is not None and sorted(dedupe(given)) != sorted(ops):
+                self.bad(w + "/operations", f"the program's key branches give {', '.join(ops) or 'none'}: leave "
+                                            f"operations out or give those")
+                continue
             if self.own_ops and not ops:
                 self.bad(w + "/lines", f"no operation's exchange of {self.p} reaches the check at line {lines['from']}")
                 continue
@@ -1083,6 +1103,9 @@ class Placement:
             keep[key] = dedupe([x for f in forms for x in f[key]])
         for key in ("sections", "fields", "lists", "entries", "keys", "rules"):
             keep[key] = [x for f in forms for x in f[key]]
+        chained = dedupe(u for f in forms for u in f.get("first_failure_only") or [])
+        if chained:
+            keep["first_failure_only"] = chained
         nav = []
         for f in forms:
             for n in f["navigation"]:
@@ -1114,7 +1137,13 @@ class Placement:
         if "title" in x:
             f["title"] = x["title"]
         if x.get("first_failure_only") is not None:
-            f["first_failure_only"] = x["first_failure_only"]
+            chained = [u for u in f.get("first_failure_only") or [] if u != self.p]
+            if x["first_failure_only"]:
+                chained.append(self.p)
+            if chained:
+                f["first_failure_only"] = chained
+            else:
+                f.pop("first_failure_only", None)
         screens = set(self.d.screens_of(self.p))
         for fl in f["fields"]:
             if fl["screen"] in screens and fl["name"] in (x.get("labels") or {}):

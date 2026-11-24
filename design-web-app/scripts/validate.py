@@ -655,6 +655,9 @@ class Cross:
                     self.bad(f"{fp}/keys/{j}/target", f"no entry named {k['target']} in form {f['name']}")
                 if k["does"] == "navigate" and k["target"] not in self.form_names:
                     self.bad(f"{fp}/keys/{j}/target", f"no form named {k['target']}")
+            for j, u in enumerate(f.get("first_failure_only") or []):
+                if u not in f["programs"]:
+                    self.bad(f"{fp}/first_failure_only/{j}", f"{u} is not one of the form's programs")
             for j, r in enumerate(f["rules"]):
                 if r["field"] not in fields:
                     self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")

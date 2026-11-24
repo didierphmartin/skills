@@ -626,8 +626,75 @@ def test_blank_selection_and_first_failure_only(carddemo):
     in one EVALUATE TRUE chain, so only the first failure is shown."""
     sel = next(r for r in form(carddemo, "users")["rules"] if r["field"] == "sel" and r["origin"] == "program")
     assert sel["params"]["allow_blank"] is True
-    assert form(carddemo, "sign_on")["first_failure_only"] is True
-    assert form(carddemo, "users")["first_failure_only"] is True
+    assert form(carddemo, "sign_on")["first_failure_only"] == ["prog:COSGN00C"]
+    # per program: the list program checks no chain of inputs
+    assert form(carddemo, "users")["first_failure_only"] == ["prog:COUSR01C", "prog:COUSR02C", "prog:COUSR03C"]
+
+
+def test_first_failure_only_follows_each_merged_program(tmp_path, capsys):
+    """Two programs of the merged users form answer differently: each program's rules keep its own value (the
+    later answer does not overwrite the earlier one)."""
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COUSR02C")
+    ans = answer("carddemo", "COUSR02C")
+    ans["form"]["first_failure_only"] = False
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    assert form(docs(design), "users")["first_failure_only"] == ["prog:COUSR01C"]
+
+
+def _if_eibaid_model(tmp_path):
+    """A copy of the CardDemo model where the add program tests its keys with IF EIBAID = ... (no WHEN DFH<key>
+    branch): the scope of its checks cannot be derived from the program."""
+    model = tmp_path / "model"
+    shutil.copytree(CARDDEMO / "model", model)
+    f = model / "units" / "prog_COUSR01C.json"
+    u = json.loads(f.read_text())
+    for k in u["keys"]:
+        k["test"] = f"IF EIBAID = {k['constant']}"
+    f.write_text(json.dumps(u))
+    return model
+
+
+def test_a_scope_the_program_does_not_give_comes_from_the_answer(tmp_path, capsys):
+    """R13: no WHEN DFH<key> branch for the exchange's key: the rule's operations are never guessed (no fallback to
+    the whole program); the answer gives them, or the rule is refused."""
+    model = _if_eibaid_model(tmp_path)
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "model").symlink_to(model)
+    (app / "project").symlink_to(CARDDEMO / "project")
+    design = discovered(app, tmp_path)
+    for f in answers("carddemo")[:4]:
+        code, out = place(app, design, json.loads(f.read_text()), tmp_path, capsys)
+        assert code == 0, "\n".join(out)
+    ans = answer("carddemo", "COUSR01C")
+    code, out = place(app, design, ans, tmp_path, capsys)
+    assert code == 1
+    assert ("answer/rules/0/operations: the scope of the check at line 118 cannot be derived: prog:COUSR01C tests "
+            "no WHEN DFH<key> branch for ENTER; give the operations the rule runs before") in out
+    bad = copy.deepcopy(ans)
+    for r in bad["rules"]:
+        r["operations"] = ["users.nosuch"]
+    code, out = place(app, design, bad, tmp_path, capsys)
+    assert code == 1 and any(x.startswith("answer/rules/0/operations: names operations that are not") for x in out)
+    for r in ans["rules"]:
+        r["operations"] = ["users.create"]
+    code, out = place(app, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    rules = [r for r in form(docs(design), "users")["rules"] if r.get("lines", {}).get("unit") == "prog:COUSR01C"]
+    assert rules and all(r["operations"] == ["users.create"] for r in rules)
+
+
+def test_a_given_scope_must_match_the_derived_one(before_cousr01c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = answer("carddemo", "COUSR01C")
+    ans["rules"][0]["operations"] = []
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1
+    assert ("answer/rules/0/operations: the program's key branches give users.create: leave operations out or give "
+            "those") in out
 
 
 def test_rule_needs_an_operation_that_reaches_it(tmp_path, capsys):

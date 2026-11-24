@@ -550,7 +550,9 @@
     "ev:a00000000043"
    ],
    "decided_by": "review",
-   "first_failure_only": true
+   "first_failure_only": [
+    "prog:PDADD"
+   ]
   }
  ]
 }

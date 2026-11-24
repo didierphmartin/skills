@@ -93,7 +93,7 @@ Column `role`:
 
 | key | content |
 |---|---|
-| `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `first_failure_only` (optional, true: the programs check the inputs in one chain, e.g. EVALUATE TRUE, and show only the first failing check's message: the client shows the first failure, in the rules' order); `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
+| `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `first_failure_only` (optional: the form's programs, *units*, that check their inputs in one chain, e.g. EVALUATE TRUE, and show only the first failing check's message: for the program rules of those programs, `lines.unit`, the client shows the first failure only, in the rules' order; per program, so the programs of a merged form keep their own behaviour); `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
 | `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
 | `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; citations |
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
@@ -241,7 +241,10 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
 - **Rules:** a program rule is added to the program's form (`origin: program`, `lines`, the program's screen in a
   merged form, and `operations`: the program's operations whose exchanges reach the check's paragraph, i.e. for
   each exchange's key the paragraphs performed in the `WHEN DFH<key>` branch that tests it, and those they
-  perform; with no key test, every paragraph from the entry); a `custom` one gets a `rule` question. The rule's
+  perform; a key the program tests no `WHEN DFH<key>` branch for, e.g. `IF EIBAID = ...`, is not derived: the
+  answer gives the rule's `operations` or the rule is refused, and given operations that differ from derived ones
+  are refused); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
+  (each program's answer sets its own entry). The rule's
   message must be moved inside its lines or right after them. A check that reads a store or depends on stored data is
   refused: its lines run a file command or perform a paragraph that runs one, or name a field of a record a file
   command reads or writes or a file command's response field, or its first line, or every place the program

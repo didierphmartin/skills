@@ -823,8 +823,13 @@
             "$ref": "common.schema.json#/$defs/decidedBy"
           },
           "first_failure_only": {
-            "description": "the programs check the form's inputs in one chain (EVALUATE TRUE) and show only the first failing check's message",
-            "type": "boolean"
+            "description": "the form's programs whose checks run in one chain (EVALUATE TRUE) and show only the first failing check's message: their program rules (lines.unit) show the first failure only",
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/modelId"
+            },
+            "minItems": 1,
+            "uniqueItems": true
           }
         },
         "additionalProperties": false
