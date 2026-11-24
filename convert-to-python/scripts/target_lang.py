@@ -940,12 +940,22 @@ def program_definitions(model, notes: list | None = None) -> dict:
     return out
 
 
-def td_definitions(model) -> dict:
-    """model.json `queue_definitions` (0.7, the region's queue definitions) as the request handlers read them: each
-    TD queue -> its destination type (None when the definition gives none, or definitions disagree)."""
-    defs = model.model.get("queue_definitions") or {}
-    return {n: (None if d.get("conflict") else d.get("dest_type")) for n, d in sorted(defs.items())
-            if d.get("kind") == "td" or (d.get("conflict") and d.get("kind") is None)}
+def td_definitions(model, lang: str) -> dict:
+    """The region's TD queues as the request handlers read them, from model.json `definitions` (0.7): the runtime
+    pack's `handlers.td_queues` names the definition type and attributes (the scripts name no platform): each queue
+    whose kind attribute is the TD value -> its destination type (None when not given, or definitions disagree:
+    a conflict entry keeps no attributes, so it is taken as defined, of an unknown type)."""
+    spec = ((_command_tables().get(lang) or {}).get("handlers") or {}).get("td_queues") or {}
+    if not spec:
+        return {}
+    defs = (model.model.get("definitions") or {}).get(spec["definition"]) or {}
+    out = {}
+    for name, d in sorted(defs.items()):
+        if d.get("conflict"):
+            out[name] = None
+        elif (d.get("attributes") or {}).get(spec["kind"]) == spec["value"]:
+            out[name] = d["attributes"].get(spec["dest_type"])
+    return out
 
 
 def known_programs(model) -> list:
@@ -1077,7 +1087,7 @@ def handlers(repo, st, model, done, ctx, header, cases_root) -> tuple:
            .replace("@PROFILE_NOTE@", _profile_note(prof, note))
            .replace("@PROFILE@", repr(prof)).replace("@KNOWN@", repr(known_programs(model)))
            .replace("@DEFINITIONS@", repr(program_definitions(model, notes)))
-           .replace("@TD_DEFINITIONS@", repr(td_definitions(model)))
+           .replace("@TD_DEFINITIONS@", repr(td_definitions(model, lang)))
            .replace("@COMMAREA_LENGTHS@", "\n".join(lengths))
            .replace("@PROGRAMS@", "\n".join(f"    {n!r}: {c}," for n, c in progs))
            .replace("@RECORDS@", "\n".join(records)).replace("@BUILD@", "\n".join(build)))

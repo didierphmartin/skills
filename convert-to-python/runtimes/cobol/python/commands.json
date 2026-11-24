@@ -9,7 +9,8 @@
   "cases_test": ["test_cics_cases.py", "test_cics_cases.py.tmpl"],
   "map_suffixes": {"length": "L", "attr": "A", "flag": "F", "input": "I", "output": "O", "color": "C"},
   "profile": "zos",
-  "request_area": "DFHCOMMAREA"},
+  "request_area": "DFHCOMMAREA",
+  "td_queues": {"about": "the TD queues the region defines: model.json `definitions` of this type whose `kind` attribute has `value`; `dest_type` names the attribute giving its destination type (intrapartition ones are read and written, the others written to only): the TXSeries plug-in's TDD definitions", "definition": "queue", "kind": "queue_kind", "value": "td", "dest_type": "dest_type"}},
  "texts": {
   "call": "write exactly: `{call}`",
   "fallback": "write this command from its source text `{text}` onto `Cics` (API.md) and say in `how` what you wrote",

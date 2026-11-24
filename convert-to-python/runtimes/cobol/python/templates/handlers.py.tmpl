@@ -31,10 +31,10 @@ KNOWN_PROGRAMS: frozenset[str] = frozenset(@KNOWN@)
 # of that name
 PROGRAM_DEFINITIONS: dict[str, dict] = @DEFINITIONS@
 
-# TD queue -> its destination type, as the region's definitions give it (model.json `queue_definitions`, kind td;
-# None: not given, or definitions that disagree): an "intrapartition" queue starts empty and is read and written;
-# the others are written to only (reading or deleting them is refused). Empty: the model holds no TD definitions
-# (the TD queues are not known)
+# TD queue -> its destination type, as the region's definitions give it (model.json `definitions`: the type and
+# attributes commands.json `handlers.td_queues` names; None: not given, or definitions that disagree): an
+# "intrapartition" queue starts empty and is read and written; the others are written to only (reading or deleting
+# them is refused). Empty: the model holds no TD definitions (the TD queues are not known)
 TD_DEFINITIONS: dict[str, str | None] = @TD_DEFINITIONS@
 
 # program name -> the length its linkage DFHCOMMAREA is declared with (read as X'00' beyond EIBCALEN)

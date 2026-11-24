@@ -542,7 +542,7 @@ def test_fixture_obligations():
         f'length=(self.ws.ws_len_area(), {comp}))'
     assert calls["129"] == 'self.cics.deleteq_td("TDQ1")'
     assert calls["113"].startswith("self.cics.handle_condition(qzero=self.")
-    assert m.model["queue_definitions"]["TDQ1"]["dest_type"] == "intrapartition"
+    assert m.model["definitions"]["queue"]["TDQ1"]["attributes"]["dest_type"] == "intrapartition"
 
 
 def _answer(repo, bundle):
