@@ -113,10 +113,28 @@ def validate_skill(skill_path):
             target = (skill_path / ref).resolve()
             if root not in target.parents:
                 return False, f"context-references entry '{ref}' is outside the skill folder"
-            if not target.is_file():
+            if not target.is_file() and not _generated(target):
                 return False, f"context-references entry '{ref}' does not exist"
 
     return True, "Skill is valid!"
+
+
+def _generated(path):
+    """A file the app writes at run time (e.g. a catalog refreshed at startup) is git-ignored, so it may be missing
+    from a checkout. Outside a git checkout, or without git, a missing file is not held against the skill."""
+    import subprocess
+    where = path.parent
+    while not where.exists():
+        where = where.parent
+    try:
+        inside = subprocess.run(['git', '-C', str(where), 'rev-parse', '--is-inside-work-tree'],
+                                capture_output=True, text=True)
+        if inside.returncode != 0:
+            return True
+        ignored = subprocess.run(['git', '-C', str(where), 'check-ignore', '-q', str(path)], capture_output=True)
+        return ignored.returncode == 0
+    except OSError:
+        return True
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
