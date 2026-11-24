@@ -182,7 +182,7 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
-    assert ids == ["access_roles", "login_form", "not_available_coadm01c", "not_available_comen01c",
+    assert ids == ["access_roles", "application_name", "login_form", "not_available_coadm01c", "not_available_comen01c",
                    "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
     assert q["path"] == "/resources/0/operations/5" and q["document"] == "resources.json"

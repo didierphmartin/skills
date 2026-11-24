@@ -23,7 +23,8 @@
     "does": "back",
     "target": null
    }
-  }
+  },
+  "application_name": "CardDemo"
  },
  "why": {
   "access_roles": {
@@ -49,6 +50,10 @@
   "update_pf3_save_and_back": {
    "judgment": false,
    "text": "COUSR02C lines 111-119: PF3 performs UPDATE-USER-INFO, then returns to the calling program (CDEMO-FROM-PROGRAM, else the admin menu). The key runs the update entry and, once it succeeds, the client goes back to the calling form (key `then`, ruling R19)."
+  },
+  "application_name": {
+   "judgment": false,
+   "text": "The application's own name (the menus' titles say CardDemo); the proposal is the fixture folder's name."
   }
  }
 }

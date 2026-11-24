@@ -30,6 +30,8 @@ import validate  # noqa: E402
 
 DOCS = judgment.DOCS
 KEY_PROPS = {"aid", "screen", "label", "does", "target", "then"}
+APP_NAME = discover.APP_NAME
+CANONICAL = ["list", "create", "read", "update", "delete"]
 RERUN = "re-run discover.py (and the judgment) with this decision as input"
 
 
@@ -67,6 +69,8 @@ def role(q):
     """What a question decides, from its document and path (the answer is applied accordingly)."""
     t = judgment.tokens_of(q["path"])
     doc, kind = q["document"], q["kind"]
+    if q["id"] == APP_NAME:
+        return "application_name"
     if doc == "auth.json" and t == ["login"]:
         return "login"
     if doc == "auth.json" and t == ["access"]:
@@ -139,6 +143,7 @@ class Approval:
             self.apply(i, q)
         if self.problems:
             return self.problems
+        normalize_operations(self.docs)
         for i, q in enumerate(D["questions"]):
             final = self.repoint(q, self.pre[i])
             if final != q["path"]:
@@ -283,6 +288,10 @@ class Approval:
                 k.pop("then", None)
 
     # -- grouping: one form or several
+    def apply_application_name(self, i, q, value, accepted):
+        if not isinstance(value, str) or not value.strip():
+            self.bad(i, q, "the answer is the application's name (text)")
+
     def apply_merge(self, i, q, value, accepted):
         prop = q.get("proposal") if isinstance(q.get("proposal"), dict) else {}
         if value is True or (accepted and isinstance(value, dict) and "merge" not in value):
@@ -587,6 +596,64 @@ class Approval:
             access.append({"role": x["role"], "forms": list(x["forms"]), "operations": ops,
                            "model_ids": base["model_ids"], "evidence": base["evidence"], "decided_by": "review"})
         self.A["access"] = access
+
+
+# ------------------------------------------------------------------------------------------- the operations' shape
+
+def read_signature(r, o):
+    """What a read takes and gives: the key (request field on the resource's key) and the response."""
+    res = o["conversation"]["result"]
+    key = next((x["name"] for x in o["request"] if r["key"] and x["field"] == r["key"]), None)
+    return (key is not None, sorted(x["to"] for x in res["fields"]), res.get("rows") is not None,
+            res["message"] is not None, sorted(v["name"] for v in o.get("version") or []))
+
+
+def normalize_operations(docs):
+    """Reads of one resource with the same key and response become one read (the first by program, then name,
+    keeps its conversation; the others are recorded in its `merged`); then, per resource and kind (list, create,
+    read, update, delete), when no operation is named the kind, the first by program, then name, is renamed to it
+    (its route is then the plain one: documents.md, "openapi.yaml")."""
+    R = docs["resources.json"]
+    login = docs["auth.json"].get("login")
+    for r in R["resources"]:
+        reads = sorted((o for o in r["operations"] if o["kind"] == "read"), key=lambda o: (o["program"], o["name"]))
+        groups = {}
+        for o in reads:
+            sig = read_signature(r, o)
+            if sig[0]:
+                groups.setdefault(json.dumps(sig), []).append(o)
+        for same in groups.values():
+            keep, rest = same[0], same[1:]
+            for o in rest:
+                keep.setdefault("merged", []).append({
+                    "operation": o["name"], "program": o["program"],
+                    "why": f"the same key and response as {keep['name']} ({keep['program']}): one read of the "
+                           f"resource; {keep['name']}'s conversation runs for both",
+                    "model_ids": o["model_ids"], "evidence": o["evidence"]})
+                keep["model_ids"] = judgment.dedupe(keep["model_ids"] + o["model_ids"])
+                keep["evidence"] = judgment.dedupe(keep["evidence"] + o["evidence"])
+                r["operations"] = [x for x in r["operations"] if x is not o]
+                redirect_operation(docs, f"{r['name']}.{o['name']}", f"{r['name']}.{keep['name']}")
+        for kind in CANONICAL:
+            ops = sorted((o for o in r["operations"] if o["kind"] == kind
+                          and not (login and f"{r['name']}.{o['name']}" == login["operation"])),
+                         key=lambda o: (o["program"], o["name"]))
+            names = {o["name"] for o in r["operations"]}
+            if ops and kind not in names:
+                old = ops[0]["name"]
+                ops[0]["name"] = kind
+                redirect_operation(docs, f"{r['name']}.{old}", f"{r['name']}.{kind}")
+
+
+def redirect_operation(docs, old, new):
+    """Every reference to the opRef `old` becomes `new` (lists keep one of each)."""
+    def fix(node, k, v):
+        if k in ("operation", "uses_version") and v == old:
+            return new
+        if k == "operations" and isinstance(v, list) and all(isinstance(x, str) for x in v):
+            return judgment.dedupe(new if x == old else x for x in v)
+        return None
+    _renamed(docs, fix)
 
 
 # ------------------------------------------------------------------------------------------- renames and removals

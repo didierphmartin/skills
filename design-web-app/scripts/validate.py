@@ -434,6 +434,10 @@ class Cross:
             for k, q in enumerate(o["request"]):
                 self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)
                 self.anyid(f"{op}/request/{k}/field", q["field"])
+            for k, m in enumerate(o.get("merged") or []):
+                self.unit(f"{op}/merged/{k}/program", m["program"])
+                if o["kind"] != "read":
+                    self.bad(f"{op}/merged", "only a read merges other reads")
             cursor = set()
             paging = o.get("paging")
             if paging:
@@ -675,7 +679,8 @@ class Cross:
                     rp = f"{fp}/rules/{j}/operations/{k}"
                     if ref not in self.ops:
                         self.bad(rp, f"unknown operation {ref}")
-                    elif r.get("lines") and self.ops[ref][1]["program"] != r["lines"]["unit"]:
+                    elif r.get("lines") and r["lines"]["unit"] not in [
+                            self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
                 if r["kind"] == "custom":

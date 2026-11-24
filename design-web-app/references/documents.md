@@ -46,7 +46,7 @@ commit; every document refuses keys outside its schema.
 | key | content |
 |---|---|
 | `resources[]` | `name`; `store` (*store*); `record` (*record*: the record layout stored); `key` (*field of `record`*: the key field; null in a draft when discovery cannot tell, with a question); `operations[]`; citations; `decided_by` |
-| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); citations; `decided_by` |
+| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource with the same key and response merged into this one; their entries now run it); citations; `decided_by` |
 | `request[]` | the request body's fields: `name`; `field` (*model id* of the record field whose type and length it has, or null) |
 | `conversation` | `exchanges[]` (at least one, in order) and `result` |
 | `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step) |
@@ -99,7 +99,7 @@ Column `role`:
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
 | `keys[]` | `aid`; `screen` (optional: one of the form's screens, the screen of a merged form the key belongs to; null or absent: every screen); `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); `then` (optional, only on a key that runs an entry or submits: what the client does once that succeeds, `{does: back}` (back to the calling form) or `{does: navigate, target: <form>}`, e.g. a terminal key that saves and then returns to its caller; null or absent: it stays); citations |
 | `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
-| `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); `operations` (required for `origin: program`: the opRefs, run by `lines.unit`, whose exchanges reach the paragraph of the check: the rule runs before those entries and keys only; empty: before every submit of the screen, e.g. a menu with no operation); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
+| `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); `operations` (required for `origin: program`: the opRefs, run by `lines.unit` (or a read that merged `lines.unit`'s read), whose exchanges reach the paragraph of the check: the rule runs before those entries and keys only; empty: before every submit of the screen, e.g. a menu with no operation); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
 
 Rule `params` by `kind`: `required` `{}`; `numeric` `{}`; `length` `{max, min?}`; `decimal` `{precision, scale}`;
 `date` `{format}`; `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex}`; `custom` `{description}`. Every
@@ -190,6 +190,9 @@ form), messages (one `condition` question per program), operations whose rule ho
   TRANSID targets that have a form are items with `option` null.
 - **Rules.** From the map, per input field and input list column: `length {max}`, `numeric` for NUM, `required`
   for MUSTENTER / MUSTFILL (`origin: map`, `message` null). Protected fields are `input: false`, not rules.
+- **Application name.** The question `application_name` (kind `name`, `resources.json`, path `""`) proposes the
+  first folder name that is not a generic one (`src`, `model`, `app`, ...) from the model's source folder up, then
+  the export's; its answer titles the API and the pages.
 - **Messages.** The literals a program MOVEs (or STRINGs, fields written `{NAME}`) into a field whose value reaches
   a protected map field that receives at least one such literal, and the VALUE literals moved there; a text needs
   a letter. `field` is the field the text is moved to; `condition` is null (judged later); attached to the
@@ -295,6 +298,7 @@ applied by what its question is about (its document and path):
 | any question about a form whose answer is a key `{aid, screen?, label?, does, target?, then?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; `then` `"back"` or `{does, target}`; any other property is refused |
 | a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |
 | a blocked command (`/not_available/i`) | `false` / `{keep: false}` | the forms and operations it lists are left out, with what refers to them (entries, keys, navigation, rules whose operations all go, messages left with no operation or form, access, other blocked commands' lists, resources left with no operation), and the operations only those forms offered; a screen program no operation or form uses any more is `left_out` (`left out at review: <reason>`); the entry stays with empty lists. The login's sign-on or form is refused (answer the login first) |
+| the application's name (`application_name`) | a text | the API's and the pages' title |
 | any other | only the proposal | the drafts as they are; another answer is refused with what to re-run (discover.py and the judgment, with the decision as input) |
 
 Every entry an answered question is about (the nearest object on its path that has `decided_by`; for a messages
@@ -321,10 +325,23 @@ documents. The API is resource-shaped; the backend and the client follow this ma
 | `action` | `POST /<resource>/{key}/<action>` when a request field carries the key, else `POST /<resource>/<action>` |
 
 `{key}` is the resource's key (its schema the key column's), filled from the request field whose record field is
-the key (`x-request-field`). When a resource has several operations of one kind, each takes its name as the last
-segment (`GET /<resource>/{key}/<operation>`, `GET /<resource>/<operation>`); a concrete segment is matched before
-`{key}`. A read, update or delete whose request carries no key field is routed as an action. Every operation has
-`operationId` `<resource>_<operation>`, `x-operation` (its opRef), `x-kind`, `x-program`, `x-forms`.
+the key (`x-request-field`). An operation's route depends on that operation only: one named as its kind (`list`,
+`create`, `read`, `update`, `delete`) has the plain route above; any other takes its name as the last segment
+(`GET /<resource>/{key}/<operation>`, `GET /<resource>/<operation>`; a concrete segment is matched before
+`{key}`), so leaving one operation out never moves another. A read, update or delete whose request carries no key
+field is routed as an action. Every operation has `operationId` `<resource>_<operation>`, `x-operation` (its
+opRef), `x-kind`, `x-program`, `x-forms`, and a summary for developers (e.g. `List users`, `Read one of users`;
+program names only in the `x-` keys). `info.title` is the application's name (the `application_name` question's
+answer) followed by `API`.
+
+At approval the operations get this shape (`approve.py`, after the answers):
+1. Reads of one resource with the same key (a request field on the resource's key) and the same response (result
+   fields, rows, message, version values) are one read: the first in the order (program id, then operation name)
+   keeps its name and conversation (the backend runs it for all of them); each other is removed and recorded in
+   its `merged` with its program and evidence, and every reference to it (entries, rules, messages, access,
+   `uses_version`, blocked commands) names the kept read. Reads that differ (another key or response) stay apart.
+2. Per resource and kind, when no operation is named the kind, the first in the same order is renamed to it (and
+   every reference follows): that one has the plain route.
 
 - **Inputs:** a read or delete takes only the key (and, as query parameters, any other request field its
   exchanges take a value from); a list's request fields are query parameters. A create or update body is shaped by
@@ -333,7 +350,9 @@ segment (`GET /<resource>/{key}/<operation>`, `GET /<resource>/<operation>`); a 
   length); others keep their request name as map text. An update's key is in the path; an update with
   `uses_version` requires `version` (the token its read returned). There is no body when nothing goes in it.
   Password fields are `format: password`, `writeOnly`.
-- **Response (200):** the result's response fields (`to`, the text of their map fields), `message` (string or null)
+- **Response (200):** the result's response fields (`to`, the text of their map fields; for a list, a field the
+  program fills from its paging keys, e.g. a page number moved from the COMMAREA page counter, is the screen's
+  paging state, not the resource: it is left out and listed in `x-screen-state`), `message` (string or null)
   when the result names a message field, `rows` (a list: one object per row, at most `page_size`), `next_cursor`
   and, when the program pages back, `previous_cursor` (null at the end / start), `version` (a read with a version:
   the signed token), and `next` for a conditional transfer (the form the program went to; `x-next-when` holds the

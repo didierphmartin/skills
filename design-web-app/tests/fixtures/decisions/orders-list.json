@@ -3,10 +3,29 @@
  "approved": true,
  "answers": {
   "key_orders": "cpy:ORDREC#ORD-KEY",
-  "not_available_ordlist": {"keep": true, "operations": ["orders.count"], "forms": ["orders"]}
+  "not_available_ordlist": {
+   "keep": true,
+   "operations": [
+    "orders.count"
+   ],
+   "forms": [
+    "orders"
+   ]
+  },
+  "application_name": "Order list"
  },
  "why": {
-  "key_orders": {"judgment": true, "text": "ORDLIST browses ORDERS by an 8-byte RIDFLD (ws-key) that is no field of the record; ORDREC's first field ORD-KEY is 8 bytes at offset 0, and the file's index (ordidx) is not described in the model: the key is taken as ORD-KEY, the only field that fits."},
-  "not_available_ordlist": {"judgment": false, "text": "DUMP TRANSACTION is diagnostics: the count still runs; a request reaching the dump fails with the refusal's error, as the question says."}
+  "key_orders": {
+   "judgment": true,
+   "text": "ORDLIST browses ORDERS by an 8-byte RIDFLD (ws-key) that is no field of the record; ORDREC's first field ORD-KEY is 8 bytes at offset 0, and the file's index (ordidx) is not described in the model: the key is taken as ORD-KEY, the only field that fits."
+  },
+  "not_available_ordlist": {
+   "judgment": false,
+   "text": "DUMP TRANSACTION is diagnostics: the count still runs; a request reaching the dump fails with the refusal's error, as the question says."
+  },
+  "application_name": {
+   "judgment": false,
+   "text": "The TXSeries sample's order list; the proposal is the fixture folder's name."
+  }
  }
 }

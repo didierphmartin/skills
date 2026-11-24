@@ -465,8 +465,9 @@ def test_approval_chooses_the_login_program(fresh, capsys):
         {k: v for k, v in want["login"].items() if k != "decided_by"}
     assert A["login"]["decided_by"] == "review"
     assert A["claims"] == want["claims"] and A["session"] == want["session"]
-    assert [(a["role"], a["forms"], a["operations"]) for a in A["access"]] == \
-        [(a["role"], a["forms"], a["operations"]) for a in want["access"]]
+    assert [(a["role"], a["forms"]) for a in A["access"]] == [(a["role"], a["forms"]) for a in want["access"]]
+    assert A["access"][0]["operations"] == ["users.list", "users.create", "users.read", "users.update",
+                                            "users.delete"]     # the two reads are one (R20)
     assert next(f for f in load(design, "screens.json")["forms"] if f["name"] == "sign_on")["kind"] == "login"
     cols = [c for e in load(design, "entities.json")["entities"] for c in e["columns"] if c.get("role")]
     assert [c["field"] for c in cols] == ["cpy:CSUSR01Y#SEC-USR-PWD"]
@@ -554,12 +555,11 @@ def test_openapi_is_resource_shaped(approved):
         ("post", "/session"): "users_sign_on",
         ("get", "/users"): "users_list",
         ("post", "/users"): "users_create",
-        ("get", "/users/{key}/read_for_update"): "users_read_for_update",
-        ("get", "/users/{key}/read_for_delete"): "users_read_for_delete",
+        ("get", "/users/{key}"): "users_read",
         ("put", "/users/{key}"): "users_update",
         ("delete", "/users/{key}"): "users_delete",
     }
-    read = api["paths"]["/users/{key}/read_for_update"]["get"]
+    read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
     assert [p["name"] for p in read["parameters"]] == ["key"]
     assert read["parameters"][0]["schema"] == {"$ref": "#/components/schemas/users_record/properties/sec_usr_id"}
@@ -569,6 +569,61 @@ def test_openapi_is_resource_shaped(approved):
     orders = api_of(approved["orders-list"])
     assert list(orders["paths"]) == ["/orders/count"] and "post" in orders["paths"]["/orders/count"]
     assert "requestBody" not in orders["paths"]["/orders/count"]["post"]     # no request fields
+
+
+def test_reads_with_one_key_and_response_are_one_read(approved):
+    """R20: the update and the delete programs' show steps read the same record and show the same fields: one
+    read, GET /users/{key}; the merge is recorded with the other program's evidence."""
+    R = load(approved["carddemo"], "resources.json")
+    reads = [o for o in R["resources"][0]["operations"] if o["kind"] == "read"]
+    assert [(o["name"], o["program"]) for o in reads] == [("read", "prog:COUSR02C")]
+    m = reads[0]["merged"]
+    assert [(x["operation"], x["program"]) for x in m] == [("read_for_delete", "prog:COUSR03C")] and m[0]["evidence"]
+    S = load(approved["carddemo"], "screens.json")
+    users = next(f for f in S["forms"] if f["name"] == "users")
+    assert [(e["name"], e["operation"]) for e in users["entries"] if e["kind"] == "view"] == [
+        ("read_for_update", "users.read"), ("read_for_delete", "users.read")]
+
+
+def test_routes_do_not_depend_on_other_operations(approved, fresh, capsys):
+    """Dropping an operation leaves every other operation's path as it was."""
+    design = fresh("carddemo")
+    p = design / "draft" / "resources.json"
+    R = json.loads(p.read_text())
+    ops = {o["name"]: o for o in R["resources"][0]["operations"]}
+    ops["read_for_update"]["version"] = [{"name": "fname", "field": "cpy:CSUSR01Y#SEC-USR-FNAME"}]
+    p.write_text(json.dumps(R))
+    decide(design, "carddemo")
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    docs = {n: load(design, n) for n in [*DOCS, "decisions.json"]}
+    ex = discover.Export(model("carddemo"))
+
+    def routes(d):
+        return {o["operationId"]: (m, p) for p, item in openapi.generate(d, ex)["paths"].items()
+                for m, o in item.items()}
+    every = routes(docs)
+    assert every["users_read"] == ("get", "/users/{key}")
+    assert every["users_read_for_delete"] == ("get", "/users/{key}/read_for_delete")
+    for drop in ("read", "read_for_delete", "list", "create"):
+        d = copy.deepcopy(docs)
+        r = d["resources.json"]["resources"][0]
+        r["operations"] = [o for o in r["operations"] if o["name"] != drop]
+        got = routes(d)
+        assert got == {k: v for k, v in every.items() if k != f"users_{drop}"}, drop
+
+
+def test_openapi_title_summaries_and_list_state(approved):
+    api = api_of(approved["carddemo"])
+    assert api["info"]["title"] == "CardDemo API"
+    assert api_of(approved["orders-list"])["info"]["title"] == "Order list API"
+    summaries = [o["summary"] for item in api["paths"].values() for o in item.values()]
+    assert "List users" in summaries and "Sign on" in summaries and not any("prog:" in s for s in summaries)
+    lst = api["paths"]["/users"]["get"]
+    assert lst["x-program"] == "prog:COUSR00C"
+    # the page number is the program's paging state (it moves CDEMO-CU00-PAGE-NUM there), not the resource
+    assert "page" not in ok_of(lst)["properties"] and "message" in ok_of(lst)["properties"]
+    assert lst["x-screen-state"] == [{"map_field": "PAGENUM", "to": "page"}]
 
 
 def test_openapi_bodies_are_record_shaped(approved):
@@ -648,8 +703,10 @@ def test_openapi_version_token(approved, fresh, capsys):
     code, out = run_approve("carddemo", design, capsys)
     assert code == 0, out
     api = api_of(design)
-    read = api["paths"]["/users/{key}/read_for_update"]["get"]
+    # the reads now differ (one keeps a version): the first (by program) is the read, the other keeps its name
+    read = api["paths"]["/users/{key}"]["get"]
     assert "version" in ok_of(read)["required"]
+    assert "get" in api["paths"]["/users/{key}/read_for_delete"]
     upd = api["paths"]["/users/{key}"]["put"]
     assert "version" in body_of(upd)["required"] and "409" in upd["responses"]
     validate_openapi(api)

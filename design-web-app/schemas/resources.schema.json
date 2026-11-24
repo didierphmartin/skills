@@ -385,6 +385,39 @@
                 },
                 "decided_by": {
                   "$ref": "common.schema.json#/$defs/decidedBy"
+                },
+                "merged": {
+                  "description": "written at approval: the reads of the same resource with the same key and response merged into this one (their programs' conversations are not run; this operation's is)",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "program",
+                      "why",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "program": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false,

@@ -46,6 +46,8 @@ ENTRY_KIND = {"list": "list", "create": "add", "read": "view", "update": "edit",
               "action": "action"}
 HEADER = {"schema_version": "0.1"}
 SIGN_ON = "sign_on"
+APP_NAME = "application_name"
+GENERIC_FOLDERS = {"src", "source", "sources", "model", "models", "export", "app", "cbl", "cobol", "code", ".", ""}
 
 
 class InputError(Exception):
@@ -379,6 +381,9 @@ class Discovery:
         self.questions.append({"id": unique(qid, {q["id"] for q in self.questions}), "kind": kind,
                                "document": document, "path": path, "question": question, "proposal": proposal,
                                "answer": None, "model_ids": sorted(set(model_ids)), "evidence": _ev(evidence)})
+
+    def application_name(self):
+        return _app_name(self.ex.folder, self.ex.root.get("source_root"))
 
     def header(self, doc):
         return {**HEADER, "document": doc, "model": {"index_id": self.ex.index_id}}
@@ -1258,6 +1263,16 @@ class Discovery:
                     for c in e["columns"]:
                         if c["field"] == self.login["password"]:
                             c["role"] = "password_hash"
+        # about the whole application: cited by a screen or a store, so that no program's bundle shows it
+        sid = next((s for f in self.forms for s in f["screens"]), None)
+        first = next((p for f in self.forms for p in f["programs"]), None)
+        ev = self.progs[first].u.get("evidence") if first else None   # the source text of the first page's program
+        about = ([sid], ev or self.ex.screens[sid].get("evidence")) if sid else \
+            next((([r["store"]], ev or r["evidence"]) for r in resources), None)
+        if about:
+            self.ask(APP_NAME, "name", "resources.json", "", "What is the application's name (the API's and the "
+                     "web pages' title)? It is proposed from the folder the model was made from.",
+                     self.application_name(), *about)
         for i, f in enumerate(self.forms):
             f.pop("_menu", None)
             self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
@@ -1277,6 +1292,16 @@ class Discovery:
             "decisions.json": {**self.header("decisions"), "approved": False, "questions": self.questions,
                                "approved_hash": None},
         }
+
+
+def _app_name(folder, source_root):
+    """The first folder name that is no generic one, from the model's source folder up, then the export's."""
+    for start in ([(folder / source_root)] if source_root else []) + [folder]:
+        p = Path(str(start)).resolve()
+        for part in [p, *p.parents]:
+            if part.name.lower() not in GENERIC_FOLDERS:
+                return part.name
+    return "application"
 
 
 def key_legend(text):
