@@ -17,9 +17,9 @@ program's; a rule must cite those of its own program).
 | `resources[]` | a `resource_name` or `key` question | `{resource, name, key?, evidence}`: `name` the resource's name (from what the records are, e.g. `orders`), `key` (only when a `key` question asks) a field of the record |
 | `operations[]` | always: every operation of the program, once | `{operation, name, kind?, conversation, paging?, version?, uses_version?, evidence}` (below) |
 | `merge` | a `merge` question | `{question, merge: true \| false, name, title, why, evidence}`: whether the programs of the grouping act on the same resource and become one form (`name`, `title` of the merged form) |
-| `form` | a `form` question | `{name?, title?, labels?, keys?, evidence}`: the form's name and title (a form an earlier answer or this answer's merge named keeps that name and title: give the same or leave them out); `labels` `{field: text or null}` for fields and list columns of this program's screens; `keys` `{aid: {label, does, target}}` for this program's keys: `does` is `submit`, `entry` (target: an entry name of the form), `navigate` (target: a form name), `back`, `exit`, `clear`, `page_next`, `page_previous` |
+| `form` | a `form` question | `{name?, title?, labels?, keys?, first_failure_only?, evidence}` (`first_failure_only: true` when the program checks its inputs in one chain, e.g. EVALUATE TRUE, and shows only the first failure): the form's name and title (a form an earlier answer or this answer's merge named keeps that name and title: give the same or leave them out); `labels` `{field: text or null}` for fields and list columns of this program's screens; `keys` `{aid: {label, does, target}}` for this program's keys: `does` is `submit`, `entry` (target: an entry name of the form), `navigate` (target: a form name), `back`, `exit`, `clear`, `page_next`, `page_previous` |
 | `messages[]` | a `messages` question: every message of the program, once | kept: `{id, keep: true, condition, operations, forms, evidence}`: `condition` says when the program sends it; `operations` (opRefs of this program's operations) and `forms` (this program's form) it comes back from, at least one. Dropped: `{id, keep: false, why, evidence}` (e.g. sent by SEND TEXT, or only for a key the form does not offer) |
-| `rules[]` | optional | the program's data-entry checks: `{field, kind, params, message, lines: {from, to}, evidence}`; `field` a field or list column of this program's screens; `kind` and `params` as `documents.md` says (`required {}`, `length {max, min?}`, `numeric {}`, `decimal {precision, scale}`, `date {format}`, `in {values}`, `range {min, max}`, `pattern {regex}`, `custom {description}`); `message` the id of a kept message of the program (the text it moves when the check fails) or null; `lines` the check's first and last line in the program's file |
+| `rules[]` | optional | the program's data-entry checks: `{field, kind, params, message, lines: {from, to}, evidence}`; `field` a field or list column of this program's screens; `kind` and `params` as `documents.md` says (`required {}`, `length {max, min?}`, `numeric {}`, `decimal {precision, scale}`, `date {format}`, `in {values}`, `range {min, max}`, `pattern {regex}`, `custom {description}`); `message` the id of a kept message of the program (the text it moves when the check fails, moved inside `lines` or right after) or null; `lines` the check's first and last line in the program's file; `allow_blank: true` in `params` when the program checks only a non-blank value. place.py adds the rule's `operations` (those whose exchanges reach the check's paragraph) |
 | `questions[]` | optional | new questions for the review: `{id, kind, about, question, proposal, model_ids, evidence}`; `about` names one `{operation}`, `{resource}`, `{message}`, `{form}` of the program, or `{rule: <index in rules>}`; `kind` one of `grouping`, `name`, `login`, `rule`, `condition`, `conversation`, `access`, `other` |
 | `review[]` | optional | `{question, why, proposal?}`: a bundle question you cannot decide from the source: it stays for the person, with your reason (and your proposal, when given). Leave out the part that would settle it |
 
@@ -34,7 +34,8 @@ program's; a rule must cite those of its own program).
   operation's `request`), `cursor.<k>` (a cursor key of the paging), `version.<v>`, `claim.<n>` (a claim of
   `drafts.claims`), `session.id`, `literal:<text>`. The COMMAREA fields the claims fill are given by the backend;
   do not repeat them. `result {fields[] {map_field, to}, message (the map field of the message, or null), next
-  (the unit it transfers to, or null), state_to[] {field, to}}`; a list adds `rows {list, columns[] {column,
+  (the unit it transfers to, or null; when it transfers by a condition, a list in order of `{when: {field or
+  claim, values}, unit, evidence}`, the last with `when: null` for otherwise), state_to[] {field, to}}`; a list adds `rows {list, columns[] {column,
   to}}` (a list of the form; the columns the response carries).
 - `paging` (a list): `{page_size (the list's rows), order[] {field, direction}, cursor_keys[] {name, field},
   next_from[] / previous_from[] {key, field}, next_exchange?, previous_exchange?}`: the program's own paging keys
@@ -52,9 +53,12 @@ operation, message, field, key, entry or form the bundle does not have (unknown)
 conversation, a list without its paging, a version or paging on the wrong kind; a decision that cites no evidence,
 or a rule citing another program's; a rule without lines inside its program; a renamed resource or form already
 named; **a rule whose check reads a store or depends on stored data** (its lines run a file command, or name a
-field of a record a file command reads or writes or a file command's response field, or the program sends its
-message only after a file command): such a check is business logic and stays on the server, so leave it out (the
-program still runs it); and anything that leaves the drafts invalid (`after placing, the drafts do not validate:
+field of a record a file command reads or writes or a file command's response field, perform a paragraph that
+runs a file command, or come after a file command, or the program sends its message only after one): such a check
+is business logic and stays on the server, so leave it out (the program still runs it). The check reads the
+paragraphs in text order: a file command later in a loop that comes back to the check is not seen, so judge
+loops yourself; a rule whose message is not moved in its lines or right after; a rule no operation's exchange
+reaches; and anything that leaves the drafts invalid (`after placing, the drafts do not validate:
 ...`, e.g. a source naming no request field, a map field of another screen).
 
 ## Example (an add program, shortened)

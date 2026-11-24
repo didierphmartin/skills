@@ -1,7 +1,8 @@
 """next.py / place.py: the judgment bundles and the placing of their answers.
 
 Saved answers (tests/fixtures/answers/<app>/<n>_<program>.json) are what a translator wrote for each bundle of the
-slice-1 programs, read from the COBOL source: CardDemo's sign-on, admin menu and the four user programs, and the
+slice-1 programs, read from the COBOL source: CardDemo's sign-on, admin menu, regular users' menu and the four
+user programs, and the
 TXSeries app-list variant's ORDLIST. They are placed in their order (each bundle shows the drafts as the earlier
 answers left them, and an answer names entries as its bundle shows them).
 """
@@ -112,8 +113,8 @@ def test_saved_answers_place(carddemo, capsys):
     code, b = bundle(CARDDEMO, design, capsys)
     assert code == 0 and b["status"] == "ALL_DONE"
     placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
-    assert placed == ["prog_COADM01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json",
-                      "prog_COUSR02C.json", "prog_COUSR03C.json"]
+    assert placed == ["prog_COADM01C.json", "prog_COMEN01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json",
+                      "prog_COUSR01C.json", "prog_COUSR02C.json", "prog_COUSR03C.json"]
 
 
 def test_judged_carddemo_users_resource_and_form(carddemo):
@@ -121,25 +122,25 @@ def test_judged_carddemo_users_resource_and_form(carddemo):
     assert [r["name"] for r in R["resources"]] == ["users"]
     users = R["resources"][0]
     assert users["decided_by"] == "judgment"
-    assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read", "read_for_delete",
-                                                       "update", "delete"]
+    assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read_for_update",
+                                                       "read_for_delete", "update", "delete"]
     for o in users["operations"]:
         assert o["conversation"]["exchanges"], o["name"]
         assert o["decided_by"] == "judgment"
     f = form(carddemo, "users")
     assert f["programs"] == ["prog:COUSR00C", "prog:COUSR01C", "prog:COUSR02C", "prog:COUSR03C"]
     assert [(e["name"], e["kind"]) for e in f["entries"]] == [
-        ("list", "list"), ("create", "add"), ("read", "view"), ("update", "edit"), ("read_for_delete", "view"),
+        ("list", "list"), ("create", "add"), ("read_for_update", "view"), ("update", "edit"), ("read_for_delete", "view"),
         ("delete", "delete")]
     assert f["decided_by"] == "judgment"
     # the merged form's keys keep the screen they came from
     pf5 = [(k["screen"], k["target"]) for k in f["keys"] if k["aid"] == "PF5"]
     assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
     names = [x["name"] for x in carddemo["screens.json"]["forms"]]
-    assert names == ["admin_menu", "sign_on", "users"]
+    assert names == ["admin_menu", "main_menu", "sign_on", "users"]
     menu = form(carddemo, "admin_menu")
     assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
-        ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read"), ("4", "users", "read_for_delete")]
+        ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"), ("4", "users", "read_for_delete")]
 
 
 def test_judged_carddemo_list_pages_like_the_screen(carddemo):
@@ -155,6 +156,7 @@ def test_judged_carddemo_references_follow_the_renames(carddemo):
     assert A["login"]["form"] == "sign_on" and A["login"]["operation"] == "users.sign_on"
     admin = next(a for a in A["access"] if a["role"] == "admin")
     assert admin["forms"] == ["admin_menu", "users"]
+    assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu"]
     assert "users.read_for_delete" in admin["operations"]
     access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
     assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
@@ -180,8 +182,8 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
-    assert ids == ["access_roles", "login_form", "menu_option_coadm01c_5", "menu_option_coadm01c_6",
-                   "sign_on_regular_user", "update_password_not_required"]
+    assert ids == ["access_roles", "login_form", "not_available_coadm01c", "not_available_comen01c",
+                   "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
     assert q["path"] == "/resources/0/operations/5" and q["document"] == "resources.json"
 
@@ -214,7 +216,7 @@ def test_bundle_of_the_first_program(tmp_path, capsys):
     assert b["evidence"]["ev:2b3fb170ace7"]["lines"] == [119, 162]
     assert [(q["id"], q["settles"]) for q in b["questions"]] == [("messages_coadm01c", "messages"),
                                                                  ("name_form_coadm01c", "form")]
-    assert [q["id"] for q in b["for_review"]] == ["menu_option_coadm01c_5", "menu_option_coadm01c_6"]
+    assert [q["id"] for q in b["for_review"]] == ["not_available_coadm01c"]
     assert b["drafts"]["form"]["name"] == "coadm01c"
     assert set(b["answer_template"]) == {"program", "operations", "form", "messages", "rules", "questions", "review"}
 
@@ -260,8 +262,10 @@ def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
     sly = dict(exists, kind="required", params={}, lines={"from": 130, "to": 135}, evidence=["ev:608f8b1d3ad1"])
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [sly]), tmp_path, capsys)
     assert code == 1
-    (line,) = [x for x in out if x.startswith("answer/rules/5")]
+    (line,) = [x for x in out if x.startswith("answer/rules/5:")]
     assert "stays on the server" in line and "only after a file command" in line
+    # and the lines cited are not where the program sends that message
+    assert "answer/rules/5/message: cousr01c_8 is not moved in lines 130-135 or right after (moved at 263)" in out
     assert digest(design) == before
 
 
@@ -431,7 +435,7 @@ REFUSALS = {
 def before_cousr01c(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("before01")
     design = discovered(CARDDEMO, tmp)
-    for f in answers("carddemo")[:3]:
+    for f in answers("carddemo")[:4]:
         assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
     return design
 
@@ -551,3 +555,86 @@ def test_discovery_refuses_to_overwrite_placed_answers(tmp_path, capsys):
                           "--design", str(design)])
     assert code == 1
     assert capsys.readouterr().out.startswith("judgment: 1 judgment answers are placed")
+
+
+# --------------------------------------------------------------------------- fix round 1 (R13-R15, stored data)
+
+
+def _before_cousr02c_placed(tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COUSR02C")
+    return design, answer("carddemo", "COUSR02C")
+
+
+def test_a_check_after_a_read_is_no_rule_even_without_a_message(tmp_path, capsys):
+    """The reviewer's probe: lines 236-238 test a flag the program set by comparing with the record it read at
+    line 217; no message named. The cited lines come after the READ: refused."""
+    design, ans = _before_cousr02c_placed(tmp_path, capsys)
+    probe = {"field": "fname", "kind": "custom", "params": {"description": "a value changed"},
+             "message": None, "lines": {"from": 236, "to": 238}, "evidence": ["ev:d8381c567672"]}
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [probe]), tmp_path, capsys)
+    assert code == 1
+    (line,) = [x for x in out if x.startswith("answer/rules/5:")]
+    assert "line 236 comes after a file command" in line and "stays on the server" in line
+
+
+def test_a_check_that_performs_a_reading_paragraph_is_no_rule(tmp_path, capsys):
+    design, ans = _before_cousr02c_placed(tmp_path, capsys)
+    reads = {"field": "usridin", "kind": "custom", "params": {"description": "the user exists"},
+             "message": None, "lines": {"from": 215, "to": 218}, "evidence": ["ev:d8381c567672"]}
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [reads]), tmp_path, capsys)
+    assert code == 1
+    (line,) = [x for x in out if x.startswith("answer/rules/5:")]
+    assert "line 217 performs READ-USER-SEC-FILE, which runs a file command" in line
+
+
+def test_program_rules_run_before_the_operations_that_reach_them(carddemo):
+    """R13: the update program's blank checks of names and type live in the paragraph PF5 performs: they apply
+    to the update, not to the ENTER fetch."""
+    users = form(carddemo, "users")
+    scope = {(r["lines"]["unit"], r["field"], r["lines"]["from"]): r["operations"] for r in users["rules"]
+             if r["origin"] == "program"}
+    assert scope[("prog:COUSR02C", "usridin", 145)] == ["users.read_for_update"]
+    assert scope[("prog:COUSR02C", "usridin", 179)] == ["users.update"]
+    assert scope[("prog:COUSR02C", "fname", 186)] == ["users.update"]
+    assert scope[("prog:COUSR01C", "fname", 118)] == ["users.create"]
+    assert scope[("prog:COUSR03C", "usridin", 145)] == ["users.read_for_delete"]
+    assert scope[("prog:COUSR03C", "usridin", 177)] == ["users.delete"]
+    assert scope[("prog:COUSR00C", "sel", 187)] == ["users.list"]
+    assert [r["operations"] for r in form(carddemo, "admin_menu")["rules"] if r["origin"] == "program"] == [[]]
+
+
+def test_sign_on_transfers_by_the_user_type(carddemo):
+    """R14: the sign-on goes to the admin menu for an admin, to the regular users' menu otherwise."""
+    nxt = op(carddemo, "users.sign_on")["conversation"]["result"]["next"]
+    assert nxt == [{"when": {"field": "cpy:COCOM01Y#CDEMO-USER-TYPE", "values": ["A"]}, "unit": "prog:COADM01C",
+                    "evidence": ["ev:5885093373ec"]},
+                   {"when": None, "unit": "prog:COMEN01C", "evidence": ["ev:daaa0cc5f642"]}]
+
+
+def test_regular_users_menu_is_judged(carddemo):
+    menu = form(carddemo, "main_menu")
+    assert menu["kind"] == "menu" and menu["decided_by"] == "judgment"
+    assert [(r["kind"], r["params"]) for r in menu["rules"] if r["origin"] == "program"] == [
+        ("range", {"min": 1, "max": 11})]
+    na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
+    assert na["forms"] == ["main_menu"]
+
+
+def test_blank_selection_and_first_failure_only(carddemo):
+    """R15: a blank selection passes the list's selection check; the sign-on and user forms check their inputs
+    in one EVALUATE TRUE chain, so only the first failure is shown."""
+    sel = next(r for r in form(carddemo, "users")["rules"] if r["field"] == "sel" and r["origin"] == "program")
+    assert sel["params"]["allow_blank"] is True
+    assert form(carddemo, "sign_on")["first_failure_only"] is True
+    assert form(carddemo, "users")["first_failure_only"] is True
+
+
+def test_rule_needs_an_operation_that_reaches_it(tmp_path, capsys):
+    design, ans = _before_cousr02c_placed(tmp_path, capsys)
+    # CLEAR-CURRENT-SCREEN (PF4) is reached by no operation of the answer
+    stray = {"field": "usridin", "kind": "length", "params": {"max": 8}, "message": None,
+             "lines": {"from": 397, "to": 398}, "evidence": ["ev:a1961be8d657"]}
+    code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [stray]), tmp_path, capsys)
+    assert code == 1
+    assert "answer/rules/5/lines: no operation's exchange of prog:COUSR02C reaches the check at line 397" in out

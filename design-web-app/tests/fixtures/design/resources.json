@@ -46,7 +46,27 @@
       "result": {
        "fields": [],
        "message": "MSG",
-       "next": "prog:PDMENU",
+       "next": [
+        {
+         "when": {
+          "field": "cpy:PDCOMM#CM-TYPE",
+          "values": [
+           "A"
+          ]
+         },
+         "unit": "prog:PDMENU",
+         "evidence": [
+          "ev:a0000000002a"
+         ]
+        },
+        {
+         "when": null,
+         "unit": "prog:PDMENU",
+         "evidence": [
+          "ev:a0000000002a"
+         ]
+        }
+       ],
        "state_to": []
       }
      },

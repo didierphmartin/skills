@@ -124,7 +124,10 @@
       "unit": "prog:PDSIGN",
       "from": 30,
       "to": 33
-     }
+     },
+     "operations": [
+      "users.sign_on"
+     ]
     }
    ],
    "model_ids": [
@@ -482,14 +485,18 @@
       "unit": "prog:PDADD",
       "from": 40,
       "to": 42
-     }
+     },
+     "operations": [
+      "parts.create"
+     ]
     },
     {
      "field": "quantity",
      "kind": "range",
      "params": {
       "min": 1,
-      "max": 99999
+      "max": 99999,
+      "allow_blank": false
      },
      "message": "Quantity must be 1 to 99999",
      "origin": "program",
@@ -504,7 +511,10 @@
       "unit": "prog:PDADD",
       "from": 44,
       "to": 46
-     }
+     },
+     "operations": [
+      "parts.create"
+     ]
     },
     {
      "field": "name",
@@ -525,7 +535,10 @@
       "unit": "prog:PDADD",
       "from": 48,
       "to": 50
-     }
+     },
+     "operations": [
+      "parts.create"
+     ]
     }
    ],
    "model_ids": [
@@ -536,7 +549,8 @@
     "ev:a0000000003a",
     "ev:a00000000043"
    ],
-   "decided_by": "review"
+   "decided_by": "review",
+   "first_failure_only": true
   }
  ]
 }

@@ -368,6 +368,7 @@ class Discovery:
     def __init__(self, ex, project):
         self.ex, self.pr = ex, project
         self.progs = {uid: Program(ex, uid) for uid in ex.units}
+        self.outside = {}   # menu program -> the options whose program is not in the model
         self.questions = []
         self.blockers = {}
         for b in ex.order.get("blockers") or []:
@@ -888,12 +889,13 @@ class Discovery:
                 off += e["length"]
             nums = [e for e in elem if (e.get("type") or {}).get("t") == "decimal"]
             texts = [e for e in elem if (e.get("type") or {}).get("t") == "text"]
-            if len(nums) != 1 or len(texts) != 2:
+            if len(nums) != 1 or len(texts) < 2:
                 return None
             prog = next((e for e in texts if e["id"] in self.ex.fields and self._is_program_field(e["id"])), None)
             if prog is None:
                 return None
-            label = next(e for e in texts if e is not prog)
+            # the label: the longest other text of the row (a row may also hold e.g. a user type)
+            label = max((e for e in texts if e is not prog), key=lambda e: e.get("length") or 0)
             name = vals[prog["id"]].strip()
             rows.append((str(int(vals[nums[0]["id"]])), vals[label["id"]].strip(),
                          f"prog:{name}" if f"prog:{name}" in self.ex.units else name))
@@ -915,6 +917,10 @@ class Discovery:
                     nav.append({"label": label, "option": option, "to": forms[0], "model_ids": [p.id, pf],
                                 "evidence": _ev(ev)})
                     seen.add(forms[0])
+                elif target not in self.ex.units:
+                    # a program outside the model: the option is not available (a not_available entry)
+                    self.outside.setdefault(p.id, {"form": form["name"], "options": [], "model_ids": [p.id, pf],
+                                                   "evidence": _ev(ev)})["options"].append((option, label, target))
                 else:
                     self.ask(f"menu_option_{form['name']}_{option}", "other", "screens.json", "",
                              f"Option {option} ({label}) of the menu of {p.id} transfers to {target}, which is no "
@@ -976,6 +982,13 @@ class Discovery:
     # -- programs with blockers
     def _not_available(self, kept):
         self.not_available = []
+        for unit, o in sorted(self.outside.items()):
+            listed = "; ".join(f"{opt} ({label}) -> {target}" for opt, label, target in o["options"])
+            self.not_available.append({"program": unit, "commands": ["XCTL"],
+                                       "reason": f"menu options transfer to programs that are not in this model: "
+                                                 f"{listed}",
+                                       "operations": [], "forms": [o["form"]], "model_ids": o["model_ids"],
+                                       "evidence": o["evidence"]})
         for unit, bs in sorted(self.blockers.items()):
             ops = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"]
                    if unit in o["model_ids"]]

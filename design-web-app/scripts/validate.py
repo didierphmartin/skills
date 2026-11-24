@@ -506,8 +506,20 @@ class Cross:
             self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
         if known and result["message"] is not None:
             self.map_field(f"{cp}/result/message", result["message"], fields, owner)
-        if result["next"] is not None:
-            self.unit(f"{cp}/result/next", result["next"])
+        nxt = result["next"]
+        if isinstance(nxt, str):
+            self.unit(f"{cp}/result/next", nxt)
+        elif isinstance(nxt, list):
+            for n, t in enumerate(nxt):
+                tp = f"{cp}/result/next/{n}"
+                self.unit(tp + "/unit", t["unit"])
+                when = t["when"]
+                if when is None and n != len(nxt) - 1:
+                    self.bad(tp + "/when", "only the last transfer may have no condition")
+                elif when is not None and "field" in when:
+                    self.anyid(tp + "/when/field", when["field"])
+                elif when is not None and when.get("claim") not in self.claims:
+                    self.bad(tp + "/when/claim", f"{when['claim']} names no claim of auth.json")
         for n, s in enumerate(result["state_to"]):
             self.anyid(f"{cp}/result/state_to/{n}/field", s["field"])
         rows = result.get("rows")
@@ -650,6 +662,13 @@ class Cross:
                     self.form_screen(f"{fp}/rules/{j}/screen", r["screen"], f)
                 if r.get("lines"):
                     self.rule_lines(f"{fp}/rules/{j}/lines", r["lines"], f)
+                for k, ref in enumerate(r.get("operations") or []):
+                    rp = f"{fp}/rules/{j}/operations/{k}"
+                    if ref not in self.ops:
+                        self.bad(rp, f"unknown operation {ref}")
+                    elif r.get("lines") and self.ops[ref][1]["program"] != r["lines"]["unit"]:
+                        self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
+                                     f"(the rule's lines)")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
                     if not any(q["document"] == "screens.json" and q["path"] == pointer
@@ -671,7 +690,10 @@ class Cross:
             self.bad(path + "/unit", f"{unit} is not one of the form's programs")
             return
         span = self.m.unit_lines.get(unit)
-        if lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and lines["to"] <= span[1])):
+        if span is None and unit in self.m.units:
+            self.bad(path, f"the lines of {unit} are not known in the model: lines {lines['from']}-{lines['to']} "
+                           f"cannot be checked")
+        elif lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and lines["to"] <= span[1])):
             where = f" ({span[0]}-{span[1]})" if span else ""
             self.bad(path, f"lines {lines['from']}-{lines['to']} are not lines of {unit}{where}")
 

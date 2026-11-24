@@ -1,0 +1,14 @@
+{
+ "why": "a program rule's operations are run by the program of its lines",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/operations",
+   "value": [
+    "parts.list"
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/operations/0: parts.list runs prog:PDLIST, not prog:PDADD (the rule's lines)"
+}

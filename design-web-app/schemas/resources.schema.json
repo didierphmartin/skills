@@ -157,12 +157,22 @@
                           "description": "a field name of a screen document"
                         },
                         "next": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
-                          "description": "a codemap model id: <prefix>:<name>[#member]"
+                          "description": "the unit the program transfers to: one unit, null, or a list of {when, unit} in order (when null: otherwise, last only)",
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "common.schema.json#/$defs/modelId"
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "$ref": "#/$defs/nextWhen"
+                              }
+                            }
+                          ]
                         },
                         "state_to": {
                           "type": "array",
@@ -697,6 +707,67 @@
         "ends_when": {
           "type": "string",
           "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "nextWhen": {
+      "type": "object",
+      "required": [
+        "when",
+        "unit",
+        "evidence"
+      ],
+      "properties": {
+        "when": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "values"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "claim": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              },
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "field"
+                  ]
+                },
+                {
+                  "required": [
+                    "claim"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "unit": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "model_ids": {
+          "$ref": "common.schema.json#/$defs/modelIds"
+        },
+        "evidence": {
+          "$ref": "common.schema.json#/$defs/evidence"
         }
       },
       "additionalProperties": false

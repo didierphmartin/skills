@@ -1,0 +1,12 @@
+{
+ "why": "a conditional transfer names a unit",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/operations/0/conversation/result/next/0/unit",
+   "value": "prog:NOPE"
+  }
+ ],
+ "expect": "resources.json/resources/0/operations/0/conversation/result/next/0/unit: prog:NOPE is not a unit of the model"
+}

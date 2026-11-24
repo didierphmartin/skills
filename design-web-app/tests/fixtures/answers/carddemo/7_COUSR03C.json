@@ -227,6 +227,19 @@
    "evidence": [
     "ev:de447bdfc813"
    ]
+  },
+  {
+   "field": "usridin",
+   "kind": "required",
+   "params": {},
+   "message": "cousr03c_2",
+   "lines": {
+    "from": 177,
+    "to": 182
+   },
+   "evidence": [
+    "ev:a2ac2102cad0"
+   ]
   }
  ],
  "questions": [],

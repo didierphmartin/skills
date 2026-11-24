@@ -2,7 +2,7 @@
 
 Fixtures (checked in, small):
 - tests/fixtures/carddemo: a 0.7 export of converted/carddemo-screens-src made with codemap-java feat/web-slice1
-  (per-file `recoverable`), trimmed to the slice-1 programs (sign-on, admin menu, the four user programs), their
+  (per-file `recoverable`), trimmed to the slice-1 programs (sign-on, admin menu, the regular users' menu, the four user programs), their
   copybooks and maps; project/ holds the converted project's handlers.py and screen_layouts.py (read as text).
 - tests/fixtures/orders: codemap-java's tests/fixtures/txseries-app exported with `--profile aix`; project/ holds
   the handlers.py and screen_layouts.py its convert-to-python test builds.
@@ -151,10 +151,20 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
     nav = [(n["option"], n["label"], n["to"]) for n in menu["navigation"] if n["option"]]
     assert nav == [("1", "User List (Security)", "cousr00c"), ("2", "User Add (Security)", "cousr01c"),
                    ("3", "User Update (Security)", "cousr02c"), ("4", "User Delete (Security)", "cousr03c")]
-    # options whose program is not in the model are questions, never dropped silently
-    left = [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("menu_option_coadm01c")]
-    assert [q["id"] for q in left] == ["menu_option_coadm01c_5", "menu_option_coadm01c_6"]
-    assert "COTRTLIC" in left[0]["question"]
+    # options whose program is not in the model are not available (with a question), never dropped silently
+    na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COADM01C")
+    assert na["commands"] == ["XCTL"] and na["forms"] == ["coadm01c"] and na["operations"] == []
+    assert "5 (Transaction Type List/Update (Db2)) -> COTRTLIC" in na["reason"]
+    assert question(carddemo, "not_available_coadm01c")["proposal"]["forms"] == ["coadm01c"]
+
+
+def test_carddemo_regular_users_menu(carddemo):
+    """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
+    user type) all lead outside slice 1, so they are one not_available entry."""
+    menu = form(carddemo, "comen01c")
+    assert menu["kind"] == "menu" and [n["option"] for n in menu["navigation"]] == [None]
+    na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
+    assert na["reason"].count(" -> ") == 11 and "1 (Account View) -> COACTVWC" in na["reason"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -162,7 +172,7 @@ def test_carddemo_access_follows_the_login_branches(carddemo):
     assert access["admin"]["forms"] == ["coadm01c", "cousr00c", "cousr01c", "cousr02c", "cousr03c"]
     assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
                                                      "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
-    assert access["user"]["forms"] == []       # its menu program is not in this model
+    assert access["user"]["forms"] == ["comen01c"]       # the regular users' menu
     assert question(carddemo, "access_roles")["kind"] == "access"
 
 
@@ -496,8 +506,8 @@ def test_login_question_says_whether_it_is_the_transaction_entry(carddemo):
     q = question(carddemo, "login_form")
     assert q["proposal"]["transactions"] == ["CC00"] and "transaction:CC00" in q["model_ids"]
     assert "started by transaction CC00" in q["question"]
-    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COUSR00C", "prog:COUSR01C", "prog:COUSR02C",
-                                             "prog:COUSR03C"]
+    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COMEN01C", "prog:COUSR00C", "prog:COUSR01C",
+                                             "prog:COUSR02C", "prog:COUSR03C"]
 
 
 def test_malformed_evidence_is_an_error(tmp_path, capsys):

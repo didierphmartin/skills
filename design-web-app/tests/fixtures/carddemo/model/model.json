@@ -183,6 +183,7 @@
  "files": {
   "units": {
    "prog:COADM01C": "units/prog_COADM01C.json",
+   "prog:COMEN01C": "units/prog_COMEN01C.json",
    "prog:COSGN00C": "units/prog_COSGN00C.json",
    "prog:COUSR00C": "units/prog_COUSR00C.json",
    "prog:COUSR01C": "units/prog_COUSR01C.json",
@@ -194,6 +195,9 @@
    "cpy:COADM01#COADM1AO": "types/cpy_COADM01_COADM1AO.json",
    "cpy:COADM02Y": "types/cpy_COADM02Y.json",
    "cpy:COCOM01Y": "types/cpy_COCOM01Y.json",
+   "cpy:COMEN01": "types/cpy_COMEN01.json",
+   "cpy:COMEN01#COMEN1AO": "types/cpy_COMEN01_COMEN1AO.json",
+   "cpy:COMEN02Y": "types/cpy_COMEN02Y.json",
    "cpy:COSGN00": "types/cpy_COSGN00.json",
    "cpy:COSGN00#COSGN0AO": "types/cpy_COSGN00_COSGN0AO.json",
    "cpy:COTTL01Y": "types/cpy_COTTL01Y.json",
@@ -211,6 +215,7 @@
   },
   "screens": {
    "screen:COADM01.COADM1A": "screens/screen_COADM01.COADM1A.json",
+   "screen:COMEN01.COMEN1A": "screens/screen_COMEN01.COMEN1A.json",
    "screen:COSGN00.COSGN0A": "screens/screen_COSGN00.COSGN0A.json",
    "screen:COUSR00.COUSR0A": "screens/screen_COUSR00.COUSR0A.json",
    "screen:COUSR01.COUSR1A": "screens/screen_COUSR01.COUSR1A.json",
@@ -219,6 +224,7 @@
   },
   "items": {
    "item:prog:COADM01C": "items/item_prog_COADM01C.json",
+   "item:prog:COMEN01C": "items/item_prog_COMEN01C.json",
    "item:prog:COSGN00C": "items/item_prog_COSGN00C.json",
    "item:prog:COUSR00C": "items/item_prog_COUSR00C.json",
    "item:prog:COUSR01C": "items/item_prog_COUSR01C.json",

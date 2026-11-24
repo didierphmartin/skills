@@ -1,0 +1,14 @@
+{
+ "why": "a program rule's operations exist",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/operations",
+   "value": [
+    "parts.nosuch"
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/operations/0: unknown operation parts.nosuch"
+}

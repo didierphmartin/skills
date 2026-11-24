@@ -338,7 +338,8 @@
      "u",
      "D",
      "d"
-    ]
+    ],
+    "allow_blank": true
    },
    "message": "cousr00c_2",
    "lines": {

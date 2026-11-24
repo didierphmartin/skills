@@ -1,0 +1,12 @@
+{
+ "why": "only the last transfer has no condition",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/operations/0/conversation/result/next/0/when",
+   "value": null
+  }
+ ],
+ "expect": "resources.json/resources/0/operations/0/conversation/result/next/0/when: only the last transfer may have no condition"
+}

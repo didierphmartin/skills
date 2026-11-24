@@ -59,6 +59,7 @@
    "userid": "User ID",
    "usrtype": "User Type (A=Admin, U=User)"
   },
+  "first_failure_only": true,
   "keys": {
    "ENTER": {
     "label": "Add user",

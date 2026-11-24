@@ -225,3 +225,18 @@ def test_draft_may_leave_a_key_open(tmp_path, capsys):
     code = validate.main(["--design", str(draft), "--model", str(MODEL), "--draft"])
     out = capsys.readouterr().out.splitlines()
     assert code == 0, "\n".join(out)
+
+
+def test_rule_lines_of_a_unit_with_no_known_span(tmp_path, capsys):
+    """A program rule's lines cannot be checked when the model gives its unit no lines: said, not passed."""
+    model = tmp_path / "model"
+    shutil.copytree(MODEL, model)
+    unit = model / "units" / "prog_PDADD.json"
+    u = json.loads(unit.read_text())
+    del u["lines"]
+    unit.write_text(json.dumps(u))
+    code = validate.main(["--design", str(DESIGN), "--model", str(model)])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 1
+    assert ("screens.json/forms/2/rules/1/lines: the lines of prog:PDADD are not known in the model: lines 40-42 "
+            "cannot be checked") in out

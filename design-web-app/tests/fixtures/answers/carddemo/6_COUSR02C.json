@@ -3,7 +3,7 @@
  "operations": [
   {
    "operation": "users.read_cousr02c",
-   "name": "read",
+   "name": "read_for_update",
    "kind": "read",
    "conversation": {
     "exchanges": [
@@ -115,11 +115,6 @@
     "label": "Fetch",
     "does": "entry",
     "target": "read_cousr02c"
-   },
-   "PF3": {
-    "label": "Save and back",
-    "does": "entry",
-    "target": "update"
    },
    "PF4": {
     "label": "Clear",
@@ -307,6 +302,19 @@
    ]
   },
   {
+   "field": "usridin",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_2",
+   "lines": {
+    "from": 179,
+    "to": 185
+   },
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
    "field": "fname",
    "kind": "required",
    "params": {},
@@ -363,6 +371,26 @@
    ],
    "evidence": [
     "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "update_pf3_save_and_back",
+   "kind": "conversation",
+   "about": {
+    "form": "users"
+   },
+   "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
+   "proposal": {
+    "aid": "PF3",
+    "does": "entry",
+    "target": "update",
+    "then": "back"
+   },
+   "model_ids": [
+    "prog:COUSR02C#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:13f634dd8460"
    ]
   }
  ],

@@ -1,0 +1,106 @@
+{
+ "program": "prog:COMEN01C",
+ "operations": [],
+ "form": {
+  "name": "main_menu",
+  "title": "Main Menu",
+  "labels": {
+   "option": "Option"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Continue",
+    "does": "submit",
+    "target": null
+   },
+   "PF3": {
+    "label": "Sign off",
+    "does": "exit",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:33680daef229",
+   "ev:bc1e299ea75f",
+   "ev:4aa6c3653e34"
+  ]
+ },
+ "messages": [
+  {
+   "id": "comen01c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:83f492fd6eb3"
+   ]
+  },
+  {
+   "id": "comen01c_2",
+   "keep": true,
+   "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
+   "operations": [],
+   "forms": [
+    "comen01c"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ]
+  },
+  {
+   "id": "comen01c_3",
+   "keep": true,
+   "condition": "a regular user chooses an option reserved to administrators (the option's user type is A)",
+   "operations": [],
+   "forms": [
+    "comen01c"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ]
+  },
+  {
+   "id": "comen01c_4",
+   "keep": true,
+   "condition": "the pending authorization option's program is not installed (INQUIRE PROGRAM fails)",
+   "operations": [],
+   "forms": [
+    "comen01c"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ]
+  },
+  {
+   "id": "comen01c_5",
+   "keep": true,
+   "condition": "the option chosen names a program whose name starts with DUMMY (coming soon)",
+   "operations": [],
+   "forms": [
+    "comen01c"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "option",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 11
+   },
+   "message": "comen01c_2",
+   "lines": {
+    "from": 127,
+    "to": 134
+   },
+   "evidence": [
+    "ev:6870a28a31d3"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

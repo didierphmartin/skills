@@ -35,7 +35,27 @@
     "result": {
      "fields": [],
      "message": "ERRMSG",
-     "next": "prog:COADM01C",
+     "next": [
+      {
+       "when": {
+        "field": "cpy:COCOM01Y#CDEMO-USER-TYPE",
+        "values": [
+         "A"
+        ]
+       },
+       "unit": "prog:COADM01C",
+       "evidence": [
+        "ev:5885093373ec"
+       ]
+      },
+      {
+       "when": null,
+       "unit": "prog:COMEN01C",
+       "evidence": [
+        "ev:daaa0cc5f642"
+       ]
+      }
+     ],
      "state_to": [
       {
        "field": "cpy:COCOM01Y#CDEMO-USER-ID",
@@ -75,9 +95,11 @@
     "target": null
    }
   },
+  "first_failure_only": true,
   "evidence": [
    "ev:96c7a5579d95",
-   "ev:337f18ef8028"
+   "ev:337f18ef8028",
+   "ev:340ae4ccd2d6"
   ]
  },
  "messages": [
@@ -186,25 +208,6 @@
    ]
   }
  ],
- "questions": [
-  {
-   "id": "sign_on_regular_user",
-   "kind": "conversation",
-   "about": {
-    "operation": "usrsec.sign_on"
-   },
-   "question": "A regular user's sign-on transfers (XCTL, line 236) to COMEN01C, which is not in this model. Does the sign-on of a regular user succeed (the token is issued with the user type) with no form offered?",
-   "proposal": {
-    "next_for_regular_user": null,
-    "sign_on_succeeds": true
-   },
-   "model_ids": [
-    "prog:COSGN00C"
-   ],
-   "evidence": [
-    "ev:daaa0cc5f642"
-   ]
-  }
- ],
+ "questions": [],
  "review": []
 }

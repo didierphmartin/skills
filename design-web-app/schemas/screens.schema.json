@@ -512,6 +512,14 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "operations": {
+                  "description": "program rules: the operations (opRefs) whose exchanges reach the check: the rule runs before those entries / keys; empty: before every submit of the screen",
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/opRef"
+                  },
+                  "uniqueItems": true
                 }
               },
               "additionalProperties": false,
@@ -558,6 +566,10 @@
                           "max": {
                             "type": "integer",
                             "minimum": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -578,7 +590,12 @@
                       "params": {
                         "type": "object",
                         "required": [],
-                        "properties": {},
+                        "properties": {
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
                         "additionalProperties": false
                       }
                     }
@@ -608,6 +625,10 @@
                           "scale": {
                             "type": "integer",
                             "minimum": 0
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -634,6 +655,10 @@
                           "format": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -664,6 +689,10 @@
                             },
                             "minItems": 1,
                             "uniqueItems": true
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -699,6 +728,10 @@
                               "number",
                               "string"
                             ]
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -725,6 +758,10 @@
                           "regex": {
                             "type": "string",
                             "minLength": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
                           }
                         },
                         "additionalProperties": false
@@ -768,7 +805,8 @@
                   },
                   "then": {
                     "required": [
-                      "lines"
+                      "lines",
+                      "operations"
                     ]
                   }
                 }
@@ -783,6 +821,10 @@
           },
           "decided_by": {
             "$ref": "common.schema.json#/$defs/decidedBy"
+          },
+          "first_failure_only": {
+            "description": "the programs check the form's inputs in one chain (EVALUATE TRUE) and show only the first failing check's message",
+            "type": "boolean"
           }
         },
         "additionalProperties": false

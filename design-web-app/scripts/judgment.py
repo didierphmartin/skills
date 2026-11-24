@@ -402,21 +402,49 @@ class Design:
 
 # ------------------------------------------------------------------------------------------- stored data
 
+def file_routines(design, p):
+    """(runs_file(routine id), routines by id): whether a paragraph runs a file command, itself or through the
+    paragraphs it performs."""
+    routines = {r["id"]: r for r in design.ex.units[p].get("routines") or []}
+
+    def runs_file(rid, seen=()):
+        r = routines.get(rid)
+        if not r or rid in seen:
+            return False
+        if any(c.get("command") in discover.FILE_COMMANDS and str(c.get("target") or "").startswith("file:")
+               for c in r.get("commands") or []):
+            return True
+        return any(runs_file(k.get("target"), seen + (rid,)) for k in r.get("calls") or [])
+    return runs_file, routines
+
+
+def message_moves(design, p, message):
+    """The lines where p moves the message's text into its field."""
+    prog = design.program(p)
+    return sorted(line for text, line, _ in prog.lits.get(message.get("field"), []) if text == message["text"])
+
+
 def stored_data(design, p, lines, message):
     """Why a check at `lines` of p (with the message it sends) reads a store or depends on stored data: a list of
-    reasons, empty when it does not. The lines run a file command, or name a field of a record a file command reads
-    or writes, or a file command's response field; or every place the program moves the message comes after a file
-    command (in the same paragraph and not in another branch of an IF or EVALUATE, or in every paragraph that
-    performs it)."""
+    reasons, empty when it does not. The lines run a file command, or perform a paragraph that runs one, or name a
+    field of a record a file command reads or writes, or a file command's response field; or the check's first line
+    comes after a file command, or every place the program moves the message does ("after": earlier in the same
+    paragraph and not in another branch of an IF or EVALUATE, or in every paragraph that performs it). The reading
+    follows the text order of the paragraphs, not loops: a read later in a loop that comes back to the check is not
+    seen."""
     ex, prog = design.ex, design.program(p)
     u = ex.units[p]
-    routines = {r["id"]: r for r in u.get("routines") or []}
+    runs_file, routines = file_routines(design, p)
     file_cmds = prog.file_commands()
     reasons = []
     a, b = lines
     for r, c in file_cmds:
         if a <= (c.get("line") or 0) <= b:
             reasons.append(f"line {c['line']} runs {c['command']} on {c['target']}")
+    for r in routines.values():
+        for k in r.get("calls") or []:
+            if a <= (k.get("line") or 0) <= b and runs_file(k.get("target")):
+                reasons.append(f"line {k['line']} performs {k['target'].split('#')[-1]}, which runs a file command")
     stored = {}
     for r, c in file_cmds:
         opts = c.get("options") or {}
@@ -437,15 +465,6 @@ def stored_data(design, p, lines, message):
             named.add(text)
             reasons.append(f"line {n} names {text}, {stored[text]}")
 
-    def runs_file(rid, seen=()):
-        r = routines.get(rid)
-        if not r or rid in seen:
-            return False
-        if any(c.get("command") in discover.FILE_COMMANDS and str(c.get("target") or "").startswith("file:")
-               for c in r.get("commands") or []):
-            return True
-        return any(runs_file(k.get("target"), seen + (rid,)) for k in r.get("calls") or [])
-
     def after_read(rid, line, seen=()):
         r = routines.get(rid)
         if not r or rid in seen:
@@ -461,8 +480,11 @@ def stored_data(design, p, lines, message):
                  if k.get("target") == rid]
         return bool(sites) and all(after_read(s, n, seen + (rid,)) for s, n in sites)
 
+    first = prog.routine_at(a)
+    if first and after_read(first["id"], a):
+        reasons.append(f"line {a} comes after a file command (the check runs on stored data)")
     if message is not None:
-        moves = [line for text, line, _ in prog.lits.get(message.get("field"), []) if text == message["text"]]
+        moves = message_moves(design, p, message)
         hits = []
         for line in moves:
             r = prog.routine_at(line)
@@ -471,6 +493,69 @@ def stored_data(design, p, lines, message):
             reasons.append(f"the program sends \"{message['text'].strip()}\" only after a file command "
                            f"(moved at line{'s' if len(moves) > 1 else ''} {', '.join(map(str, sorted(moves)))})")
     return reasons
+
+
+def reached_by(design, p, line, ops):
+    """The opRefs of ops (p's operations, [(ref, operation)]) whose exchanges reach the paragraph holding `line`:
+    for each exchange's key, the paragraphs the program performs in the branch that tests that key (WHEN DFH<key>),
+    and those they perform; a program that tests no key: every paragraph from its entry."""
+    prog = design.program(p)
+    u = design.ex.units[p]
+    _, routines = file_routines(design, p)
+    target = prog.routine_at(line)
+    if target is None:
+        return []
+    text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u)) if t.strip()]
+    code = [n for n, _ in text]
+
+    def closure(starts, fall=False):
+        """The paragraphs performed from starts (a PERFORM returns: no fall-through, except from the entry)."""
+        out, todo = set(), list(starts)
+        while todo:
+            rid = todo.pop()
+            if rid in out or rid not in routines:
+                continue
+            out.add(rid)
+            todo += [k.get("target") for k in routines[rid].get("calls") or []]
+            if fall and routines[rid].get("falls_into"):
+                todo.append(routines[rid]["falls_into"])
+        return out
+
+    def reaches(aid):
+        keys = [k for k in u.get("keys") or [] if k.get("aid") == aid and str(k.get("test") or "").startswith("WHEN")]
+        if not keys:
+            entry = (u.get("interface") or {}).get("entry") or [r for r in routines][:1]
+            return target["id"] in closure(entry, fall=True)
+        for k in keys:
+            r = routines.get(k.get("routine"))
+            if r is None:
+                continue
+            lo, hi = r.get("lines") or (0, 0)
+            test = re.compile(r"\b" + r"\s+".join(map(re.escape, k["test"].upper().split())) + r"\b")
+            at = next((n for n, t in text if lo <= n <= hi and test.search(t.upper())), None)
+            if at is None:
+                continue
+            body = next((n for n in code if n > at), None)
+            branch = (prog.scan.branches.get(body) or ())[-1:] if body else ()
+            if not branch:
+                continue
+            g = branch[0]
+            if target is r and g in prog.scan.branches.get(line, ()):
+                return True
+            starts = [c.get("target") for c in r.get("calls") or [] if g in prog.scan.branches.get(c.get("line"), ())]
+            if target["id"] in closure(starts):
+                return True
+        return False
+
+    out = []
+    for ref, o in ops:
+        conv = o.get("conversation") or {}
+        aids = [x["aid"] for x in conv.get("exchanges") or []]
+        aids += [x["aid"] for x in ((o.get("paging") or {}).get("next_exchange"),
+                                    (o.get("paging") or {}).get("previous_exchange")) if x]
+        if any(reaches(aid) for aid in dedupe(aids)):
+            out.append(ref)
+    return out
 
 
 # ------------------------------------------------------------------------------------------- placing an answer
@@ -752,6 +837,8 @@ class Placement:
             elif any(g is not f and g["name"] == x["name"] and not (merge and g in merge["forms"])
                      for g in self.d.S["forms"]):
                 self.bad(w + "/name", f"another form is named {x['name']}")
+        if "first_failure_only" in x and not isinstance(x["first_failure_only"], bool):
+            self.bad(w + "/first_failure_only", "is true or false")
         if "title" in x and named and x["title"] != current_title:
             self.bad(w + "/title", f"the form already has the title {current_title!r}")
         fields = set(self.d.fields_of(f, self.p))
@@ -867,12 +954,34 @@ class Placement:
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
                 self.bad(w + "/lines", f"needs the check's lines {{from, to}} inside {self.p} ({span[0]}-{span[1]})")
                 continue
+            if msg is not None:
+                moves = message_moves(self.d, self.p, msg)
+                after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
+                if not any(lines["from"] <= m <= after for m in moves):
+                    self.bad(w + "/message", f"{x['message']} is not moved in lines {lines['from']}-{lines['to']} "
+                                             f"or right after (moved at {', '.join(map(str, moves)) or 'no line'})")
             why = stored_data(self.d, self.p, (lines["from"], lines["to"]), msg)
             if why:
                 self.bad(w, "reads a store or depends on stored data, so it is no data-entry rule: it stays on the "
                             "server (" + "; ".join(why) + ")")
                 continue
-            out.append((x, msg))
+            ops = reached_by(self.d, self.p, lines["from"], self._answered_ops())
+            if self.own_ops and not ops:
+                self.bad(w + "/lines", f"no operation's exchange of {self.p} reaches the check at line {lines['from']}")
+                continue
+            out.append((x, msg, ops))
+        return out
+
+    def _code_lines(self):
+        u = self.d.ex.units[self.p]
+        return [n for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u)) if t.strip()]
+
+    def _answered_ops(self):
+        """[(bundle opRef, the operation as the answer runs it)] of the program."""
+        out = []
+        for x in self.a.get("operations") or []:
+            if isinstance(x, dict) and isinstance(x.get("conversation"), dict):
+                out.append((x.get("operation"), {"conversation": x["conversation"], "paging": x.get("paging")}))
         return out
 
     def check_questions(self, items):
@@ -1004,6 +1113,8 @@ class Placement:
             f["name"] = x["name"]
         if "title" in x:
             f["title"] = x["title"]
+        if x.get("first_failure_only") is not None:
+            f["first_failure_only"] = x["first_failure_only"]
         screens = set(self.d.screens_of(self.p))
         for fl in f["fields"]:
             if fl["screen"] in screens and fl["name"] in (x.get("labels") or {}):
@@ -1037,13 +1148,14 @@ class Placement:
     def apply_rules(self, rules):
         made = []
         screens = self.d.screens_of(self.p)
-        for x, msg in rules:
+        for x, msg, ops in rules:
             lines = x["lines"]
             r = self.d.program(self.p).routine_at(lines["from"])
             rule = {"field": x["field"], "kind": x["kind"], "params": x["params"],
                     "message": msg["text"] if msg else None, "origin": "program",
                     "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
-                    "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]}}
+                    "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},
+                    "operations": list(ops)}   # bundle names; renamed below
             if len(self.form["screens"]) > 1 and len(screens) == 1:
                 rule["screen"] = screens[0]
             self.form["rules"].append(rule)
@@ -1080,6 +1192,9 @@ class Placement:
                     emap[e["name"]] = e["operation"].split(".", 1)[1]
                     e["name"] = emap[e["name"]]
         for f in self.d.S["forms"]:
+            for r in f["rules"]:
+                if "operations" in r:
+                    r["operations"] = dedupe(opr(x) for x in r["operations"])
             for k in f["keys"]:
                 if k["does"] == "entry":
                     k["target"] = entry_maps.get(f["name"], {}).get(k["target"], k["target"])
