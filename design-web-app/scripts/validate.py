@@ -725,6 +725,17 @@ class Cross:
                 if ref not in self.ops:
                     self.bad(f"{ap}/operations/{j}", f"unknown operation {ref}")
 
+    def proposals(self, node, path):
+        """Final documents hold no discovery-proposal: judgment or review confirmed (or replaced) each."""
+        if isinstance(node, dict):
+            if node.get("decided_by") == "discovery-proposal":
+                self.bad(path + "/decided_by", "a discovery proposal never confirmed (drafts only)")
+            for k, v in node.items():
+                self.proposals(v, f"{path}/{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                self.proposals(v, f"{path}/{i}")
+
     # ---- decisions.json
     def decisions(self):
         D = self.d["decisions.json"]
@@ -736,6 +747,9 @@ class Cross:
                 self.bad(qp + "/path", f"{q['path']} does not exist in {q['document']}")
             if D["approved"] and q["answer"] is None:
                 self.bad(qp + "/answer", f"approved is true but question {q['id']} is unanswered")
+        if not self.draft:
+            for name in APPROVED:
+                self.proposals(self.d[name], name)
         if self.draft:
             if D["approved"]:
                 self.bad("decisions.json/approved", "a draft cannot be approved")

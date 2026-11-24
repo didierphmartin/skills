@@ -398,6 +398,7 @@ class Discovery:
     # -- the login candidate
     def login_candidates(self):
         found = []
+        self.near_misses = []   # keyed READ + compared input, but no transfer to a screen program or no carry
         for uid in self.ex.screen_programs:
             c = self._login_candidate(self.progs[uid])
             if c:
@@ -409,8 +410,6 @@ class Discovery:
         input_ids = {fid: name for name, (_, fid) in inputs.items()}
         reached_screens = sorted({t for k, t, _ in p.transfers()
                                   if k == "xctl" and t in self.ex.screen_programs and t != p.id})
-        if not reached_screens:
-            return None
         for r, c in p.file_commands():
             if c["command"] != "READ":
                 continue
@@ -431,7 +430,17 @@ class Discovery:
                     pw_inputs = [input_ids[s] for s in p.sources(y) if s in input_ids]
                     if len(pw_inputs) != 1 or pw_inputs[0] == user_inputs[0]:
                         continue
-                    carried = self._carried(p, rfields, x, key, input_ids, user_inputs[0])
+                    carried = self._carried(p, rfields, x, key, input_ids, user_inputs[0]) if reached_screens else None
+                    if not carried:
+                        if p.id not in [n["program"] for n in self.near_misses]:
+                            self.near_misses.append({
+                                "program": p.id, "store": c["target"], "user_id_field": user_inputs[0],
+                                "compared_field": pw_inputs[0], "record_field": x,
+                                "missing": "no XCTL to another screen program" if not reached_screens else
+                                           "the COMMAREA it passes carries no user id and type",
+                                "evidence": [*(c.get("evidence") or []),
+                                             *((p.routine_at(line) or {}).get("evidence") or [])]})
+                        continue
                     if carried:
                         return {"program": p.id, "screen": inputs[user_inputs[0]][0], "user": user_inputs[0],
                                 "password_input": pw_inputs[0], "store": c["target"], "record": record,
@@ -500,6 +509,16 @@ class Discovery:
                                       "PROGRAMS)", "model_ids": [uid], "evidence": _ev(p.u.get("evidence"))})
                 continue
             kept.append(uid)
+        # a program with no screen that a transaction starts and no screen program's request runs, acting on files
+        # (e.g. a transaction started from outside the application): its operations are its own, on a form with
+        # no screen
+        reached = {u for uid in kept for u in self.reached(uid)}
+        for uid in sorted(ex.units):
+            p = self.progs[uid]
+            if uid in ex.screen_programs or uid in reached or not p.file_commands() or p.name not in self.pr.programs:
+                continue
+            if p.u.get("transactions") or any(s.get("start") == "transaction" for s in p.u.get("starts") or []):
+                kept.append(uid)
         candidates = [c for c in self.login_candidates() if c["program"] in kept]
         self.login = candidates[0] if len(candidates) == 1 else None
         self.candidates = candidates
@@ -558,6 +577,8 @@ class Discovery:
                 lengths = set()
                 for e in r["effects"]:
                     k = e["key"]
+                    if not k:
+                        continue
                     opt = ((e["command"].get("options") or {}).get("KEYLENGTH") or {}).get("bytes")
                     f = self.ex.fields.get(k) or {}
                     lengths.add(opt or f.get("length") or (f.get("type") or {}).get("length"))
@@ -577,22 +598,29 @@ class Discovery:
                     by_res.setdefault(r["name"], (r, []))[1].append(e)
             for rname, (r, es) in by_res.items():
                 cmds = {e["command"]["command"] for e in es}
-                kinds = []
+                for_update = any(e["command"]["command"] == "READ" and (e["command"].get("options") or {}).get("UPDATE")
+                                 for e in es)
+                kinds = {}  # kind -> None (the rule holds) or why it is only proposed
                 if login_prog == uid and r["store"] == self.login["store"]:
-                    kinds.append("action")
+                    kinds["action"] = None
                 else:
                     if cmds & BROWSE:
-                        kinds.append("list")
+                        kinds["list"] = None if self._selects(self.progs[uid]) else (
+                            "it browses the store but its screen has no repeated rows with an input to select one")
                     if "WRITE" in cmds:
-                        kinds.append("create")
+                        kinds["create"] = None
+                    if "READ" in cmds:
+                        kinds["read"] = None
                     if "REWRITE" in cmds:
-                        kinds += ["read", "update"]
+                        kinds["update"] = None if for_update else "it rewrites with no READ UPDATE before"
                     if "DELETE" in cmds:
-                        kinds.append("delete")
-                    if "READ" in cmds and not cmds & {"REWRITE", "DELETE"}:
-                        kinds.append("read")
-                for kind in sorted(set(kinds), key=KIND_ORDER.index):
-                    r["operations"].append(self._operation(r, uid, kind, es))
+                        kinds["delete"] = None
+                for kind in sorted(kinds, key=KIND_ORDER.index):
+                    op = self._operation(r, uid, kind, es)
+                    op["_why"] = kinds[kind]
+                    if kinds[kind]:
+                        op["decided_by"] = "discovery-proposal"
+                    r["operations"].append(op)
         for r in self.resources:
             taken = set()
             plain = {}
@@ -601,6 +629,17 @@ class Discovery:
             for o in r["operations"]:
                 name = o["_base"] if len(plain[o["_base"]]) == 1 else f"{o['_base']}_{name_of(self.progs[o['program']].name)}"
                 o["name"] = unique(name, taken)
+
+    def _selects(self, p):
+        """The program's screen has repeated rows with an input column (a selection)."""
+        for sid in p.map_screens:
+            s = self.ex.screens[sid]
+            for rep in s.get("repeats") or []:
+                for c in _columns(rep):
+                    first = next((f for f in s.get("fields") or [] if f.get("name") == c["names"][0]), {})
+                    if first.get("input"):
+                        return True
+        return False
 
     def _operation(self, r, uid, kind, es):
         p = self.progs[uid]
@@ -717,7 +756,7 @@ class Discovery:
                 "screens": list(screens), "resource": r["name"] if r else None, "sections": [], "fields": fields,
                 "lists": lists, "entries": entries, "keys": self._form_keys(p, screens), "navigation": [],
                 "rules": rules, "model_ids": [p.id, *screens], "evidence": _ev(p.u.get("evidence")),
-                "decided_by": "discovery", "_menu": menu}
+                "decided_by": "discovery-proposal", "_menu": menu}
 
     def _layout(self, sid):
         s = self.ex.screens[sid]
@@ -735,7 +774,7 @@ class Discovery:
         t = max(left, key=lambda t: t["col"])
         between = [x for x in s.get("fields") or [] if x.get("name") and x["row"] == f["row"]
                    and t["col"] < x["col"] < f["col"]]
-        return None if between else t["initial"].strip()
+        return None if between else clean_label(t["initial"])
 
     def _header(self, s, first, rep):
         """The text above a repeated column's first row (skipping rule lines of one repeated character)."""
@@ -773,10 +812,8 @@ class Discovery:
         legend = {}
         for sid in screens:
             for t in self._texts(self.ex.screens[sid]):
-                for aid, label in re.findall(r"\b(ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=([A-Za-z][\w-]*(?: [A-Za-z][\w-]*)*)",
-                                             t["initial"]):
-                    aid = "PF" + aid.lstrip("PF") if aid[0] in "PF" and aid[-1].isdigit() and aid != "ENTER" else aid
-                    legend.setdefault(aid, (label.strip(), t.get("evidence")))
+                for aid, label in key_legend(t["initial"]):
+                    legend.setdefault(aid, (label, t.get("evidence")))
         keys, seen = [], set()
         tested = [(k["aid"], k.get("evidence")) for k in p.u.get("keys") or []]
         for r, c in p.commands:
@@ -925,7 +962,16 @@ class Discovery:
                     "id": unique(f"{name_of(p.name)}_{len([m for m in self.messages if m['program'] == uid]) + 1}", ids),
                     "text": text, "program": uid, "field": target, "condition": None, "operations": refs,
                     "forms": forms, "model_ids": [r["id"]] if r else [uid],
-                    "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery"})
+                    "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery-proposal"})
+            mine = [i for i, m in enumerate(self.messages) if m["program"] == uid]
+            if mine:
+                self.ask(f"messages_{name_of(p.name)}", "condition", "resources.json", f"/messages/{mine[0]}",
+                         f"The messages of {uid} are every text that can reach its message field, read without "
+                         f"following the control flow (a text the program sends otherwise, e.g. by SEND TEXT, can be "
+                         f"among them), each attached to every operation (or form) of the program: keep, prune or "
+                         f"re-attach each one, and give its condition.",
+                         {"messages": [self.messages[i]["id"] for i in mine], "operations": refs, "forms": forms},
+                         [uid], [x for i in mine for x in self.messages[i]["evidence"]])
 
     # -- programs with blockers
     def _not_available(self, kept):
@@ -1005,6 +1051,14 @@ class Discovery:
             return
         c = self.login
         if not c:
+            if self.near_misses:
+                self.ask("login_form", "login", "auth.json", "/login",
+                         "No screen program meets every sign-on test, but these read a record by a typed key and "
+                         "compare another typed field with it: is one of them the login form (then every other page "
+                         "needs its JWT), or does the application have none?",
+                         {"login": None, "near_misses": [{k: v for k, v in n.items() if k != "evidence"}
+                                                        for n in self.near_misses]},
+                         [n["program"] for n in self.near_misses], [x for n in self.near_misses for x in n["evidence"]])
             return
         p = self.progs[c["program"]]
         res = self._resource(c["store"], c["record"])
@@ -1037,13 +1091,38 @@ class Discovery:
                    "model_ids": [c["commarea_type"]], "evidence": _ev(self.ex.fields[c["commarea_type"]].get("evidence"))}]
         self.auth = {"login": login, "claims": claims, "access": self._access(p, roles),
                      "session": {"scope": "login", "claim": "session_id"}}
+        tx = self._transactions(c["program"])
+        entry = (f"It is started by transaction {', '.join(t for t, _ in tx)}"
+                 + (" and no other screen program transfers to it" if not self._entered_from(c["program"]) else
+                    f"; {', '.join(self._entered_from(c['program']))} transfer to it") + "." if tx else
+                 "No transaction starts it: is it the entry?")
         self.ask("login_form", "login", "auth.json", "/login",
                  f"Is {c['program']} the login form? It reads {c['store']} by the typed "
                  f"{c['user']}, compares {self.ex.fields[c['password']]['name']} with the typed "
                  f"{c['password_input']}, and passes the user id and {self.ex.fields[c['role']]['name']} to "
-                 f"{', '.join(c['reached'])}. Once approved every other page and API call needs its JWT.",
-                 self._login_summary(c), [c["program"], c["store"], c["password"], c["role"]],
-                 ev)
+                 f"{', '.join(c['reached'])}. {entry} Once approved every other page and API call needs its JWT.",
+                 {**self._login_summary(c), "transactions": [t for t, _ in tx],
+                  "entered_from": self._entered_from(c["program"])},
+                 [c["program"], c["store"], c["password"], c["role"], *[f"transaction:{t}" for t, _ in tx]],
+                 [*ev, *[x for _, e in tx for x in e]])
+
+    def _transactions(self, uid):
+        """[(transaction, evidence)] of the transactions that start the unit (model.json transactions), the evidence
+        being the RETURN TRANSID commands that name them."""
+        out = []
+        for tx, unit in sorted((self.ex.root.get("transactions") or {}).items()):
+            if unit != uid:
+                continue
+            ev = [x for p in self.progs.values() for r in p.u.get("routines") or [] for tr in r.get("transfers") or []
+                  if tr.get("kind") == "return-transid" and f"transaction:{tx}" in (tr.get("candidates") or [])
+                  for x in tr.get("evidence") or []]
+            out.append((tx, ev or list(self.progs[uid].u.get("evidence") or [])))
+        return out
+
+    def _entered_from(self, uid):
+        """The other screen programs that XCTL to the unit."""
+        return sorted(p.id for p in self.progs.values() if p.id != uid and p.id in self.ex.screen_programs
+                      and any(k == "xctl" and t == uid for k, t, _ in p.transfers()))
 
     def _login_summary(self, c):
         return {"program": c["program"], "screen": c["screen"], "user_id_field": c["user"],
@@ -1128,7 +1207,16 @@ class Discovery:
             resources.append({"name": r["name"], "store": r["store"], "record": r["record"], "key": r["key"],
                               "operations": [{k: v for k, v in o.items() if not k.startswith("_")} for o in ops],
                               "model_ids": sorted({r["store"], r["record"]}), "evidence": _ev(evidence),
-                              "decided_by": "discovery"})
+                              "decided_by": "discovery-proposal"})
+            self.ask(f"name_resource_{r['name']}", "name", "resources.json", f"/resources/{i}/name",
+                     f"The resource on {r['store']} is named from the store: what is its name?", r["name"],
+                     [r["store"], r["record"]], evidence)
+            for j, o in enumerate(ops):
+                if o.get("_why"):
+                    self.ask(f"kind_{r['name']}_{o['name']}", "other", "resources.json",
+                             f"/resources/{i}/operations/{j}/kind",
+                             f"Is {o['program']} a {o['kind']} of {r['store']}? {o['_why'][0].upper()}{o['_why'][1:]}.",
+                             o["kind"], o["model_ids"], o["evidence"])
             if r["key_question"] is not None:
                 inside, lengths, ev = r["key_question"]
                 self.ask(f"key_{r['name']}", "other", "resources.json", f"/resources/{i}/key",
@@ -1154,8 +1242,16 @@ class Discovery:
                     for c in e["columns"]:
                         if c["field"] == self.login["password"]:
                             c["role"] = "password_hash"
-        for f in self.forms:
+        for i, f in enumerate(self.forms):
             f.pop("_menu", None)
+            self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
+                     f"Form {f['name']} ({', '.join(f['programs'])}): its name, title and field labels are taken from "
+                     f"the program and the map (labels without their trailing ':'), and every key only submits the "
+                     f"form: confirm or correct them.",
+                     {"name": f["name"], "title": f["title"],
+                      "labels": {x["name"]: x["label"] for x in f["fields"]},
+                      "keys": {k["aid"]: {"label": k["label"], "does": k["does"]} for k in f["keys"]}},
+                     f["model_ids"], f["evidence"])
         return {
             "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
                                "left_out": self.left_out, "not_available": self.not_available},
@@ -1165,6 +1261,23 @@ class Discovery:
             "decisions.json": {**self.header("decisions"), "approved": False, "questions": self.questions,
                                "approved_hash": None},
         }
+
+
+def key_legend(text):
+    """[(aid, label)] of a map's key legend text (`ENTER=Sign-on  F3=Exit  PA1=Cancel`): `F<n>` is `PF<n>`."""
+    out = []
+    for aid, label in re.findall(r"\b(ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=([A-Za-z][\w-]*(?: [A-Za-z][\w-]*)*)", text):
+        if re.match(r"^F\d+$", aid):
+            aid = "P" + aid
+        out.append((aid, label.strip()))
+    return out
+
+
+def clean_label(text):
+    """A label as proposed: the map text without the trailing ':' and the runs of spaces around it."""
+    label = re.sub(r"\s+", " ", text).strip()
+    label = re.sub(r"\s*:$", "", label).strip()
+    return label or None
 
 
 def _columns(rep):
@@ -1196,11 +1309,21 @@ def _sql(t, f, special):
     return {"sql": "decimal", "precision": t.get("precision") or 1, "scale": t.get("scale") or 0}
 
 
+class EvidenceError(Exception):
+    pass
+
+
 def _ev(ids):
+    """The evidence ids, once each, in order. A malformed id, or none at all where the contract needs one, is an
+    error (the model export is not as codemap writes it): never dropped silently."""
     out = []
     for x in ids or []:
-        if isinstance(x, str) and validate.EVIDENCE.match(x) and x not in out:
+        if not (isinstance(x, str) and validate.EVIDENCE.match(x)):
+            raise EvidenceError(f"malformed evidence id {x!r} in the model export")
+        if x not in out:
             out.append(x)
+    if not out:
+        raise EvidenceError("an entry has no evidence in the model export")
     return out
 
 
@@ -1233,8 +1356,12 @@ def main(argv=None):
         print(f"{e.what}: {e}")
         return 2
     d = Discovery(ex, pr)
-    d.run()
-    docs = d.documents()
+    try:
+        d.run()
+        docs = d.documents()
+    except EvidenceError as e:
+        print(f"evidence: {e}")
+        return 1
     (design / "draft").mkdir(parents=True, exist_ok=True)
     for name, doc in docs.items():
         path = design / name if name == "decisions.json" else design / "draft" / name

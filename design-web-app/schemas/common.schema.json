@@ -31,9 +31,11 @@
     "decidedBy": {
       "enum": [
         "discovery",
+        "discovery-proposal",
         "judgment",
         "review"
-      ]
+      ],
+      "description": "discovery-proposal: a heuristic of discovery, with a decisions.json question; drafts only"
     },
     "name": {
       "type": "string",

@@ -21,8 +21,9 @@ commit; every document refuses keys outside its schema.
   FROM when no copybook holds the layout); its fields are the field itself and every field under it. A key documented as *model id* holds any id of the export (fields included); *field of R* means a
   field id inside the record type R (nested records and named types followed).
 - **COMMAREA field:** a field inside a record that a command of some unit names in its `COMMAREA` option.
-- **`decided_by`:** `discovery` (written by a script from the model), `judgment` (from a bundle answer),
-  `review` (a person's answer in `decisions.json`).
+- **`decided_by`:** `discovery` (written by a script from the model by a rule that holds), `discovery-proposal`
+  (written by discovery from a heuristic: a `decisions.json` question asks to confirm or correct it; drafts only,
+  final documents refuse it), `judgment` (from a bundle answer), `review` (a person's answer in `decisions.json`).
 - **Names** (resources, operations, request and response fields, forms, fields, sections, lists, entries, tables,
   columns, roles, claims, messages, questions, cursor keys, version values): lower case letters, digits and `_`,
   starting with a letter. They become URL segments, JSON keys and identifiers in every target language unchanged.
@@ -92,7 +93,7 @@ Column `role`:
 
 | key | content |
 |---|---|
-| `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
+| `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
 | `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
 | `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; citations |
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
@@ -141,16 +142,23 @@ checked as for the final documents.
 ## Discovery (`discover.py`): what the drafts hold
 
 Deterministic, from the model export and the converted project's `handlers.py` / `screen_layouts.py` (read as
-text). Every entry is `decided_by: discovery`; whatever it cannot decide is a question (`answer: null`).
+text). An entry a rule decides is `decided_by: discovery`; an entry drawn from a heuristic is
+`discovery-proposal` and has a question; whatever it cannot decide is a question (`answer: null`). Proposals:
+resource names (from the store: a `name` question each), forms (name, title, labels, keys: one `name` question per
+form), messages (one `condition` question per program), operations whose rule holds only in part.
 
-- **Programs.** Each screen program (a unit with a map screen). One missing from the converted project's
-  `PROGRAMS` is `left_out` (`not in the converted project`); one with an `order.json` blocker and no operation is
-  `left_out` with the blocker's reason.
+- **Programs.** Each screen program (a unit with a map screen), and each program with no screen that a
+  transaction starts, that acts on files and that no screen program's request runs (its form has no screens: a page
+  offering its operations). One missing from the converted project's `PROGRAMS` is `left_out` (`not in the
+  converted project`); one with an `order.json` blocker and no operation is `left_out` with the blocker's reason.
 - **Operations.** Per screen program, the file commands one request runs: its own, and those of the units it
   LINKs to (through program definitions) or XCTLs to when they have no screen, transitively; the operation's
   `program` is the screen program (the one the backend drives), the reached units are in its `model_ids`. Per
-  store: a browse (STARTBR / READNEXT / READPREV) → `list`; WRITE → `create`; REWRITE → `read` (the show step)
-  and `update`; DELETE → `delete`; another READ → `read`; the login program's keyed READ → the action `sign_on`.
+  store: a browse (STARTBR / READNEXT / READPREV) with a selection (repeated rows with an input column on the
+  program's screen) → `list` (a browse without one → a proposed `list` and a question); WRITE → `create`; READ →
+  `read` (an update or delete program's show step included); READ UPDATE then REWRITE → `update` (a REWRITE with
+  no READ UPDATE → a proposed `update` and a question); DELETE → `delete`; the login program's keyed READ → the
+  action `sign_on` (instead of its read).
   Names are the kind, or `<kind>_<program>` when two programs of one resource give the same kind. `request` has
   one field per map input outside the repeated rows (its record field: the field the input is moved to, or the
   key when it reaches the key a command reads by; else null). `conversation` and `paging` are null.
@@ -165,13 +173,13 @@ text). Every entry is `decided_by: discovery`; whatever it cannot decide is a qu
   password's column gets `role: password_hash`. Alternate indexes are not drafted.
 - **Forms.** One per screen program, one per resource when its operations span several (with a `grouping`
   question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
-  protected field, `type` numeric for NUM), the repeated rows as a list (a column on only some of the rows stays
+  protected field, `type` numeric for NUM; the label without its trailing `:` and runs of spaces), the repeated rows as a list (a column on only some of the rows stays
   separate fields, with a question; a column's label is the text above its first row), `entries` from its
   operations, `title` from the first bright text in the top quarter of the map (else the map name). `kind` is
   `login` for the login program, `menu` for a program with a menu table and no operation, else `form`.
 - **Keys.** The keys the program tests (`keys` of the unit, HANDLE AID); ENTER is added when the program receives
-  its map but tests other keys only. `label` from the map's key legend (`F3=Exit`), else the key; `does` is
-  `submit` (the key is sent to the program; judgment refines it).
+  its map but tests other keys only. `label` from the map's key legend (`F3=Exit` → PF3, `PA1=…` → PA1), else the
+  key; `does` is `submit` (the key is sent to the program), proposed in the form's `name` question.
 - **Navigation.** A menu table (an XCTL whose program is a field of an OCCURS table that REDEFINES a block of VALUE
   clauses) gives one item per option (`option`, `label`, the target's form); an option whose program has no form
   is a question. XCTL and RETURN TRANSID targets that have a form are items with `option` null.
@@ -180,19 +188,26 @@ text). Every entry is `decided_by: discovery`; whatever it cannot decide is a qu
 - **Messages.** The literals a program MOVEs (or STRINGs, fields written `{NAME}`) into a field whose value reaches
   a protected map field that receives at least one such literal, and the VALUE literals moved there; a text needs
   a letter. `field` is the field the text is moved to; `condition` is null (judged later); attached to the
-  program's operations, or to its forms when it has none.
+  program's operations, or to its forms when it has none. The reading does not follow the control flow, so the list
+  is over-inclusive (a text the program sends by SEND TEXT can be among them) and every attachment is a proposal:
+  each program's messages are one `condition` question (path: its first message) to prune, re-attach and give the
+  conditions.
 - **Login.** A screen program is a candidate when it READs a record with a key taken from one map input, compares a
   field of that record with another map input, XCTLs to another screen program, and moves into the COMMAREA of an
   XCTL the user id and a field of the record that no input fills (the type). One candidate → `auth.json.login`
   (user id / password fields, the user store and record, the password field, the type as `role`, `roles` from the
   type's condition names (88 levels), the claims `user_id` and `role` ↔ the COMMAREA fields, the session claim
-  `session_id`) and a `login` question; two or more → `login` null and a `login` question listing them; none →
-  no login (`session.scope: browser_tab`).
+  `session_id`) and a `login` question that also says whether a transaction starts it and which screen programs
+  transfer to it (is it the entry?); two or more → `login` null and a `login` question listing them; none → no
+  login (`session.scope: browser_tab`), and when a program met the keyed-READ and comparison tests only (a near
+  miss), a `login` question naming it with what it lacks.
 - **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
   that role's condition (`IF <condition>` / ELSE), the login form excepted, and their entries' operations; an
   `access` question.
 - **Not available.** Every `order.json` blocker of a program an operation reaches or a form shows, with the
   operations and forms it affects, and a question (keep them or not).
+- **Evidence.** A malformed evidence id in the export, or an entry with none, stops discovery (exit 1, `evidence:
+  ...`): never dropped silently.
 - **Converted project.** A screen program missing from `handlers.py` `PROGRAMS` is left out (above); a map field
   missing from `screen_layouts.py` `LAYOUTS`, and a store whose record codec (`RECORDS`) is missing or names
   other fields than the drafted record, are questions.
@@ -229,4 +244,5 @@ text). Every entry is `decided_by: discovery`; whatever it cannot decide is a qu
     claims fill COMMAREA fields; the session claim is not a `claims[]` name; access roles are login roles; access
     forms exist.
 12. Decisions: each `path` exists in its document; `approved: true` with an unanswered question is refused;
-    `approved_hash` matches every document (not for drafts; a draft cannot be approved).
+    `approved_hash` matches every document (not for drafts; a draft cannot be approved). Final documents hold no
+    `decided_by: discovery-proposal`.

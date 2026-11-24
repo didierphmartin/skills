@@ -1,5 +1,5 @@
 {
- "why": "decided_by is discovery, judgment or review",
+ "why": "decided_by is discovery, discovery-proposal, judgment or review",
  "edits": [
   {
    "doc": "resources.json",
@@ -8,5 +8,5 @@
    "value": "llm"
   }
  ],
- "expect": "resources.json/resources/0/decided_by: \"llm\" is not one of [\"discovery\", \"judgment\", \"review\"]"
+ "expect": "resources.json/resources/0/decided_by: \"llm\" is not one of [\"discovery\", \"discovery-proposal\", \"judgment\", \"review\"]"
 }

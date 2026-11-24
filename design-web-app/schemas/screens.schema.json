@@ -69,8 +69,9 @@
             "items": {
               "$ref": "common.schema.json#/$defs/modelId"
             },
-            "minItems": 1,
-            "uniqueItems": true
+            "minItems": 0,
+            "uniqueItems": true,
+            "description": "the BMS maps merged into this form; empty for a program with no screen (its page offers its operations only)"
           },
           "resource": {
             "type": [

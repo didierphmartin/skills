@@ -18,7 +18,7 @@ import pytest
 
 SKILL = Path(__file__).resolve().parents[1]
 FIX = SKILL / "tests" / "fixtures"
-CARDDEMO, ORDERS = FIX / "carddemo", FIX / "orders"
+CARDDEMO, ORDERS, ORDERS_LIST = FIX / "carddemo", FIX / "orders", FIX / "orders-list"
 sys.path.insert(0, str(SKILL / "scripts"))
 import discover  # noqa: E402
 import validate  # noqa: E402
@@ -77,7 +77,7 @@ def question(docs, qid):
 # --------------------------------------------------------------------------- both applications
 
 
-@pytest.mark.parametrize("app", [CARDDEMO, ORDERS], ids=["carddemo", "orders"])
+@pytest.mark.parametrize("app", [CARDDEMO, ORDERS, ORDERS_LIST], ids=["carddemo", "orders", "orders-list"])
 def test_drafts_validate(app, tmp_path, capsys):
     code, out, docs = run(app, tmp_path, capsys)
     assert code == 0, "\n".join(out)
@@ -87,7 +87,7 @@ def test_drafts_validate(app, tmp_path, capsys):
     assert all(q["answer"] is None and q["evidence"] for q in docs["decisions.json"]["questions"])
 
 
-@pytest.mark.parametrize("app", [CARDDEMO, ORDERS], ids=["carddemo", "orders"])
+@pytest.mark.parametrize("app", [CARDDEMO, ORDERS, ORDERS_LIST], ids=["carddemo", "orders", "orders-list"])
 def test_every_screen_program_is_accounted_for(app, tmp_path, capsys):
     run(app, tmp_path, capsys)
     m = validate.Model(app / "model")
@@ -106,13 +106,16 @@ def test_carddemo_one_users_resource_with_crud(carddemo):
     assert [(r["store"], r["record"], r["key"]) for r in res] == [
         ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
     ops = sorted((o["kind"], o["program"]) for o in res[0]["operations"])
+    # list: browse + a selection column; update: READ UPDATE + REWRITE; the delete program reads too
     assert ops == [("action", "prog:COSGN00C"), ("create", "prog:COUSR01C"), ("delete", "prog:COUSR03C"),
-                   ("list", "prog:COUSR00C"), ("read", "prog:COUSR02C"), ("update", "prog:COUSR02C")]
-    names = {o["kind"]: o["name"] for o in res[0]["operations"]}
-    assert names == {"action": "sign_on", "list": "list", "create": "create", "read": "read", "update": "update",
-                     "delete": "delete"}
+                   ("list", "prog:COUSR00C"), ("read", "prog:COUSR02C"), ("read", "prog:COUSR03C"),
+                   ("update", "prog:COUSR02C")]
+    names = sorted(o["name"] for o in res[0]["operations"])
+    assert names == ["create", "delete", "list", "read_cousr02c", "read_cousr03c", "sign_on", "update"]
     lst = next(o for o in res[0]["operations"] if o["kind"] == "list")
     assert lst["conversation"] is None and lst["paging"] is None and lst["decided_by"] == "discovery"
+    assert all(o["decided_by"] == "discovery" for o in res[0]["operations"])
+    assert res[0]["decided_by"] == "discovery-proposal" and question(carddemo, "name_resource_usrsec")["proposal"] == "usrsec"
     create = next(o for o in res[0]["operations"] if o["kind"] == "create")
     assert {q["name"]: q["field"] for q in create["request"]} == {
         "fname": "cpy:CSUSR01Y#SEC-USR-FNAME", "lname": "cpy:CSUSR01Y#SEC-USR-LNAME",
@@ -157,8 +160,8 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 def test_carddemo_access_follows_the_login_branches(carddemo):
     access = {a["role"]: a for a in carddemo["auth.json"]["access"]}
     assert access["admin"]["forms"] == ["coadm01c", "cousr00c", "cousr01c", "cousr02c", "cousr03c"]
-    assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list", "usrsec.read",
-                                                     "usrsec.update"]
+    assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
+                                                     "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
     assert access["user"]["forms"] == []       # its menu program is not in this model
     assert question(carddemo, "access_roles")["kind"] == "access"
 
@@ -167,7 +170,7 @@ def test_carddemo_forms_from_the_maps(carddemo):
     sign = form(carddemo, "cosgn00c")
     fields = {f["name"]: f for f in sign["fields"]}
     assert (fields["userid"]["label"], fields["userid"]["length"], fields["userid"]["input"]) == (
-        "User ID     :", 8, True)
+        "User ID", 8, True)
     assert fields["errmsg"]["input"] is False
     assert [(k["aid"], k["label"], k["does"]) for k in sign["keys"]] == [("ENTER", "Sign-on", "submit"),
                                                                        ("PF3", "Exit", "submit")]
@@ -293,7 +296,7 @@ def test_two_login_candidates_is_a_question(tmp_path, capsys):
     assert set(q["model_ids"]) == {"prog:COSGN00C", "prog:COSGN09C"} and q["evidence"]
 
 
-def test_a_reader_that_is_not_the_entry_is_no_login(carddemo):
+def test_a_keyed_reader_that_passes_no_user_on_is_no_candidate(carddemo):
     """The update program also reads a user by a typed key and compares the typed password with it, but passes no
     user id and type on: it is not a candidate."""
     assert carddemo["auth.json"]["login"]["program"] == "prog:COSGN00C"
@@ -345,7 +348,7 @@ def test_no_fixture_name_in_the_scripts():
     """Every program, store, map, map set and copybook name of both fixture models is absent from the skill's
     scripts, schemas, references and SKILL.md."""
     names = set()
-    for app in (CARDDEMO, ORDERS):
+    for app in (CARDDEMO, ORDERS, ORDERS_LIST):
         m = json.loads((app / "model" / "model.json").read_text())
         for group in ("units", "types", "screens"):
             for mid in m["files"][group]:
@@ -404,3 +407,123 @@ def test_no_project_question_when_the_project_matches(carddemo, orders):
     # the order application's converted project has no record codecs (RECORDS is empty): a question per table
     assert [q["id"] for q in orders["decisions.json"]["questions"] if q["id"].startswith("codec_")] == [
         "codec_orders", "codec_prices"]
+
+
+
+# --------------------------------------------------------------------------- fix round 1
+
+
+def test_messages_are_proposals_with_a_question(carddemo):
+    """Messages are read without the control flow: the sign-on's SEND TEXT literal ("Thank you ...") is among its
+    texts, so every message is a proposal and each program's messages are one question to prune and confirm."""
+    msgs = carddemo["resources.json"]["messages"]
+    thanks = next(m for m in msgs if m["text"].startswith("Thank you for using"))
+    assert thanks["decided_by"] == "discovery-proposal" and thanks["operations"] == ["usrsec.sign_on"]
+    assert all(m["decided_by"] == "discovery-proposal" for m in msgs)
+    q = question(carddemo, "messages_cosgn00c")
+    first = next(i for i, m in enumerate(msgs) if m["program"] == "prog:COSGN00C")
+    assert (q["kind"], q["document"], q["path"]) == ("condition", "resources.json", f"/messages/{first}")
+    assert thanks["id"] in q["proposal"]["messages"] and "SEND TEXT" in q["question"]
+
+
+def test_names_titles_labels_and_keys_are_a_question(carddemo):
+    q = question(carddemo, "name_form_cosgn00c")
+    i = next(k for k, f in enumerate(carddemo["screens.json"]["forms"]) if f["name"] == "cosgn00c")
+    assert (q["kind"], q["document"], q["path"]) == ("name", "screens.json", f"/forms/{i}")
+    assert q["proposal"]["labels"]["userid"] == "User ID" and q["proposal"]["labels"]["passwd"] == "Password"
+    assert q["proposal"]["keys"] == {"ENTER": {"label": "Sign-on", "does": "submit"},
+                                     "PF3": {"label": "Exit", "does": "submit"}}
+    assert all(f["decided_by"] == "discovery-proposal" for f in carddemo["screens.json"]["forms"])
+    assert {f["name"] for f in carddemo["screens.json"]["forms"]} == {
+        q["id"][len("name_form_"):] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("name_form_")}
+
+
+def test_labels_lose_the_trailing_colon():
+    assert discover.clean_label("User ID     :") == "User ID"
+    assert discover.clean_label("  First   Name: ") == "First Name"
+    assert discover.clean_label(":") is None
+
+
+def test_key_legend_keeps_pa_keys():
+    assert discover.key_legend("ENTER=Sign-on  F3=Exit  PA1=Cancel  PF12=Back") == [
+        ("ENTER", "Sign-on"), ("PF3", "Exit"), ("PA1", "Cancel"), ("PF12", "Back")]
+
+
+def test_browse_without_selection_is_a_proposed_list(orders):
+    """The order menu reaches a browse but shows no rows to select: the list is a proposal with a question."""
+    res = next(r for r in orders["resources.json"]["resources"] if r["store"] == "file:ORDERS")
+    lst = res["operations"][0]
+    assert (lst["kind"], lst["decided_by"]) == ("list", "discovery-proposal")
+    q = question(orders, "kind_orders_list")
+    assert q["path"].endswith("/operations/0/kind") and "no repeated rows" in q["question"]
+
+
+def test_rewrite_without_read_update_is_a_proposed_update(tmp_path, capsys):
+    model = tmp_path / "model"
+    shutil.copytree(CARDDEMO / "model", model)
+    f = model / "units" / "prog_COUSR02C.json"
+    u = json.loads(f.read_text())
+    for r in u["routines"]:
+        for c in r.get("commands") or []:
+            if c["command"] == "READ":
+                c["options"].pop("UPDATE", None)
+    f.write_text(json.dumps(u))
+    code, out, docs = run(CARDDEMO, tmp_path, capsys, model=model)
+    assert code == 0, "\n".join(out)
+    upd = next(o for r in docs["resources.json"]["resources"] for o in r["operations"] if o["kind"] == "update")
+    assert upd["decided_by"] == "discovery-proposal"
+    assert "READ UPDATE" in question(docs, "kind_usrsec_update")["question"]
+
+
+def test_near_miss_login_is_a_question(tmp_path, capsys):
+    """Without the sign-on program, no candidate is left; the update program reads a user by a typed key and compares
+    the typed password with it: a login question names it (no silent 'no login')."""
+    project = tmp_path / "project"
+    shutil.copytree(CARDDEMO / "project", project)
+    h = (project / "handlers.py").read_text().replace("    'COSGN00C': Cosgn00c,\n", "")
+    (project / "handlers.py").write_text(h)
+    code, out, docs = run(CARDDEMO, tmp_path, capsys, project=project)
+    assert code == 0, "\n".join(out)
+    assert docs["auth.json"]["login"] is None
+    q = question(docs, "login_form")
+    assert q["proposal"]["login"] is None
+    near = {n["program"]: n for n in q["proposal"]["near_misses"]}
+    assert near["prog:COUSR02C"]["missing"] == "the COMMAREA it passes carries no user id and type"
+    assert "prog:COUSR02C" in q["model_ids"] and q["evidence"]
+
+
+def test_login_question_says_whether_it_is_the_transaction_entry(carddemo):
+    q = question(carddemo, "login_form")
+    assert q["proposal"]["transactions"] == ["CC00"] and "transaction:CC00" in q["model_ids"]
+    assert "started by transaction CC00" in q["question"]
+    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COUSR00C", "prog:COUSR01C", "prog:COUSR02C",
+                                             "prog:COUSR03C"]
+
+
+def test_malformed_evidence_is_an_error(tmp_path, capsys):
+    model = tmp_path / "model"
+    shutil.copytree(ORDERS / "model", model)
+    s = model / "screens" / "screen_ORDSET.ORDMAP.json"
+    d = json.loads(s.read_text())
+    d["fields"][1]["evidence"] = ["ev:nothex"]
+    s.write_text(json.dumps(d))
+    code, out, _ = run(ORDERS, tmp_path, capsys, model=model)
+    assert code == 1 and out == ["evidence: malformed evidence id 'ev:nothex' in the model export"]
+
+
+def test_order_list_variant_proposes_a_list_with_a_record_type(tmp_path, capsys):
+    """Ruling R9: the TXSeries app-list variant (ORDLIST alone, without the unbuilt families, reading INTO a record
+    copybook; started by its transaction, no screen): an orders list on the record type, no login form."""
+    code, out, docs = run(ORDERS_LIST, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    res = docs["resources.json"]["resources"]
+    assert [(r["store"], r["record"], r["key"]) for r in res] == [("file:ORDERS", "cpy:ORDREC", "cpy:ORDREC#ORD-KEY")]
+    assert [(o["kind"], o["program"], o["decided_by"]) for o in res[0]["operations"]] == [
+        ("list", "prog:ORDLIST", "discovery-proposal")]
+    assert docs["auth.json"]["login"] is None
+    assert [(f["kind"], f["programs"], f["screens"], [e["operation"] for e in f["entries"]])
+            for f in docs["screens.json"]["forms"]] == [("form", ["prog:ORDLIST"], [], ["orders.list"])]
+    assert [c["name"] for c in docs["entities.json"]["entities"][0]["columns"]] == ["ord_key", "ord_text"]
+    # the record codec of the converted project matches; the key is taken by its place: a question
+    assert not any(q["id"].startswith("codec_") for q in docs["decisions.json"]["questions"])
+    assert question(docs, "key_orders")["proposal"] == "cpy:ORDREC#ORD-KEY"

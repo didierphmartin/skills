@@ -53,7 +53,7 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
    - Exit 0: `DISCOVERED: <n> resources, <n> operations, <n> forms, login <program or none>, <n> questions` and
      `VALID: 5 documents (draft)`. Say what was found, and that the questions wait for the judgment bundles and
      the review (the next versions of this skill).
-   - Exit 1: `decisions.json: already holds answers ...` (move it away, never delete a person's answers), or the
+   - Exit 1: `decisions.json: already holds answers ...` (move it away, never delete a person's answers), `evidence: ...` (the export is malformed: say so), or the
      drafts' `path: problem` lines (a discovery defect: report them, do not edit the drafts by hand).
    - Exit 2 `model: ...` / `project: ...` / `NEED_SETTINGS: ...`: say which input and stop.
    - What it decides and how: `references/documents.md`, "Discovery".
