@@ -50,9 +50,9 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "fc8aadd2e7b17fe5346e7168ba04b119cfc3081d4955f14a67796685f87f0099",
+  "resources.json": "9417978d6e67a7e66303ec8cd4842fc63c4bef00a1cdd2ca098e0be69da55c13",
   "entities.json": "930516f62aa74aa9945fc5891b926bcf236f55c393a311f7c7acc843d7e1f965",
   "screens.json": "f557c836b1898322cdd420a06c24d576b9cc0f07c52b5dfaf281f873e5056a99",
-  "auth.json": "5458d91b3706e4f7c93ba79d0e0389f7af08b96fd47b914b77435f4d1e0339bb"
+  "auth.json": "5a7aba26838db63c3ed0050bcbaf493cfc14320f9e89847241a957a440baea08"
  }
 }

@@ -97,7 +97,8 @@ def role(q):
 
 
 class Approval:
-    def __init__(self, drafts, decisions, model, ex, project=None):
+    def __init__(self, drafts, decisions, model, ex, project=None, design=None):
+        self.design = design   # the design folder (its judgment/ records), when known
         self.docs = copy.deepcopy(drafts)
         self.docs["decisions.json"] = copy.deepcopy(decisions)
         self.model, self.ex, self.project = model, ex, project
@@ -516,6 +517,22 @@ class Approval:
         if value != current:
             self.choose_login(i, q, value)
 
+    def judged_compare_as(self, program):
+        """compare_as as the program's placed answer gave it (design/judgment/<program>.json), or None."""
+        if self.design is None:
+            return None
+        try:
+            rec = json.loads((Path(self.design) / judgment.JUDGED / f"{judgment.safe(program)}.json").read_text())
+        except (OSError, ValueError):
+            return None
+        ca = ((rec.get("answer") or {}).get("login") or {}).get("compare_as")
+        if not isinstance(ca, dict) or ca.get("transform") not in judgment.COMPARE_AS or \
+                not isinstance(ca.get("lines"), dict):
+            return None
+        return {"transform": ca["transform"], "lines": {"unit": program, "from": ca["lines"].get("from"),
+                                                        "to": ca["lines"].get("to")},
+                "model_ids": [program], "evidence": judgment.dedupe(ca.get("evidence") or [])}
+
     def choose_login(self, i, q, program):
         if self.project is None:
             self.problems.append(f"NEED_SETTINGS: --project (decisions.json/questions/{i}: {q['id']} chooses "
@@ -549,6 +566,18 @@ class Approval:
             f = fresh_forms.get(name)
             return next((g["name"] for g in self.S["forms"] if f and set(f["programs"]) & set(g["programs"])),
                         None)
+        # how the program compares the typed password is judged (place.py, the login program's answer): kept when
+        # the same program stays the login, else it needs that judgment
+        before = self.A.get("login") or {}
+        judged = self.judged_compare_as(program)
+        if before.get("program") == program and before.get("compare_as"):
+            login["compare_as"] = before["compare_as"]
+        elif judged:
+            login["compare_as"] = judged
+        else:
+            self.bad(i, q, f"how {program} compares the typed password (auth.json login.compare_as) is not judged: "
+                           f"{RERUN}")
+            return
         remove_login(self.docs)
         op["kind"] = "action"
         for f in self.S["forms"]:
@@ -857,7 +886,7 @@ def main(argv=None):
         for line in lines:
             print(line)
         return 1
-    ap_ = Approval(drafts, decisions, model, ex, project)
+    ap_ = Approval(drafts, decisions, model, ex, project, design)
     problems = ap_.run()
     for line in problems:
         print(line)

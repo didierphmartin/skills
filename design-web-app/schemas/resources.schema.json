@@ -10,7 +10,8 @@
     "resources",
     "messages",
     "left_out",
-    "not_available"
+    "not_available",
+    "transactions"
   ],
   "properties": {
     "schema_version": {
@@ -673,6 +674,36 @@
               "$ref": "common.schema.json#/$defs/name"
             },
             "uniqueItems": true
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "description": "the model's transactions whose program is a unit of the export (model.json transactions): the backend maps a RETURN TRANSID to the program that runs next",
+      "items": {
+        "type": "object",
+        "required": [
+          "transid",
+          "program",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "transid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
           },
           "model_ids": {
             "$ref": "common.schema.json#/$defs/modelIds"

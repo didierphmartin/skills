@@ -1105,6 +1105,7 @@ class Discovery:
                  "password_field": fields.get(c["password_input"]), "user_store": c["store"],
                  "user_record": c["record"], "user_key": key, "password": c["password"], "role": c["role"],
                  "roles": [{k: v for k, v in r.items() if k != "_cond"} for r in roles],
+                 "compare_as": None,
                  "model_ids": sorted({c["program"], c["store"]}), "evidence": ev, "decided_by": "discovery"}
         claims = [{"name": "user_id", "commarea_field": c["commarea_user"], "from": key,
                    "model_ids": [c["commarea_user"]], "evidence": _ev(self.ex.fields[c["commarea_user"]].get("evidence"))},
@@ -1126,6 +1127,20 @@ class Discovery:
                   "entered_from": self._entered_from(c["program"])},
                  [c["program"], c["store"], c["password"], c["role"], *[f"transaction:{t}" for t, _ in tx]],
                  [*ev, *[x for _, e in tx for x in e]])
+
+    def transactions(self):
+        """The model's transactions (model.json `transactions`) whose program is a unit of the export: the backend
+        maps a RETURN TRANSID to the program that runs next with them."""
+        out = []
+        for tx, unit in sorted((self.ex.root.get("transactions") or {}).items()):
+            if unit not in self.ex.units:
+                continue
+            ev = [x for u in self.ex.units.values() for r in u.get("routines") or [] for tr in r.get("transfers") or []
+                  if tr.get("kind") == "return-transid" and f"transaction:{tx}" in (tr.get("candidates") or [])
+                  for x in tr.get("evidence") or []]
+            out.append({"transid": tx, "program": unit, "model_ids": [f"transaction:{tx}", unit],
+                        "evidence": _ev(ev or self.ex.units[unit].get("evidence"))})
+        return out
 
     def _transactions(self, uid):
         """[(transaction, evidence)] of the transactions that start the unit (model.json transactions), the evidence
@@ -1285,7 +1300,8 @@ class Discovery:
                      f["model_ids"], f["evidence"])
         return {
             "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
-                               "left_out": self.left_out, "not_available": self.not_available},
+                               "left_out": self.left_out, "not_available": self.not_available,
+                               "transactions": self.transactions()},
             "entities.json": {**self.header("entities"), "entities": self.entities},
             "screens.json": {**self.header("screens"), "forms": self.forms},
             "auth.json": {**self.header("auth"), **self.auth},

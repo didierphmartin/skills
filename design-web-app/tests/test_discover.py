@@ -537,3 +537,19 @@ def test_order_list_variant_proposes_a_list_with_a_record_type(tmp_path, capsys)
     # the record codec of the converted project matches; the key is taken by its place: a question
     assert not any(q["id"].startswith("codec_") for q in docs["decisions.json"]["questions"])
     assert question(docs, "key_orders")["proposal"] == "cpy:ORDREC#ORD-KEY"
+
+
+def test_transactions_of_the_programs_in_the_export(carddemo, orders):
+    """The backend maps a RETURN TRANSID to the program that runs next: the model's transactions whose program is a
+    unit of the export, each citing the transaction and the program."""
+    tx = carddemo["resources.json"]["transactions"]
+    assert [(t["transid"], t["program"]) for t in tx] == [
+        ("CA00", "prog:COADM01C"), ("CC00", "prog:COSGN00C"), ("CM00", "prog:COMEN01C"), ("CU00", "prog:COUSR00C"),
+        ("CU01", "prog:COUSR01C"), ("CU02", "prog:COUSR02C"), ("CU03", "prog:COUSR03C")]
+    assert all(t["model_ids"] == [f"transaction:{t['transid']}", t["program"]] and t["evidence"] for t in tx)
+    assert [(t["transid"], t["program"]) for t in orders["resources.json"]["transactions"]] == [
+        ("ORDL", "prog:ORDLIST"), ("ORDM", "prog:ORDMENU"), ("ORDP", "prog:ORDCALC")]
+
+
+def test_the_login_comparison_is_left_to_the_judgment(carddemo):
+    assert carddemo["auth.json"]["login"]["compare_as"] is None

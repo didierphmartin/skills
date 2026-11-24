@@ -79,5 +79,18 @@
     "ev:258cc1bd759c"
    ]
   }
+ ],
+ "transactions": [
+  {
+   "transid": "ORDL",
+   "program": "prog:ORDLIST",
+   "model_ids": [
+    "transaction:ORDL",
+    "prog:ORDLIST"
+   ],
+   "evidence": [
+    "ev:ed495a072c54"
+   ]
+  }
  ]
 }

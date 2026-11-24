@@ -56,6 +56,7 @@ commit; every document refuses keys outside its schema.
 | `uses_version` | on an update: the opRef of the read of the same resource whose version token it sends back; its exchanges take `version.<v>` |
 | `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
 | `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
+| `transactions[]` | the model's transactions (model.json `transactions`) whose program is a unit of the export: `transid`; `program` (*unit*: the program it starts); citations (`model_ids`: the transaction and the program; `evidence`: the RETURN TRANSID commands naming it, else the program's). The backend runs a conversation's next exchange, and reads where a program went, through them: a RETURN TRANSID names the program that runs next |
 | `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
 
 ## `entities.json` — the tables
@@ -112,7 +113,7 @@ A `custom` rule is always a question in `decisions.json` (its `path` is the rule
 
 | key | content |
 |---|---|
-| `login` | `null` when the application has no login form: then no page and no API call is authenticated, and `claims` and `access` are empty. Otherwise: `form` (the form of kind `login`); `operation` (opRef of the sign-on: its program is `program`, its resource's store is `user_store`); `program` (*unit*); `screen` (*screen*); `user_id_field`, `password_field` (field names of the login form); `user_store` (*store*); `user_record` (*record*); `user_key`, `password` (*fields of `user_record`*; the password is stored hashed, see `entities.json` column roles); `role` (*field of `user_record`*: the user type, or null); `roles[]` `{value (as stored), name}` with citations (empty when `role` is null); citations; `decided_by` |
+| `login` | `null` when the application has no login form: then no page and no API call is authenticated, and `claims` and `access` are empty. Otherwise: `form` (the form of kind `login`); `operation` (opRef of the sign-on: its program is `program`, its resource's store is `user_store`); `program` (*unit*); `screen` (*screen*); `user_id_field`, `password_field` (field names of the login form); `user_store` (*store*); `user_record` (*record*); `user_key`, `password` (*fields of `user_record`*; the password is stored hashed, see `entities.json` column roles); `role` (*field of `user_record`*: the user type, or null); `roles[]` `{value (as stored), name}` with citations (empty when `role` is null); `compare_as` (how the program transforms the typed password before it compares it with the stored one: `transform` one of `as_is`, `upper`, `lower`, `trim_right`, `trim_left`, `trim`; `lines` `{unit (the login program), from, to}` the program's lines doing it (for a transform other than `as_is` they name its intrinsic function, e.g. `FUNCTION UPPER-CASE`); citations. The backend verifies the stored hash against the typed value so transformed, so the program's own comparison then matches. Judged (the login program's answer); null in a draft); citations; `decided_by` |
 | `claims[]` | the JWT's named claims: `name`; `commarea_field` (a COMMAREA field the claim fills for every request); `from` (*model id*: where sign-on takes it); citations |
 | `access[]` | per role: `role` (a role name); `forms[]` (form names); `operations[]` (opRefs); citations; `decided_by`. Empty when `role` is null: every signed-on user may use every page. |
 | `session` | the web session id that stands for the CICS terminal id (per-terminal TS queues, `EIBTRMID`): `{scope, claim}`. With a login: `scope: "login"`, `claim` = the JWT claim holding a random id issued at sign-on (not one of `claims[]`). Without: `scope: "browser_tab"`, `claim: null`: the client makes a random id per browser tab and sends it with every call. The backend reads it as `session.id`. |
@@ -205,10 +206,12 @@ form), messages (one `condition` question per program), operations whose rule ho
   XCTL the user id and a field of the record that no input fills (the type). One candidate → `auth.json.login`
   (user id / password fields, the user store and record, the password field, the type as `role`, `roles` from the
   type's condition names (88 levels), the claims `user_id` and `role` ↔ the COMMAREA fields, the session claim
-  `session_id`) and a `login` question that also says whether a transaction starts it and which screen programs
+  `session_id`, `compare_as` null: judged) and a `login` question that also says whether a transaction starts it and which screen programs
   transfer to it (is it the entry?); two or more → `login` null and a `login` question listing them; none → no
   login (`session.scope: browser_tab`), and when a program met the keyed-READ and comparison tests only (a near
   miss), a `login` question naming it with what it lacks.
+- **Transactions.** model.json `transactions` whose program is a unit of the export, sorted by transaction id;
+  evidence: the RETURN TRANSID commands that name the transaction, else the program's.
 - **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
   that role's condition (`IF <condition>` / ELSE), the login form excepted, and their entries' operations; an
   `access` question.
@@ -254,6 +257,12 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   moves its message, comes after a file command (earlier in the same paragraph and not in another branch of an
   IF or EVALUATE, or in every paragraph that performs it). The reading follows the text order, not loops: a read
   later in a loop that comes back to the check is not seen.
+- **Login:** the login program's answer gives `login.compare_as` (`{transform, lines {from, to}, evidence}`):
+  how the program transforms the typed password before comparing it; its lines must be the program's and, for a
+  transform other than `as_is`, name the transform's intrinsic function (`UPPER-CASE`, `LOWER-CASE`, `TRIM`). Placed
+  as `auth.json` `login.compare_as` (`lines.unit` the program, `model_ids` the program); refused when missing from
+  the login program's answer or given by another program's. Approval keeps it when the same program stays the login;
+  another program chosen at review takes its own placed answer's, else the approval is refused (judge it first).
 - **Questions** the answer adds point at the entry they are about; every question's path follows the entries it
   pointed at.
 
@@ -389,7 +398,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
 4. Every operation is used by a form entry; every entry, message, access and login opRef names an operation; a
    form's entries are operations of its resource.
 5. Every message is attached to at least one operation or form, each of which exists; every `not_available`
-   entry names a unit and existing operations and forms.
+   entry names a unit and existing operations and forms; every `transactions` entry names a unit, once, and is the
+   model's (`model.json` `transactions` maps it to that program).
 6. Names are unique: resources, operations within a resource, request fields, cursor keys and version values within
    an operation, response fields (`result.fields`, and `rows.columns` apart), messages, forms, tables, columns
    within a table, roles, claims, questions.
@@ -410,7 +420,7 @@ At approval the operations get this shape (`approve.py`, after the answers):
 10. Tables: primary key and index columns exist; every resource's store has a table; with a login, the user table
     (store = `login.user_store`) has exactly one `password_hash` column, holding `login.password`, and no other
     table has one.
-11. Login: at most one form of kind `login`; when there is one, `auth.json` has `login`, naming it, with fields of
+11. Login: `compare_as.lines` are lines of the login program; at most one form of kind `login`; when there is one, `auth.json` has `login`, naming it, with fields of
     that form, one of its programs and screens; the sign-on operation runs `login.program` on `login.user_store`;
     claims fill COMMAREA fields; the session claim is not a `claims[]` name; access roles are login roles; access
     forms exist.

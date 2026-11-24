@@ -750,3 +750,41 @@ def test_rule_needs_an_operation_that_reaches_it(tmp_path, capsys):
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [stray]), tmp_path, capsys)
     assert code == 1
     assert "answer/rules/5/lines: no operation's exchange of prog:COUSR02C reaches the check at line 397" in out
+
+
+# --------------------------------------------------------------------------- the login's comparison (R24)
+
+
+def test_judged_sign_on_compares_the_password_upper_cased(carddemo):
+    """R24: the login program's answer says how it compares the typed password; the backend verifies the hash of the
+    value as the program compares it."""
+    login = carddemo["auth.json"]["login"]
+    assert login["compare_as"] == {"transform": "upper", "lines": {"unit": "prog:COSGN00C", "from": 135, "to": 136},
+                                   "model_ids": ["prog:COSGN00C"], "evidence": ["ev:340ae4ccd2d6"]}
+
+
+@pytest.mark.parametrize("edit,expect", [
+    (lambda a: a.pop("login"), "answer/login/compare_as: prog:COSGN00C is the login program: say how it compares "
+                               "the typed password"),
+    (lambda a: a["login"]["compare_as"].update(lines={"from": 123, "to": 127}),
+     "answer/login/compare_as/lines: lines 123-127 name no FUNCTION UPPER-CASE, which upper needs"),
+    (lambda a: a["login"]["compare_as"].update(transform="casefold"),
+     "answer/login/compare_as/transform: 'casefold' is not one of as_is, upper, lower, trim_right, trim_left, trim"),
+    (lambda a: a["login"]["compare_as"].update(evidence=[]), "answer/login/compare_as/evidence: cites no evidence"),
+], ids=["missing", "lines_without_the_function", "unknown_transform", "no_evidence"])
+def test_the_login_answer_needs_its_comparison(edit, expect, tmp_path, capsys):
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COSGN00C")
+    ans = copy.deepcopy(answer("carddemo", "COSGN00C"))
+    edit(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in "\n".join(out), "\n".join(out)
+
+
+def test_only_the_login_program_answers_the_comparison(before_cousr01c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = copy.deepcopy(answer("carddemo", "COUSR01C"))
+    ans["login"] = {"compare_as": {"transform": "as_is", "lines": {"from": 1, "to": 2}, "evidence": []}}
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and "answer/login: prog:COUSR01C is not the login program" in out

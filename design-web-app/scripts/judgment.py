@@ -35,7 +35,12 @@ OP_KINDS = ["list", "create", "read", "update", "delete", "action"]
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
 KEY_DOES = ["submit", "entry", "navigate", "back", "exit", "clear", "page_next", "page_previous"]
 QUESTION_KINDS = ["grouping", "name", "login", "rule", "condition", "conversation", "access", "other"]
-ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "questions", "review"}
+ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "questions", "review",
+               "login"}
+# how a login program may transform the typed password before comparing it (auth.json login.compare_as), and the
+# intrinsic function its lines must name for it
+COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim_right": "TRIM", "trim_left": "TRIM",
+              "trim": "TRIM"}
 
 
 class Unreadable(Exception):
@@ -383,6 +388,9 @@ class Design:
         a["rules"] = []
         a["questions"] = []
         a["review"] = []
+        login = self.A.get("login")
+        if login and login.get("program") == p:
+            a["login"] = {"compare_as": {"transform": "as_is", "lines": {"from": 0, "to": 0}, "evidence": []}}
         return a
 
     def keys_of(self, form, p):
@@ -630,6 +638,7 @@ class Placement:
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
         rules = self.check_rules(a.get("rules", []), kept)
         questions = self.check_questions(a.get("questions", []))
+        login = self.check_login(a.get("login"))
         for q, role in self.mine:
             if q["id"] not in reviewed and q["id"] not in self.settled:
                 self.bad("answer", f"question {q['id']} ({role}) is neither settled nor left for review")
@@ -645,6 +654,8 @@ class Placement:
         if msgs:
             self.apply_messages(msgs)
         made = self.apply_rules(rules)
+        if login:
+            self.d.A["login"]["compare_as"] = login
         self.rename()
         self.apply_questions(questions, made, reviewed)
         self.decided()
@@ -1017,6 +1028,42 @@ class Placement:
                 continue
             out.append((x, msg, ops))
         return out
+
+    def check_login(self, x):
+        """The login program's answer says how it compares the typed password (auth.json login.compare_as): the
+        transform it applies first and the lines doing it, which name the intrinsic function of that transform."""
+        login = self.d.A.get("login")
+        mine = bool(login) and login.get("program") == self.p
+        if not mine:
+            if x is not None:
+                self.bad("answer/login", f"{self.p} is not the login program")
+            return None
+        w = "answer/login/compare_as"
+        ca = x.get("compare_as") if isinstance(x, dict) else None
+        if not isinstance(ca, dict):
+            self.bad(w, f"{self.p} is the login program: say how it compares the typed password ({{transform, lines, "
+                        f"evidence}}, transform one of {', '.join(COMPARE_AS)})")
+            return None
+        if ca.get("transform") not in COMPARE_AS:
+            self.bad(w + "/transform", f"{ca.get('transform')!r} is not one of {', '.join(COMPARE_AS)}")
+            return None
+        self.evidence(w + "/evidence", ca.get("evidence"), self.p)
+        lines = ca.get("lines")
+        span = self.d.ex.units[self.p].get("lines") or [1, 10 ** 9]
+        if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
+                and span[0] <= lines["from"] <= lines["to"] <= span[1]):
+            self.bad(w + "/lines", f"needs the lines {{from, to}} inside {self.p} ({span[0]}-{span[1]})")
+            return None
+        fn = COMPARE_AS[ca["transform"]]
+        u = self.d.ex.units[self.p]
+        text = " ".join(t for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u))
+                        if lines["from"] <= n <= lines["to"]).upper()
+        if fn and not re.search(r"\bFUNCTION\s+" + re.escape(fn) + r"\b", text):
+            self.bad(w + "/lines", f"lines {lines['from']}-{lines['to']} name no FUNCTION {fn}, which "
+                                   f"{ca['transform']} needs")
+            return None
+        return {"transform": ca["transform"], "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},
+                "model_ids": [self.p], "evidence": dedupe(ca["evidence"])}
 
     def _code_lines(self):
         u = self.d.ex.units[self.p]

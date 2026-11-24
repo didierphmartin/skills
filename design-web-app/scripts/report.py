@@ -584,6 +584,14 @@ class Report:
                          + f'. Every other page and API call needs its JWT. <span class="pill">'
                            f'{e(lg["decided_by"])}</span></p>'
                          + f'<details><summary>Evidence</summary>{self.ev.render(lg["evidence"])}</details>')
+            ca = lg.get("compare_as")
+            if ca:
+                parts.append(f'<p>The program compares the typed password <b>{e(ca["transform"])}</b> (lines '
+                             f'{e(str(ca["lines"]["from"]))}-{e(str(ca["lines"]["to"]))} of '
+                             f'<code>{e(ca["lines"]["unit"])}</code>): the backend verifies the hash of that value.</p>'
+                             f'<details><summary>Evidence</summary>{self.ev.render(ca["evidence"])}</details>')
+            else:
+                parts.append("<p>How the program compares the typed password is not judged yet.</p>")
         else:
             parts.append("<p>No login form: no page and no API call is authenticated.</p>")
         if A.get("claims"):

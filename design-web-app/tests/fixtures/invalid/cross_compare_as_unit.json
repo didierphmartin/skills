@@ -1,0 +1,12 @@
+{
+ "why": "the password comparison cited in another program than the login's",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/compare_as/lines/unit",
+   "value": "prog:PDMENU"
+  }
+ ],
+ "expect": "auth.json/login/compare_as/lines/unit: prog:PDMENU is not the login program prog:PDSIGN"
+}

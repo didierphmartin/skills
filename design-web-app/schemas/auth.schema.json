@@ -40,6 +40,7 @@
         "password",
         "role",
         "roles",
+        "compare_as",
         "model_ids",
         "evidence",
         "decided_by"
@@ -109,6 +110,58 @@
             },
             "additionalProperties": false
           }
+        },
+        "compare_as": {
+          "type": "object",
+          "x-draft-nullable": true,
+          "description": "how the login program transforms the typed password before it compares it with the stored one (the backend verifies the hash of the value as the program compares it): transform (as_is, upper, lower, trim_right, trim_left, trim) and the program's lines doing it",
+          "required": [
+            "transform",
+            "lines",
+            "model_ids",
+            "evidence"
+          ],
+          "properties": {
+            "transform": {
+              "enum": [
+                "as_is",
+                "upper",
+                "lower",
+                "trim_right",
+                "trim_left",
+                "trim"
+              ]
+            },
+            "lines": {
+              "type": "object",
+              "required": [
+                "unit",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "unit": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "from": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "to": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "model_ids": {
+              "$ref": "common.schema.json#/$defs/modelIds"
+            },
+            "evidence": {
+              "$ref": "common.schema.json#/$defs/evidence"
+            }
+          },
+          "additionalProperties": false
         },
         "model_ids": {
           "$ref": "common.schema.json#/$defs/modelIds"

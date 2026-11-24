@@ -414,6 +414,15 @@ class Cross:
                 self.unit(op + "/program", o["program"])
         for i, left in enumerate(R["left_out"]):
             self.unit(f"resources.json/left_out/{i}/program", left["program"])
+        model_tx = self.m.root.get("transactions") or {}
+        seen = set()
+        for i, t in enumerate(R.get("transactions") or []):
+            tp = f"resources.json/transactions/{i}"
+            self.dup(seen, tp + "/transid", "transaction", t["transid"])
+            self.unit(tp + "/program", t["program"])
+            if model_tx.get(t["transid"]) != t["program"]:
+                self.bad(tp, f"the model's transaction {t['transid']} starts {model_tx.get(t['transid'])}, not "
+                             f"{t['program']}")
 
     def not_available(self):
         for i, n in enumerate(self.d["resources.json"]["not_available"]):
@@ -769,6 +778,19 @@ class Cross:
                 self.record_field(f"{lp}/{key}", login[key], login["user_record"])
             for i, role in enumerate(login["roles"]):
                 self.dup(roles, f"{lp}/roles/{i}/name", "role name", role["name"])
+            ca = login.get("compare_as")
+            if isinstance(ca, dict):
+                lines = ca["lines"]
+                if lines["unit"] != login["program"]:
+                    self.bad(lp + "/compare_as/lines/unit", f"{lines['unit']} is not the login program "
+                                                            f"{login['program']}")
+                else:
+                    span = self.m.unit_lines.get(lines["unit"])
+                    if lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and
+                                                                     lines["to"] <= span[1])):
+                        where = f" ({span[0]}-{span[1]})" if span else ""
+                        self.bad(lp + "/compare_as/lines", f"lines {lines['from']}-{lines['to']} are not lines of "
+                                                           f"{lines['unit']}{where}")
         claims = set()
         for i, c in enumerate(A["claims"]):
             cp = f"auth.json/claims/{i}"
