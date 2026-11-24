@@ -39,17 +39,30 @@ Reformatting a document (indentation, key order) does not change its hash.
     routes.py             add_operation(router, opRef): one route per operation
     routers/<resource>.py one router per resource: its operations, in openapi.yaml's paths
     api.py                what the routes and the JWT need from the documents (generated data, no logic)
+  data/
+    config.py             the converted package's name and its profile's collation (handlers.py PROFILE)
+    columns.py            how each entities.json table is stored (pure Python; the build writes the migration with it)
+    types.py              the SQLAlchemy type of each column kind
+    schema.py             metadata() (the tables), entities() (store id -> Entity: table + record <-> row), engine()
+    keyed_store.py        SqlKeyedStore: the converted programs' KeyedStore on SQLAlchemy
+    passwords.py          Argon2id hash / verify, the placeholder
+    migrations/           Alembic: env.py, versions/initial.py (the tables of the approved entities.json)
+  scripts/load.py         the data loader (fixed-length records -> rows, and back)
+  alembic.ini             `alembic upgrade head` (URL: DATABASE_URL)
+  compose.yaml            a local MySQL 8 (`docker compose up -d`)
   design/                 the approved documents the project was built from (and openapi.yaml)
   <package>/              the converted package (convert-to-python's src/<package>/), copied without caches
-  .build-web-backend.json the build's marker: a rebuild replaces app/, design/ and the package, nothing else
+  .build-web-backend.json the build's marker: a rebuild replaces what the build writes (above), nothing else
 ```
 
 `--out` must be empty, missing, or an earlier build's folder (its marker); anything else is refused (exit 2). A
 build writes into a temporary folder inside `--out` and swaps the generated entries in only once every file is
 written: a failed build (exit 2 `out: ...`) leaves the previous one unchanged; files the person added (a `.venv`)
 stay.
-Run it: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
-`JWT_SECRET=... .venv/bin/uvicorn app.main:app` from the project folder.
+Run it, from the project folder: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`; set
+`DATABASE_URL` (e.g. `docker compose up -d` and `mysql+pymysql://app:app@127.0.0.1:3306/app`; unset: a SQLite file),
+`.venv/bin/alembic upgrade head`, load each store's records (`.venv/bin/python scripts/load.py load --store <store
+id> --file <records>`), then `JWT_SECRET=... .venv/bin/uvicorn app.main:app`.
 
 ## Routes
 
@@ -109,6 +122,81 @@ request field; `abend` with `ABEND` only); 422 and 500 are declared on every ope
 | 500 | `ABEND`, plus `abend`: the code | the adapter (`ProgramAbend(code)`) |
 | 500 | `internal_error` | anything else (logged; the client gets no detail) |
 | 501 | `not_available` | the adapter (`NotAvailable`); `NoAdapter` for every operation |
+
+## Data (`data/`, `scripts/load.py`)
+
+**Tables** (`data/columns.py`, `data/schema.py`): one per `entities.json` entity, each column typed as documents.md
+says (MySQL ∩ Postgres; `bytes` is VARBINARY(n) on MySQL, BYTEA on Postgres; no SQL is written by hand, the database
+is the `DATABASE_URL` setting), with three storage rules:
+- the primary key column holds **the key's bytes** as the record holds them (bytes of the field's length; a
+  decimal key precision + 1), whatever the field's declared type: lookups and order are byte for byte on every
+  database (no text collation, case folding or trailing-space padding). One key column per table (a keyed store has
+  one key field); another count is refused at build time;
+- when the converted project's platform profile has a collation whose order is not byte order (handlers.py
+  `PROFILE` `collation`, e.g. `cp037` on zos: lower case, upper case, then digits), a **sort key** column (unique)
+  holds the key's bytes translated into that code page (the runtime's rule: LOW-VALUES and HIGH-VALUES keep their
+  place); the browse sorts and compares on it. Its name is the entities.json `sort_key` column's, else `<key
+  column>_sort`. Byte order (aix: collation null): no sort key;
+- the `password_hash` column is VARCHAR(255) (an Argon2id hash). The build refuses (exit 1) a login without that
+  column, that column without a login, or one that is not the login's `password` field of its `user_store`.
+
+**Record ↔ row** (`Entity.row` / `Entity.record`) through the converted project's `handlers.RECORDS` codec of the
+store: numeric columns (decimal, integers) take the field's decimal value (its picture decides the bytes back),
+text columns its characters (latin-1, one per byte; the trailing spaces a CHAR column drops are padded back),
+`bytes` and the key their bytes. Record bytes no column holds are rebuilt blank, as the codec makes them; a column
+whose field the codec does not have, a numeric column for a text field, or a date/time column (no codec yet) stops
+`entities()` naming it. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
+
+**`SqlKeyedStore(session, entity, collation)`** (`data/keyed_store.py`) is the converted project's `KeyedStore`
+(`<package>/support/keyed_store.py`; it returns that module's `Resp` / `StoreResult`, which the runtime's `Cics` maps
+to RESP conditions):
+
+| call | result |
+|---|---|
+| `read(key)` | NORMAL + record; NOT_FOUND (NOTFND) |
+| `read_for_update(key)` | `SELECT … FOR UPDATE` (the row stays locked until the transaction ends; another transaction's read for update waits; SQLite has no row lock); LOCKED when this store already holds the key; NOT_FOUND |
+| `rewrite(key, record)` | needs the hold (NOT_LOCKED otherwise → INVREQ) and releases it |
+| `write(key, record)` | DUPLICATE (DUPREC) when the key exists |
+| `delete(key)` | NOT_FOUND when absent |
+| `unlock(key)` | releases the hold (the database lock ends with the transaction) |
+| `startbr(key, gteq)` / `readnext()` / `readprev()` / `endbr()` | the key order in the profile's collation; step for step the runtime's `InMemoryKeyedStore`: GTEQ positions at the first key >= the key (NOT_FOUND when none), EQUAL at the key (NOT_FOUND when absent), all X'FF' after the last record; a change of direction returns the record just returned again; ENDFILE past either end; INVREQ for a second browse or a step without one. Each step reads the rows as they are (a record deleted meanwhile is skipped) |
+
+`collation` must be the one the tables were built for (`data/config.py`), else ValueError. The store never commits:
+the caller's session is the request's unit of work. Also `put` / `get` (cases, loader), `is_locked`, `any_locked`,
+`end_of_task`. Database errors (a lock wait timeout) are raised, not turned into a RESP code.
+
+**Passwords** (declared exception, `data/passwords.py`): the column holds an Argon2id hash (argon2-cffi defaults) of
+the field's text cut to its length, trailing spaces dropped. A read gives the program the **placeholder** in the
+field (`store.placeholder`: X'FF' in every byte). `store.sign_on(key, typed) -> bool` verifies the typed password:
+true → the store's next reads show the typed value (the program's own comparison matches); false → they show a
+value other than the typed one (the placeholder, changed when the typed value is the placeholder). A rewrite whose
+field still holds the placeholder keeps the stored hash (an update form's empty password, passed as the
+placeholder); any other value is hashed. A write with the placeholder stores no usable password (`!`).
+
+**Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
+with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
+the tables (`compare_metadata` against `data/schema.py` finds no difference: a test checks it). A design change
+after a first load needs a revision of its own (not generated yet).
+
+**Loader** (`scripts/load.py`):
+`load --store <store id> --file <path> [--form fixed|lines|unloaded]` reads records in the runtime's byte form (one
+latin-1 character per byte, numbers as the pictures store them) of the codec's length: `fixed` back to back,
+`lines` one per line (CR LF or LF, short lines padded with spaces), `unloaded` each followed by a LF; each record's
+key is its key field; each goes through the store's `write`, so passwords are hashed on load. One transaction: a
+refused record (a key already loaded: `record <n>: key '<key>': DUPLICATE`, or a length that is not whole records)
+loads nothing (exit 1). `export` writes the table back in key order: the records loaded, byte for byte, except the
+password field (the placeholder). Exit 0 `LOADED: <store> <n> records into <table>` / `EXPORTED: <store> <n>
+records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` first). An export in another code page
+(e.g. the EBCDIC files of a zos region) is converted to the runtime's form first (field by field: text and zoned
+digits translate, packed and binary fields do not); the loader does not do it yet.
+
+**MySQL 8 / Postgres 16.** `compose.yaml` starts a MySQL 8 (`docker compose up -d`, user/password/database `app`);
+`requirements.txt` pins PyMySQL (+ cryptography for MySQL 8's authentication); Postgres takes `pip install
+'psycopg[binary]'` and `DATABASE_URL=postgresql+psycopg://...`. SQLite (the default) is for a first run and the
+unit tests: it has no row lock and stores decimals as floating point (exact to 15 digits).
+The skill's tests (`tests/test_data_layer.py`) run on SQLite, and on the `DATABASE_URL` database too when that is
+set (`docker compose -f templates/python/compose.yaml up -d`, then
+`DATABASE_URL=mysql+pymysql://app:app@127.0.0.1:3306/app`); unset, those runs skip and say so.
 
 ## Settings
 

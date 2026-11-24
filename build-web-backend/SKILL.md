@@ -41,9 +41,11 @@ context-references: references/backend.md
 1. **Build.** `run_skill_script` with `dir_name: "build-web-backend"`,
    `{"script": "scripts/build.py", "argv": ["--design", "<dir>", "--project", "<dir>", "--out", "<dir>"]}`
    - Exit 0 `BUILT: <out> (<n> resources, <n> routes, login <program or none>)`: say what was built and how to run
-     it (`references/backend.md`, "The project": its own venv from `requirements.txt`, `JWT_SECRET` when there is
-     a login form, `uvicorn app.main:app`).
-   - Exit 1: the documents are refused, nothing written. `decisions.json/approved: false ...` or
+     it (`references/backend.md`, "The project": its own venv from `requirements.txt`, `DATABASE_URL`, `alembic
+     upgrade head`, the data loader `scripts/load.py` for the original records, `JWT_SECRET` when there is a login
+     form, `uvicorn app.main:app`).
+   - Exit 1: the documents are refused, nothing written. `entities.json...` (a table that cannot be stored, or a
+     `password_hash` column that is not the login's password field): the design is fixed in design-web-app. `decisions.json/approved: false ...` or
      `.../approved_hash: missing`: the design is not approved yet (design-web-app, approval). `<doc>: does not
      match decisions.json approved_hash (changed since approval)`: a document was edited after approval; the person
      approves again through design-web-app. `openapi.yaml...` (including `x-roles` that differ from `auth.json`
@@ -59,3 +61,6 @@ latin-1, then the adapter), the JWT (claims and session id per `auth.json`, HS25
 checks (401 / 403, the program never runs), no authentication when there is no login form, and the error model
 (400, 401, 403, 409, 422 with the runtime refusal's kind, 500 `ABEND` with the abend code, 501). The operations
 run through the adapter interface (`app/adapter.py`), plugged in with the `ADAPTER` setting (`<module>:<factory>`).
+"Data": the tables (key columns hold the key's bytes; a sort key column when the profile's collation is not byte
+order), `SqlKeyedStore` with CICS file-control semantics (row lock, RESP codes, browse in the profile's collation),
+the passwords (Argon2id hash + placeholder), the migration, the loader, and the MySQL 8 runs (`compose.yaml`).

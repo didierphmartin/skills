@@ -93,3 +93,60 @@ def drive(venv, project, body, env=None):
     p = subprocess.run([str(venv), "-c", code], cwd=project, capture_output=True, text=True, env=e)
     assert p.returncode == 0 and "@@OUT@@" in p.stdout, p.stdout[-3000:] + p.stderr[-5000:]
     return json.loads(p.stdout.split("@@OUT@@", 1)[1])
+
+
+CONVERT = SKILL.parent / "convert-to-python"
+
+
+def data_package(root, collation="cp037", name="conv_data"):
+    """A converted package with real record codecs: tests/fixtures/project/conv_data (handlers.py RECORDS, two
+    record types as convert-to-python writes them) plus convert-to-python's runtime and support/keyed_store.py
+    (copied from the skill beside this one); PROFILE's collation set to `collation`."""
+    import shutil
+    if not (CONVERT / "runtimes" / "cobol" / "python").is_dir():
+        pytest.skip("convert-to-python is not beside this skill (its runtime gives the record codecs)")
+    pkg = root / name
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "templates", "*.md")
+    shutil.copytree(FIX / "project" / "conv_data", pkg, ignore=ignore)
+    (pkg / "runtime").mkdir()
+    (pkg / "runtime" / "__init__.py").write_text("")
+    shutil.copytree(CONVERT / "runtimes" / "cobol" / "python", pkg / "runtime" / "cobol", ignore=ignore)
+    (pkg / "support").mkdir()
+    for f in ("__init__.py", "keyed_store.py"):
+        shutil.copy2(CONVERT / "scripts" / "templates" / "support" / f, pkg / "support" / f)
+    h = pkg / "handlers.py"
+    h.write_text(h.read_text().replace("{'encoding': 'cp037', 'collation': 'cp037'}",
+                                       f"{{'encoding': 'cp037', 'collation': {collation!r}}}"))
+    return pkg
+
+
+@pytest.fixture(scope="session")
+def data_built(tmp_path_factory):
+    """The login application's backend over a package with real record codecs, under the zos profile (cp037
+    collation) and the aix one (byte order)."""
+    import build
+    out = {}
+    for profile, collation in (("zos", "cp037"), ("aix", None)):
+        root = tmp_path_factory.mktemp(f"data-{profile}")
+        pkg = data_package(root / "src", collation)
+        code = build.main(["--design", str(DESIGNS["carddemo"]), "--project", str(pkg), "--out",
+                           str(root / "backend")])
+        assert code == 0
+        out[profile] = root / "backend"
+    return out
+
+
+
+
+@pytest.fixture(params=["sqlite", "env"])
+def database(request, tmp_path):
+    """A database URL: a fresh SQLite file, and the DATABASE_URL database (MySQL 8 from templates/python/
+    compose.yaml, or Postgres 16) when that variable is set; its tables are dropped by each test."""
+    if request.param == "sqlite":
+        return f"sqlite:///{tmp_path / 'app.db'}"
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        pytest.skip("DATABASE_URL is not set: no MySQL 8 / Postgres 16 run (start one with `docker compose -f "
+                    "templates/python/compose.yaml up -d` and set DATABASE_URL="
+                    "mysql+pymysql://app:app@127.0.0.1:3306/app)")
+    return url
