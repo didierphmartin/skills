@@ -30,7 +30,8 @@ def frontmatter():
 def test_frontmatter():
     fm = frontmatter()
     assert re.search(r"^name: convert-to-java$", fm, re.M)
-    assert re.search(r"^requires-skills: \[\]$", fm, re.M)
+    assert not re.search(r"^requires-skills:", fm, re.M)  # none required: the key is left out
+    assert not re.search(r"^uses-mcp:", fm, re.M)
     assert re.search(r"^dependencies: \[\]$", fm, re.M)
     assert re.search(r"^allowed-tools: run_skill_script$", fm, re.M)
     desc = re.search(r'^description: "(.*)"$', fm, re.M).group(1)

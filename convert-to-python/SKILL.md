@@ -2,9 +2,7 @@
 name: convert-to-python
 description: "Convert an application to Python 3.12 from a codemap transformation model (an export folder with model.json, order.json, units/, types/, items/, guides/, or the same documents from codemap's model tools). USE THIS when the user, or a workflow node, asks to convert, migrate, port, rewrite or modernize an application, a program or a codebase into Python and a codemap model of it exists or is named (the model app-map hands over). Works in the chat and unattended in a workflow. The scripts own everything deterministic (order, checks, layout, generated record classes, blocker stubs, provenance, assembly, equivalence tests, start points, Git branches); you translate one work item at a time from its bundle. Never needs the whole program. Do NOT use for: mapping or explaining an application (app-map), building the model itself (codemap), other target languages."
 license: MIT
-requires-skills: []
 dependencies: []
-uses-mcp: false
 metadata:
   version: 0.1.0
   origin: synergyAI custom
