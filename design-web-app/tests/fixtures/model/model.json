@@ -11,7 +11,8 @@
    "prog:PDMENU": "units/prog_PDMENU.json",
    "prog:PDLIST": "units/prog_PDLIST.json",
    "prog:PDADD": "units/prog_PDADD.json",
-   "prog:PDRPT": "units/prog_PDRPT.json"
+   "prog:PDRPT": "units/prog_PDRPT.json",
+   "prog:PDUPD": "units/prog_PDUPD.json"
   },
   "types": {
    "cpy:PDUSER": "types/cpy_PDUSER.json",
@@ -23,7 +24,8 @@
    "screen:PDSET.MENUM": "screens/screen_PDSET.MENUM.json",
    "screen:PDSET.LISTM": "screens/screen_PDSET.LISTM.json",
    "screen:PDSET.ADDM": "screens/screen_PDSET.ADDM.json",
-   "screen:PDSET.RPTM": "screens/screen_PDSET.RPTM.json"
+   "screen:PDSET.RPTM": "screens/screen_PDSET.RPTM.json",
+   "screen:PDSET.UPDM": "screens/screen_PDSET.UPDM.json"
   },
   "order": "order.json"
  },
@@ -32,7 +34,8 @@
   "PDMN": "prog:PDMENU",
   "PDLS": "prog:PDLIST",
   "PDAD": "prog:PDADD",
-  "PDRP": "prog:PDRPT"
+  "PDRP": "prog:PDRPT",
+  "PDUP": "prog:PDUPD"
  },
  "definitions": {
   "file": {

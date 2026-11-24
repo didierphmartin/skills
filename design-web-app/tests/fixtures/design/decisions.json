@@ -32,6 +32,27 @@
     "ev:a00000000039",
     "ev:a00000000042"
    ]
+  },
+  {
+   "id": "name_rule_meaning",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/2/rules/3",
+   "question": "Is the program's first-character test on the part name a data-entry rule the browser can apply?",
+   "proposal": "custom rule: the name does not start with a digit",
+   "answer": "yes",
+   "model_ids": [
+    "prog:PDADD#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a00000000044"
+   ]
   }
- ]
+ ],
+ "approved_hash": {
+  "resources.json": "23e601bab28d94b54e25fd2d49000940c15f2ea384a61942cdb29c193880f304",
+  "entities.json": "930516f62aa74aa9945fc5891b926bcf236f55c393a311f7c7acc843d7e1f965",
+  "screens.json": "f446cdb654e7b5e7fa3b61155e3c40a27ad8579ec95ebcde36d6518e06146635",
+  "auth.json": "5458d91b3706e4f7c93ba79d0e0389f7af08b96fd47b914b77435f4d1e0339bb"
+ }
 }

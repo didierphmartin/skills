@@ -1,0 +1,12 @@
+{
+ "why": "a column role is password_hash or sort_key",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/columns/3/role",
+   "value": "hash"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/3/role: \"hash\" is not one of [\"password_hash\", \"sort_key\"]"
+}

@@ -1,0 +1,136 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDUPD",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDUPD",
+ "file": "cbl/PDUPD.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDUPD#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a000000000b9"
+   ]
+  },
+  {
+   "id": "prog:PDUPD#WS-COMM",
+   "name": "WS-COMM",
+   "type": {
+    "t": "named",
+    "ref": "cpy:PDCOMM",
+    "by": "value"
+   },
+   "evidence": [
+    "ev:a000000000cc"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDUPD#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDMENU",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDMENU"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a000000000ba"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a000000000bb"
+   ],
+   "commands": [
+    {
+     "command": "RETURN",
+     "line": 190,
+     "text": "EXEC CICS RETURN TRANSID(...) COMMAREA(WS-COMM) END-EXEC",
+     "options": {
+      "COMMAREA": {
+       "field": "prog:PDUPD#WS-COMM"
+      }
+     },
+     "target": null,
+     "known": true,
+     "supported": true,
+     "evidence": [
+      "ev:a000000000cd"
+     ]
+    }
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "file:PARTS",
+   "ops": "RU",
+   "record": "cpy:PDPART",
+   "evidence": [
+    "ev:a000000000bc"
+   ]
+  },
+  {
+   "store": "screen:PDSET.UPDM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a000000000bd"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.UPDM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDUPD#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a000000000be"
+   ]
+  },
+  {
+   "aid": "PF5",
+   "constant": "DFHPF5",
+   "routine": "prog:PDUPD#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF5",
+   "via": null,
+   "evidence": [
+    "ev:a000000000c0"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a000000000bf"
+ ],
+ "uses_types": [
+  "cpy:PDCOMM"
+ ]
+}

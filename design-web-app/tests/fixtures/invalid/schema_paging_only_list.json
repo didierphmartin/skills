@@ -1,0 +1,12 @@
+{
+ "why": "paging belongs to list operations",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/paging",
+   "value": {}
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/paging: not allowed for this operation's kind"
+}

@@ -39,7 +39,8 @@
      ],
      "evidence": [
       "ev:a00000000002"
-     ]
+     ],
+     "role": "password_hash"
     },
     {
      "name": "usr_type",
@@ -121,6 +122,22 @@
      ],
      "evidence": [
       "ev:a00000000007"
+     ]
+    },
+    {
+     "name": "part_id_sort",
+     "type": {
+      "sql": "bytes",
+      "length": 6
+     },
+     "nullable": false,
+     "field": "cpy:PDPART#PART-ID",
+     "role": "sort_key",
+     "model_ids": [
+      "cpy:PDPART#PART-ID"
+     ],
+     "evidence": [
+      "ev:a00000000005"
      ]
     }
    ],

@@ -1,0 +1,12 @@
+{
+ "why": "state read back is a model field",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/2/conversation/result/state_to/0/field",
+   "value": "cpy:PDCOMM#NOPE"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/2/conversation/result/state_to/0/field: unknown model id cpy:PDCOMM#NOPE"
+}

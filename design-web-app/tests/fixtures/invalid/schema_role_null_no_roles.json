@@ -1,0 +1,12 @@
+{
+ "why": "no role field: no roles",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/role",
+   "value": null
+  }
+ ],
+ "expect": "auth.json/login/roles: must be empty"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "next_from names a cursor key",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/next_from/0/key",
+   "value": "page"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/next_from/0/key: no cursor key named page"
+}

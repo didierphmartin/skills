@@ -1,0 +1,12 @@
+{
+ "why": "a login: the session id is a JWT claim",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/session/scope",
+   "value": "browser_tab"
+  }
+ ],
+ "expect": "auth.json/session/scope: must be \"login\""
+}

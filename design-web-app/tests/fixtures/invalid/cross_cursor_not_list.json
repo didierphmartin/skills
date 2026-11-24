@@ -1,0 +1,12 @@
+{
+ "why": "only a list has a cursor",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from",
+   "value": "cursor.part_id"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from: cursor.part_id names no cursor key of parts.create"
+}

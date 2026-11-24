@@ -9,7 +9,8 @@
     "model",
     "login",
     "claims",
-    "access"
+    "access",
+    "session"
   ],
   "properties": {
     "schema_version": {
@@ -119,7 +120,28 @@
           "$ref": "common.schema.json#/$defs/decidedBy"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "roles": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
     },
     "claims": {
       "type": "array",
@@ -194,6 +216,29 @@
         },
         "additionalProperties": false
       }
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "scope",
+        "claim"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "login",
+            "browser_tab"
+          ]
+        },
+        "claim": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,
@@ -211,6 +256,57 @@
           "claims": {
             "maxItems": 0
           },
+          "access": {
+            "maxItems": 0
+          },
+          "session": {
+            "properties": {
+              "scope": {
+                "const": "browser_tab"
+              },
+              "claim": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "session": {
+            "properties": {
+              "scope": {
+                "const": "login"
+              },
+              "claim": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "login"
+        ],
+        "properties": {
+          "login": {
+            "type": "object",
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
           "access": {
             "maxItems": 0
           }

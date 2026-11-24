@@ -1,0 +1,11 @@
+{
+ "why": "an operation lists its request fields",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/1/operations/1/request"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1: missing 'request'"
+}

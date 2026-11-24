@@ -1,5 +1,5 @@
 {
- "why": "every message is attached to an operation",
+ "why": "every message is attached to an operation or a form",
  "edits": [
   {
    "doc": "resources.json",
@@ -8,5 +8,5 @@
    "value": []
   }
  ],
- "expect": "resources.json/messages/2: message part_added is attached to no operation"
+ "expect": "resources.json/messages/2: message part_added is attached to no operation or form"
 }

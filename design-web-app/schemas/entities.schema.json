@@ -86,8 +86,7 @@
                         "date",
                         "time",
                         "timestamp",
-                        "binary",
-                        "varbinary",
+                        "bytes",
                         "text"
                       ]
                     },
@@ -112,8 +111,7 @@
                             "enum": [
                               "char",
                               "varchar",
-                              "binary",
-                              "varbinary"
+                              "bytes"
                             ]
                           }
                         }
@@ -146,6 +144,12 @@
                 },
                 "field": {
                   "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "role": {
+                  "enum": [
+                    "password_hash",
+                    "sort_key"
+                  ]
                 },
                 "model_ids": {
                   "$ref": "common.schema.json#/$defs/modelIds"

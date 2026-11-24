@@ -8,5 +8,5 @@
    "value": "nvarchar2"
   }
  ],
- "expect": "entities.json/entities/1/columns/1/type/sql: \"nvarchar2\" is not one of [\"char\", \"varchar\", \"smallint\", \"integer\", \"bigint\", \"decimal\", \"date\", \"time\", \"timestamp\", \"binary\", \"varbinary\", \"text\"]"
+ "expect": "entities.json/entities/1/columns/1/type/sql: \"nvarchar2\" is not one of [\"char\", \"varchar\", \"smallint\", \"integer\", \"bigint\", \"decimal\", \"date\", \"time\", \"timestamp\", \"bytes\", \"text\"]"
 }

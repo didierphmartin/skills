@@ -56,6 +56,7 @@
                 "name",
                 "kind",
                 "program",
+                "request",
                 "conversation",
                 "model_ids",
                 "evidence",
@@ -77,6 +78,29 @@
                 },
                 "program": {
                   "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "request": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "field"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 },
                 "conversation": {
                   "type": "object",
@@ -112,8 +136,7 @@
                                   "$ref": "common.schema.json#/$defs/mapField"
                                 },
                                 "from": {
-                                  "type": "string",
-                                  "minLength": 1
+                                  "$ref": "common.schema.json#/$defs/source"
                                 }
                               },
                               "additionalProperties": false
@@ -132,8 +155,7 @@
                                   "$ref": "common.schema.json#/$defs/modelId"
                                 },
                                 "from": {
-                                  "type": "string",
-                                  "minLength": 1
+                                  "$ref": "common.schema.json#/$defs/source"
                                 }
                               },
                               "additionalProperties": false
@@ -153,7 +175,8 @@
                       "required": [
                         "fields",
                         "message",
-                        "next"
+                        "next",
+                        "state_to"
                       ],
                       "properties": {
                         "fields": {
@@ -190,12 +213,187 @@
                           ],
                           "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
                           "description": "a codemap model id: <prefix>:<name>[#member]"
+                        },
+                        "state_to": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "to"
+                            ],
+                            "properties": {
+                              "field": {
+                                "$ref": "common.schema.json#/$defs/modelId"
+                              },
+                              "to": {
+                                "$ref": "common.schema.json#/$defs/name"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "rows": {
+                          "type": "object",
+                          "required": [
+                            "list",
+                            "columns"
+                          ],
+                          "properties": {
+                            "list": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "column",
+                                  "to"
+                                ],
+                                "properties": {
+                                  "column": {
+                                    "$ref": "common.schema.json#/$defs/name"
+                                  },
+                                  "to": {
+                                    "$ref": "common.schema.json#/$defs/name"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "minItems": 1
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "x-draft-nullable": true
+                },
+                "paging": {
+                  "type": "object",
+                  "required": [
+                    "page_size",
+                    "order",
+                    "cursor_keys",
+                    "next_from",
+                    "previous_from"
+                  ],
+                  "properties": {
+                    "page_size": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "order": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "field",
+                          "direction"
+                        ],
+                        "properties": {
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "direction": {
+                            "enum": [
+                              "asc",
+                              "desc"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "cursor_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "field"
+                        ],
+                        "properties": {
+                          "name": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "next_from": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "field"
+                        ],
+                        "properties": {
+                          "key": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "previous_from": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "field"
+                        ],
+                        "properties": {
+                          "key": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false,
+                  "x-draft-nullable": true
+                },
+                "version": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "field"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "field": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 1
+                },
+                "uses_version": {
+                  "$ref": "common.schema.json#/$defs/opRef"
                 },
                 "model_ids": {
                   "$ref": "common.schema.json#/$defs/modelIds"
@@ -207,7 +405,103 @@
                   "$ref": "common.schema.json#/$defs/decidedBy"
                 }
               },
-              "additionalProperties": false
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "list"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "paging"
+                    ],
+                    "properties": {
+                      "conversation": {
+                        "properties": {
+                          "result": {
+                            "required": [
+                              "rows"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "list"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "paging": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      },
+                      "conversation": {
+                        "properties": {
+                          "result": {
+                            "properties": {
+                              "rows": {
+                                "not": {},
+                                "description": "not allowed for this operation's kind"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "read"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "version": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "update"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "uses_version": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      }
+                    }
+                  }
+                }
+              ]
             },
             "minItems": 1
           },
@@ -235,6 +529,7 @@
           "field",
           "condition",
           "operations",
+          "forms",
           "model_ids",
           "evidence",
           "decided_by"
@@ -269,6 +564,13 @@
             "type": "array",
             "items": {
               "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
             },
             "uniqueItems": true
           },

@@ -48,6 +48,45 @@
    "evidence": [
     "ev:a0000000000b"
    ]
+  },
+  {
+   "id": "cpy:PDCOMM#CM-FIRST",
+   "name": "CM-FIRST",
+   "type": {
+    "t": "text",
+    "length": 6,
+    "fixed": true,
+    "source_type": "PIC X(6)"
+   },
+   "evidence": [
+    "ev:a000000000b1"
+   ]
+  },
+  {
+   "id": "cpy:PDCOMM#CM-OLDNAME",
+   "name": "CM-OLDNAME",
+   "type": {
+    "t": "text",
+    "length": 20,
+    "fixed": true,
+    "source_type": "PIC X(20)"
+   },
+   "evidence": [
+    "ev:a000000000b2"
+   ]
+  },
+  {
+   "id": "cpy:PDCOMM#CM-OLDQTY",
+   "name": "CM-OLDQTY",
+   "type": {
+    "t": "text",
+    "length": 5,
+    "fixed": true,
+    "source_type": "PIC X(5)"
+   },
+   "evidence": [
+    "ev:a000000000b3"
+   ]
   }
  ],
  "evidence": [

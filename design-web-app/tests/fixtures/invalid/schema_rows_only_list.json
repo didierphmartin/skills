@@ -1,0 +1,20 @@
+{
+ "why": "rows belong to list operations",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/result/rows",
+   "value": {
+    "list": "parts",
+    "columns": [
+     {
+      "column": "name",
+      "to": "name"
+     }
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/result/rows: not allowed for this operation's kind"
+}

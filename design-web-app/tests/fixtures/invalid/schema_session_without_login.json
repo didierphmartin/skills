@@ -1,0 +1,24 @@
+{
+ "why": "no login: the session is the browser tab",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login",
+   "value": null
+  },
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/claims",
+   "value": []
+  },
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/access",
+   "value": []
+  }
+ ],
+ "expect": "auth.json/session/scope: must be \"browser_tab\""
+}

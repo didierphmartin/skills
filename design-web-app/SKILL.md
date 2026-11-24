@@ -40,13 +40,16 @@ context-references: references/documents.md
 |---|---|---|
 | the model: a codemap export folder | `--model <dir>` | `NEED_SETTINGS`: ask once (chat) / stop and say so (workflow) |
 | the design folder (the output project's `design/`) | `--design <dir>` | `NEED_SETTINGS` |
+| the folder holds discovery's drafts (`design/draft/`, before judgment and approval) | `--draft` | final documents |
 
 ## Procedure
 
 Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, and `argv` as below.
 
 1. **Validate.** `{"script": "scripts/validate.py", "argv": ["--design", "<dir>", "--model", "<dir>"]}`
-   - Exit 0 `VALID: 5 documents`: the documents match their schemas and the model.
+   - Exit 0 `VALID: 5 documents` (`... (draft)` with `--draft`): the documents match their schemas and the
+     model. Drafts may lack conversations and paging and cannot be approved; final documents must match the
+     hashes recorded at approval (`decisions.json` → `approved_hash`).
    - Exit 1: one `path: problem` line per problem (path = document + JSON pointer); schema problems come first
      and, while there are any, the cross-checks do not run. Show the lines; fix them (rule 7).
    - Exit 2 `model: ...`: the model export cannot be read; say which file and stop.

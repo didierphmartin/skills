@@ -133,3 +133,80 @@ def test_nothing_application_specific_outside_the_tests():
         text = f.read_text()
         for word in GENERIC_FORBIDDEN:
             assert word not in text, f"{f.relative_to(SKILL)} names {word}"
+
+
+def test_canonical_json_and_hash():
+    """documents.md, "Approval": sorted keys, no whitespace, UTF-8, integral numbers without a fraction."""
+    doc = {"b": 1, "a": [1.0, "é", {"z": None, "y": True}], "c": 0.5}
+    assert validate.canonical_json(doc) == '{"a":[1,"é",{"y":true,"z":null}],"b":1,"c":0.5}'.encode("utf-8")
+    import hashlib
+    assert validate.document_hash(doc) == hashlib.sha256(validate.canonical_json(doc)).hexdigest()
+
+
+def test_valid_set_is_the_approved_one():
+    hashes = json.loads((DESIGN / "decisions.json").read_text())["approved_hash"]
+    for name, digest in hashes.items():
+        assert validate.document_hash(json.loads((DESIGN / name).read_text())) == digest, name
+
+
+def _draft(tmp_path):
+    """design/draft/ with the four drafts, design/decisions.json beside it, not approved."""
+    design = tmp_path / "design"
+    draft = design / "draft"
+    shutil.copytree(DESIGN, draft)
+    (draft / "decisions.json").rename(design / "decisions.json")
+    decisions = json.loads((design / "decisions.json").read_text())
+    decisions["approved"] = False
+    decisions["approved_hash"] = None
+    (design / "decisions.json").write_text(json.dumps(decisions))
+    return design, draft
+
+
+def test_draft_may_lack_conversations_and_paging(tmp_path, capsys):
+    design, draft = _draft(tmp_path)
+    res = json.loads((draft / "resources.json").read_text())
+    for r in res["resources"]:
+        for o in r["operations"]:
+            o["conversation"] = None
+            if "paging" in o:
+                o["paging"] = None
+    (draft / "resources.json").write_text(json.dumps(res))
+    code = validate.main(["--design", str(draft), "--model", str(MODEL), "--draft"])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out)
+    assert out == ["VALID: 5 documents (draft)"]
+
+
+def test_final_documents_need_conversations(tmp_path, capsys):
+    design, draft = _draft(tmp_path)
+    shutil.move(str(design / "decisions.json"), str(draft / "decisions.json"))
+    res = json.loads((draft / "resources.json").read_text())
+    res["resources"][1]["operations"][0]["paging"] = None
+    (draft / "resources.json").write_text(json.dumps(res))
+    code, out = run(draft, capsys)
+    assert code == 1
+    assert "resources.json/resources/1/operations/0/paging: null is not of type object" in out
+
+
+def test_draft_cannot_be_approved(tmp_path, capsys):
+    design, draft = _draft(tmp_path)
+    decisions = json.loads((design / "decisions.json").read_text())
+    decisions["approved"] = True
+    decisions["approved_hash"] = json.loads((DESIGN / "decisions.json").read_text())["approved_hash"]
+    (design / "decisions.json").write_text(json.dumps(decisions))
+    code = validate.main(["--design", str(draft), "--model", str(MODEL), "--draft"])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 1
+    assert out == ["decisions.json/approved: a draft cannot be approved"]
+
+
+def test_draft_still_runs_the_cross_checks(tmp_path, capsys):
+    design, draft = _draft(tmp_path)
+    res = json.loads((draft / "resources.json").read_text())
+    del res["left_out"][0]
+    (draft / "resources.json").write_text(json.dumps(res))
+    code = validate.main(["--design", str(draft), "--model", str(MODEL), "--draft"])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 1
+    assert out == ["resources.json/left_out: screen program prog:PDRPT is accounted for nowhere "
+                   "(no operation, form or left_out entry)"]

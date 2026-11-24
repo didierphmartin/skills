@@ -1,0 +1,12 @@
+{
+ "why": "rows come from a list of a form offering the operation",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/conversation/result/rows/list",
+   "value": "items"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/conversation/result/rows/list: no list named items in a form offering parts.list"
+}

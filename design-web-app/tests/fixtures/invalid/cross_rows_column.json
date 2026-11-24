@@ -1,0 +1,12 @@
+{
+ "why": "a row column is a column of the list",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/conversation/result/rows/columns/1/column",
+   "value": "price"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/conversation/result/rows/columns/1/column: no column named price in list parts"
+}

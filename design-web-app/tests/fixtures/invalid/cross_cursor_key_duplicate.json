@@ -1,0 +1,15 @@
+{
+ "why": "cursor key names are unique",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/resources/1/operations/0/paging/cursor_keys",
+   "value": {
+    "name": "part_id",
+    "field": "cpy:PDCOMM#CM-FIRST"
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/cursor_keys/1/name: duplicate cursor key part_id in operation parts.list"
+}

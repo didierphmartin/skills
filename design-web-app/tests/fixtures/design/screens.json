@@ -189,11 +189,13 @@
    "kind": "form",
    "programs": [
     "prog:PDLIST",
-    "prog:PDADD"
+    "prog:PDADD",
+    "prog:PDUPD"
    ],
    "screens": [
     "screen:PDSET.LISTM",
-    "screen:PDSET.ADDM"
+    "screen:PDSET.ADDM",
+    "screen:PDSET.UPDM"
    ],
    "resource": "parts",
    "sections": [
@@ -274,6 +276,60 @@
      "evidence": [
       "ev:a00000000021"
      ]
+    },
+    {
+     "name": "part_id",
+     "screen": "screen:PDSET.UPDM",
+     "map_field": "PARTID",
+     "label": "Part Id:",
+     "length": 6,
+     "type": "text",
+     "input": true,
+     "row": 3,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.UPDM"
+     ],
+     "evidence": [
+      "ev:a000000000c2"
+     ]
+    },
+    {
+     "name": "name",
+     "screen": "screen:PDSET.UPDM",
+     "map_field": "PNAME",
+     "label": "Name:",
+     "length": 20,
+     "type": "text",
+     "input": true,
+     "row": 4,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.UPDM"
+     ],
+     "evidence": [
+      "ev:a000000000c3"
+     ]
+    },
+    {
+     "name": "quantity",
+     "screen": "screen:PDSET.UPDM",
+     "map_field": "PQTY",
+     "label": "Quantity:",
+     "length": 5,
+     "type": "numeric",
+     "input": true,
+     "row": 5,
+     "col": 12,
+     "section": "part",
+     "model_ids": [
+      "screen:PDSET.UPDM"
+     ],
+     "evidence": [
+      "ev:a000000000c4"
+     ]
     }
    ],
    "lists": [
@@ -323,6 +379,16 @@
      "name": "add",
      "kind": "add",
      "operation": "parts.create"
+    },
+    {
+     "name": "view",
+     "kind": "view",
+     "operation": "parts.read"
+    },
+    {
+     "name": "edit",
+     "kind": "edit",
+     "operation": "parts.update"
     }
    ],
    "keys": [
@@ -413,6 +479,22 @@
       "max": 99999
      },
      "message": "Quantity must be 1 to 99999",
+     "origin": "program",
+     "model_ids": [
+      "prog:PDADD#MAIN-PARA"
+     ],
+     "evidence": [
+      "ev:a00000000044"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "field": "name",
+     "kind": "custom",
+     "params": {
+      "description": "the name does not start with a digit"
+     },
+     "message": "Name must start with a letter",
      "origin": "program",
      "model_ids": [
       "prog:PDADD#MAIN-PARA"

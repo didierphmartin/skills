@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Validate the five design documents of a web application against their schemas and the codemap model.
 
-    validate.py --design <dir> --model <export dir>
+    validate.py --design <dir> --model <export dir> [--draft]
 
 <dir> holds resources.json, entities.json, screens.json, auth.json and decisions.json. Exit 0 prints
 `VALID: 5 documents`; exit 1 prints one `path: problem` line per problem (path = document name + JSON pointer);
 exit 2 prints `model: <problem>` when the model export cannot be read.
 
+`--draft` checks the drafts discovery writes (`design/draft/`): an operation's `conversation` and `paging` may be
+null (not judged yet), `decisions.json` is read from <dir> or, when it is not there, from its parent, the drafts
+cannot be approved, and the approval hashes are not checked. Every other check runs.
+
 Checks, in order: each document parses and matches its schema (schemas/*.schema.json, JSON Schema 2020-12); when
-every document does, the cross-checks: every model id and evidence id resolves in the model export, ids that must
-be a unit / screen / store / type are one, every screen program is accounted for (an operation, a form or a
-`left_out` entry), every operation is used by a form entry, every message is attached to an operation, and the
-references between the documents resolve (operations, forms, fields, entries, sections, columns, roles, the
-decisions' paths). Nothing here knows an application: every name comes from the documents and the model.
+every document does, the cross-checks listed in references/documents.md ("Cross-checks"). Nothing here knows an
+application: every name comes from the documents and the model.
 """
 import argparse
+import copy
+import hashlib
 import json
 import re
 import sys
@@ -25,6 +28,7 @@ from referencing import Registry, Resource
 
 SKILL = Path(__file__).resolve().parents[1]
 DOCUMENTS = ["resources.json", "entities.json", "screens.json", "auth.json", "decisions.json"]
+APPROVED = DOCUMENTS[:4]
 EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
 
 
@@ -32,10 +36,53 @@ class ModelError(Exception):
     pass
 
 
+# ---------------------------------------------------------------- canonical form (documents.md, "Approval")
+
+def _normal(value):
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {k: _normal(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_normal(v) for v in value]
+    return value
+
+
+def canonical_json(doc):
+    """The bytes a document's approval hash is taken over."""
+    return json.dumps(_normal(doc), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False).encode("utf-8")
+
+
+def document_hash(doc):
+    return hashlib.sha256(canonical_json(doc)).hexdigest()
+
+
 # ---------------------------------------------------------------- the model export
 
+def _field_ids(fields, lazy, seen=()):
+    """Every field id under these fields, following nested records, arrays and named types."""
+    out = set()
+    for f in fields or []:
+        if f.get("id"):
+            out.add(f["id"])
+        out |= _type_ids(f.get("type") or {}, lazy, seen)
+        out |= _field_ids(f.get("fields"), lazy, seen)
+    return out
+
+
+def _type_ids(t, lazy, seen):
+    out = set()
+    if t.get("t") == "named" and t.get("ref") in lazy and t["ref"] not in seen:
+        out |= lazy[t["ref"]](seen + (t["ref"],))
+    out |= _field_ids(t.get("fields"), lazy, seen)
+    if isinstance(t.get("of"), dict):
+        out |= _type_ids(t["of"], lazy, seen)
+    return out
+
+
 class Model:
-    """What the cross-checks need from a codemap export: its ids, evidence ids, screens and screen programs."""
+    """What the cross-checks need from a codemap export: ids, evidence ids, screens, record and COMMAREA fields."""
 
     def __init__(self, folder):
         folder = Path(folder)
@@ -61,7 +108,12 @@ class Model:
         for d in [self.root, order_doc, *docs.values()]:
             self._walk(d)
         self.ids |= self.stores
-        self.unit_screens = {}
+
+        type_docs = {mid: d for (g, mid), d in docs.items() if g == "types"}
+        lazy = {mid: (lambda seen, d=d: _field_ids(d.get("fields"), lazy, seen)) for mid, d in type_docs.items()}
+        self.type_fields = {mid: lazy[mid]((mid,)) for mid in type_docs}
+
+        self.unit_screens, self.commarea_fields = {}, set()
         for (g, mid), d in docs.items():
             if g != "units":
                 continue
@@ -69,7 +121,28 @@ class Model:
             used |= {s["store"] for s in d.get("stores") or [] if str(s.get("store", "")).startswith("screen:")
                      and s["store"] in self.screens}
             self.unit_screens[mid] = used
+            self.commarea_fields |= self._commarea(d, lazy)
         self.screen_programs = sorted(u for u, used in self.unit_screens.items() if used)
+
+    @staticmethod
+    def _commarea(unit, lazy):
+        """The fields of every record a command of the unit names in its COMMAREA option."""
+        roots = set()
+        for r in unit.get("routines") or []:
+            for c in r.get("commands") or []:
+                opt = (c.get("options") or {}).get("COMMAREA")
+                if isinstance(opt, dict) and opt.get("field"):
+                    roots.add(opt["field"])
+        out = set()
+
+        def visit(fields):
+            for f in fields or []:
+                if f.get("id") in roots:
+                    out.update(_field_ids([f], lazy))
+                visit(f.get("fields"))
+                visit((f.get("type") or {}).get("fields"))
+        visit(unit.get("fields"))
+        return out
 
     @staticmethod
     def _read(path, folder):
@@ -104,10 +177,23 @@ class Model:
 
 # ---------------------------------------------------------------- schemas
 
-def _schemas():
+def _draftable(node):
+    """Draft schemas: a node marked x-draft-nullable also accepts null."""
+    if isinstance(node, dict):
+        node = {k: _draftable(v) for k, v in node.items()}
+        if node.get("x-draft-nullable"):
+            node["type"] = [node["type"], "null"]
+        return node
+    if isinstance(node, list):
+        return [_draftable(v) for v in node]
+    return node
+
+
+def _schemas(draft):
     found = {}
     for f in sorted((SKILL / "schemas").glob("*.schema.json")):
-        found[f.name] = json.loads(f.read_text(encoding="utf-8"))
+        schema = json.loads(f.read_text(encoding="utf-8"))
+        found[f.name] = _draftable(copy.deepcopy(schema)) if draft else schema
     registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in found.values())
     return {doc: Draft202012Validator(found[doc.replace(".json", ".schema.json")], registry=registry)
             for doc in DOCUMENTS}
@@ -120,6 +206,8 @@ def _short(value):
 
 def _say(err):
     v, value, inst = err.validator, err.validator_value, err.instance
+    if v == "not" and value == {}:  # the operation schema forbids keys by kind
+        return "not allowed for this operation's kind"
     if v == "required":
         return "missing " + err.message.split(" is a required property")[0]
     if v == "additionalProperties":
@@ -147,12 +235,19 @@ def _say(err):
     return err.message
 
 
-def check_schemas(design):
+def _locate(design, name, draft):
+    path = Path(design) / name
+    if draft and name == "decisions.json" and not path.exists():
+        return Path(design).parent / name
+    return path
+
+
+def check_schemas(design, draft=False):
     """(documents, problems): the documents that parsed, one line per parse or schema problem."""
-    validators = _schemas()
+    validators = _schemas(draft)
     docs, problems = {}, []
     for name in DOCUMENTS:
-        path = Path(design) / name
+        path = _locate(design, name, draft)
         if not path.exists():
             problems.append(f"{name}: missing")
             continue
@@ -196,8 +291,8 @@ def _pointer_exists(doc, pointer):
 
 
 class Cross:
-    def __init__(self, docs, model):
-        self.d, self.m, self.problems = docs, model, []
+    def __init__(self, docs, model, draft=False):
+        self.d, self.m, self.draft, self.problems = docs, model, draft, []
 
     def bad(self, path, problem):
         self.problems.append(f"{path}: {problem}")
@@ -223,6 +318,15 @@ class Cross:
         if v is not None and v not in self.m.ids:
             self.bad(path, f"unknown model id {v}")
 
+    def record_field(self, path, v, record):
+        """v is a field of the record type (said only when the record resolves; otherwise type() says it)."""
+        if v is None:
+            return
+        if v not in self.m.ids:
+            self.bad(path, f"unknown model id {v}")
+        elif record in self.m.type_fields and v not in self.m.type_fields[record]:
+            self.bad(path, f"{v} is not a field of {record}")
+
     def dup(self, seen, path, what, name, where=""):
         if name in seen:
             self.bad(path, f"duplicate {what} {name}{where}")
@@ -234,12 +338,15 @@ class Cross:
             if got != self.m.index_id:
                 self.bad(f"{name}/model/index_id", f"{got} is not the model's index_id {self.m.index_id}")
             self.citations(doc, name)
-        self.ops = {}
+        self.claims = {c["name"] for c in self.d["auth.json"]["claims"]}
         self.resources()
         self.entities()
         self.forms()
+        self.operations()
+        self.messages()
         self.accounted()
         self.auth()
+        self.passwords()
         self.decisions()
         return self.problems
 
@@ -266,58 +373,139 @@ class Cross:
         if field not in fields:
             self.bad(path, f"{field} is not a field of {owner}")
 
+    # ---- resources.json
     def resources(self):
         R = self.d["resources.json"]
         entity_stores = {e["store"] for e in self.d["entities.json"]["entities"]}
+        self.ops = {}  # opRef -> (path, operation, resource)
         names = set()
         for i, r in enumerate(R["resources"]):
             rp = f"resources.json/resources/{i}"
             self.dup(names, rp + "/name", "resource name", r["name"])
             self.store(rp + "/store", r["store"])
             self.type(rp + "/record", r["record"])
-            self.anyid(rp + "/key", r["key"])
+            self.record_field(rp + "/key", r["key"], r["record"])
             if r["store"] not in entity_stores:
                 self.bad(rp + "/store", f"no entity has store {r['store']}")
             opnames = set()
             for j, o in enumerate(r["operations"]):
                 op = f"{rp}/operations/{j}"
                 self.dup(opnames, op + "/name", "operation name", o["name"], f" in resource {r['name']}")
-                self.ops.setdefault(f"{r['name']}.{o['name']}", op)
+                self.ops.setdefault(f"{r['name']}.{o['name']}", (op, o, r))
                 self.unit(op + "/program", o["program"])
-                self.conversation(op + "/conversation", o["conversation"], o["program"])
+        for i, left in enumerate(R["left_out"]):
+            self.unit(f"resources.json/left_out/{i}/program", left["program"])
+
+    def operations(self):
+        """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
+        for ref, (op, o, r) in self.ops.items():
+            where = f" in operation {ref}"
+            request = set()
+            for k, q in enumerate(o["request"]):
+                self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)
+                self.anyid(f"{op}/request/{k}/field", q["field"])
+            cursor = set()
+            paging = o.get("paging")
+            if paging:
+                for k, order in enumerate(paging["order"]):
+                    self.anyid(f"{op}/paging/order/{k}/field", order["field"])
+                for k, ck in enumerate(paging["cursor_keys"]):
+                    self.dup(cursor, f"{op}/paging/cursor_keys/{k}/name", "cursor key", ck["name"], where)
+                    self.anyid(f"{op}/paging/cursor_keys/{k}/field", ck["field"])
+                for side in ("next_from", "previous_from"):
+                    for k, kv in enumerate(paging[side]):
+                        if kv["key"] not in cursor:
+                            self.bad(f"{op}/paging/{side}/{k}/key", f"no cursor key named {kv['key']}")
+                        self.anyid(f"{op}/paging/{side}/{k}/field", kv["field"])
+            versions = set()
+            for k, v in enumerate(o.get("version") or []):
+                self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
+                self.anyid(f"{op}/version/{k}/field", v["field"])
+            replayed = None
+            if "uses_version" in o:
+                target = self.ops.get(o["uses_version"])
+                if (target is None or target[2] is not r or target[1]["kind"] != "read"
+                        or not target[1].get("version")):
+                    self.bad(op + "/uses_version",
+                             f"{o['uses_version']} is not a read operation of resource {r['name']} with a version")
+                else:
+                    replayed = {v["name"] for v in target[1]["version"]}
+            if o["conversation"] is not None:
+                self.conversation(op + "/conversation", ref, o, request, cursor, replayed, paging)
+
+    def source(self, path, src, ref, o, request, cursor, replayed):
+        kind, _, name = src.partition(".")
+        if kind == "request" and name not in request:
+            self.bad(path, f"{src} names no request field of {ref}")
+        elif kind == "cursor" and name not in cursor:
+            self.bad(path, f"{src} names no cursor key of {ref}")
+        elif kind == "version":
+            if "uses_version" not in o:
+                self.bad(path, f"{src} needs uses_version on {ref}")
+            elif replayed is not None and name not in replayed:
+                self.bad(path, f"{src} names no version value of {o['uses_version']}")
+        elif kind == "claim" and name not in self.claims:
+            self.bad(path, f"{src} names no claim of auth.json")
+
+    def conversation(self, cp, ref, o, request, cursor, replayed, paging):
+        program = o["program"]
+        known = program in self.m.units
+        fields = self.m.program_fields(program)
+        owner = f"the screens of {program}"
+        for k, x in enumerate(o["conversation"]["exchanges"]):
+            xp = f"{cp}/exchanges/{k}"
+            for n, f in enumerate(x["fields_from"]):
+                if known:
+                    self.map_field(f"{xp}/fields_from/{n}/map_field", f["map_field"], fields, owner)
+                self.source(f"{xp}/fields_from/{n}/from", f["from"], ref, o, request, cursor, replayed)
+            for n, s in enumerate(x["state_from"]):
+                self.anyid(f"{xp}/state_from/{n}/field", s["field"])
+                self.source(f"{xp}/state_from/{n}/from", s["from"], ref, o, request, cursor, replayed)
+        result = o["conversation"]["result"]
+        tos = set()
+        for n, f in enumerate(result["fields"]):
+            if known:
+                self.map_field(f"{cp}/result/fields/{n}/map_field", f["map_field"], fields, owner)
+            self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
+        if known and result["message"] is not None:
+            self.map_field(f"{cp}/result/message", result["message"], fields, owner)
+        if result["next"] is not None:
+            self.unit(f"{cp}/result/next", result["next"])
+        for n, s in enumerate(result["state_to"]):
+            self.anyid(f"{cp}/result/state_to/{n}/field", s["field"])
+        rows = result.get("rows")
+        if rows:
+            lists = [lst for f in self.offering.get(ref, []) for lst in f["lists"] if lst["name"] == rows["list"]]
+            if not lists:
+                self.bad(f"{cp}/result/rows/list", f"no list named {rows['list']} in a form offering {ref}")
+            columns = {c["name"] for lst in lists for c in lst["columns"]}
+            row_tos = set()
+            for n, c in enumerate(rows["columns"]):
+                if lists and c["column"] not in columns:
+                    self.bad(f"{cp}/result/rows/columns/{n}/column",
+                             f"no column named {c['column']} in list {rows['list']}")
+                self.dup(row_tos, f"{cp}/result/rows/columns/{n}/to", "response field", c["to"])
+            if lists and paging and paging["page_size"] != lists[0]["rows"]:
+                self.bad(cp.rsplit("/", 1)[0] + "/paging/page_size",
+                         f"{paging['page_size']} is not the rows of list {rows['list']} ({lists[0]['rows']})")
+
+    def messages(self):
         ids = set()
-        for i, msg in enumerate(R["messages"]):
+        for i, msg in enumerate(self.d["resources.json"]["messages"]):
             mp = f"resources.json/messages/{i}"
             self.dup(ids, mp + "/id", "message id", msg["id"])
             self.unit(mp + "/program", msg["program"])
             self.anyid(mp + "/field", msg["field"])
-            if not msg["operations"]:
-                self.bad(mp, f"message {msg['id']} is attached to no operation")
+            if not msg["operations"] and not msg["forms"]:
+                self.bad(mp, f"message {msg['id']} is attached to no operation or form")
             for k, ref in enumerate(msg["operations"]):
                 if ref not in self.ops:
                     self.bad(f"{mp}/operations/{k}", f"unknown operation {ref}")
-        for i, left in enumerate(R["left_out"]):
-            self.unit(f"resources.json/left_out/{i}/program", left["program"])
+            for k, f in enumerate(msg["forms"]):
+                if f not in self.form_names:
+                    self.bad(f"{mp}/forms/{k}", f"no form named {f}")
 
-    def conversation(self, cp, conv, program):
-        known = program in self.m.units
-        fields = self.m.program_fields(program)
-        owner = f"the screens of {program}"
-        for k, x in enumerate(conv["exchanges"]):
-            for n, f in enumerate(x["fields_from"]):
-                if known:
-                    self.map_field(f"{cp}/exchanges/{k}/fields_from/{n}/map_field", f["map_field"], fields, owner)
-            for n, s in enumerate(x["state_from"]):
-                self.anyid(f"{cp}/exchanges/{k}/state_from/{n}/field", s["field"])
-        result = conv["result"]
-        if known:
-            for n, f in enumerate(result["fields"]):
-                self.map_field(f"{cp}/result/fields/{n}/map_field", f["map_field"], fields, owner)
-            if result["message"] is not None:
-                self.map_field(f"{cp}/result/message", result["message"], fields, owner)
-        if result["next"] is not None:
-            self.unit(f"{cp}/result/next", result["next"])
-
+    # ---- entities.json
     def entities(self):
         tables = set()
         for i, e in enumerate(self.d["entities.json"]["entities"]):
@@ -328,7 +516,7 @@ class Cross:
             cols = set()
             for j, c in enumerate(e["columns"]):
                 self.dup(cols, f"{ep}/columns/{j}/name", "column name", c["name"], f" in table {e['table']}")
-                self.anyid(f"{ep}/columns/{j}/field", c["field"])
+                self.record_field(f"{ep}/columns/{j}/field", c["field"], e["record"])
             where = f" in table {e['table']}"
             for j, c in enumerate(e["primary_key"]):
                 if c not in cols:
@@ -340,6 +528,24 @@ class Cross:
             for j, dec in enumerate(e["decisions"]):
                 self.anyid(f"{ep}/decisions/{j}/field", dec["field"])
 
+    def passwords(self):
+        login = self.d["auth.json"]["login"]
+        for i, e in enumerate(self.d["entities.json"]["entities"]):
+            ep = f"entities.json/entities/{i}"
+            hashes = [(j, c) for j, c in enumerate(e["columns"]) if c.get("role") == "password_hash"]
+            if login is None or e["store"] != login["user_store"]:
+                for j, _ in hashes:
+                    self.bad(f"{ep}/columns/{j}/role", "a password_hash column outside the login's user table")
+            elif not hashes:
+                self.bad(ep, f"table {e['table']} holds the login's users but has no password_hash column")
+            elif len(hashes) > 1:
+                self.bad(ep, f"table {e['table']} has {len(hashes)} password_hash columns")
+            elif hashes[0][1]["field"] != login["password"]:
+                j, c = hashes[0]
+                self.bad(f"{ep}/columns/{j}/field", f"the password_hash column holds {c['field']}, "
+                                                    f"not the login's password {login['password']}")
+
+    # ---- screens.json
     def forms(self):
         S = self.d["screens.json"]
         resources = {r["name"] for r in self.d["resources.json"]["resources"]}
@@ -347,7 +553,7 @@ class Cross:
         for i, f in enumerate(S["forms"]):
             self.dup(names, f"screens.json/forms/{i}/name", "form name", f["name"])
             self.form_names.setdefault(f["name"], f)
-        self.used_ops, self.login_forms = set(), []
+        self.offering, self.login_forms = {}, []
         for i, f in enumerate(S["forms"]):
             fp = f"screens.json/forms/{i}"
             if f["kind"] == "login":
@@ -385,9 +591,14 @@ class Cross:
             entries = set()
             for j, e in enumerate(f["entries"]):
                 entries.add(e["name"])
-                self.used_ops.add(e["operation"])
+                self.offering.setdefault(e["operation"], []).append(f)
+                ep = f"{fp}/entries/{j}/operation"
                 if e["operation"] not in self.ops:
-                    self.bad(f"{fp}/entries/{j}/operation", f"unknown operation {e['operation']}")
+                    self.bad(ep, f"unknown operation {e['operation']}")
+                elif f["resource"] is None:
+                    self.bad(ep, f"{e['operation']} is an entry of form {f['name']}, which has no resource")
+                elif self.ops[e["operation"]][2]["name"] != f["resource"]:
+                    self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
             for j, k in enumerate(f["keys"]):
                 if k["does"] == "entry" and k["target"] not in entries:
                     self.bad(f"{fp}/keys/{j}/target", f"no entry named {k['target']} in form {f['name']}")
@@ -399,8 +610,13 @@ class Cross:
             for j, r in enumerate(f["rules"]):
                 if r["field"] not in fields:
                     self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")
-        for ref, op in self.ops.items():
-            if ref not in self.used_ops:
+                if r["kind"] == "custom":
+                    pointer = f"/forms/{i}/rules/{j}"
+                    if not any(q["document"] == "screens.json" and q["path"] == pointer
+                               for q in self.d["decisions.json"]["questions"]):
+                        self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
+        for ref, (op, _, _) in self.ops.items():
+            if ref not in self.offering:
                 self.bad(op, f"operation {ref} is used by no form entry")
 
     def form_screen(self, path, screen, form):
@@ -419,6 +635,7 @@ class Cross:
                 self.bad("resources.json/left_out",
                          f"screen program {p} is accounted for nowhere (no operation, form or left_out entry)")
 
+    # ---- auth.json
     def auth(self):
         A = self.d["auth.json"]
         login = A["login"]
@@ -433,8 +650,16 @@ class Cross:
                 self.bad(lp + "/form", f"no form named {login['form']}")
             elif form["kind"] != "login":
                 self.bad(lp + "/form", f"form {login['form']} is not of kind login")
-            if login["operation"] not in self.ops:
+            sign_on = self.ops.get(login["operation"])
+            if sign_on is None:
                 self.bad(lp + "/operation", f"unknown operation {login['operation']}")
+            else:
+                if sign_on[1]["program"] != login["program"]:
+                    self.bad(lp + "/operation", f"{login['operation']} runs {sign_on[1]['program']}, "
+                                                f"not the login program {login['program']}")
+                if sign_on[2]["store"] != login["user_store"]:
+                    self.bad(lp + "/user_store", f"{login['user_store']} is not the store of {login['operation']} "
+                                                 f"({sign_on[2]['store']})")
             self.unit(lp + "/program", login["program"])
             self.screen(lp + "/screen", login["screen"])
             if form is not None:
@@ -449,15 +674,21 @@ class Cross:
             self.store(lp + "/user_store", login["user_store"])
             self.type(lp + "/user_record", login["user_record"])
             for key in ("user_key", "password", "role"):
-                self.anyid(f"{lp}/{key}", login[key])
+                self.record_field(f"{lp}/{key}", login[key], login["user_record"])
             for i, role in enumerate(login["roles"]):
                 self.dup(roles, f"{lp}/roles/{i}/name", "role name", role["name"])
         claims = set()
         for i, c in enumerate(A["claims"]):
             cp = f"auth.json/claims/{i}"
             self.dup(claims, cp + "/name", "claim name", c["name"])
-            self.anyid(cp + "/commarea_field", c["commarea_field"])
+            if c["commarea_field"] not in self.m.ids:
+                self.bad(cp + "/commarea_field", f"unknown model id {c['commarea_field']}")
+            elif c["commarea_field"] not in self.m.commarea_fields:
+                self.bad(cp + "/commarea_field", f"{c['commarea_field']} is not a field of a COMMAREA of the model")
             self.anyid(cp + "/from", c["from"])
+        sid = A["session"]["claim"]
+        if sid is not None and sid in claims:
+            self.bad("auth.json/session/claim", f"{sid} is also a name in claims")
         for i, a in enumerate(A["access"]):
             ap = f"auth.json/access/{i}"
             if a["role"] not in roles:
@@ -469,6 +700,7 @@ class Cross:
                 if ref not in self.ops:
                     self.bad(f"{ap}/operations/{j}", f"unknown operation {ref}")
 
+    # ---- decisions.json
     def decisions(self):
         D = self.d["decisions.json"]
         ids = set()
@@ -479,34 +711,42 @@ class Cross:
                 self.bad(qp + "/path", f"{q['path']} does not exist in {q['document']}")
             if D["approved"] and q["answer"] is None:
                 self.bad(qp + "/answer", f"approved is true but question {q['id']} is unanswered")
+        if self.draft:
+            if D["approved"]:
+                self.bad("decisions.json/approved", "a draft cannot be approved")
+        elif D["approved"]:
+            for name in APPROVED:
+                if document_hash(self.d[name]) != D["approved_hash"][name]:
+                    self.bad(f"decisions.json/approved_hash/{name}", f"does not match {name} (changed since approval)")
 
 
 # ---------------------------------------------------------------- entry
 
-def validate(design, model):
+def validate(design, model, draft=False):
     """Every problem line (empty when the documents are valid)."""
-    docs, problems = check_schemas(design)
+    docs, problems = check_schemas(design, draft)
     if problems:
         return problems
-    return Cross(docs, model).run()
+    return Cross(docs, model, draft).run()
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--design", required=True, help="folder holding the five design documents")
+    ap.add_argument("--design", required=True, help="folder holding the design documents")
     ap.add_argument("--model", required=True, help="the codemap model export folder")
+    ap.add_argument("--draft", action="store_true", help="the folder holds drafts (see the module text)")
     args = ap.parse_args(argv)
     try:
         model = Model(args.model)
     except ModelError as e:
         print(f"model: {e}")
         return 2
-    problems = validate(args.design, model)
+    problems = validate(args.design, model, args.draft)
     for line in problems:
         print(line)
     if problems:
         return 1
-    print(f"VALID: {len(DOCUMENTS)} documents")
+    print(f"VALID: {len(DOCUMENTS)} documents" + (" (draft)" if args.draft else ""))
     return 0
 
 

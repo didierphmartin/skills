@@ -1,0 +1,12 @@
+{
+ "why": "claim.<n> names a claim of auth.json",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/state_from/2/from",
+   "value": "claim.role_name"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/state_from/2/from: claim.role_name names no claim of auth.json"
+}

@@ -1,0 +1,75 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.UPDM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "UPDM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  41,
+  60
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "repeats": [],
+ "evidence": [
+  "ev:a000000000b4"
+ ],
+ "fields": [
+  {
+   "name": "PARTID",
+   "row": 3,
+   "col": 12,
+   "length": 6,
+   "attrb": [
+    "UNPROT"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a000000000b5"
+   ]
+  },
+  {
+   "name": "PNAME",
+   "row": 4,
+   "col": 12,
+   "length": 20,
+   "attrb": [
+    "UNPROT"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a000000000b6"
+   ]
+  },
+  {
+   "name": "PQTY",
+   "row": 5,
+   "col": 12,
+   "length": 5,
+   "attrb": [
+    "UNPROT"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a000000000b7"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a000000000b8"
+   ]
+  }
+ ]
+}

@@ -22,6 +22,18 @@
    "evidence": [
     "ev:a00000000044"
    ]
+  },
+  {
+   "id": "prog:PDADD#WS-COMM",
+   "name": "WS-COMM",
+   "type": {
+    "t": "named",
+    "ref": "cpy:PDCOMM",
+    "by": "value"
+   },
+   "evidence": [
+    "ev:a000000000c8"
+   ]
   }
  ],
  "routines": [
@@ -48,6 +60,24 @@
    ],
    "evidence": [
     "ev:a00000000046"
+   ],
+   "commands": [
+    {
+     "command": "RETURN",
+     "line": 190,
+     "text": "EXEC CICS RETURN TRANSID(...) COMMAREA(WS-COMM) END-EXEC",
+     "options": {
+      "COMMAREA": {
+       "field": "prog:PDADD#WS-COMM"
+      }
+     },
+     "target": null,
+     "known": true,
+     "supported": true,
+     "evidence": [
+      "ev:a000000000c9"
+     ]
+    }
    ]
   }
  ],
@@ -89,5 +119,8 @@
  ],
  "evidence": [
   "ev:a00000000048"
+ ],
+ "uses_types": [
+  "cpy:PDCOMM"
  ]
 }

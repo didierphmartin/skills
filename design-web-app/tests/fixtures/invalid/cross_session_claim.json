@@ -1,0 +1,12 @@
+{
+ "why": "the session claim is not a COMMAREA claim",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/session/claim",
+   "value": "user_id"
+  }
+ ],
+ "expect": "auth.json/session/claim: user_id is also a name in claims"
+}

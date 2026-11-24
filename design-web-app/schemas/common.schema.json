@@ -66,6 +66,15 @@
         }
       },
       "additionalProperties": false
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^((request|cursor|version|claim)\\.[a-z][a-z0-9_]*|session\\.id|literal:[\\s\\S]*)$",
+      "description": "where a value comes from: request.<field>, cursor.<key>, version.<value>, claim.<name>, session.id, literal:<text>"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   }
 }

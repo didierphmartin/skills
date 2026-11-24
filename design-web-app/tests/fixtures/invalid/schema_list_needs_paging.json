@@ -1,0 +1,11 @@
+{
+ "why": "a list operation keeps the screen's paging",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/1/operations/0/paging"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0: missing 'paging'"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "response fields outside rows are unique",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/2/conversation/result/fields/1/to",
+   "value": "name"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/2/conversation/result/fields/1/to: duplicate response field name"
+}

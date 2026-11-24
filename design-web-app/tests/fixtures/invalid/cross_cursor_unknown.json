@@ -1,0 +1,12 @@
+{
+ "why": "cursor.<k> names a cursor key",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/conversation/exchanges/0/state_from/0/from",
+   "value": "cursor.page"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/conversation/exchanges/0/state_from/0/from: cursor.page names no cursor key of parts.list"
+}

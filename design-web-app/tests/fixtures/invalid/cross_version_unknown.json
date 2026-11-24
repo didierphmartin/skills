@@ -1,0 +1,12 @@
+{
+ "why": "version.<v> names a value of the version replayed",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/state_from/0/from",
+   "value": "version.old_price"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/state_from/0/from: version.old_price names no version value of parts.read"
+}

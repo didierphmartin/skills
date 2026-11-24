@@ -15,6 +15,16 @@
      "name": "sign_on",
      "kind": "action",
      "program": "prog:PDSIGN",
+     "request": [
+      {
+       "name": "user_id",
+       "field": "cpy:PDUSER#USR-ID"
+      },
+      {
+       "name": "password",
+       "field": "cpy:PDUSER#USR-PWD"
+      }
+     ],
      "conversation": {
       "exchanges": [
        {
@@ -36,7 +46,8 @@
       "result": {
        "fields": [],
        "message": "MSG",
-       "next": "prog:PDMENU"
+       "next": "prog:PDMENU",
+       "state_to": []
       }
      },
      "model_ids": [
@@ -68,6 +79,12 @@
      "name": "list",
      "kind": "list",
      "program": "prog:PDLIST",
+     "request": [
+      {
+       "name": "start",
+       "field": "cpy:PDPART#PART-ID"
+      }
+     ],
      "conversation": {
       "exchanges": [
        {
@@ -88,26 +105,23 @@
        }
       ],
       "result": {
-       "fields": [
-        {
-         "map_field": "PID1",
-         "to": "part_id"
-        },
-        {
-         "map_field": "PNM1",
-         "to": "name"
-        },
-        {
-         "map_field": "PID2",
-         "to": "part_id"
-        },
-        {
-         "map_field": "PNM2",
-         "to": "name"
-        }
-       ],
+       "fields": [],
        "message": "MSG",
-       "next": null
+       "next": null,
+       "state_to": [],
+       "rows": {
+        "list": "parts",
+        "columns": [
+         {
+          "column": "part_id",
+          "to": "part_id"
+         },
+         {
+          "column": "name",
+          "to": "name"
+         }
+        ]
+       }
       }
      },
      "model_ids": [
@@ -117,12 +131,53 @@
      "evidence": [
       "ev:a00000000039"
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "paging": {
+      "page_size": 2,
+      "order": [
+       {
+        "field": "cpy:PDPART#PART-ID",
+        "direction": "asc"
+       }
+      ],
+      "cursor_keys": [
+       {
+        "name": "part_id",
+        "field": "cpy:PDCOMM#CM-PART"
+       }
+      ],
+      "next_from": [
+       {
+        "key": "part_id",
+        "field": "cpy:PDCOMM#CM-PART"
+       }
+      ],
+      "previous_from": [
+       {
+        "key": "part_id",
+        "field": "cpy:PDCOMM#CM-FIRST"
+       }
+      ]
+     }
     },
     {
      "name": "create",
      "kind": "create",
      "program": "prog:PDADD",
+     "request": [
+      {
+       "name": "part_id",
+       "field": "cpy:PDPART#PART-ID"
+      },
+      {
+       "name": "name",
+       "field": "cpy:PDPART#PART-NAME"
+      },
+      {
+       "name": "quantity",
+       "field": "cpy:PDPART#PART-QTY"
+      }
+     ],
      "conversation": {
       "exchanges": [
        {
@@ -148,7 +203,8 @@
       "result": {
        "fields": [],
        "message": "MSG",
-       "next": null
+       "next": null,
+       "state_to": []
       }
      },
      "model_ids": [
@@ -157,6 +213,144 @@
      ],
      "evidence": [
       "ev:a00000000042"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:PDUPD",
+     "request": [
+      {
+       "name": "part_id",
+       "field": "cpy:PDPART#PART-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "PARTID",
+          "from": "request.part_id"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program shows the part"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PNAME",
+         "to": "name"
+        },
+        {
+         "map_field": "PQTY",
+         "to": "quantity"
+        }
+       ],
+       "message": "MSG",
+       "next": null,
+       "state_to": [
+        {
+         "field": "cpy:PDCOMM#CM-OLDNAME",
+         "to": "old_name"
+        },
+        {
+         "field": "cpy:PDCOMM#CM-OLDQTY",
+         "to": "old_qty"
+        }
+       ]
+      }
+     },
+     "version": [
+      {
+       "name": "old_name",
+       "field": "cpy:PDCOMM#CM-OLDNAME"
+      },
+      {
+       "name": "old_qty",
+       "field": "cpy:PDCOMM#CM-OLDQTY"
+      }
+     ],
+     "model_ids": [
+      "prog:PDUPD",
+      "file:PARTS"
+     ],
+     "evidence": [
+      "ev:a000000000bc"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "update",
+     "kind": "update",
+     "program": "prog:PDUPD",
+     "request": [
+      {
+       "name": "part_id",
+       "field": "cpy:PDPART#PART-ID"
+      },
+      {
+       "name": "name",
+       "field": "cpy:PDPART#PART-NAME"
+      },
+      {
+       "name": "quantity",
+       "field": "cpy:PDPART#PART-QTY"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "PARTID",
+          "from": "request.part_id"
+         },
+         {
+          "map_field": "PNAME",
+          "from": "request.name"
+         },
+         {
+          "map_field": "PQTY",
+          "from": "request.quantity"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:PDCOMM#CM-OLDNAME",
+          "from": "version.old_name"
+         },
+         {
+          "field": "cpy:PDCOMM#CM-OLDQTY",
+          "from": "version.old_qty"
+         },
+         {
+          "field": "cpy:PDCOMM#CM-USER",
+          "from": "claim.user_id"
+         }
+        ],
+        "ends_when": "the program rewrites the part or says why not"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "MSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "uses_version": "parts.read",
+     "model_ids": [
+      "prog:PDUPD",
+      "file:PARTS"
+     ],
+     "evidence": [
+      "ev:a000000000bd"
      ],
      "decided_by": "judgment"
     }
@@ -182,6 +376,7 @@
    "operations": [
     "users.sign_on"
    ],
+   "forms": [],
    "model_ids": [
     "prog:PDSIGN#MAIN-PARA"
    ],
@@ -199,6 +394,7 @@
    "operations": [
     "parts.list"
    ],
+   "forms": [],
    "model_ids": [
     "prog:PDLIST#MAIN-PARA"
    ],
@@ -216,11 +412,48 @@
    "operations": [
     "parts.create"
    ],
+   "forms": [],
    "model_ids": [
     "prog:PDADD#MAIN-PARA"
    ],
    "evidence": [
     "ev:a00000000044"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "part_changed",
+   "text": "Record changed by some one else. Please review",
+   "program": "prog:PDUPD",
+   "field": "prog:PDUPD#WS-MSG",
+   "condition": "the part differs from the values shown",
+   "operations": [
+    "parts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:PDUPD#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a000000000b9"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "invalid_option",
+   "text": "Please enter a valid option number...",
+   "program": "prog:PDMENU",
+   "field": "prog:PDMENU#WS-MSG",
+   "condition": "the option typed is not on the menu",
+   "operations": [],
+   "forms": [
+    "menu"
+   ],
+   "model_ids": [
+    "prog:PDMENU#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:a00000000032"
    ],
    "decided_by": "judgment"
   }

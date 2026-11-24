@@ -1,0 +1,12 @@
+{
+ "why": "version value names are unique",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/2/version/1/name",
+   "value": "old_name"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/2/version/1/name: duplicate version value old_name in operation parts.read"
+}

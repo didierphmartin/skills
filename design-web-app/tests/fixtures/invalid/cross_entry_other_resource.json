@@ -1,0 +1,12 @@
+{
+ "why": "a form's entries are operations of its resource",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/entries/0/operation",
+   "value": "users.sign_on"
+  }
+ ],
+ "expect": "screens.json/forms/2/entries/0/operation: users.sign_on is not an operation of the form's resource parts"
+}

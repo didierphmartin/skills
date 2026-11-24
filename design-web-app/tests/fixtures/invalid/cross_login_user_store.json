@@ -1,0 +1,12 @@
+{
+ "why": "the user store is the sign-on resource's store",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/user_store",
+   "value": "file:PARTS"
+  }
+ ],
+ "expect": "auth.json/login/user_store: file:PARTS is not the store of users.sign_on (file:USERS)"
+}

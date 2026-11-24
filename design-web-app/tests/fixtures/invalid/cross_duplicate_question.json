@@ -22,5 +22,5 @@
    }
   }
  ],
- "expect": "decisions.json/questions/1/id: duplicate question id merge_parts_forms"
+ "expect": "decisions.json/questions/2/id: duplicate question id merge_parts_forms"
 }
