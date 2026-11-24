@@ -1,0 +1,44 @@
+{
+ "ORDLIST": {
+  "where": "main_para",
+  "imports": [
+   "from {rt} import arith, dfh",
+   "from {rt}.pic import Pic"
+  ],
+  "signatures": [
+   "def run(self) -> None:",
+   "def main_para(self) -> None:"
+  ],
+  "how": {
+   "cics-entry:prog:ORDLIST": [
+    "def run(self) -> None: runs MAIN-PARA once per request; MOVE DFHCOMMAREA TO ORD-COMM is a group move from self.cics.commarea",
+    "run"
+   ],
+   "behavior:prog:ORDLIST#MAIN-PARA:rounding": [
+    "ADD 1 TO WS-COUNT without ROUNDED: arith.store(..., rounded=False) (an integer result); test_count_adds_one_truncated",
+    "_count_one"
+   ],
+   "behavior:prog:ORDLIST#MAIN-PARA:overflow": [
+    "ADD 1 TO WS-COUNT without ON SIZE ERROR: arith.store keeps the truncated value; MOVE WS-COUNT TO WS-LOG-COUNT through the field's MOVE; test_count_adds_one_truncated",
+    "_count_one"
+   ],
+   "handle:prog:ORDLIST#MAIN-PARA:0": [
+    "STARTBR's and READNEXT's RESP go to WS-RESP; compared with dfh.RESP[\"NORMAL\"] where the source does (IF, PERFORM UNTIL tested before each pass)",
+    null
+   ],
+   "store:prog:ORDLIST#MAIN-PARA:file:ORDERS:R": [
+    "STARTBR/READNEXT/ENDBR exact calls on self.orders",
+    null
+   ]
+  },
+  "reported": {
+   "cics:prog:ORDLIST#MAIN-PARA:26": "DUMP TRANSACTION is tier 2 (diagnostics: the backend's logging decides): not translated; where it stands the exact call self.cics.refuse(...) refuses the run with that reason"
+  },
+  "notes": [
+   {
+    "what": "directive $SET NOTRUNC (line 5)",
+    "why": "Micro Focus NOTRUNC keeps binary items to their bytes, not their PICTURE; the runtime takes TRUNC from the platform profile (aix: std) for every program and has no per-program setting: ADD 1 TO WS-COUNT (S9(4) COMP) past 9999 keeps 0000 here, NOTRUNC would give 10000"
+   }
+  ]
+ }
+}

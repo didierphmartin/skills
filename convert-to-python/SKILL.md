@@ -127,11 +127,13 @@ Every call: `run_skill_script` with `dir_name: "convert-to-python"`, the script,
   reason) is an obligation to put in `reported`; `place.py` refuses it answered as written.
 - **Families not built.** A command the model supports but the runtime has no method for yet (its obligation says
   "is not provided by the runtime yet") is reported the same way; `place.py` refuses it answered as written. Where
-  either stands, the code raises the runtime's refusal (`RefusedUnsupported`, naming the command and its line) so the
-  run stops there instead of going on without it; finish lists every reported obligation.
+  either stands, write the exact call its obligation gives (the runtime's `refuse`, naming the command, its line and
+  the model's reason): the run stops there instead of going on without it, and `place.py` refuses an answer that
+  leaves it out. finish lists every reported obligation.
 - **Program definitions.** A call command that names a program through the region's program definitions
-  (`program_definitions` in the model) runs the unit the definition names: its collaborator and its exact call
-  come with the bundle.
+  (`program_definitions` in the model) runs the unit the definition names, even when a unit has that name (the
+  definition decides; a native call does not go through them); a definition naming two programs is a blocker to
+  report.
 
 ## Output
 

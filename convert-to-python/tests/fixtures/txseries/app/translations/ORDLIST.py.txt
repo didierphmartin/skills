@@ -4,29 +4,24 @@ def run(self) -> None:
 
 def main_para(self) -> None:
     self.ws.ord_comm.area().move_from(self.cics.commarea)
-    self._not_provided("ENQ RESOURCE(WS-LOCK) LENGTH(LENGTH OF WS-LOCK)", 25)
-    @MAIN-PARA:1@
+    @25@
+    @26@
     if self.ws.ws_resp != dfh.RESP["NORMAL"]:
-        self._not_provided("DUMP TRANSACTION DUMPCODE('ORDL')", 28)
-        self._not_provided("DEQ RESOURCE(WS-LOCK) LENGTH(LENGTH OF WS-LOCK)", 29)
-        @MAIN-PARA:2@
+        @28@
+        @29@
+        @30@
     while self.ws.ws_resp == dfh.RESP["NORMAL"]:
-        @MAIN-PARA:3@
+        @33@
         if self.ws.ws_resp == dfh.RESP["NORMAL"]:
             self._count_one()
-    @MAIN-PARA:4@
-    self._not_provided("DEQ RESOURCE(WS-LOCK) LENGTH(LENGTH OF WS-LOCK)", 39)
+    @38@
+    @39@
     self.ws.ws_log.ws_log_count = self.ws.ws_count
-    @MAIN-PARA:5@
-    self._not_provided("START TRANSID('ORDP') INTERVAL(0) FROM(ORD-COMM) LENGTH(LENGTH OF ORD-COMM)", 42)
-    @MAIN-PARA:6@
+    @41@
+    @42@
+    @43@
 
 
 def _count_one(self) -> None:
     """ADD 1 TO WS-COUNT (no ROUNDED, no ON SIZE ERROR): the result truncated, high-order digits dropped."""
     arith.store(self.ws.ws_count_area(), Pic.of("PIC S9(4) COMP"), self.ws.ws_count + 1)
-
-
-def _not_provided(self, command: str, line: int) -> NoReturn:
-    """A command the runtime does not provide yet (reported): the task is refused here, never run without it."""
-    raise RefusedUnsupported(f"ORDLIST line {line}: EXEC CICS {command} is not provided by the runtime yet")

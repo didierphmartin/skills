@@ -681,3 +681,24 @@ def test_readnext_after_readprev_rereturns():
         step(st, into=into, ridfld=rid)
         got.append(rid.string())
     assert got == ["K3", "K2", "K2", "K3"]
+
+
+def test_refuse_names_the_command_its_line_and_the_reason():
+    """Cics.refuse: where a reported command stands (not supported for the profile, or a family the runtime does not
+    provide yet), the task is refused naming the program, the command's source text, its line and the model's
+    reason; a refusal, never an abend (run_task lets it through)."""
+    t = C.Cics(commarea=b"", aid="ENTER", map_input={}, transid="T1", layouts={})
+    with pytest.raises(C.RefusedUnsupported) as e:
+        t.refuse("EXEC CICS DUMP TRANSACTION DUMPCODE('X') END-EXEC", 28, "diagnostics: the backend's logging decides",
+                 program="PROG1")
+    assert str(e.value) == ("PROG1 line 28: EXEC CICS DUMP TRANSACTION DUMPCODE('X') END-EXEC: "
+                            "diagnostics: the backend's logging decides")
+
+    class P:
+        def __init__(self, cics):
+            self.cics = cics
+
+        def run(self):
+            self.cics.refuse("EXEC CICS ENQ RESOURCE(R) END-EXEC", 3, "ENQ is not provided by the runtime yet")
+    with pytest.raises(C.RefusedUnsupported, match="line 3: EXEC CICS ENQ"):
+        C.run_task(P, C.Cics(commarea=b"", aid="ENTER", map_input={}, transid="T1", layouts={}))

@@ -23,7 +23,7 @@
   "next": {
    "transid": "ORDM"
   },
-  "commarea": "0000000000000000000000000000000000000000"
+  "commarea": "2020202020202020000000000C4E455720202020"
  },
- "notes": "lines 23-28: EIBCALEN = 0: ORDMAPO to LOW-VALUES (no field sent), SEND MAP ERASE FREEKB, RETURN TRANSID('ORDM') with ORD-COMM (no VALUE: X'00')"
+ "notes": "lines 23-28: EIBCALEN = 0: ORDMAPO to LOW-VALUES (no field sent), SEND MAP ERASE FREEKB, RETURN TRANSID('ORDM') with ORD-COMM as its VALUEs give it (spaces, zero, 'NEW')"
 }

@@ -13,7 +13,7 @@ working-storage section.
 01 ws-count          pic s9(4) comp value 0.
 01 ws-lock           pic x(8) value 'ORDERS'.
 01 ws-log.
-   05 ws-log-text    pic x(12) value 'ORDERS LISTED'.
+   05 ws-log-text    pic x(13) value 'ORDERS LISTED'.
    05 ws-log-count   pic 9(4).
 copy ORDCOMM.
 linkage section.

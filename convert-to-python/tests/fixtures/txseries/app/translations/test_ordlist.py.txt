@@ -27,5 +27,5 @@ def test_list_is_refused_at_enq():
     # ENQ (a family the runtime does not provide yet) is the program's first command: the task is refused there,
     # before the browse, never run without the lock.
     orders = InMemoryKeyedStore().put(b"A1      ", b"x" * 40)
-    with pytest.raises(RefusedUnsupported, match="line 25: EXEC CICS ENQ"):
+    with pytest.raises(RefusedUnsupported, match="ORDLIST line 25: exec cics enq .*: ENQ is not provided"):
         run_task(lambda t: Ordlist(t, orders), _task(b"A1      " + bytes(12)))

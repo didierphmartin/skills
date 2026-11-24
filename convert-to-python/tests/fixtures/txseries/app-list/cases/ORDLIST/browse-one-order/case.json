@@ -1,0 +1,39 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "ORDLIST",
+ "source": "ORDLIST.cbl",
+ "transid": "ORDL",
+ "profile": "aix",
+ "clock": "2026-11-23T10:00:00",
+ "request": {
+  "commarea": "4131202020202020000000000C4E455720202020",
+  "aid": "ENTER",
+  "map_input": {},
+  "termid": "T001"
+ },
+ "stores": {
+  "file:ORDERS": {
+   "key": "ORD-KEY",
+   "before": [
+    {
+     "ORD-KEY": "B2",
+     "ORD-TEXT": "SECOND ORDER"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "abend": null,
+  "next": {
+   "program": "ORDMENU"
+  },
+  "commarea": "4131202020202020000000000C4E455720202020",
+  "queues": {
+   "OLOG": [
+    "4F5244455253204C495354454430303031"
+   ]
+  }
+ },
+ "notes": "lines 23-38 with one record: the count is 0001"
+}

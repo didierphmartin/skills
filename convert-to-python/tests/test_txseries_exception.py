@@ -551,7 +551,7 @@ def test_link_to_a_callee_also_called_directly_is_a_blocker(tmp_path):
     o = {x["id"]: x for x in obligations(m, m.items[ITEM], {}, "none", T)}
     for line in (42, 46):
         x = o[f"cics:{UNIT}#0000-MAIN:{line}"]
-        assert "call" not in x and x["must_report"] is True
+        assert x["call"].startswith('self.cics.refuse("EXEC CICS LINK') and x["must_report"] is True
         assert "callee both CALLed and LINKed: not supported" in x["text"] and "`reported`" in x["text"]
     _, _, p = _place_all(tmp_path / "p", export=_with_a_plain_call(tmp_path / "e"), fill="self.exc02c.run()")
     assert p.returncode == 1, p.stdout

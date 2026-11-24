@@ -104,8 +104,13 @@ def test_unsupported_command_is_reported():
     cmd = routine(m, "3000-READ-ACCOUNT")["commands"][0]
     cmd.update(supported=False, unsupported=["GENERIC"])
     o = obls(m)[READ_ID]
-    assert "call" not in o and "`reported`" in o["text"] and "never translate it by guess" in o["text"]
+    assert "`reported`" in o["text"] and "never translate it by guess" in o["text"]
     assert o["must_report"] is True             # place refuses it answered as written
+    # where it stands: the runtime's refusal, an exact call place checks (the reason: the options the model refuses)
+    assert o["call"] == ('self.cics.refuse("' + cmd["text"] + '", 54, '
+                         '"not supported under the platform profile: GENERIC", program="COACT00C")')
+    assert ", 54, " in o["call"] and '"not supported under the platform profile: GENERIC"' in o["call"]
+    assert f"write exactly: `{o['call']}`" in o["text"]
 
 
 def test_command_the_runtime_does_not_provide_is_reported():
@@ -116,7 +121,9 @@ def test_command_the_runtime_does_not_provide_is_reported():
     cmd.update(command="ENQ", text="EXEC CICS ENQ RESOURCE(WS-ACCT-ID) END-EXEC", target=None,
                options={"RESOURCE": {"field": f"{UNIT}#WS-ACCT-ID"}})
     o = obls(m)[READ_ID]
-    assert "call" not in o and o["must_report"] is True
+    assert o["must_report"] is True
+    assert o["call"] == ('self.cics.refuse("EXEC CICS ENQ RESOURCE(WS-ACCT-ID) END-EXEC", 54, '
+                         '"ENQ is not provided by the runtime yet (its family is not built)", program="COACT00C")')
     assert "ENQ" in o["text"] and "not provided" in o["text"] and "`reported`" in o["text"]
     assert "write this command from its source text" not in o["text"]
     assert T.cics_not_provided({"command": "READ"}) is None

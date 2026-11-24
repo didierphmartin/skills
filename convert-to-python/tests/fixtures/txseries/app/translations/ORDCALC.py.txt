@@ -4,26 +4,21 @@ def run(self) -> None:
 
 def main_para(self) -> None:
     if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
-        self._not_provided("RETRIEVE INTO(WS-START-DATA) LENGTH(WS-LEN)", 28)
+        @28@
         self.ws.ws_key_area().move_from(self.ws.ws_start_data.ws_start_id_area())
     else:
         self.ws.ws_key_area().move_from(self._commarea().ca_id_area())
-    @MAIN-PARA:1@
-    @MAIN-PARA:2@
-    @MAIN-PARA:3@
+    @33@
+    @34@
+    @35@
     if EIB["EIBCALEN"].int_value(self.cics.eib) > 0:
         if self.ws.ws_resp == dfh.RESP["NORMAL"]:
             self._commarea().ca_amt = self.ws.ws_price_rec.ws_pr_amt
         else:
             self._commarea().ca_amt = Decimal(0)
-    @MAIN-PARA:4@
+    @43@
 
 
 def _commarea(self) -> OrdcalcStorage.Dfhcommarea:
     """DFHCOMMAREA: a view over the task's commarea (the caller's bytes on a LINK)."""
     return OrdcalcStorage.Dfhcommarea(self.cics.commarea)
-
-
-def _not_provided(self, command: str, line: int) -> NoReturn:
-    """A command the runtime does not provide yet (reported): the task is refused here, never run without it."""
-    raise RefusedUnsupported(f"ORDCALC line {line}: EXEC CICS {command} is not provided by the runtime yet")

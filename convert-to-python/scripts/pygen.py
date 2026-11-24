@@ -688,18 +688,36 @@ def platform_collaborator(unit):
 
 
 def resolve_callee(model, target):
-    """The unit a call target names: the target itself when the model holds that unit; else the one unit the
-    region's program definition of the target's name names (model.json `program_definitions`, 0.7: a platform call
-    by a definition's name, e.g. a link to the name ORDPRICE whose definition loads the program ORDCALC; the name is
-    the id after its kind prefix); None otherwise (no such definition, one naming no unit or two)."""
+    """The unit a platform call by name runs (a link or a transfer to a program name): the one unit the region's
+    program definition of that name names (model.json `program_definitions`, 0.7: the definition decides, as the
+    platform loads the program its definition names, even when a unit has that name; the name is the id after its
+    kind prefix); None for a definition naming no unit or two (a conflict: never chosen); with no definition, the
+    target itself when the model holds that unit, else None. A native call never goes through the definitions
+    (its target stays the source's)."""
     if not target:
         return None
     uid = target.split("#")[0]
-    if uid in model.units:
-        return uid
-    d = model.program_definitions().get(uid.split(":", 1)[-1]) or {}
-    unit = d.get("unit")
-    return unit if unit in model.units and not d.get("conflict") else None
+    d = model.program_definitions().get(uid.split(":", 1)[-1])
+    if d is not None:
+        unit = d.get("unit")
+        return unit if unit in model.units and not d.get("conflict") else None
+    return uid if uid in model.units else None
+
+
+def definition_conflict(model, target):
+    """The units a program definition of the target's name names when it names two (codemap's conflict), else None."""
+    d = model.program_definitions().get((target or "").split("#")[0].split(":", 1)[-1]) or {}
+    return list(d["conflict"]) if d.get("conflict") else None
+
+
+def _platform_call_sites(unit, plat) -> set:
+    """(line, target) of the unit's platform commands that run a program (the commands table's variants with
+    `program`)."""
+    if not plat:
+        return set()
+    forms = {k for k, vs in (plat[0].get("commands") or {}).items() if any(v.get("program") for v in vs)}
+    return {(c.get("line"), c.get("target")) for r in unit.get("routines", []) for c in r.get("commands") or []
+            if c.get("command") in forms}
 
 
 def _factory_callees(unit, plat, model=None) -> set:
@@ -708,15 +726,14 @@ def _factory_callees(unit, plat, model=None) -> set:
     target named through a program definition counts as the unit it names (resolve_callee)."""
     if not plat:
         return set()
-    forms = {k for k, vs in (plat[0].get("commands") or {}).items() if any(v.get("program") for v in vs)}
-    by_command, by_call = set(), {}
+    by_command, by_call = _platform_call_sites(unit, plat), {}
     for r in unit.get("routines", []):
-        by_command |= {(c.get("line"), c.get("target")) for c in r.get("commands") or [] if c.get("command") in forms}
         for c in r.get("calls", []):
             if c.get("target"):
-                callee = (resolve_callee(model, c["target"]) if model is not None else None) \
+                site = (c.get("line"), c["target"])
+                callee = (resolve_callee(model, c["target"]) if model is not None and site in by_command else None) \
                     or c["target"].split("#")[0]
-                by_call.setdefault(callee, set()).add((c.get("line"), c["target"]))
+                by_call.setdefault(callee, set()).add(site)
     return {u for u, sites in by_call.items() if sites <= by_command}
 
 
@@ -766,10 +783,12 @@ def skeleton(model, unit, ctx, bindings=None):
             add(py_ident(sid.split(":", 1)[-1]), "KeyedStore", None, store=sid)
     blockers = model.blockers()
     factories = _factory_callees(unit, plat, model)
+    platform_sites = _platform_call_sites(unit, plat)
     for r in unit.get("routines", []):
         for c in r.get("calls", []):
             tgt = c.get("target")
-            callee = (resolve_callee(model, tgt) or tgt.split("#")[0]) if tgt else None
+            through = (c.get("line"), tgt) in platform_sites      # a platform call: the definitions decide
+            callee = ((resolve_callee(model, tgt) if through else None) or tgt.split("#")[0]) if tgt else None
             if tgt in blockers:
                 bmod, bcls = split(ctx.blocker_fqn(tgt))
                 add(py_ident(tgt.split(":", 1)[-1]), bcls, f"from {bmod} import {bcls}", blocker=tgt)

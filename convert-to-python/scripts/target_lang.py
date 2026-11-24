@@ -273,6 +273,18 @@ def cics_not_provided(command: dict) -> str | None:
     return f"{form} is not provided by the runtime yet (its family is not built)"
 
 
+def cics_refuse_call(unit, command: dict, why: str) -> str | None:
+    """The exact call that refuses the run where a reported command stands: the runtime collaborator's `refuse`
+    with the command's source text, its line, the reason and the program's name; None without a commands table or
+    a line."""
+    table = _any_table()
+    line = command.get("line")
+    if not table or not isinstance(line, int):
+        return None
+    return (f"self.{table['collaborator']['name']}.refuse({json.dumps(command.get('text') or command.get('command'))}, "
+            f"{line}, {json.dumps(why)}, program={json.dumps(unit.get('name') or '')})")
+
+
 def cics_call_refusal(model, unit, command: dict) -> str | None:
     """Why a call command the platform runs (a variant with `program`) cannot be written as its exact call, when the
     target knows: its callee, a translated program the platform runs, is also called directly by the unit (one
@@ -280,8 +292,14 @@ def cics_call_refusal(model, unit, command: dict) -> str | None:
     named by a literal or not translated: the command stays the model's call)."""
     _lang, table = _table_for(command.get("command"))
     variants = (table or {}).get("commands", {}).get(command.get("command")) or []
+    if not any(v.get("program") for v in variants):
+        return None
+    two = pygen.definition_conflict(model, command.get("target"))
+    if two:
+        return (f"the program definition {command['target'].split(':', 1)[-1]} names two programs "
+                f"({', '.join(two)}): never chosen")
     tgt = pygen.resolve_callee(model, command.get("target"))
-    if not any(v.get("program") for v in variants) or not tgt or tgt not in model.units:
+    if not tgt or tgt not in model.units:
         return None
     if not common.command_unit(model.units[tgt]) or tgt in pygen._factory_callees(unit,
                                                                                    pygen.platform_collaborator(unit),

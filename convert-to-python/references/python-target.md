@@ -176,8 +176,9 @@ when the bundle has `runtime`:
   the area is left out. "write this command from its source text": write the call yourself on the runtime's API
   (`runtime` → API.md) and say in `how` what you wrote. "put this obligation in `reported`" (a command not supported
   for the platform profile, or one "not provided by the runtime yet"): report it (`place` refuses it answered as
-  written) and, where it stands, raise the runtime's `RefusedUnsupported` naming the command and its line, so the run
-  stops there instead of going on without it.
+  written) and write, where it stands, the exact call its obligation gives (`self.<platform object>.refuse(<source text>, <line>,
+  <the model's reason>, program=...)`: the run is refused there instead of going on without the command; place checks
+  it like any exact call).
 - **What a command does to control.** A transfer of control and the end of the task raise the runtime's transfer
   exception: nothing after them runs; never catch it, never write code after it (the handler records where control
   goes next). An abend raises the runtime's abend; a handler routine set for it runs instead of the rest of the

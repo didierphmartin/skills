@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import struct
-from typing import Callable, NamedTuple, Protocol
+from typing import Callable, NamedTuple, NoReturn, Protocol
 
 from . import clock as _clock
 from . import dfh
@@ -679,6 +679,13 @@ class Cics:
     def abend(self, abcode: str) -> None:
         """ABEND ABCODE: raises Abend."""
         raise Abend(abcode)
+
+    def refuse(self, text: str, line: int, reason: str, program: str = "") -> NoReturn:
+        """Where a command the converted program cannot run stands (one the platform profile does not support, or
+        one of a family this runtime does not provide yet; its obligation is reported): raises RefusedUnsupported
+        naming the program, the command's source text, its line and the model's reason, so the task stops there
+        instead of running on without the command (a refusal, never an abend)."""
+        raise RefusedUnsupported(f"{program + ' ' if program else ''}line {line}: {text}: {reason}")
 
     # -- exception control -------------------------------------------------------------------------------------
     def _condition_name(self, name: str, command: str) -> str | None:
