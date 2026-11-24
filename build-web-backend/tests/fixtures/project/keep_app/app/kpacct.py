@@ -1,6 +1,8 @@
 """KPACCT (fictional): ENTER shows an account and keeps what it showed in its COMMAREA (KP-KEPT); PF5 reads it for
 update, refuses when it is no longer what was shown, rewrites the name and writes the audit store (ABEND as the
-name abends KPAB after both writes); PF6 queues the account id in TS queue KPQUEUE and returns TRANSID(KP02)."""
+name abends KPAB after both writes; REFUSE writes TS queues KPQUEUE and KPNOTE, then reaches a command the
+translation refuses); PF6 queues the account id in TS queue KPQUEUE and returns TRANSID(KP02); PF7 renames the
+account SYNCED, takes a SYNCPOINT, sets its balance to 99 and abends KPSY."""
 from __future__ import annotations
 
 from keep_app.app.kpacct_storage import KpacctStorage
@@ -42,6 +44,8 @@ class Kpacct:
             self.show()
         elif aid == dfh.PF5:
             self.save()
+        elif aid == dfh.PF7:
+            self.sync()
         elif aid == dfh.PF6:
             c.writeq_ts(from_=ca.kp_id_area(), queue="KPQUEUE")
             c.return_(transid="KP02", commarea=ca.area())
@@ -92,5 +96,21 @@ class Kpacct:
             c.rewrite(self.audit, from_=aud.area(), resp=self.ws.resp)
         if name.strip() == "ABEND":
             c.abend("KPAB")
+        if name.strip() == "REFUSE":
+            c.writeq_ts(from_=ca.kp_id_area(), queue="KPQUEUE")
+            c.writeq_ts(from_=ca.kp_id_area(), queue="KPNOTE")
+            c.refuse("EXEC CICS DUMP TRANSACTION END-EXEC", 1, "a command the translation does not run",
+                     program="KPACCT")
         ca.kp_kept_area().set_bytes(self._shown())
         self._put("MSG", f"Account {ca.kp_id.strip()} updated")
+
+    def sync(self) -> None:
+        c, rec, ca = self.cics, self.ws.acct_rec, self.ws.kp_comm
+        c.read(self.accts, into=rec.area(), ridfld=ca.kp_id_area(), update=True, resp=self.ws.resp)
+        rec.acct_name = "SYNCED"
+        c.rewrite(self.accts, from_=rec.area(), resp=self.ws.resp)
+        c.syncpoint()
+        c.read(self.accts, into=rec.area(), ridfld=ca.kp_id_area(), update=True, resp=self.ws.resp)
+        rec.acct_bal = 99
+        c.rewrite(self.accts, from_=rec.area(), resp=self.ws.resp)
+        c.abend("KPSY")

@@ -8,6 +8,8 @@ ADAPTER          `<module>:<factory>`: the adapter that runs the operations, mad
                  converted programs); `none`: no adapter (every operation is 501)
 APPLID           the CICS region's application id the programs see (EXEC CICS ASSIGN APPLID; default empty)
 SYSID            the CICS region's system id the programs see (EXEC CICS ASSIGN SYSID; default empty)
+SESSION_IDLE_SECONDS  a web session's TS / TD queues are dropped once it is idle this long (default 3600)
+SESSION_LIMIT    at most this many sessions' queues are kept (default 10000; the least recently used go first)
 """
 import os
 from dataclasses import dataclass
@@ -25,6 +27,8 @@ class Settings:
     ADAPTER: str
     APPLID: str = ""
     SYSID: str = ""
+    SESSION_IDLE_SECONDS: int = 3600
+    SESSION_LIMIT: int = 10000
 
 
 def load() -> Settings:
@@ -41,7 +45,22 @@ def load() -> Settings:
                     JWT_TTL_SECONDS=seconds,
                     ADAPTER=os.environ.get("ADAPTER", "").strip() or DEFAULT_ADAPTER,
                     APPLID=os.environ.get("APPLID", "").strip()[:8],
-                    SYSID=os.environ.get("SYSID", "").strip()[:4])
+                    SYSID=os.environ.get("SYSID", "").strip()[:4],
+                    SESSION_IDLE_SECONDS=_positive("SESSION_IDLE_SECONDS", 3600),
+                    SESSION_LIMIT=_positive("SESSION_LIMIT", 10000))
+
+
+def _positive(name: str, default: int) -> int:
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return default
+    try:
+        v = int(text)
+    except ValueError:
+        raise RuntimeError(f"{name}: {text!r} is not a whole number") from None
+    if v <= 0:
+        raise RuntimeError(f"{name}: {v} must be positive")
+    return v
 
 
 @lru_cache(maxsize=1)

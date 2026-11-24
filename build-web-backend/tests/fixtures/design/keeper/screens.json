@@ -36,6 +36,11 @@
      "name": "stamp",
      "kind": "action",
      "operation": "accounts.stamp"
+    },
+    {
+     "name": "sync",
+     "kind": "action",
+     "operation": "accounts.sync"
     }
    ],
    "keys": [],

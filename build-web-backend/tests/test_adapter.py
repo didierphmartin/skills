@@ -65,7 +65,7 @@ out["audit"] = rows("file:AUDIT")
     assert [(r["AUD-ID"], r["AUD-TEXT"].strip()) for r in got["audit"]] == [("A001", "UPDATED ABEND")]
 
 
-def test_return_transid_runs_the_next_program_and_xctl_chains_in_one_unit_of_work(venv, keeper, tmp_path):
+def test_return_transid_runs_the_next_program_and_xctl_chains_in_one_task(venv, keeper, tmp_path):
     """The action's second exchange runs the program the first one's RETURN TRANSID(KP02) names (resources.json
     transactions); KPSTAMP's XCTL to KPLOG runs in the same request; the TS queue is the session's, kept across
     requests (another session has its own); APPLID comes from the settings."""
@@ -82,9 +82,10 @@ out["audit"] = rows("file:AUDIT")
     assert [(r["AUD-ID"], r["AUD-TEXT"].strip()) for r in got["audit"]] == [("A001", "STAMPED")]
 
 
-def test_an_abend_in_an_xctl_target_rolls_back_the_whole_task(venv, keeper, tmp_path):
-    """KPLOG abends after KPSTAMP rewrote the balance: one task, one unit of work: the rewrite is rolled back, and
-    the session's TS queue too (its recoverability is not stated: taken as recoverable)."""
+def test_an_abend_in_an_xctl_target_rolls_back_its_task_only(venv, keeper, tmp_path):
+    """R27: one CICS task is one exchange and its XCTL chain, one unit of work committed at its end. The stamp's
+    first task (KPACCT's PF6: the TS write, RETURN TRANSID) is committed; the second (KPSTAMP's rewrite of the
+    balance, then KPLOG, which abends) is rolled back whole: the balance is unchanged, the queued item stays."""
     got = run_api(venv, keeper, tmp_path, ACCTS + """
 r = api.post("/accounts/A002/stamp", headers=S)
 out["abend"] = [r.status_code, r.json().get("abend")]
@@ -93,7 +94,105 @@ out["after"] = api.post("/accounts/A001/stamp", headers=S).json()["count"]
 """)
     assert got["abend"] == [500, "KPLG"]
     assert got["accts"][1]["ACCT-BAL"] == "7"
-    assert got["after"] == "0001"
+    assert got["after"] == "0002"
+
+
+def test_a_refusal_rolls_back_by_each_resources_recoverability(venv, keeper, tmp_path):
+    """I2: a runtime refusal ends the task as an abended one: the recoverable store (ACCTS) and the recoverable TS
+    queue (KPQUEUE, resources.json queues) are rolled back; the non-recoverable store (AUDIT) and TS queue (KPNOTE)
+    keep the task's writes. The refusal is 422 with its kind."""
+    got = run_api(venv, keeper, tmp_path, ACCTS + """
+v = api.get("/accounts/A001", headers=S).json()["version"]
+r = api.put("/accounts/A001", headers=S, json={"name": "REFUSE", "version": v})
+out["r"] = [r.status_code, r.json()["code"]]
+out["accts"] = rows("file:ACCTS")
+out["audit"] = rows("file:AUDIT")
+out["ts"] = {k: [x.decode("latin-1") for x in q["items"]]
+             for k, q in api.app.state.adapter.sessions.get("tab-1")["ts"].snapshot().items()}
+""")
+    assert got["r"] == [422, "RefusedUnsupported"]
+    assert got["accts"][0]["ACCT-NAME"].strip() == "ALICE"
+    assert [(r["AUD-ID"], r["AUD-TEXT"].strip()) for r in got["audit"]] == [("A001", "UPDATED REFUSE")]
+    assert got["ts"] == {"KPNOTE": ["A001"]}
+
+
+def test_a_syncpoint_commits_where_it_stands(venv, keeper, tmp_path):
+    """KPACCT's PF7 renames the account, takes a SYNCPOINT, changes the balance and abends: the rename stays (it
+    was committed), the balance is rolled back."""
+    got = run_api(venv, keeper, tmp_path, ACCTS + """
+r = api.post("/accounts/A001/sync", headers=S)
+out["r"] = [r.status_code, r.json().get("abend")]
+out["accts"] = rows("file:ACCTS")
+""")
+    assert got["r"] == [500, "KPSY"]
+    assert (got["accts"][0]["ACCT-NAME"].strip(), got["accts"][0]["ACCT-BAL"]) == ("SYNCED", "7")
+
+
+def test_unstated_recoverability_is_recoverable_and_logged(venv, keeper, tmp_path):
+    got = run_api(venv, keeper, tmp_path, """
+import json as j, logging, shutil, pathlib
+from adapter.design import Design, DESIGN
+d = pathlib.Path(os.environ["TMP_DESIGN"])
+shutil.copytree(DESIGN, d)
+e = j.loads((d / "entities.json").read_text())
+e["entities"][1]["recoverable"] = None
+(d / "entities.json").write_text(j.dumps(e))
+seen = []
+class H(logging.Handler):
+    def emit(self, rec):
+        seen.append(rec.getMessage())
+logging.getLogger("adapter").addHandler(H())
+out["recoverable"] = Design(d).recoverable
+out["log"] = seen
+""".replace("import json as j", "import os, json as j"), env={"TMP_DESIGN": str(tmp_path / "design")})
+    assert got["recoverable"] == {"file:ACCTS": True, "file:AUDIT": True}
+    assert any("file:AUDIT" in m and "treated as recoverable" in m for m in got["log"]), got["log"]
+
+
+def test_a_program_started_by_two_transactions_stops_the_start(venv, keeper, tmp_path):
+    got = run_api(venv, keeper, tmp_path, """
+import os, json as j, shutil, pathlib
+from adapter.design import Design, DESIGN
+from adapter.screen_io import ScreenIO
+d = pathlib.Path(os.environ["TMP_DESIGN"])
+shutil.copytree(DESIGN, d)
+r = j.loads((d / "resources.json").read_text())
+r["transactions"].append({"transid": "KP09", "program": "prog:KPACCT", "model_ids": ["prog:KPACCT"],
+                          "evidence": ["ev:000000000001"]})
+(d / "resources.json").write_text(j.dumps(r))
+try:
+    ScreenIO(Design(d))
+    out["r"] = "started"
+except RuntimeError as e:
+    out["r"] = str(e)
+""", env={"TMP_DESIGN": str(tmp_path / "design")})
+    assert "KP01, KP09" in got["r"] and "which one" in got["r"]
+
+
+def test_sessions_are_bounded_and_a_request_without_one_gets_its_own(venv, keeper, tmp_path):
+    got = run_api(venv, keeper, tmp_path, """
+from adapter.work import Sessions
+t = [0.0]
+s = Sessions(None, {}, idle_seconds=10, limit=2, clock=lambda: t[0])
+for sid in ("a", "b"):
+    with s.use(sid) as st:
+        st["td"]["x"] = [sid]
+t[0] = 1.0
+with s.use("a"):
+    pass
+with s.use("c"):
+    pass
+out["lru"] = sorted(k for k in ("a", "b", "c") if s.get(k) is not None)
+t[0] = 100.0
+with s.use("d"):
+    pass
+out["idle"] = sorted(k for k in ("a", "b", "c", "d") if s.get(k) is not None)
+with s.use(None) as one, s.use(None) as two:
+    out["own"] = [one is not two, len(s)]
+""")
+    assert got["lru"] == ["a", "c"]           # the limit evicts the least recently used
+    assert got["idle"] == ["d"]               # idle longer than idle_seconds: evicted
+    assert got["own"] == [True, 1]            # no session id: a state of its own, never kept
 
 
 def test_the_session_id_is_required_without_a_login(venv, keeper, tmp_path):
@@ -116,3 +215,20 @@ except RuntimeError as e:
     out["r"] = str(e)
 """, env={"JWT_SECRET": "x" * 40})
     assert got["r"].startswith("JWT_SECRET: ")
+
+
+def test_a_response_that_cannot_be_read_rolls_the_task_back(venv, keeper, tmp_path):
+    """I1: the last task's response is read before its commit: when reading it fails (here: forced), the task's
+    work is rolled back and the error is 500, never a 500 over committed work."""
+    got = run_api(venv, keeper, tmp_path, ACCTS + """
+v = api.get("/accounts/A001", headers=S).json()["version"]
+from adapter.screen_io import ScreenIO
+def fail(self, *a, **k):
+    raise errors.ApiError("the response cannot be read")
+ScreenIO.respond = fail
+r = api.put("/accounts/A001", headers=S, json={"name": "BOB", "version": v})
+out["r"] = [r.status_code, r.json()]
+out["accts"] = rows("file:ACCTS")
+""")
+    assert got["r"] == [500, {"code": "internal_error", "message": "the response cannot be read"}]
+    assert got["accts"][0]["ACCT-NAME"].strip() == "ALICE"

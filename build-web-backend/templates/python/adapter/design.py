@@ -84,6 +84,7 @@ class Design:
         self.claims = self.auth.get("claims") or []
         self.transactions = {t["transid"]: unit_name(t["program"])
                              for t in self.resources.get("transactions") or []}
+        self.queues = {(q["kind"], q["name"].rstrip(" ")): q for q in self.resources.get("queues") or []}
         self.recoverable = {}
         for e in self.entities["entities"]:
             if e.get("recoverable") is None:
@@ -105,9 +106,28 @@ class Design:
                     response=responses.get(ref, set()),
                     sign_on=bool(self.login) and ref == self.login.get("operation"))
 
+    def transids_of(self, program: str) -> list[str]:
+        return sorted(t for t, p in self.transactions.items() if p == program)
+
     def transid_of(self, program: str) -> str:
-        """The first transaction (in transaction id order) that starts the program; "" when none does."""
-        return next((t for t, p in sorted(self.transactions.items()) if p == program), "")
+        """The transaction that starts the program ("" when none does); several: which one is not known (the
+        adapter refuses to start, ScreenIO)."""
+        ts = self.transids_of(program)
+        if len(ts) > 1:
+            raise ValueError(f"{program} is started by the transactions {', '.join(ts)} (resources.json "
+                             "transactions): which one an operation runs under is not known")
+        return ts[0] if ts else ""
+
+    def queue_recoverable(self, kind: str, name: str) -> bool:
+        """Whether a TS or TD queue is rolled back with an abended task: as resources.json queues states it; not
+        stated, a TS queue is not (IBM's default: TSD RecoverFlag no) and a TD queue follows its TDD default
+        (RecoveryType none); an extrapartition (or other non-intrapartition) TD queue never is."""
+        q = self.queues.get((kind, name.rstrip(" ")))
+        if q is None or q.get("recoverable") is None:
+            return False
+        if kind == "td" and q.get("dest_type") not in (None, "intrapartition"):
+            return False
+        return bool(q["recoverable"])
 
     def form_of(self, program: str) -> str | None:
         """The form a program belongs to (screens.json): the first holding it."""

@@ -14,9 +14,12 @@ converted project's `handlers.run` with
 - the attention key, the transaction id (the one that starts the program, resources.json transactions; a later
   exchange the RETURN TRANSID of the previous one, whose program it names), the session's terminal id (EIBTRMID,
   from the session id), its temporary storage and transient data queues (kept per session across requests),
-  APPLID / SYSID (settings), and this request's unit of work as the task's commit collaborator.
-An XCTL to a program of the converted project runs it in the same request and unit of work (same transaction id
-and key, no screen input); an XCTL to a program the converted project does not hold ends the task there (logged).
+  APPLID / SYSID (settings), and the unit of work as the task's commit collaborator.
+An XCTL to a program of the converted project runs it in the same task and unit of work (same transaction id and
+key, no screen input); an XCTL to a program the converted project does not hold ends the task there (logged).
+Each task commits when its XCTL chain ends (a later exchange's abend does not undo it); the last one once the
+response is read, so a response that cannot be read rolls it back. Any failure of a task (an abend, a runtime
+refusal, an error) rolls it back by each store's and queue's recoverability (adapter/work.py).
 
 The response is read from the last exchange's own program: the map fields `result.fields` names (those of the
 API document's response), its message (trailing spaces dropped, null when not sent), a list's rows (the screen
@@ -127,9 +130,9 @@ class Chain:
 
 
 class ScreenIO:
-    def __init__(self):
+    def __init__(self, design: Design | None = None):
         s = settings.get()
-        self.design = Design()
+        self.design = design or Design()
         self.handlers = schema.package_module("handlers")
         install(self.handlers)
         self.run_params = set(inspect.signature(self.handlers.run).parameters)
@@ -142,12 +145,17 @@ class ScreenIO:
                                "(the list cursors and version tokens are signed with it)")
         self.signer = Signer(s.JWT_SECRET)
         cics = schema.package_module("runtime.cobol.cics")
-        self.sessions = Sessions(getattr(cics, "InMemoryTsQueues", None),
-                                 getattr(self.handlers, "TD_DEFINITIONS", {}) or {})
+        self.new_ts = getattr(cics, "InMemoryTsQueues", None)
+        self.sessions = Sessions(self.new_ts, getattr(self.handlers, "TD_DEFINITIONS", {}) or {},
+                                 idle_seconds=s.SESSION_IDLE_SECONDS, limit=s.SESSION_LIMIT)
         self._layouts: dict = {}
-        for op in self.design.operations.values():      # a COMMAREA that cannot be placed stops the start
+        for op in self.design.operations.values():      # what cannot be placed or chosen stops the start
             if op.program in self.handlers.PROGRAMS:
                 self.layout(op.program, self._fields(op, op.program))
+                try:
+                    self.design.transid_of(op.program)
+                except ValueError as e:
+                    raise RuntimeError(f"{op.ref}: {e}") from None
 
     # ---- COMMAREA ------------------------------------------------------------------------------------------
     def _fields(self, op: Operation, program: str, exchange: dict | None = None) -> frozenset:
@@ -293,10 +301,9 @@ class ScreenIO:
             ctx["cursor"], ctx["direction"] = dict(c.get("keys") or {}), c["dir"]
         if op.uses_version:
             ctx["version"] = self._version(op, call)
-        session_id = call.session_id or ""
-        state = self.sessions.get(session_id)
-        with self.sessions.lock(session_id), Session(self.engine) as db:
-            uow = UnitOfWork(db, self.entities, self.design.recoverable, state)
+        with self.sessions.use(call.session_id) as state, Session(self.engine) as db:
+            uow = UnitOfWork(db, self.entities, self.design.recoverable, state, self.design.queue_recoverable,
+                             self.new_ts)
             stores = {sid: Journaled(SqlKeyedStore(db, e, config.COLLATION), sid, uow)
                       for sid, e in self.entities.items()}
             if op.sign_on:
@@ -306,21 +313,20 @@ class ScreenIO:
                 # an update giving a password: the program compares it with the stored one, so the read shows it
                 # when it is the current password (no change) and the placeholder otherwise (a change, hashed)
                 stores[op.store] = SignOn(stores[op.store], self._new_password(op, call))
+            # the last task's response is read before it commits: a response that cannot be read rolls it back
             try:
                 chain = self._conversation(op, call, ctx, stores, uow, state)
                 if chain.abend:
                     raise errors.ProgramAbend(chain.abend)
+                body = self.respond(op, call, ctx, chain)
                 uow.finish()
             except LayoutError as e:
-                db.rollback()
+                uow.rollback()
                 raise errors.ApiError(str(e)) from None
             except BaseException:
-                db.rollback()
+                uow.rollback()      # by each store's and queue's recoverability (an abend's: already done)
                 raise
-        try:
-            return self.respond(op, call, ctx, chain)
-        except LayoutError as e:
-            raise errors.ApiError(str(e)) from None
+        return body
 
     def _conversation(self, op, call, ctx, stores, uow, state) -> Chain:
         program, transid, base = op.program, self.design.transid_of(op.program), None
@@ -330,6 +336,7 @@ class ScreenIO:
                 nxt = chain.last.next or {}
                 if not nxt.get("transid"):
                     break                               # the conversation ended at the previous exchange
+                uow.finish()                            # the previous task ended: its work is committed (R27)
                 transid = nxt["transid"].strip()
                 program = self.went(chain.runs[-1][0], chain.last)
                 if program not in self.handlers.PROGRAMS:

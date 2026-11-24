@@ -3,7 +3,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Keeper API",
-  "version": "0.1+742525718aa4",
+  "version": "0.1+88f93191a404",
   "description": "a fictional application for build-web-backend's adapter tests (written by hand, in design-web-app's shape)"
  },
  "components": {
@@ -192,6 +192,53 @@
          "required": [
           "applid",
           "count",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/accounts/{key}/sync": {
+   "post": {
+    "operationId": "accounts_sync",
+    "x-operation": "accounts.sync",
+    "x-kind": "action",
+    "x-program": "prog:KPACCT",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/session_id"
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 4
+      },
+      "x-request-field": "acctid"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
           "message"
          ],
          "additionalProperties": false

@@ -187,6 +187,50 @@
       "ev:000000000001"
      ],
      "decided_by": "review"
+    },
+    {
+     "name": "sync",
+     "kind": "action",
+     "program": "prog:KPACCT",
+     "request": [
+      {
+       "name": "acctid",
+       "field": "cpy:ACCTREC#ACCT-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "PF7",
+        "fields_from": [
+         {
+          "map_field": "ACCTID",
+          "from": "request.acctid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:KPCOMM#KP-CTX",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program renames, takes a SYNCPOINT, changes the balance and abends"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "MSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "prog:KPACCT"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ],
+     "decided_by": "review"
     }
    ],
    "model_ids": [
@@ -219,6 +263,32 @@
    "model_ids": [
     "transaction:KP02",
     "prog:KPSTAMP"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  }
+ ],
+ "queues": [
+  {
+   "name": "KPNOTE",
+   "kind": "ts",
+   "dest_type": null,
+   "recoverable": false,
+   "model_ids": [
+    "queue:KPNOTE"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  },
+  {
+   "name": "KPQUEUE",
+   "kind": "ts",
+   "dest_type": null,
+   "recoverable": true,
+   "model_ids": [
+    "queue:KPQUEUE"
    ],
    "evidence": [
     "ev:000000000001"

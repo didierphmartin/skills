@@ -227,6 +227,8 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | `ADAPTER` | `adapter:create` | `<module>:<factory>`: the adapter `uvicorn app.main:app` uses (`none`: none, every operation 501) |
 | `APPLID` | empty | the region's application id the programs see (`ASSIGN APPLID`; up to 8 characters) |
 | `SYSID` | empty | the region's system id the programs see (`ASSIGN SYSID`; up to 4 characters) |
+| `SESSION_IDLE_SECONDS` | 3600 | a session's TS / TD queues are dropped once it is idle this long |
+| `SESSION_LIMIT` | 10000 | at most this many sessions' queues are kept (the least recently used go first) |
 
 `settings.get()` reads them once; `create_app` reads them again.
 
@@ -250,7 +252,7 @@ values). Nothing in it names an application: every name comes from `design/` and
   storage does not hold once, or fields in no single item, stop the start (or the request: 500) naming them.
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
-- **The task:** the attention key; the transaction id (the first in `resources.json` `transactions` that starts
+- **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
   the program; a later exchange: the previous one's RETURN TRANSID, whose program it runs); the terminal id
   (`EIBTRMID`: 4 characters from the session id); the session's TS and TD queues; `APPLID` / `SYSID`; the unit of
   work as its commit collaborator. What `handlers.run` does not take (APPLID, SYSID and the commit collaborator,
@@ -260,17 +262,30 @@ values). Nothing in it names an application: every name comes from `design/` and
   transaction id and key, no screen input, the COMMAREA passed); to a program it does not hold, the task ends
   there (logged). At most 32 in one task.
 
-**The unit of work** (`adapter/work.py`): the request's database session; the runtime's end of task commits only
-at the request's end (an XCTL target is the same task), a SYNCPOINT commits there (SYNCPOINT ROLLBACK rolls back there). An abend rolls back by each
-store's recoverability (`entities.json` `recoverable`: false keeps the changes, as CICS backs out recoverable files
-only; null is recoverable, logged at the start): the records a non-recoverable store wrote, rewrote or deleted are
-put back as the task left them once the transaction is rolled back, and committed. The session's TS and TD queues
-are rolled back with it (the documents state no queue recoverability).
+**The unit of work** (`adapter/work.py`): one CICS task is one exchange with its XCTL chain, one unit of work
+over the request's database session (R27). The runtime's end of each program in the chain does not commit; the
+task commits when its chain ends; a later exchange's abend does not undo an earlier task. The last task of a
+request commits once its response is read, so a response that cannot be read (a transfer the design does not
+expect, a value that cannot be placed) rolls it back. A SYNCPOINT commits there (SYNCPOINT ROLLBACK rolls back
+there). Any failure of a task (an abend, a runtime refusal, a program or store not available, an error) rolls it
+back by each resource's recoverability, as CICS backs out only recoverable resources:
+- stores (`entities.json` `recoverable`; null is recoverable, logged at the start): the records a non-recoverable
+  store wrote, rewrote or deleted are put back as the task left them once the transaction is rolled back, and
+  committed;
+- the session's queues (`resources.json` `queues`, as the model states them: TSD RecoverFlag, TDD RecoveryType):
+  a recoverable TS or intrapartition TD queue goes back to what it held at the last commit, the others keep the
+  task's writes. Unstated, a TS queue is not recoverable (IBM's default) and a TD queue follows its TDD default
+  (RecoveryType none: not recoverable); an extrapartition TD queue never is.
 
 **Session state:** per session id (the JWT's session claim, or the `X-Session-Id` of a tab) the TS queues (the
 runtime's `InMemoryTsQueues`) and the intrapartition TD queues are kept across requests; records written to other
 TD queues (extrapartition) are logged and kept per session (`written`). In this process's memory: one backend
-process (a restart empties them); requests of one session run one at a time.
+process (a restart empties them); requests of one session run one at a time; a session idle for
+`SESSION_IDLE_SECONDS` is dropped, and at most `SESSION_LIMIT` are kept (the least recently used goes first). A
+request with no session id (the sign-on) gets queues of its own, dropped after it.
+
+**Transactions:** an operation's program must be started by at most one transaction of `resources.json`
+`transactions` (its EIBTRNID); several stop the start, naming them (none: the transaction id is empty).
 
 **The response** is read from the last exchange's own program (its last SEND MAP), trailing spaces dropped:
 - the `result.fields` the API document's response holds (a list's paging state, e.g. a page number, is not);
