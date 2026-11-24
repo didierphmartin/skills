@@ -1,0 +1,12 @@
+{
+ "why": "request.<f> names a request field",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from",
+   "value": "request.part_no"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from: request.part_no names no request field of parts.create"
+}

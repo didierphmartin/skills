@@ -1,0 +1,12 @@
+{
+ "why": "keys are terminal keys",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/keys/1/aid",
+   "value": "PF25"
+  }
+ ],
+ "expect": "screens.json/forms/2/keys/1/aid: \"PF25\" does not match ^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$"
+}

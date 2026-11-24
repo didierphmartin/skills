@@ -1,0 +1,1523 @@
+#!/usr/bin/env python3
+"""Discovery: draft the design documents of a web application from its codemap model and its converted project.
+
+    discover.py --model <export dir> --project <converted package dir> --design <dir>
+
+Writes <dir>/draft/{resources,entities,screens,auth}.json and <dir>/decisions.json (questions with proposals,
+`approved: false`), then checks them with validate.py --draft. Exit 0 prints `DISCOVERED: ...` and the validator's
+`VALID` line; exit 1 prints problems (the drafts do not validate, or decisions.json already holds answers); exit 2
+prints `model: ...` or `project: ...` when an input cannot be read.
+
+Everything here is deterministic and reads the model (and the converted project's handlers.py and
+screen_layouts.py, read as text, never imported). What discovery cannot decide is a question in decisions.json
+with the proposed answer and its evidence; the judgment bundles (names, merges, conditions, program rules,
+conversations) come after. Nothing here knows an application: every name comes from the model.
+
+The rules (references/documents.md, "Discovery"):
+- operations per screen program and file store, from the commands it runs (and the commands of the programs it
+  reaches by LINK, or by XCTL to a program with no screen): a browse -> list; WRITE -> create; REWRITE -> read
+  (the show step) + update; DELETE -> delete; another READ -> read; the login candidate's keyed READ -> the
+  sign-on action. One resource per (store, record).
+- forms per screen program (per resource when its operations span several): the map's named fields (label = the
+  text left of the field on its row, protected / input, length, numeric), repeated rows as lists, the keys the
+  program tests, navigation from its XCTL / RETURN TRANSID targets and menu tables, map rules (length, numeric,
+  required).
+- messages: the literals the program moves (or STRINGs) into a field whose value reaches a protected map field.
+- the login form: a screen program that reads a record by a key taken from one map input, compares a field of
+  that record with another map input, transfers by XCTL to other screen programs, and puts the user id and a
+  field of the record (the type) in the COMMAREA it passes. One candidate -> the login (approved like every other
+  decision); two or more -> no login and a question listing them.
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cobol_scan  # noqa: E402
+import validate  # noqa: E402
+
+FILE_COMMANDS = {"READ", "READNEXT", "READPREV", "STARTBR", "RESETBR", "ENDBR", "WRITE", "REWRITE", "DELETE",
+                 "UNLOCK"}
+BROWSE = {"STARTBR", "READNEXT", "READPREV", "RESETBR"}
+KIND_ORDER = ["action", "list", "create", "read", "update", "delete"]
+ENTRY_KIND = {"list": "list", "create": "add", "read": "view", "update": "edit", "delete": "delete",
+              "action": "action"}
+HEADER = {"schema_version": "0.1"}
+SIGN_ON = "sign_on"
+APP_NAME = "application_name"
+GENERIC_FOLDERS = {"src", "source", "sources", "model", "models", "export", "app", "cbl", "cobol", "code", ".", ""}
+
+
+class InputError(Exception):
+    def __init__(self, what, text):
+        super().__init__(text)
+        self.what = what
+
+
+def name_of(text):
+    """A language-neutral name from a model name: lower case, `-` and other separators as `_`."""
+    n = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    if not n or not n[0].isalpha():
+        n = "n_" + n
+    return n
+
+
+def unique(name, taken):
+    if name not in taken:
+        taken.add(name)
+        return name
+    k = 2
+    while f"{name}_{k}" in taken:
+        k += 1
+    taken.add(f"{name}_{k}")
+    return f"{name}_{k}"
+
+
+def _read_json(path, folder, what):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise InputError(what, f"{Path(path).relative_to(folder) if Path(path).is_relative_to(folder) else path}"
+                               f" not found in {folder}")
+    except (OSError, ValueError) as e:
+        raise InputError(what, f"cannot read {path}: {e}")
+
+
+# ------------------------------------------------------------------------------------------- the inputs
+
+class Export:
+    """The codemap export: units, types, screens, items, order.json; field ids with their names and parents."""
+
+    def __init__(self, folder):
+        folder = Path(folder)
+        self.folder = folder
+        self.root = _read_json(folder / "model.json", folder, "model")
+        files = self.root.get("files") or {}
+        self.units = {k: _read_json(folder / v, folder, "model") for k, v in (files.get("units") or {}).items()}
+        self.types = {k: _read_json(folder / v, folder, "model") for k, v in (files.get("types") or {}).items()}
+        self.screens = {k: _read_json(folder / v, folder, "model") for k, v in (files.get("screens") or {}).items()}
+        self.items = {k: _read_json(folder / v, folder, "model") for k, v in (files.get("items") or {}).items()}
+        order = folder / files.get("order", "order.json")
+        self.order = _read_json(order, folder, "model") if order.exists() else {"blockers": []}
+        self.index_id = self.root.get("index_id")
+        self.fields = {}      # field id -> field dict
+        self.parent = {}      # field id -> parent field id (records, arrays, named types)
+        self.children = {}    # field id or type id -> [child field ids]
+        for tid, t in self.types.items():
+            self._index(t.get("fields"), tid)
+        for uid, u in self.units.items():
+            self._index(u.get("fields"), uid)
+        self.screen_programs = sorted(uid for uid, u in self.units.items()
+                                      if any(s.get("layout") == "map" and s.get("screen") in self.screens
+                                             for s in u.get("screens") or []))
+
+    def _index(self, fields, owner):
+        for f in fields or []:
+            fid = f.get("id")
+            if not fid:
+                continue
+            if fid not in self.fields:
+                self.fields[fid] = f
+                self.parent[fid] = owner
+            self.children.setdefault(owner, []).append(fid)
+            t = f.get("type") or {}
+            self._index(t.get("fields"), fid)
+            if isinstance(t.get("of"), dict):
+                self._index(t["of"].get("fields"), fid)
+
+    def record_of(self, fid):
+        """The record a unit field holds: its named type when it is one, else the field itself."""
+        f = self.fields.get(fid) or {}
+        t = f.get("type") or {}
+        if t.get("t") == "named" and t.get("ref") in self.types:
+            return t["ref"]
+        return fid
+
+    def leaves(self, record):
+        """[(field id, field)] of the elementary fields of a record (a type id or a field id), in order; arrays and
+        overlays (REDEFINES) are returned as one entry each, with the reason."""
+        out = []
+
+        def walk(fids):
+            for fid in fids:
+                f = self.fields[fid]
+                t = f.get("type") or {}
+                if f.get("overlays"):
+                    out.append((fid, f, "redefines"))
+                elif t.get("t") == "array":
+                    out.append((fid, f, "occurs"))
+                elif t.get("t") == "record":
+                    walk(self.children.get(fid, []))
+                elif t.get("t") == "named" and t.get("ref") in self.types:
+                    walk(self.children.get(t["ref"], []))
+                else:
+                    out.append((fid, f, None))
+        if record in self.types:
+            walk(self.children.get(record, []))
+        elif record in self.fields:
+            walk([record])
+        return out
+
+    def all_fields(self, record):
+        """Every field id inside a record (type or field), following named types."""
+        out, todo = set(), [record]
+        while todo:
+            x = todo.pop()
+            for c in self.children.get(x, []):
+                if c not in out:
+                    out.add(c)
+                    todo.append(c)
+            f = self.fields.get(x)
+            if f:
+                t = f.get("type") or {}
+                if t.get("t") == "named" and t.get("ref") in self.types:
+                    todo.append(t["ref"])
+        return out
+
+    def names(self, unit_id):
+        """name -> [(field id, ancestor names)] of every field a unit can name (its own and its named types')."""
+        out = {}
+
+        def walk(fids, anc, seen):
+            for fid in fids:
+                f = self.fields[fid]
+                out.setdefault(f["name"].upper(), []).append((fid, anc))
+                t = f.get("type") or {}
+                nxt = anc + (f["name"].upper(),)
+                if t.get("t") == "named" and t.get("ref") in self.types and t["ref"] not in seen:
+                    walk(self.children.get(t["ref"], []), nxt, seen | {t["ref"]})
+                walk(self.children.get(fid, []), nxt, seen)
+        walk(self.children.get(unit_id, []), (), frozenset())
+        return out
+
+    def source(self, unit_id):
+        parts = []
+        for iid, it in self.items.items():
+            if it.get("unit") == unit_id:
+                parts += it.get("source") or []
+        return parts
+
+    def callee(self, target):
+        """The unit a LINK / XCTL target names: the unit itself, or the one its program definition names."""
+        if target in self.units:
+            return target
+        name = target.split(":", 1)[-1]
+        d = (self.root.get("program_definitions") or {}).get(name) or {}
+        return d.get("unit") if d.get("unit") in self.units else None
+
+    def file_definition(self, store):
+        name = store.split(":", 1)[-1]
+        return ((self.root.get("definitions") or {}).get("file") or {}).get(name) or {}
+
+
+class Project:
+    """What discovery reads of the converted project (as text): PROGRAMS, LAYOUTS fields, RECORDS stores."""
+
+    def __init__(self, folder):
+        folder = Path(folder)
+        try:
+            handlers = (folder / "handlers.py").read_text(encoding="utf-8")
+            layouts = (folder / "screen_layouts.py").read_text(encoding="utf-8")
+        except OSError as e:
+            raise InputError("project", f"cannot read {e.filename}: {e.strerror}")
+        self.programs = set(re.findall(r"^\s+'([^']+)':", self._block(handlers, "PROGRAMS"), re.M))
+        self.records = {}
+        for store, body in re.findall(r"^\s+'([^']+)': Record\(\w+, \{(.*?)\}", self._block(handlers, "RECORDS"),
+                                      re.M | re.S):
+            self.records[store] = re.findall(r"^\s+'([^']+)':", body, re.M)
+        self.layouts = {}
+        for m, ms, body in re.findall(r"\('([^']+)', '([^']+)'\): MapLayout\(.*?fields=\((.*?)\)\),", layouts,
+                                      re.S):
+            self.layouts[(m, ms)] = set(re.findall(r"MapField\('([^']+)'", body))
+
+    @staticmethod
+    def _block(text, name):
+        m = re.search(rf"^{name}\b.*?=\s*\{{(.*?)^\}}", text, re.M | re.S)
+        return m.group(1) if m else ""
+
+
+# ------------------------------------------------------------------------------------------- one program
+
+class Program:
+    """One unit: its statements (cobol_scan), value flow, commands, screens."""
+
+    def __init__(self, ex, uid):
+        self.ex, self.id, self.u = ex, uid, ex.units[uid]
+        self.name = self.u.get("name") or uid.split(":", 1)[-1]
+        self._names = ex.names(uid)
+        lines = cobol_scan.code_lines(ex.source(uid), cobol_scan.source_format(self.u))
+        self.scan = cobol_scan.Scan(cobol_scan.procedure(cobol_scan.tokens(lines)), self.resolve)
+        self.into = {}   # target id -> [source ids]
+        self.lits = {}   # target id -> [(text, line, explicit)]
+        self.strings = {}  # target id -> the texts STRING ... INTO gives it
+        for line, src, targets in self.scan.moves:
+            for t in targets:
+                if src[0] == "id" and src[1]:
+                    self.into.setdefault(t, []).append(src[1])
+                    lit = self._initial_literal(src[1])
+                    if lit is not None:
+                        self.lits.setdefault(t, []).append((lit, line, False))
+                elif src[0] == "fn":
+                    self.into.setdefault(t, []).extend(src[1])
+                elif src[0] == "lit":
+                    self.lits.setdefault(t, []).append((src[1], line, True))
+                elif src[0] == "string":
+                    text = "".join(p[1] if p[0] == "lit" else "{" + self.ex.fields[p[1]]["name"] + "}"
+                                   for p in src[1] if p[0] == "lit" or p[1])
+                    if any(p[0] == "lit" for p in src[1]):
+                        self.lits.setdefault(t, []).append((text, line, True))
+                        self.strings.setdefault(t, set()).add(text)
+                    self.into.setdefault(t, []).extend(p[1] for p in src[1] if p[0] == "id" and p[1])
+        self.commands = [(r, c) for r in self.u.get("routines") or [] for c in r.get("commands") or []]
+        self.map_screens = [s["screen"] for s in self.u.get("screens") or []
+                            if s.get("layout") == "map" and s.get("screen") in ex.screens]
+
+    def resolve(self, name, quals):
+        cands = self._names.get(name, [])
+        if quals:
+            cands = [c for c in cands if all(q in c[1] for q in quals)]
+        ids = sorted({c[0] for c in cands})
+        return ids[0] if len(ids) == 1 else None
+
+    def _initial_literal(self, fid):
+        init = (self.ex.fields.get(fid) or {}).get("initial")
+        if isinstance(init, str) and len(init) >= 2 and init[0] == init[-1] and init[0] in "'\"":
+            return init[1:-1].replace(init[0] * 2, init[0])
+        return None
+
+    def sources(self, fid):
+        """Every field whose value reaches fid through MOVEs (fid itself included)."""
+        out, todo = {fid}, [fid]
+        while todo:
+            for s in self.into.get(todo.pop(), []):
+                if s not in out:
+                    out.add(s)
+                    todo.append(s)
+        return out
+
+    def reaches(self, fid):
+        """Every field fid's value reaches through MOVEs (fid itself included)."""
+        fwd = {}
+        for t, srcs in self.into.items():
+            for s in srcs:
+                fwd.setdefault(s, set()).add(t)
+        out, todo = {fid}, [fid]
+        while todo:
+            for t in fwd.get(todo.pop(), ()):
+                if t not in out:
+                    out.add(t)
+                    todo.append(t)
+        return out
+
+    def routine_at(self, line):
+        for r in self.u.get("routines") or []:
+            a, b = r.get("lines") or (0, 0)
+            if a <= line <= b:
+                return r
+        return None
+
+    def screen_inputs(self):
+        """map field name -> (screen id, the symbolic input field id) for the input fields of the map screens."""
+        out = {}
+        for sid in self.map_screens:
+            s = self.ex.screens[sid]
+            rec = (s.get("symbolic") or {}).get("input")
+            names = {self.ex.fields[c]["name"]: c for c in self.ex.all_fields(rec)} if rec else {}
+            for f in s.get("fields") or []:
+                if f.get("name") and f.get("input") and f["name"] + "I" in names:
+                    out.setdefault(f["name"], (sid, names[f["name"] + "I"]))
+        return out
+
+    def screen_outputs(self):
+        """symbolic output field id -> (screen id, map field) for the protected named fields of the map screens."""
+        out = {}
+        for sid in self.map_screens:
+            s = self.ex.screens[sid]
+            rec = (s.get("symbolic") or {}).get("output")
+            names = {self.ex.fields[c]["name"]: c for c in self.ex.all_fields(rec)} if rec else {}
+            for f in s.get("fields") or []:
+                if f.get("name") and not f.get("input") and f["name"] + "O" in names:
+                    out[names[f["name"] + "O"]] = (sid, f)
+        return out
+
+    def file_commands(self):
+        return [(r, c) for r, c in self.commands
+                if c.get("command") in FILE_COMMANDS and str(c.get("target") or "").startswith("file:")]
+
+    def transfers(self):
+        """[(kind, target unit, evidence)] for the XCTL / LINK / RETURN TRANSID transfers (candidates included)."""
+        out = []
+        for r in self.u.get("routines") or []:
+            for t in r.get("transfers") or []:
+                for c in t.get("candidates") or ([t["target"]] if t.get("target") else []):
+                    if c.startswith("transaction:"):
+                        c = (self.ex.root.get("transactions") or {}).get(c.split(":", 1)[1])
+                    if c:
+                        out.append((t.get("kind"), c, t.get("evidence") or []))
+            for call in r.get("calls") or []:
+                if "LINK" in (call.get("expr") or "").upper() and call.get("target"):
+                    unit = self.ex.callee(call["target"])
+                    if unit:
+                        out.append(("link", unit, call.get("evidence") or []))
+        return out
+
+
+# ------------------------------------------------------------------------------------------- discovery
+
+class Discovery:
+    def __init__(self, ex, project, force_login=None):
+        """force_login: the program a review chose as the login form (approve.py); None: discovery decides."""
+        self.ex, self.pr, self.force_login = ex, project, force_login
+        self.progs = {uid: Program(ex, uid) for uid in ex.units}
+        self.outside = {}   # menu program -> the options whose program is not in the model
+        self.questions = []
+        self.blockers = {}
+        for b in ex.order.get("blockers") or []:
+            self.blockers.setdefault(b["unit"], []).append(b)
+
+    def ask(self, qid, kind, document, path, question, proposal, model_ids, evidence):
+        self.questions.append({"id": unique(qid, {q["id"] for q in self.questions}), "kind": kind,
+                               "document": document, "path": path, "question": question, "proposal": proposal,
+                               "answer": None, "model_ids": sorted(set(model_ids)), "evidence": _ev(evidence)})
+
+    def application_name(self):
+        return _app_name(self.ex.folder, self.ex.root.get("source_root"))
+
+    def header(self, doc):
+        return {**HEADER, "document": doc, "model": {"index_id": self.ex.index_id}}
+
+    # -- which programs a screen program's request runs
+    def reached(self, uid):
+        """The units one request of a screen program runs: itself, the units it LINKs to, and the units it XCTLs
+        to that have no screen (they run on in the same request), transitively."""
+        out, todo = [uid], [uid]
+        while todo:
+            p = self.progs[todo.pop()]
+            for kind, target, _ in p.transfers():
+                if kind in ("link", "xctl") and target in self.progs and target not in out \
+                        and target not in self.ex.screen_programs:
+                    out.append(target)
+                    todo.append(target)
+        return out
+
+    # -- the login candidate
+    def login_candidates(self):
+        found = []
+        self.near_misses = []   # keyed READ + compared input, but no transfer to a screen program or no carry
+        for uid in self.ex.screen_programs:
+            c = self._login_candidate(self.progs[uid])
+            if c:
+                found.append(c)
+        return found
+
+    def _login_candidate(self, p):
+        inputs = p.screen_inputs()
+        input_ids = {fid: name for name, (_, fid) in inputs.items()}
+        reached_screens = sorted({t for k, t, _ in p.transfers()
+                                  if k == "xctl" and t in self.ex.screen_programs and t != p.id})
+        for r, c in p.file_commands():
+            if c["command"] != "READ":
+                continue
+            opts = c.get("options") or {}
+            key = (opts.get("RIDFLD") or {}).get("field")
+            into = (opts.get("INTO") or {}).get("field")
+            if not key or not into:
+                continue
+            user_inputs = [input_ids[s] for s in p.sources(key) if s in input_ids]
+            if len(user_inputs) != 1:
+                continue
+            record = self.ex.record_of(into)
+            rfields = self.ex.all_fields(record) | {into}
+            for line, a, b in p.scan.compares:
+                for x, y in ((a, b), (b, a)):
+                    if x not in rfields:
+                        continue
+                    pw_inputs = [input_ids[s] for s in p.sources(y) if s in input_ids]
+                    if len(pw_inputs) != 1 or pw_inputs[0] == user_inputs[0]:
+                        continue
+                    carried = self._carried(p, rfields, x, key, input_ids, user_inputs[0]) if reached_screens else None
+                    if not carried:
+                        if p.id not in [n["program"] for n in self.near_misses]:
+                            self.near_misses.append({
+                                "program": p.id, "store": c["target"], "user_id_field": user_inputs[0],
+                                "compared_field": pw_inputs[0], "record_field": x,
+                                "missing": "no XCTL to another screen program" if not reached_screens else
+                                           "the COMMAREA it passes carries no user id and type",
+                                "evidence": [*(c.get("evidence") or []),
+                                             *((p.routine_at(line) or {}).get("evidence") or [])]})
+                        continue
+                    if carried:
+                        return {"program": p.id, "screen": inputs[user_inputs[0]][0], "user": user_inputs[0],
+                                "password_input": pw_inputs[0], "store": c["target"], "record": record,
+                                "password": x, "key_field": key, "read": c, "compare_line": line,
+                                "reached": reached_screens, **carried}
+        return None
+
+    def _carried(self, p, rfields, password, key, input_ids, user):
+        """The outgoing COMMAREA's user id field and type field (a field of the record other than the password)."""
+        for r, c in p.commands:
+            if c.get("command") != "XCTL":
+                continue
+            area = ((c.get("options") or {}).get("COMMAREA") or {}).get("field")
+            if not area:
+                continue
+            afields = self.ex.all_fields(self.ex.record_of(area))
+            user_field = type_field = None
+            for f in sorted(afields):
+                srcs = p.sources(f) - {f}
+                if any(input_ids.get(s) == user for s in srcs) or key in srcs:
+                    user_field = user_field or f
+                typed = sorted(s for s in srcs if s in rfields and s not in (password, key)
+                               and not any(input_ids.get(x) for x in p.sources(s)))
+                if typed and f != user_field:
+                    type_field = type_field or (f, typed[0])
+            if user_field and type_field:
+                return {"commarea_user": user_field, "commarea_type": type_field[0], "role": type_field[1],
+                        "xctl": c}
+        return None
+
+    # -- operations
+    def effects(self, uid):
+        """[(store, record, command, kind of access, key field, unit)] of the file commands one request of the screen
+        program runs."""
+        out = []
+        for unit in self.reached(uid):
+            p = self.progs[unit]
+            obs = {tuple(e.get("evidence") or []): e for e in (p.u.get("observable") or {}).get("effects") or []}
+            mine = []
+            for r, c in p.file_commands():
+                e = obs.get(tuple(c.get("evidence") or []), {})
+                opts = c.get("options") or {}
+                area = (opts.get("INTO") or opts.get("FROM") or {}).get("field")
+                record = e.get("record") or (self.ex.record_of(area) if area else None)
+                key = e.get("key") or (opts.get("RIDFLD") or {}).get("field")
+                mine.append({"store": c["target"], "record": record, "command": c, "unit": unit, "key": key,
+                             "area": area})
+            # a command that names no record (DELETE, ENDBR, UNLOCK, STARTBR) acts on the record the unit's other
+            # commands on that store read or write, when they name exactly one
+            for e in mine:
+                if e["record"] is None:
+                    known = {x["record"] for x in mine if x["store"] == e["store"] and x["record"]}
+                    if len(known) == 1:
+                        e["record"] = known.pop()
+            out += mine
+        return out
+
+    def run(self):
+        ex = self.ex
+        self.left_out = []
+        kept = []
+        for uid in ex.screen_programs:
+            p = self.progs[uid]
+            if p.name not in self.pr.programs:
+                self.left_out.append({"program": uid, "reason": "not in the converted project (handlers.py "
+                                      "PROGRAMS)", "model_ids": [uid], "evidence": _ev(p.u.get("evidence"))})
+                continue
+            kept.append(uid)
+        # a program with no screen that a transaction starts and no screen program's request runs, acting on files
+        # (e.g. a transaction started from outside the application): its operations are its own, on a form with
+        # no screen
+        reached = {u for uid in kept for u in self.reached(uid)}
+        for uid in sorted(ex.units):
+            p = self.progs[uid]
+            if uid in ex.screen_programs or uid in reached or not p.file_commands() or p.name not in self.pr.programs:
+                continue
+            if p.u.get("transactions") or any(s.get("start") == "transaction" for s in p.u.get("starts") or []):
+                kept.append(uid)
+        candidates = [c for c in self.login_candidates() if c["program"] in kept]
+        if self.force_login is not None:
+            candidates = [c for c in candidates if c["program"] == self.force_login]
+        self.login = candidates[0] if len(candidates) == 1 else None
+        self.candidates = candidates
+
+        # records per store: one resource per (store, record)
+        per_program = {}
+        for uid in kept:
+            per_program[uid] = [e for e in self.effects(uid) if e["record"]]
+        for uid in kept:
+            if not per_program[uid] and self.blockers.get(uid):
+                b = self.blockers[uid][0]
+                self.left_out.append({"program": uid, "reason": b["reason"], "model_ids": [uid],
+                                      "evidence": _ev(b.get("evidence"))})
+        kept = [u for u in kept if not any(lo["program"] == u for lo in self.left_out)]
+        records = {}
+        for uid in kept:
+            for e in per_program[uid]:
+                records.setdefault((e["store"], e["record"]), []).append(e)
+        self.resources = []
+        taken = set()
+        stores_count = {}
+        for store, _ in records:
+            stores_count[store] = stores_count.get(store, 0) + 1
+        for (store, record), effs in sorted(records.items()):
+            base = name_of(store.split(":", 1)[-1])
+            if stores_count[store] > 1:
+                base += "_" + name_of(record.split("#")[-1].split(":")[-1])
+            self.resources.append({"name": unique(base, taken), "store": store, "record": record, "effects": effs,
+                                   "operations": []})
+        self._keys()
+        self._operations(kept)
+        self._forms(kept)
+        self._messages(kept)
+        self._not_available(kept)
+        self._entities()
+        self._project_records()
+        self._auth()
+        self._grouping()
+
+    def _resource(self, store, record):
+        for r in self.resources:
+            if (r["store"], r["record"]) == (store, record):
+                return r
+        return None
+
+    def _keys(self):
+        """A resource's key: the key field its commands name inside the record, else the record field at offset 0
+        with the length of the key the commands give (a question), else none (a question)."""
+        for i, r in enumerate(self.resources):
+            fields = self.ex.all_fields(r["record"]) | {r["record"]}
+            inside = sorted({e["key"] for e in r["effects"] if e["key"] in fields})
+            ev = [x for e in r["effects"] for x in e["command"].get("evidence") or []]
+            r["key"] = inside[0] if len(inside) == 1 else None
+            r["key_question"] = None
+            if r["key"] is None:
+                lengths = set()
+                for e in r["effects"]:
+                    k = e["key"]
+                    if not k:
+                        continue
+                    opt = ((e["command"].get("options") or {}).get("KEYLENGTH") or {}).get("bytes")
+                    f = self.ex.fields.get(k) or {}
+                    lengths.add(opt or f.get("length") or (f.get("type") or {}).get("length"))
+                at0 = [fid for fid, f, _ in self.ex.leaves(r["record"])
+                       if f.get("offset") in (0, None) and f.get("length") in lengths and len(lengths) == 1]
+                r["key"] = at0[0] if len(at0) == 1 and at0[0] != r["record"] else None
+                r["key_question"] = (inside, sorted(x for x in lengths if x), ev)
+
+    def _operations(self, kept):
+        login_prog = self.login["program"] if self.login else None
+        for uid in kept:
+            effs = self.effects(uid)
+            by_res = {}
+            for e in effs:
+                r = self._resource(e["store"], e["record"])
+                if r:
+                    by_res.setdefault(r["name"], (r, []))[1].append(e)
+            for rname, (r, es) in by_res.items():
+                cmds = {e["command"]["command"] for e in es}
+                for_update = any(e["command"]["command"] == "READ" and (e["command"].get("options") or {}).get("UPDATE")
+                                 for e in es)
+                kinds = {}  # kind -> None (the rule holds) or why it is only proposed
+                if login_prog == uid and r["store"] == self.login["store"]:
+                    kinds["action"] = None
+                else:
+                    if cmds & BROWSE:
+                        kinds["list"] = None if self._selects(self.progs[uid]) else (
+                            "it browses the store but its screen has no repeated rows with an input to select one")
+                    if "WRITE" in cmds:
+                        kinds["create"] = None
+                    if "READ" in cmds:
+                        kinds["read"] = None
+                    if "REWRITE" in cmds:
+                        kinds["update"] = None if for_update else "it rewrites with no READ UPDATE before"
+                    if "DELETE" in cmds:
+                        kinds["delete"] = None
+                for kind in sorted(kinds, key=KIND_ORDER.index):
+                    op = self._operation(r, uid, kind, es)
+                    op["_why"] = kinds[kind]
+                    if kinds[kind]:
+                        op["decided_by"] = "discovery-proposal"
+                    r["operations"].append(op)
+        for r in self.resources:
+            taken = set()
+            plain = {}
+            for o in r["operations"]:
+                plain.setdefault(o["_base"], []).append(o)
+            for o in r["operations"]:
+                name = o["_base"] if len(plain[o["_base"]]) == 1 else f"{o['_base']}_{name_of(self.progs[o['program']].name)}"
+                o["name"] = unique(name, taken)
+
+    def _selects(self, p):
+        """The program's screen has repeated rows with an input column (a selection)."""
+        for sid in p.map_screens:
+            s = self.ex.screens[sid]
+            for rep in s.get("repeats") or []:
+                for c in _columns(rep):
+                    first = next((f for f in s.get("fields") or [] if f.get("name") == c["names"][0]), {})
+                    if first.get("input"):
+                        return True
+        return False
+
+    def _operation(self, r, uid, kind, es):
+        p = self.progs[uid]
+        units = sorted({e["unit"] for e in es})
+        ev = []
+        for e in es:
+            ev += e["command"].get("evidence") or []
+        op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
+              "request": self._request(p, r), "conversation": None,
+              "model_ids": sorted({uid, r["store"], *units}), "evidence": _ev(ev), "decided_by": "discovery"}
+        if kind == "list":
+            op["paging"] = None
+        return op
+
+    def _request(self, p, r):
+        """One request field per map input outside the repeated rows: the record field the input is moved to (or
+        the resource key when it reaches the key a command reads by), else null."""
+        rfields = self.ex.all_fields(r["record"]) | {r["record"]}
+        keys = {e["key"] for e in r["effects"] if e["key"]}
+        repeated = self._repeated_names(p)
+        out, taken = [], set()
+        for name, (sid, fid) in sorted(p.screen_inputs().items(), key=lambda kv: self._pos(kv[1][0], kv[0])):
+            if name in repeated:
+                continue
+            reached = p.reaches(fid)
+            field = sorted(f for f in reached if f in rfields and f != r["record"])
+            if not field and reached & keys and r["key"]:
+                field = [r["key"]]
+            out.append({"name": unique(name_of(name), taken), "field": field[0] if field else None})
+        return out
+
+    def _pos(self, sid, name):
+        for f in self.ex.screens[sid].get("fields") or []:
+            if f.get("name") == name:
+                return (f["row"], f["col"])
+        return (0, 0)
+
+    def _repeated_names(self, p):
+        out = set()
+        for sid in p.map_screens:
+            for rep in self.ex.screens[sid].get("repeats") or []:
+                for col in _columns(rep):
+                    out |= set(col.get("names") or [])
+        return out
+
+    # -- forms
+    def _forms(self, kept):
+        self.forms = []
+        taken = set()
+        self.form_of = {}  # program -> [form names]
+        for uid in kept:
+            p = self.progs[uid]
+            res = [r for r in self.resources if any(o["program"] == uid for o in r["operations"])]
+            groups = [(r, [o for o in r["operations"] if o["program"] == uid]) for r in res] or [(None, [])]
+            for r, ops in groups:
+                base = name_of(p.name) if len(groups) == 1 else f"{name_of(p.name)}_{r['name']}"
+                form = self._form(p, unique(base, taken), r, ops)
+                self.forms.append(form)
+                self.form_of.setdefault(uid, []).append(form["name"])
+        for form in self.forms:
+            self._navigation(form)
+
+    def _form(self, p, name, r, ops):
+        menu = self._menu_table(p)
+        kind = "login" if self.login and self.login["program"] == p.id else (
+            "menu" if menu and not ops else "form")
+        screens = p.map_screens
+        fields, lists, rules = [], [], []
+        taken = set()
+        for sid in screens:
+            s = self.ex.screens[sid]
+            repeated = {n for rep in s.get("repeats") or [] for c in _columns(rep) for n in c["names"]}
+            layout = self._layout(sid)
+            for f in s.get("fields") or []:
+                if not f.get("name") or f["name"] in repeated:
+                    continue
+                field_name = name_of(f["name"])
+                if field_name in taken and any(x["name"] == field_name and x["screen"] == sid for x in fields):
+                    continue
+                taken.add(field_name)
+                fields.append({"name": field_name, "screen": sid, "map_field": f["name"], "label": self._label(s, f),
+                               "length": f["length"], "type": "numeric" if "NUM" in (f.get("attrb") or []) else "text",
+                               "input": bool(f.get("input")), "row": f["row"], "col": f["col"], "section": None,
+                               "model_ids": [sid], "evidence": _ev(f.get("evidence") or s.get("evidence"))})
+                if f.get("input"):
+                    rules += self._map_rules(field_name, f, sid, s)
+                if layout is not None and f["name"] not in layout:
+                    self.ask(f"layout_{name}_{field_name}", "other", "screens.json", "", f"The map field {f['name']} of "
+                             f"{sid} is not in the converted project's screen_layouts.py: the backend cannot fill "
+                             f"or read it. Leave it out of the form?", "leave it out", [sid],
+                             f.get("evidence") or s.get("evidence"))
+            for k, rep in enumerate(s.get("repeats") or []):
+                list_name = unique("rows" if k == 0 else f"rows_{k + 1}", taken)
+                cols = []
+                for c in rep.get("columns") or []:
+                    if c not in _columns(rep):
+                        self.ask(f"repeat_{name}_{name_of(c['stem'])}", "other", "screens.json", "",
+                                 f"The repeated fields {c['stem']} of {sid} stand on rows {c.get('rows')}, not on "
+                                 f"every row of the list ({rep.get('rows')}): they are drafted as separate fields. "
+                                 f"Are they a column of the list?", "separate fields", [sid], s.get("evidence"))
+                        continue
+                    first = next((f for f in s["fields"] if f.get("name") == c["names"][0]), {})
+                    cname = unique(name_of(c["stem"]), taken)
+                    cols.append({"name": cname, "label": self._header(s, first, rep), "length": first.get("length", 1),
+                                 "type": "numeric" if "NUM" in (first.get("attrb") or []) else "text",
+                                 "input": bool(first.get("input")), "map_fields": list(c["names"])})
+                    if first.get("input"):
+                        rules += self._map_rules(cname, first, sid, s)
+                lists.append({"name": list_name, "screen": sid, "rows": len(rep.get("rows") or []), "columns": cols,
+                              "model_ids": [sid], "evidence": _ev(s.get("evidence"))})
+        entries = [{"name": o["name"], "kind": ENTRY_KIND[o["kind"]], "operation": f"{r['name']}.{o['name']}"}
+                   for o in ops] if r else []
+        title = self._title(screens)
+        return {"name": name, "title": title or readable_title(kind, r, name), "kind": kind, "programs": [p.id],
+                "screens": list(screens), "resource": r["name"] if r else None, "sections": [], "fields": fields,
+                "lists": lists, "entries": entries, "keys": self._form_keys(p, screens), "navigation": [],
+                "rules": rules, "model_ids": [p.id, *screens], "evidence": _ev(p.u.get("evidence")),
+                "decided_by": "discovery-proposal", "_menu": menu, "_untitled": title is None}
+
+    def _layout(self, sid):
+        s = self.ex.screens[sid]
+        return self.pr.layouts.get((s.get("map"), s.get("mapset")))
+
+    @staticmethod
+    def _texts(s):
+        return [f for f in s.get("fields") or [] if not f.get("name") and isinstance(f.get("initial"), str)
+                and f["initial"].strip()]
+
+    def _label(self, s, f):
+        left = [t for t in self._texts(s) if t["row"] == f["row"] and t["col"] + t["length"] <= f["col"]]
+        if not left:
+            return None
+        t = max(left, key=lambda t: t["col"])
+        between = [x for x in s.get("fields") or [] if x.get("name") and x["row"] == f["row"]
+                   and t["col"] < x["col"] < f["col"]]
+        return None if between else clean_label(t["initial"])
+
+    def _header(self, s, first, rep):
+        """The text above a repeated column's first row (skipping rule lines of one repeated character)."""
+        rows = rep.get("rows") or [first.get("row", 0)]
+        a, b = first.get("col", 0), first.get("col", 0) + first.get("length", 1)
+        for row in range(rows[0] - 1, 0, -1):
+            over = [t for t in self._texts(s) if t["row"] == row and t["col"] < b and t["col"] + t["length"] > a]
+            over = [t for t in over if len(set(t["initial"].strip())) > 1]
+            if over:
+                return over[0]["initial"].strip()
+        return None
+
+    def _title(self, screens):
+        """The title literal of the form's screens (a bright text in the top quarter that is no label), the first
+        screen showing one; None when none does (a map name is never a label: R33)."""
+        for sid in screens:
+            s = self.ex.screens[sid]
+            top = (s.get("size") or {}).get("rows", 24) // 4
+            for t in sorted(self._texts(s), key=lambda t: (t["row"], t["col"])):
+                if t["row"] <= top and "BRT" in (t.get("attrb") or []) and not t["initial"].strip().endswith(":"):
+                    return t["initial"].strip()
+        return None
+
+    def _map_rules(self, field_name, f, sid, s):
+        cite = {"origin": "map", "model_ids": [sid], "evidence": _ev(f.get("evidence") or s.get("evidence")),
+                "decided_by": "discovery"}
+        out = [{"field": field_name, "kind": "length", "params": {"max": f["length"]}, "message": None, **cite}]
+        attrs = set(f.get("attrb") or []) | {str(v).upper() for v in (f.get("validn") or [])}
+        if "NUM" in attrs:
+            out.append({"field": field_name, "kind": "numeric", "params": {}, "message": None, **cite})
+        if attrs & {"MUSTENTER", "MUSTFILL"}:
+            out.append({"field": field_name, "kind": "required", "params": {}, "message": None, **cite})
+        return out
+
+    def _form_keys(self, p, screens):
+        legend = {}
+        for sid in screens:
+            for t in self._texts(self.ex.screens[sid]):
+                for aid, label in key_legend(t["initial"]):
+                    legend.setdefault(aid, (label, t.get("evidence")))
+        keys, seen = [], set()
+        tested = [(k["aid"], k.get("evidence")) for k in p.u.get("keys") or []]
+        for r, c in p.commands:
+            if c.get("command") == "HANDLE AID":
+                tested += [(a, c.get("evidence")) for a in (c.get("options") or {})]
+        for aid, ev in tested:
+            if aid in seen or not re.match(r"^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$", aid):
+                continue
+            seen.add(aid)
+            keys.append({"aid": aid, "label": legend.get(aid, (aid,))[0], "does": "submit", "target": None,
+                         "model_ids": [p.id], "evidence": _ev(ev or p.u.get("evidence"))})
+        if "ENTER" not in seen:
+            # the program tests other keys only: ENTER (the key a map is sent with) takes its default path
+            receive = [c for _, c in p.commands if c.get("command") == "RECEIVE MAP"]
+            if receive:
+                keys.insert(0, {"aid": "ENTER", "label": legend.get("ENTER", ("ENTER",))[0], "does": "submit",
+                                "target": None, "model_ids": [p.id], "evidence": _ev(receive[0].get("evidence"))})
+        return keys
+
+    def _menu_table(self, p):
+        """The options of a menu table: an XCTL whose program is a field of an OCCURS table that REDEFINES a block of
+        VALUE clauses. [(option, label, program unit or name, evidence)] or None."""
+        for r, c in p.commands:
+            if c.get("command") != "XCTL":
+                continue
+            pf = ((c.get("options") or {}).get("PROGRAM") or {}).get("field")
+            arr = self.ex.parent.get(pf) if pf else None
+            af = self.ex.fields.get(arr) or {}
+            if (af.get("type") or {}).get("t") != "array":
+                continue
+            table = self._decode_table(arr)
+            if table:
+                return [(*row, c.get("evidence")) for row in table], pf
+        return None
+
+    def _decode_table(self, arr):
+        af = self.ex.fields[arr]
+        holder = self.ex.parent.get(arr)
+        hf = self.ex.fields.get(holder) or {}
+        over = hf.get("overlays")
+        if not over or over not in self.ex.fields:
+            return None
+        data = {}
+        for fid in self.ex.all_fields(over):
+            f = self.ex.fields[fid]
+            init, off, ln = f.get("initial"), f.get("offset"), f.get("length")
+            if init is None or off is None or not ln:
+                continue
+            t = f.get("type") or {}
+            if isinstance(init, str) and init[:1] in "'\"":
+                text = init[1:-1].replace(init[0] * 2, init[0]).ljust(ln)[:ln]
+            elif t.get("t") == "decimal" and t.get("storage") == "zoned" and re.match(r"^\d+$", str(init)):
+                text = str(init).rjust(ln, "0")[-ln:]
+            else:
+                continue
+            for k, ch in enumerate(text):
+                data[off + k] = ch
+        elem = (af["type"].get("of") or {}).get("fields") or []
+        size = sum(e.get("length") or 0 for e in elem)
+        count = af["type"].get("count") or 0
+        base = af.get("offset")
+        if base is None or not size or not elem:
+            return None
+        rows = []
+        for i in range(count):
+            vals, off = {}, base + i * size
+            for e in elem:
+                chars = [data.get(off + k) for k in range(e["length"])]
+                if None in chars:
+                    return rows or None
+                vals[e["id"]] = "".join(chars)
+                off += e["length"]
+            nums = [e for e in elem if (e.get("type") or {}).get("t") == "decimal"]
+            texts = [e for e in elem if (e.get("type") or {}).get("t") == "text"]
+            if len(nums) != 1 or len(texts) < 2:
+                return None
+            prog = next((e for e in texts if e["id"] in self.ex.fields and self._is_program_field(e["id"])), None)
+            if prog is None:
+                return None
+            # the label: the longest other text of the row (a row may also hold e.g. a user type)
+            label = max((e for e in texts if e is not prog), key=lambda e: e.get("length") or 0)
+            name = vals[prog["id"]].strip()
+            rows.append((str(int(vals[nums[0]["id"]])), vals[label["id"]].strip(),
+                         f"prog:{name}" if f"prog:{name}" in self.ex.units else name))
+        return rows
+
+    def _is_program_field(self, fid):
+        return any(((c.get("options") or {}).get("PROGRAM") or {}).get("field") == fid
+                   for p in self.progs.values() for _, c in p.commands if c.get("command") == "XCTL")
+
+    def _navigation(self, form):
+        p = self.progs[form["programs"][0]]
+        nav, seen = [], set()
+        menu = form.pop("_menu")
+        if menu:
+            rows, pf = menu
+            for option, label, target, ev in rows:
+                forms = self.form_of.get(target, []) if target in self.progs else []
+                if forms:
+                    nav.append({"label": label, "option": option, "to": forms[0], "model_ids": [p.id, pf],
+                                "evidence": _ev(ev)})
+                    seen.add(forms[0])
+                elif target not in self.ex.units:
+                    # a program outside the model: the option is not available (a not_available entry)
+                    self.outside.setdefault(p.id, {"form": form["name"], "options": [], "model_ids": [p.id, pf],
+                                                   "evidence": _ev(ev)})["options"].append((option, label, target, ev))
+                else:
+                    self.ask(f"menu_option_{form['name']}_{option}", "other", "screens.json", "",
+                             f"Option {option} ({label}) of the menu of {p.id} transfers to {target}, which is no "
+                             f"screen program of the model with a form: it is not offered. Leave it out?",
+                             "leave it out", [p.id, pf], ev)
+        for kind, target, ev in p.transfers():
+            if target == p.id or kind not in ("xctl", "return-transid"):
+                continue
+            for to in self.form_of.get(target, [])[:1]:
+                if to in seen or to == form["name"]:
+                    continue
+                seen.add(to)
+                tf = next(f for f in self.forms if f["name"] == to)
+                nav.append({"label": tf["title"], "option": None, "to": to, "model_ids": [p.id, target],
+                            "evidence": _ev(ev or p.u.get("evidence"))})
+        form["navigation"] = nav
+
+    # -- messages
+    def _messages(self, kept):
+        self.messages = []
+        ids = set()
+        for uid in kept:
+            p = self.progs[uid]
+            outs = p.screen_outputs()
+            strings = p.strings
+            found = []
+            for target, lits in p.lits.items():
+                into = p.reaches(target) & set(outs)
+                if not into:
+                    continue
+                # a field that only ever holds constants (a VALUE moved in) is a header, not a message field
+                holders = {t for t in p.lits if p.reaches(t) & into}
+                if not any(explicit for t in holders for _, _, explicit in p.lits[t]):
+                    continue
+                for text, line, _ in lits:
+                    # a text: some letter outside the fields a STRING puts in (a separator alone is not one)
+                    words = re.sub(r"\{[^}]*\}", "", text) if text in strings.get(target, ()) else text
+                    if re.search(r"[A-Za-z]", words) and (text, target) not in [(f[0], f[1]) for f in found]:
+                        found.append((text, target, line))
+            refs = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"] if o["program"] == uid]
+            forms = [] if refs else self.form_of.get(uid, [])
+            for text, target, line in sorted(found, key=lambda f: f[2]):
+                r = p.routine_at(line)
+                self.messages.append({
+                    "id": unique(f"{name_of(p.name)}_{len([m for m in self.messages if m['program'] == uid]) + 1}", ids),
+                    "text": text, "program": uid, "field": target, "condition": None, "operations": refs,
+                    "forms": forms, "model_ids": [r["id"]] if r else [uid],
+                    "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery-proposal"})
+            mine = [i for i, m in enumerate(self.messages) if m["program"] == uid]
+            if mine:
+                self.ask(f"messages_{name_of(p.name)}", "condition", "resources.json", f"/messages/{mine[0]}",
+                         f"The messages of {uid} are every text that can reach its message field, read without "
+                         f"following the control flow (a text the program sends otherwise, e.g. by SEND TEXT, can be "
+                         f"among them), each attached to every operation (or form) of the program: keep, prune or "
+                         f"re-attach each one, and give its condition.",
+                         {"messages": [self.messages[i]["id"] for i in mine], "operations": refs, "forms": forms},
+                         [uid], [x for i in mine for x in self.messages[i]["evidence"]])
+
+    # -- programs with blockers
+    def _not_available(self, kept):
+        self.not_available = []
+        for unit, o in sorted(self.outside.items()):
+            listed = "; ".join(f"{opt} ({label}) -> {target}" for opt, label, target, _ in o["options"])
+            self.not_available.append({"program": unit, "commands": ["XCTL"],
+                                       "reason": f"menu options transfer to programs that are not in this model: "
+                                                 f"{listed}",
+                                       "operations": [], "forms": [o["form"]],
+                                       "options": [{"option": opt, "label": label,
+                                                    "program": target.split(":", 1)[1] if target.startswith("prog:")
+                                                    else target, "evidence": _ev(ev)}
+                                                   for opt, label, target, ev in o["options"]],
+                                       "model_ids": o["model_ids"], "evidence": o["evidence"]})
+        for unit, bs in sorted(self.blockers.items()):
+            ops = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"]
+                   if unit in o["model_ids"]]
+            forms = [f["name"] for f in self.forms if unit in f["programs"]]
+            if not ops and not forms:
+                continue
+            for b in bs:
+                self.not_available.append({"program": unit, "commands": list(b.get("commands") or []),
+                                           "reason": b["reason"], "operations": ops, "forms": forms,
+                                           "model_ids": [unit], "evidence": _ev(b.get("evidence"))})
+
+    # -- entities
+    def _entities(self):
+        self.entities = []
+        for r in self.resources:
+            cols, taken, decisions = [], set(), []
+            unwritten = self._unwritten(r)
+            asks = []
+            for fid, f, special in self.ex.leaves(r["record"]):
+                t = f.get("type") or {}
+                ev = _ev(f.get("evidence"))
+                if fid in unwritten and special is None:
+                    t = {**t, "t": "opaque"}       # the proposal: bytes (a question, decided at review)
+                    asks.append((len(cols), fid, f, unwritten[fid]))
+                if special == "redefines":
+                    decisions.append({"field": fid, "kind": "redefines", "choice": "not stored: the field it "
+                                      "redefines holds the bytes", "why": "one column per stored byte range",
+                                      "model_ids": [fid], "evidence": ev, "decided_by": "discovery"})
+                    continue
+                if special == "occurs":
+                    decisions.append({"field": fid, "kind": "occurs", "choice": "one column holding every "
+                                      "occurrence", "why": "the record layout is kept as stored",
+                                      "model_ids": [fid], "evidence": ev, "decided_by": "discovery"})
+                cols.append({"name": unique(name_of(f["name"]), taken), "type": _sql(t, f, special),
+                             "nullable": False, "field": fid, "model_ids": [fid], "evidence": ev})
+            key_col = next((c["name"] for c in cols if c["field"] == r["key"]), None)
+            rec = self.ex.file_definition(r["store"])
+            unit_rec = [s.get("recoverable") for p in self.progs.values() for s in p.u.get("stores") or []
+                        if s.get("store") == r["store"] and "recoverable" in s]
+            recoverable = rec.get("recoverable") if "recoverable" in rec else (unit_rec[0] if unit_rec else None)
+            ev = rec.get("evidence") or [x for e in r["effects"] for x in e["command"].get("evidence") or []]
+            self.entities.append({"table": r["name"], "store": r["store"], "record": r["record"],
+                                  "recoverable": recoverable, "columns": cols,
+                                  "primary_key": [key_col] if key_col else None, "indexes": [],
+                                  "decisions": decisions, "model_ids": [r["store"], r["record"]], "evidence": _ev(ev),
+                                  "decided_by": "discovery"})
+            i = len(self.entities) - 1
+            for j, fid, f, (writes, units) in asks:
+                col = cols[j]
+                self.ask(f"bytes_{r['name']}_{col['name']}", "other", "entities.json", f"/entities/{i}/columns/{j}/type",
+                         f"{fid} ({col['name']}): {', '.join(units)} WRITE{'s' if len(units) == 1 else ''} the "
+                         f"record of {r['store']} and no statement writes this text field (nor a group holding it): "
+                         "the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a "
+                         "text column cannot hold on every database. Proposed: store it as bytes (byte for byte); "
+                         "answer a char type to keep it text (a record holding X'00' there is then refused).",
+                         col["type"], [fid, r["store"], *units],
+                         [*(f.get("evidence") or []), *(x for c in writes for x in c.get("evidence") or [])])
+
+    def _unwritten(self, r):
+        """{field id: (WRITE commands, units)} of the record's text fields that a program creating records (a WRITE
+        of the store) never writes: no statement of that program writes the field or a group holding it (a group
+        MOVE, a READ INTO the record), and its WRITE is FROM the record itself (FROM another group fills every
+        field from it). The key is written by every WRITE (RIDFLD)."""
+        writes = [e for e in r["effects"] if (e["command"].get("command") or "").upper() == "WRITE"]
+        if not writes:
+            return {}
+        units = sorted({e["unit"] for e in writes})
+        leaves = [(fid, f) for fid, f, special in self.ex.leaves(r["record"])
+                  if special is None and (f.get("type") or {}).get("t") == "text" and fid != r.get("key")]
+        covered = set()
+        for e in writes:
+            area = e.get("area")
+            if area and self.ex.record_of(area) != r["record"]:
+                return {}                                   # WRITE FROM another group: its bytes fill the record
+        for u in units:
+            for rt in self.ex.units[u].get("routines") or []:
+                for w in rt.get("writes") or []:
+                    if w == r["record"] or self.ex.record_of(w) == r["record"]:
+                        return {}                           # the whole record is written (a group MOVE, READ INTO)
+                    covered.add(w)
+                    covered |= self.ex.all_fields(w)
+        return {fid: ([e["command"] for e in writes], units) for fid, f in leaves if fid not in covered}
+
+    def _project_records(self):
+        """The converted project's record codec for a store (handlers.py RECORDS) names the record's fields: one that
+        names others than the drafted record's is a question (the table maps a layout the backend does not read).
+        A store with no codec gets none: the backend then has no row mapping for it."""
+        for i, r in enumerate(self.resources):
+            names = [self.ex.fields[fid]["name"] for fid, _, _ in self.ex.leaves(r["record"])]
+            have = self.pr.records.get(r["store"])
+            if have is None:
+                self.ask(f"codec_{r['name']}", "other", "entities.json", f"/entities/{i}",
+                         f"The converted project has no record codec for {r['store']} (handlers.py RECORDS): the "
+                         f"table's rows cannot be given to the programs as records until it has one. Keep the "
+                         f"table as drafted from {r['record']}?", "keep", [r["store"], r["record"]],
+                         [x for e in r["effects"] for x in e["command"].get("evidence") or []])
+            elif have != names:
+                self.ask(f"codec_{r['name']}", "other", "entities.json", f"/entities/{i}",
+                         f"The converted project's record codec for {r['store']} has the fields {have}, the drafted "
+                         f"record {r['record']} has {names}: which layout does the table store?", r["record"],
+                         [r["store"], r["record"]], [x for e in r["effects"] for x in e["command"].get("evidence") or []])
+
+    # -- auth
+    def _auth(self):
+        self.auth = {"login": None, "claims": [], "access": [], "session": {"scope": "browser_tab", "claim": None}}
+        if len(self.candidates) > 1:
+            self.ask("login_form", "login", "auth.json", "/login",
+                     "Several screen programs look like the login form (each reads a user record by a typed key, "
+                     "compares a typed field with it, passes the user id and a type to other screen programs). "
+                     "Which one is the login form, if any?",
+                     {"choose_one_of": [self._login_summary(c) for c in self.candidates]},
+                     [c["program"] for c in self.candidates],
+                     [x for c in self.candidates for x in c["read"].get("evidence") or []])
+            return
+        c = self.login
+        if not c:
+            if self.near_misses:
+                self.ask("login_form", "login", "auth.json", "/login",
+                         "No screen program meets every sign-on test, but these read a record by a typed key and "
+                         "compare another typed field with it: is one of them the login form (then every other page "
+                         "needs its JWT), or does the application have none?",
+                         {"login": None, "near_misses": [{k: v for k, v in n.items() if k != "evidence"}
+                                                        for n in self.near_misses]},
+                         [n["program"] for n in self.near_misses], [x for n in self.near_misses for x in n["evidence"]])
+            return
+        p = self.progs[c["program"]]
+        res = self._resource(c["store"], c["record"])
+        form = next(f for f in self.forms if c["program"] in f["programs"] and f["resource"] == res["name"])
+        sign_on = next(o for o in res["operations"] if o["program"] == c["program"] and o["kind"] == "action")
+        fields = {f["map_field"]: f["name"] for f in form["fields"]}
+        roles, rtaken = [], set()
+        conds = (self.ex.fields[c["commarea_type"]].get("conditions") or
+                 self.ex.fields[c["role"]].get("conditions") or [])
+        holder = c["commarea_type"] if self.ex.fields[c["commarea_type"]].get("conditions") else c["role"]
+        names = [x["name"] for x in conds]
+        for cond in conds:
+            for v in cond.get("values") or []:
+                if v.get("kind") == "literal":
+                    roles.append({"value": v["text"], "name": unique(_role_name(cond["name"], names, v["text"]),
+                                                                     rtaken),
+                                  "model_ids": [holder], "evidence": _ev(self.ex.fields[holder].get("evidence")),
+                                  "_cond": cond["name"]})
+        key = res["key"] or c["key_field"]
+        ev = _ev([*(c["read"].get("evidence") or []), *(c["xctl"].get("evidence") or [])])
+        login = {"form": form["name"], "operation": f"{res['name']}.{sign_on['name']}", "program": c["program"],
+                 "screen": c["screen"], "user_id_field": fields.get(c["user"]),
+                 "password_field": fields.get(c["password_input"]), "user_store": c["store"],
+                 "user_record": c["record"], "user_key": key, "password": c["password"], "role": c["role"],
+                 "roles": [{k: v for k, v in r.items() if k != "_cond"} for r in roles],
+                 "compare_as": None,
+                 "model_ids": sorted({c["program"], c["store"]}), "evidence": ev, "decided_by": "discovery"}
+        claims = [{"name": "user_id", "commarea_field": c["commarea_user"], "from": key,
+                   "model_ids": [c["commarea_user"]], "evidence": _ev(self.ex.fields[c["commarea_user"]].get("evidence"))},
+                  {"name": "role", "commarea_field": c["commarea_type"], "from": c["role"],
+                   "model_ids": [c["commarea_type"]], "evidence": _ev(self.ex.fields[c["commarea_type"]].get("evidence"))}]
+        self.auth = {"login": login, "claims": claims, "access": self._access(p, roles),
+                     "session": {"scope": "login", "claim": "session_id"}}
+        tx = self._transactions(c["program"])
+        entry = (f"It is started by transaction {', '.join(t for t, _ in tx)}"
+                 + (" and no other screen program transfers to it" if not self._entered_from(c["program"]) else
+                    f"; {', '.join(self._entered_from(c['program']))} transfer to it") + "." if tx else
+                 "No transaction starts it: is it the entry?")
+        self.ask("login_form", "login", "auth.json", "/login",
+                 f"Is {c['program']} the login form? It reads {c['store']} by the typed "
+                 f"{c['user']}, compares {self.ex.fields[c['password']]['name']} with the typed "
+                 f"{c['password_input']}, and passes the user id and {self.ex.fields[c['role']]['name']} to "
+                 f"{', '.join(c['reached'])}. {entry} Once approved every other page and API call needs its JWT.",
+                 {**self._login_summary(c), "transactions": [t for t, _ in tx],
+                  "entered_from": self._entered_from(c["program"])},
+                 [c["program"], c["store"], c["password"], c["role"], *[f"transaction:{t}" for t, _ in tx]],
+                 [*ev, *[x for _, e in tx for x in e]])
+
+    def transactions(self):
+        """The model's transactions (model.json `transactions`) whose program is a unit of the export: the backend
+        maps a RETURN TRANSID to the program that runs next with them."""
+        out = []
+        for tx, unit in sorted((self.ex.root.get("transactions") or {}).items()):
+            if unit not in self.ex.units:
+                continue
+            ev = [x for u in self.ex.units.values() for r in u.get("routines") or [] for tr in r.get("transfers") or []
+                  if tr.get("kind") == "return-transid" and f"transaction:{tx}" in (tr.get("candidates") or [])
+                  for x in tr.get("evidence") or []]
+            out.append({"transid": tx, "program": unit, "model_ids": [f"transaction:{tx}", unit],
+                        "evidence": _ev(ev or self.ex.units[unit].get("evidence"))})
+        return out
+
+    def queues(self):
+        """The TS and TD queues the region defines (model.json definitions.queue: TXSeries TSD / TDD, ...) with their
+        recoverability as the model states it (null: not stated): the backend rolls a queue back with the task only
+        when it is recoverable."""
+        out = []
+        for name, d in sorted(((self.ex.root.get("definitions") or {}).get("queue") or {}).items()):
+            a = d.get("attributes") or {}
+            kind = a.get("queue_kind")
+            if kind not in ("ts", "td"):
+                continue
+            out.append({"name": name, "kind": kind, "dest_type": a.get("dest_type") if kind == "td" else None,
+                        "recoverable": d.get("recoverable"), "model_ids": [f"queue:{name}"],
+                        "evidence": _ev(d.get("evidence"))})
+        return out
+
+    def _transactions(self, uid):
+        """[(transaction, evidence)] of the transactions that start the unit (model.json transactions), the evidence
+        being the RETURN TRANSID commands that name them."""
+        out = []
+        for tx, unit in sorted((self.ex.root.get("transactions") or {}).items()):
+            if unit != uid:
+                continue
+            ev = [x for p in self.progs.values() for r in p.u.get("routines") or [] for tr in r.get("transfers") or []
+                  if tr.get("kind") == "return-transid" and f"transaction:{tx}" in (tr.get("candidates") or [])
+                  for x in tr.get("evidence") or []]
+            out.append((tx, ev or list(self.progs[uid].u.get("evidence") or [])))
+        return out
+
+    def _entered_from(self, uid):
+        """The other screen programs that XCTL to the unit."""
+        return sorted(p.id for p in self.progs.values() if p.id != uid and p.id in self.ex.screen_programs
+                      and any(k == "xctl" and t == uid for k, t, _ in p.transfers()))
+
+    def _login_summary(self, c):
+        return {"program": c["program"], "screen": c["screen"], "user_id_field": c["user"],
+                "password_field": c["password_input"], "user_store": c["store"], "user_record": c["record"],
+                "password": c["password"], "role": c["role"], "reaches": c["reached"]}
+
+    def _access(self, p, roles):
+        """Per role, the forms reachable from the program the login transfers to under that role's condition."""
+        if not roles:
+            return []
+        by_cond = {r["_cond"]: r for r in roles}
+        target_of = {}
+        for line, words, guards in p.scan.execs:
+            if [w for w in words if w != "CICS"][:1] != ["XCTL"]:
+                continue
+            c = next((cc for (_, cc) in p.commands if cc.get("line") == line and cc.get("command") == "XCTL"), None)
+            target = (c or {}).get("target")
+            if target not in self.form_of:
+                target = None
+            for g in reversed(guards):
+                if g["kind"] != "if":
+                    continue
+                cw = cobol_scan.condition_words(g["cond"])
+                if len(cw) == 1 and cw[0] in by_cond:
+                    if g["branch"] == "then":
+                        target_of[cw[0]] = target
+                    else:
+                        for other in by_cond:
+                            if other != cw[0]:
+                                target_of.setdefault(other, target)
+                    break
+        if not target_of:
+            self.ask("access_roles", "access", "auth.json", "/access",
+                     f"Which pages may each user type use? The login program {p.id} does not choose its next "
+                     f"program by the type's condition names.", None, [p.id], p.u.get("evidence"))
+            return []
+        access = []
+        login_forms = set(self.form_of.get(p.id, []))
+        for cond, role in by_cond.items():
+            start = self.form_of.get(target_of.get(cond), [])[:1]
+            forms, todo = [], list(start)
+            while todo:
+                f = todo.pop(0)
+                if f in forms or f in login_forms:
+                    continue
+                forms.append(f)
+                form = next(x for x in self.forms if x["name"] == f)
+                todo += [n["to"] for n in form["navigation"]]
+            ops = [e["operation"] for f in forms for e in next(x for x in self.forms if x["name"] == f)["entries"]]
+            access.append({"role": role["name"], "forms": forms, "operations": list(dict.fromkeys(ops)),
+                           "model_ids": [p.id], "evidence": _ev(p.u.get("evidence")), "decided_by": "discovery"})
+        self.ask("access_roles", "access", "auth.json", "/access",
+                 "Each user type may use the pages reachable from the program the login transfers to under that "
+                 "type's condition (menus and the pages they lead to). Is that the access to enforce?",
+                 [{"role": a["role"], "forms": a["forms"]} for a in access], [p.id], p.u.get("evidence"))
+        return access
+
+    def _grouping(self):
+        login = self.login["program"] if self.login else None
+        for r in self.resources:
+            programs = sorted({o["program"] for o in r["operations"]} - {login})
+            if len(programs) > 1:
+                i = next(k for k, f in enumerate(self.forms) if f["resource"] == r["name"] and f["kind"] != "login")
+                self.ask(f"merge_{r['name']}_forms", "grouping", "screens.json", f"/forms/{i}",
+                         f"These screen programs act on {r['store']}: do they form one web form with several "
+                         f"entries?", {"programs": programs}, programs,
+                         [x for o in r["operations"] if o["program"] in programs for x in o["evidence"]])
+        for uid, names in self.form_of.items():
+            if len(names) > 1:
+                i = next(k for k, f in enumerate(self.forms) if f["name"] == names[0])
+                self.ask(f"split_{name_of(self.progs[uid].name)}_forms", "grouping", "screens.json", f"/forms/{i}",
+                         f"The operations of {uid} act on several resources, so its screen is drafted as one form "
+                         f"per resource: is it one page offering all of them?", {"programs": [uid], "forms": names},
+                         [uid], self.progs[uid].u.get("evidence"))
+
+    # -- the documents
+    def documents(self):
+        resources = []
+        for i, r in enumerate(self.resources):
+            ops = sorted(r["operations"], key=lambda o: (KIND_ORDER.index(o["kind"]), o["name"]))
+            evidence = [x for o in ops for x in o["evidence"]]
+            resources.append({"name": r["name"], "store": r["store"], "record": r["record"], "key": r["key"],
+                              "operations": [{k: v for k, v in o.items() if not k.startswith("_")} for o in ops],
+                              "model_ids": sorted({r["store"], r["record"]}), "evidence": _ev(evidence),
+                              "decided_by": "discovery-proposal"})
+            self.ask(f"name_resource_{r['name']}", "name", "resources.json", f"/resources/{i}/name",
+                     f"The resource on {r['store']} is named from the store: what is its name?", r["name"],
+                     [r["store"], r["record"]], evidence)
+            for j, o in enumerate(ops):
+                if o.get("_why"):
+                    self.ask(f"kind_{r['name']}_{o['name']}", "other", "resources.json",
+                             f"/resources/{i}/operations/{j}/kind",
+                             f"Is {o['program']} a {o['kind']} of {r['store']}? {o['_why'][0].upper()}{o['_why'][1:]}.",
+                             o["kind"], o["model_ids"], o["evidence"])
+            if r["key_question"] is not None:
+                inside, lengths, ev = r["key_question"]
+                self.ask(f"key_{r['name']}", "other", "resources.json", f"/resources/{i}/key",
+                         f"The commands on {r['store']} name no key field inside the record {r['record']}"
+                         + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
+                         r["key"], [r["store"], r["record"]], ev)
+        for i, n in enumerate(self.not_available):
+            self.ask(f"not_available_{name_of(n['program'].split(':', 1)[-1])}", "other", "resources.json",
+                     f"/not_available/{i}",
+                     f"{n['program']} runs {', '.join(n['commands'])}, which the translation cannot run "
+                     f"({n['reason']}): the command stands as a refusal, so a request that reaches it fails with "
+                     f"that refusal's error. Keep these operations and forms?",
+                     {"keep": True, "operations": n["operations"], "forms": n["forms"]}, n["model_ids"],
+                     n["evidence"])
+        for i, e in enumerate(self.entities):
+            for j, d in enumerate(e["decisions"]):
+                self.ask(f"{d['kind']}_{e['table']}_{j + 1}", "other", "entities.json", f"/entities/{i}/decisions/{j}",
+                         f"How is {d['field']} ({d['kind']}) stored?", d["choice"], d["model_ids"], d["evidence"])
+        if self.login:
+            res = self._resource(self.login["store"], self.login["record"])
+            for e in self.entities:
+                if e["store"] == res["store"]:
+                    for c in e["columns"]:
+                        if c["field"] == self.login["password"]:
+                            c["role"] = "password_hash"
+        # about the whole application: cited by a screen or a store, so that no program's bundle shows it
+        sid = next((s for f in self.forms for s in f["screens"]), None)
+        first = next((p for f in self.forms for p in f["programs"]), None)
+        ev = self.progs[first].u.get("evidence") if first else None   # the source text of the first page's program
+        about = ([sid], ev or self.ex.screens[sid].get("evidence")) if sid else \
+            next((([r["store"]], ev or r["evidence"]) for r in resources), None)
+        if about:
+            self.ask(APP_NAME, "name", "resources.json", "", "What is the application's name (the API's and the "
+                     "web pages' title)? It is proposed from the folder the model was made from.",
+                     self.application_name(), *about)
+        for i, f in enumerate(self.forms):
+            f.pop("_menu", None)
+            untitled = f.pop("_untitled", False)
+            title_from = (f"its screens show no title, so the title {f['title']!r} is proposed from what the form is "
+                          f"(a map name is never shown to users)" if untitled else "its title is the screen's")
+            self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
+                     f"Form {f['name']} ({', '.join(f['programs'])}): its name and field labels are taken from the "
+                     f"program and the map (labels without their trailing ':'), {title_from}, and every key only "
+                     f"submits the form: confirm or correct them.",
+                     {"name": f["name"], "title": f["title"],
+                      "labels": {x["name"]: x["label"] for x in f["fields"]},
+                      "keys": {k["aid"]: {"label": k["label"], "does": k["does"]} for k in f["keys"]}},
+                     f["model_ids"], f["evidence"])
+        return {
+            "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
+                               "left_out": self.left_out, "not_available": self.not_available,
+                               "transactions": self.transactions(), "queues": self.queues()},
+            "entities.json": {**self.header("entities"), "entities": self.entities},
+            "screens.json": {**self.header("screens"), "forms": self.forms},
+            "auth.json": {**self.header("auth"), **self.auth},
+            "decisions.json": {**self.header("decisions"), "approved": False, "questions": self.questions,
+                               "approved_hash": None},
+        }
+
+
+def _app_name(folder, source_root):
+    """The first folder name that is no generic one, from the model's source folder up, then the export's."""
+    for start in ([(folder / source_root)] if source_root else []) + [folder]:
+        p = Path(str(start)).resolve()
+        for part in [p, *p.parents]:
+            if part.name.lower() not in GENERIC_FOLDERS:
+                return part.name
+    return "application"
+
+
+def key_legend(text):
+    """[(aid, label)] of a map's key legend text (`ENTER=Sign-on  F3=Exit  PA1=Cancel`): `F<n>` is `PF<n>`."""
+    out = []
+    for aid, label in re.findall(r"\b(ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=([A-Za-z][\w-]*(?: [A-Za-z][\w-]*)*)", text):
+        if re.match(r"^F\d+$", aid):
+            aid = "P" + aid
+        out.append((aid, label.strip()))
+    return out
+
+
+def readable_title(kind, resource, name):
+    """A readable title for a form whose screens show none (R33: a map name is never a label): what the form is
+    (the sign-on, a menu, the form of a resource), else its name in words. Only a proposal: the form's name question
+    asks the review to confirm it."""
+    if kind == "login":
+        return "Sign on"
+    if kind == "menu":
+        return "Menu"
+    words = (resource["name"] if resource else name).replace("_", " ").strip()
+    return words[:1].upper() + words[1:] if words else "Form"
+
+
+def clean_label(text):
+    """A label as proposed: the map text without the trailing ':' and the runs of spaces around it."""
+    label = re.sub(r"\s+", " ", text).strip()
+    label = re.sub(r"\s*:$", "", label).strip()
+    return label or None
+
+
+def _columns(rep):
+    """The columns of a repeated group that stand on every one of its rows (the others are separate fields)."""
+    rows = list(rep.get("rows") or [])
+    return [c for c in rep.get("columns") or [] if list(c.get("rows") or rows) == rows
+            and len(c.get("names") or []) == len(rows)]
+
+
+def _role_name(cond, names, value):
+    """A role's name from its condition name, without the prefix every condition name of the field shares."""
+    parts = [n.split("-") for n in names]
+    common = 0
+    while len(parts) > 1 and all(len(p) > common + 1 for p in parts) and len({p[common] for p in parts}) == 1:
+        common += 1
+    n = name_of("-".join(cond.split("-")[common:]))
+    return n if n and not n.startswith("n_") else name_of(f"role-{value}")
+
+
+def _sql(t, f, special):
+    length = f.get("length") or t.get("length")
+    if special == "occurs" or t.get("t") not in ("text", "decimal", "int"):
+        return {"sql": "bytes", "length": length or 1}
+    if t["t"] == "text":
+        return {"sql": "char", "length": t.get("length") or length or 1}
+    if t["t"] == "int":
+        bits = t.get("bits") or 32
+        return {"sql": "smallint" if bits <= 16 else "integer" if bits <= 32 else "bigint"}
+    return {"sql": "decimal", "precision": t.get("precision") or 1, "scale": t.get("scale") or 0}
+
+
+class EvidenceError(Exception):
+    pass
+
+
+def _ev(ids):
+    """The evidence ids, once each, in order. A malformed id, or none at all where the contract needs one, is an
+    error (the model export is not as codemap writes it): never dropped silently."""
+    out = []
+    for x in ids or []:
+        if not (isinstance(x, str) and validate.EVIDENCE.match(x)):
+            raise EvidenceError(f"malformed evidence id {x!r} in the model export")
+        if x not in out:
+            out.append(x)
+    if not out:
+        raise EvidenceError("an entry has no evidence in the model export")
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--model", help="the codemap model export folder")
+    ap.add_argument("--project", help="the converted project's package folder (handlers.py, screen_layouts.py)")
+    ap.add_argument("--design", help="the design folder; drafts go to <design>/draft")
+    args = ap.parse_args(argv)
+    missing = [f"--{k}" for k in ("model", "project", "design") if not getattr(args, k)]
+    if missing:
+        print(f"NEED_SETTINGS: {', '.join(missing)}")
+        return 2
+    design = Path(args.design)
+    existing = design / "decisions.json"
+    if existing.exists():
+        try:
+            old = json.loads(existing.read_text(encoding="utf-8"))
+        except ValueError:
+            old = {}
+        answered = [q.get("id") for q in old.get("questions") or [] if q.get("answer") is not None]
+        if answered or old.get("approved"):
+            print(f"decisions.json: already holds answers ({', '.join(map(str, answered)) or 'approved'}); "
+                  f"discovery would overwrite them: move it away first")
+            return 1
+    placed = sorted((design / "judgment").glob("*.json")) if (design / "judgment").exists() else []
+    if placed:
+        print(f"judgment: {len(placed)} judgment answers are placed in {design / 'judgment'}; discovery would "
+              f"overwrite the drafts they changed: move the folder (and decisions.json) away first")
+        return 1
+    try:
+        ex = Export(args.model)
+        pr = Project(args.project)
+    except InputError as e:
+        print(f"{e.what}: {e}")
+        return 2
+    d = Discovery(ex, pr)
+    try:
+        d.run()
+        docs = d.documents()
+    except EvidenceError as e:
+        print(f"evidence: {e}")
+        return 1
+    (design / "draft").mkdir(parents=True, exist_ok=True)
+    for name, doc in docs.items():
+        path = design / name if name == "decisions.json" else design / "draft" / name
+        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    ops = sum(len(r["operations"]) for r in docs["resources.json"]["resources"])
+    login = docs["auth.json"]["login"]
+    print(f"DISCOVERED: {len(docs['resources.json']['resources'])} resources, {ops} operations, "
+          f"{len(docs['screens.json']['forms'])} forms, login {login['program'] if login else 'none'}, "
+          f"{len(docs['decisions.json']['questions'])} questions")
+    problems = validate.validate(design / "draft", validate.Model(args.model), draft=True)
+    for line in problems:
+        print(line)
+    if problems:
+        return 1
+    print("VALID: 5 documents (draft)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

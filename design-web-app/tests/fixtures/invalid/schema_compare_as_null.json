@@ -1,0 +1,12 @@
+{
+ "why": "a final login must say how the program compares the typed password",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/compare_as",
+   "value": null
+  }
+ ],
+ "expect": "auth.json/login/compare_as: null is not of type object"
+}

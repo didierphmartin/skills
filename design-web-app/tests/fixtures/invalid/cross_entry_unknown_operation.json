@@ -1,0 +1,12 @@
+{
+ "why": "an entry's operation exists",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/entries/0/operation",
+   "value": "parts.browse"
+  }
+ ],
+ "expect": "screens.json/forms/2/entries/0/operation: unknown operation parts.browse"
+}

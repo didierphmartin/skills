@@ -1,0 +1,464 @@
+# The design documents (contract 0.1)
+
+Five JSON documents in the output project's `design/` folder are the contract between `design-web-app` (which
+writes them), `build-web-backend` (Python now, Java in P6) and `build-web-client` (React). They are
+language-neutral: no Python, Java or TypeScript names or types appear in them. `schemas/*.schema.json`
+(JSON Schema 2020-12) are the exact form; `scripts/validate.py` checks the schemas and everything listed under
+"Cross-checks". A field a later version needs is added to the schema, this file and a validator test in the same
+commit; every document refuses keys outside its schema.
+
+## Conventions (every document)
+
+- **Header:** `schema_version` (`"0.1"`), `document` (`"resources"`, `"entities"`, `"screens"`, `"auth"`,
+  `"decisions"`), `model` `{index_id}`: the codemap index the documents were designed from (must be the model's
+  `index_id`).
+- **Citations:** every entry carries `model_ids` (one or more codemap model ids: `prog:...`, `cpy:...#FIELD`,
+  `screen:MAPSET.MAP`, `file:...`) and `evidence` (one or more `ev:` + 12 hex ids; each names a file and lines
+  through codemap's `evidence` tool). Both lists are non-empty and must resolve in the model export.
+- **Model references:** a key documented as *unit*, *screen*, *store* or *type* holds a model id of that kind
+  (`model.json` → `files.units` / `files.screens` / `files.types`; a store is a `store` id of a unit's store
+  accesses). A *record* is a type, or a field of a unit (`prog:X#FIELD`: the area a command reads INTO or writes
+  FROM when no copybook holds the layout); its fields are the field itself and every field under it. A key documented as *model id* holds any id of the export (fields included); *field of R* means a
+  field id inside the record type R (nested records and named types followed).
+- **COMMAREA field:** a field inside a record that a command of some unit names in its `COMMAREA` option.
+- **`decided_by`:** `discovery` (written by a script from the model by a rule that holds), `discovery-proposal`
+  (written by discovery from a heuristic: a `decisions.json` question asks to confirm or correct it; drafts only,
+  final documents refuse it), `judgment` (from a bundle answer), `review` (a person's answer in `decisions.json`).
+- **Names** (resources, operations, request and response fields, forms, fields, sections, lists, entries, tables,
+  columns, roles, claims, messages, questions, cursor keys, version values): lower case letters, digits and `_`,
+  starting with a letter. They become URL segments, JSON keys and identifiers in every target language unchanged.
+- **Operation reference** (`opRef`): `<resource>.<operation>`, e.g. `orders.list`.
+- **Terminal key** (`aid`): `ENTER`, `CLEAR`, `PF1`..`PF24`, `PA1`..`PA3`.
+- **Map field:** a field `name` of a screen document of the model (`screens/*.json` → `fields[].name`).
+- **Value source** (`from`): where a value given to the program comes from, one of:
+
+  | source | the value |
+  |---|---|
+  | `request.<f>` | the request field `<f>` of the operation (`request[]`) |
+  | `cursor.<k>` | the cursor key `<k>` of the list's opaque cursor (`paging.cursor_keys`); empty on the first page |
+  | `version.<v>` | the value `<v>` of the version token the update sends back (`uses_version` → that read's `version`) |
+  | `claim.<n>` | the JWT claim `<n>` (`auth.json` → `claims`) |
+  | `session.id` | the web session id, standing for the terminal id (see `auth.json` → `session`) |
+  | `literal:<text>` | the text after `literal:`, as written (spaces kept) |
+
+## `resources.json` — what the application does to its stores
+
+| key | content |
+|---|---|
+| `resources[]` | `name`; `store` (*store*); `record` (*record*: the record layout stored); `key` (*field of `record`*: the key field; null in a draft when discovery cannot tell, with a question); `operations[]`; citations; `decided_by` |
+| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource by the same program with the same key and response merged into this one; their entries now run it. Reads by different programs never merge: each runs its own program, whose messages are its own); citations; `decided_by` |
+| `request[]` | the request body's fields: `name`; `field` (*model id* of the record field whose type and length it has, or null) |
+| `conversation` | `exchanges[]` (at least one, in order) and `result` |
+| `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step) |
+| `result` | `fields[]` `{map_field, to}` (response fields read from the map; each `to` once); `rows` (list only, required there: `{list, columns[] {column, to}}`: the rows of the `screens.json` list `list` of a form offering this operation, each list column given a response field name `to`, each `to` once; the map fields of each row are the list column's `map_fields`); `message` (the map field carrying the message, or null); `next`: the *unit* the program transfers to, null, or, when it transfers by a condition, a list in order of `{when, unit, model_ids?, evidence}`: `when` `{field (*model id*: a COMMAREA or record field) \| claim (a claim name), values[]}` (the transfer when the field holds one of the values after the last exchange), or null (otherwise: the last item only); `state_to[]` `{field (model id: a COMMAREA field), to (name)}` (what is read back from the COMMAREA after the last exchange) |
+| `paging` | the screen's paging, kept by the API (one page per call, the screen's page size and order, an opaque cursor): `page_size` (the rows of the list `result.rows.list`); `order[]` `{field (model id), direction: asc \| desc}` (the browse order); `cursor_keys[]` `{name, field (model id: the COMMAREA field the program pages from)}`; `next_from[]` and `previous_from[]` `{key (a cursor key), field (model id)}`: where, after the exchange, the key values of the next / previous page are read; `next_exchange` and `previous_exchange` (optional, an exchange or null): the exchange that gives the next / previous page when the program pages with its own keys (e.g. PF8 / PF7 with the cursor's values in its COMMAREA), its sources may take `cursor.<k>`; null or absent: the operation's own exchanges run with the cursor's values. The cursor is null when the program reaches the end of the store. |
+| `version` | the show-then-update concurrency check: `[{name, field (model id)}]`, the values the program keeps between its exchanges (read back after the read); the API returns them as a signed version token. A read has a `version` only when its program keeps values between its show and its update exchange (e.g. the record as shown, to compare before the rewrite); a program that keeps none has no version and no token (that is no defect and nothing refuses it) |
+| `uses_version` | on an update: the opRef of the read of the same resource whose version token it sends back; its exchanges take `version.<v>` |
+| `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
+| `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
+| `transactions[]` | the model's transactions (model.json `transactions`) whose program is a unit of the export: `transid`; `program` (*unit*: the program it starts); citations (`model_ids`: the transaction and the program; `evidence`: the RETURN TRANSID commands naming it, else the program's). The backend runs a conversation's next exchange, and reads where a program went, through them: a RETURN TRANSID names the program that runs next |
+| `queues[]` | the TS and TD queues the region defines (model.json `definitions.queue`: TXSeries TSD / TDD, ...): `name`; `kind` `ts` or `td`; `dest_type` (a TD queue's destination type, e.g. `intrapartition`, `extrapartition`; null for TS); `recoverable` as the model states it (TSD `RecoverFlag`, TDD `RecoveryType`; null: not stated); citations (`model_ids`: `queue:<name>`). The backend rolls a queue back with an abended task only when it is recoverable: an unstated TS queue is not (IBM's default), an unstated TD queue follows its TDD default (not recoverable) |
+| `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; `options[]` (a menu's options that transfer to programs outside the model, drafted by discovery: `{option, label, program, evidence}`; the client shows them disabled with their label; `program` is developer metadata, never shown to users); citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
+
+## `entities.json` — the tables
+
+| key | content |
+|---|---|
+| `entities[]` | `table`; `store` (*store*); `record` (*record*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key; null in a draft when the key is not known); `indexes[]` `{name, columns[], unique}` (alternate indexes); `decisions[]`; citations; `decided_by` |
+| `columns[]` | `name`; `type` `{sql, length?, precision?, scale?}`; `nullable`; `field` (*field of the table's `record`*: the record ↔ row mapping); `role` (optional, below); citations |
+| `decisions[]` | `field` (*model id*); `kind` `redefines` or `occurs`; `choice`; `why`; citations; `decided_by` (REDEFINES and OCCURS are never mapped silently) |
+
+Column types (`type.sql`), with how each backend writes them (only types both databases have, no per-database SQL):
+
+| `sql` | needs | MySQL 8 | Postgres 16 |
+|---|---|---|---|
+| `char` | `length` | `CHAR(n)` | `CHAR(n)` |
+| `varchar` | `length` | `VARCHAR(n)` | `VARCHAR(n)` |
+| `text` | | `TEXT` | `TEXT` |
+| `bytes` | `length` (the most bytes) | `VARBINARY(n)` | `BYTEA` (the length is the application's limit) |
+| `smallint`, `integer`, `bigint` | | same name | same name |
+| `decimal` | `precision`, `scale` | `DECIMAL(p,s)` | `NUMERIC(p,s)` |
+| `date`, `time`, `timestamp` | | `DATE`, `TIME`, `DATETIME(6)` | `DATE`, `TIME`, `TIMESTAMP` |
+
+Column `role`:
+- `password_hash`: the column stores the user record's password field (`auth.json` → `login.password`) as an
+  Argon2id hash (the declared exception). The record codec gives the program a **placeholder** in that field: on
+  sign-on the backend verifies the typed password against the hash and, only when it matches, puts the typed value
+  in the field so the program's own comparison and messages run unchanged; otherwise the program sees a value that
+  cannot match. An update form shows the password empty: empty keeps the current hash, a new value replaces it
+  (hashed). Exactly one such column, in the login's user table, when there is a login; none otherwise.
+- `sort_key`: a derived column holding the bytes of the key field (`field`) in the platform profile's collation,
+  so that `ORDER BY` gives the browse order the original files had (used by the data layer; the column is not a
+  record field of its own).
+
+## `screens.json` — the web forms
+
+| key | content |
+|---|---|
+| `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `first_failure_only` (optional: the form's programs, *units*, that check their inputs in one chain, e.g. EVALUATE TRUE, and show only the first failing check's message: for the program rules of those programs, `lines.unit`, the client shows the first failure only, in the rules' order; per program, so the programs of a merged form keep their own behaviour); `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
+| `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
+| `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; `actions[]` (optional, row actions); citations |
+| `actions[]` | the values of a selection column the list program maps to a transfer (an `EVALUATE` / `IF` on the selection leading to an XCTL with the row's key in the COMMAREA): `column` (an input column of the list); `values[]` (the selection values leading to it, e.g. `U` and `u`); `label`; `form` and `entry` (the entry of that form the target program's first show runs, a read of the selected key); `key_from` (the list column whose row value is the key); `lines` `{unit, from, to}` (the list program's test and XCTL); citations; `decided_by`. The client shows each as a button on every row (the selection column turns into these buttons) opening `entry` with the row's key filled in, and runs it. Judged (the list program's answer); a value the program's `in` rule on the column accepts but no action maps is a `decisions.json` question, and so is an input column no action maps when no `in` rule of the program names its values |
+| `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
+| `keys[]` | `aid`; `screen` (optional: one of the form's screens, the screen of a merged form the key belongs to; null or absent: every screen); `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); `then` (optional, only on a key that runs an entry or submits: what the client does once that succeeds, `{does: back}` (back to the calling form) or `{does: navigate, target: <form>}`, e.g. a terminal key that saves and then returns to its caller; null or absent: it stays); citations |
+| `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
+| `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); `operations` (required for `origin: program`: the opRefs, run by `lines.unit` (or a read that merged `lines.unit`'s read), whose exchanges reach the paragraph of the check: the rule runs before those entries and keys only; empty: before every submit of the screen, e.g. a menu with no operation); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
+
+Rule `params` by `kind`: `required` `{}`; `numeric` `{}`; `length` `{max, min?}`; `decimal` `{precision, scale}`;
+`date` `{format}`; `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex}`; `custom` `{description}`. Every
+kind but `required` and `custom` also takes `allow_blank` (true: a blank value passes, the program checks only a
+non-blank one, e.g. a selection column left empty).
+A `custom` rule is always a question in `decisions.json` (its `path` is the rule's pointer, e.g.
+`/forms/2/rules/3`). A check that reads a store or depends on stored data is never a rule (it stays on the server).
+
+## `auth.json` — the login form, or none
+
+| key | content |
+|---|---|
+| `login` | `null` when the application has no login form: then no page and no API call is authenticated, and `claims` and `access` are empty. Otherwise: `form` (the form of kind `login`); `operation` (opRef of the sign-on: its program is `program`, its resource's store is `user_store`); `program` (*unit*); `screen` (*screen*); `user_id_field`, `password_field` (field names of the login form); `user_store` (*store*); `user_record` (*record*); `user_key`, `password` (*fields of `user_record`*; the password is stored hashed, see `entities.json` column roles); `role` (*field of `user_record`*: the user type, or null); `roles[]` `{value (as stored), name}` with citations (empty when `role` is null); `compare_as` (how the program transforms the typed password before it compares it with the stored one: `transform` one of `as_is`, `upper`, `lower`, `trim_right`, `trim_left`, `trim`; `lines` `{unit (the login program), from, to}` the program's lines doing it (for a transform other than `as_is` they name its intrinsic function, e.g. `FUNCTION UPPER-CASE`); citations. The backend verifies the stored hash against the typed value so transformed, so the program's own comparison then matches. Judged (the login program's answer); null in a draft); citations; `decided_by` |
+| `claims[]` | the JWT's named claims: `name`; `commarea_field` (a COMMAREA field the claim fills for every request); `from` (*model id*: where sign-on takes it); citations |
+| `access[]` | per role: `role` (a role name); `forms[]` (form names); `operations[]` (opRefs); citations; `decided_by`. Empty when `role` is null: every signed-on user may use every page. |
+| `session` | the web session id that stands for the CICS terminal id (per-terminal TS queues, `EIBTRMID`): `{scope, claim}`. With a login: `scope: "login"`, `claim` = the JWT claim holding a random id issued at sign-on (not one of `claims[]`). Without: `scope: "browser_tab"`, `claim: null`: the client makes a random id per browser tab and sends it with every call. The backend reads it as `session.id`. |
+
+A form of kind `login` means `login` is set: every other page and API call needs the JWT it issues.
+
+## `decisions.json` — questions and the approval
+
+| key | content |
+|---|---|
+| `approved` | `false` until a person approves; `true` only with every question answered |
+| `approved_hash` | required when `approved` is true (else null or absent): `{"resources.json", "entities.json", "screens.json", "auth.json", "openapi.yaml"}`, each the sha256 (lower-case hex) of that document's canonical JSON at approval (`openapi.yaml` read as data). The build skills refuse documents whose hash differs, the API document included: a regenerated openapi.yaml that differs needs a new approval. |
+| `questions[]` | `id`; `kind`: `grouping`, `name`, `login`, `rule`, `condition`, `conversation`, `access`, `other`; `document` (one of the four other documents); `path` (JSON pointer into it: the entry the question is about, `""` for the whole document); `question`; `proposal` (the proposed answer, any JSON); `answer` (null while open); `final_path` (written at approval when the entry's pointer in the final documents differs from `path`, which stays the draft's; the validator checks it against the final documents); citations |
+
+**Canonical JSON** (what the hash is taken over), the same in every language: the document's JSON value written
+with object keys sorted by code point, no whitespace between tokens (`,` and `:` alone), strings as UTF-8 with only
+`"`, `\` and control characters escaped (`\b \f \n \r \t`, else `\u00xx` lower case), `true` / `false` / `null`,
+integers (and numbers with no fraction) as decimal integers, other numbers in their shortest round-trip form. The
+documents hold no NaN or infinity. `validate.py` → `canonical_json` / `document_hash` is the reference.
+
+## Drafts
+
+Discovery writes `design/draft/{resources,entities,screens,auth}.json` and `design/decisions.json`.
+`validate.py --draft --design design/draft` checks them: `conversation` and `paging` may be null (not judged yet),
+a resource's `key` and a table's `primary_key` may be null (not known: there is a question), `decisions.json` is
+read from the folder or its parent, `approved` must be false, and the hashes are not checked; everything else is
+checked as for the final documents.
+
+## Discovery (`discover.py`): what the drafts hold
+
+Deterministic, from the model export and the converted project's `handlers.py` / `screen_layouts.py` (read as
+text). An entry a rule decides is `decided_by: discovery`; an entry drawn from a heuristic is
+`discovery-proposal` and has a question; whatever it cannot decide is a question (`answer: null`). Proposals:
+resource names (from the store: a `name` question each), forms (name, title, labels, keys: one `name` question per
+form), messages (one `condition` question per program), operations whose rule holds only in part.
+
+- **Programs.** Each screen program (a unit with a map screen), and each program with no screen that a
+  transaction starts, that acts on files and that no screen program's request runs (its form has no screens: a page
+  offering its operations). One missing from the converted project's `PROGRAMS` is `left_out` (`not in the
+  converted project`); one with an `order.json` blocker and no operation is `left_out` with the blocker's reason.
+- **Operations.** Per screen program, the file commands one request runs: its own, and those of the units it
+  LINKs to (through program definitions) or XCTLs to when they have no screen, transitively; the operation's
+  `program` is the screen program (the one the backend drives), the reached units are in its `model_ids`. Per
+  store: a browse (STARTBR / READNEXT / READPREV) with a selection (repeated rows with an input column on the
+  program's screen) → `list` (a browse without one → a proposed `list` and a question); WRITE → `create`; READ →
+  `read` (an update or delete program's show step included); READ UPDATE then REWRITE → `update` (a REWRITE with
+  no READ UPDATE → a proposed `update` and a question); DELETE → `delete`; the login program's keyed READ → the
+  action `sign_on` (instead of its read).
+  Names are the kind, or `<kind>_<program>` when two programs of one resource give the same kind. `request` has
+  one field per map input outside the repeated rows (its record field: the field the input is moved to, or the
+  key when it reaches the key a command reads by; else null). `conversation` and `paging` are null.
+- **Resources.** One per (store, record). The record is the effect's record in the model, else the area the
+  command reads INTO / writes FROM; a command naming none (DELETE, ENDBR) takes the record its unit's other
+  commands on the store name. The key is the key field the commands name inside the record; else the record's
+  field at offset 0 with the key's length, and a question; else null and a question.
+- **Tables.** One per resource: one column per elementary field of the record (name from the field, `char(n)`
+  for text, `decimal(p,s)` for zoned and packed numbers, `smallint`/`integer`/`bigint` for binary ones; in a record
+  some program WRITEs, a text field that program never writes (not by name, not through a group holding it: a
+  group MOVE or READ INTO the record, or a WRITE FROM another group, counts as writing every field) is proposed as
+  `bytes` with a question (`bytes_<table>_<column>`, path `/entities/i/columns/j/type`, evidence: the field and the
+  WRITE): the new record carries in it what the program's fresh storage holds, LOW-VALUES included, which only a
+  bytes column keeps on every database; review decides); an
+  OCCURS is one column with an `occurs` decision, a REDEFINES is not stored (a `redefines` decision), each with a
+  question; the primary key is the key's column; `recoverable` from the model's file definition; the login
+  password's column gets `role: password_hash`. Alternate indexes are not drafted.
+- **Forms.** One per screen program, one per resource when its operations span several (with a `grouping`
+  question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
+  protected field, `type` numeric for NUM; the label without its trailing `:` and runs of spaces), the repeated rows as a list (a column on only some of the rows stays
+  separate fields, with a question; a column's label is the text above its first row), `entries` from its
+  operations, `title` from the first bright text in the top quarter of the form's maps (the first map showing one).
+  A map name is never a label: when no map shows a title, the title proposed is what the form is (`Sign on` for
+  the login form, `Menu` for a menu, else the resource's or the form's name in words), and the form's `name`
+  question says it was proposed so; a navigation item a transfer adds is labelled with its target's title and
+  follows that title when the judgment or the review changes it. `kind` is
+  `login` for the login program, `menu` for a program with a menu table and no operation, else `form`.
+- **Keys.** The keys the program tests (`keys` of the unit, HANDLE AID); ENTER is added when the program receives
+  its map but tests other keys only. `label` from the map's key legend (`F3=Exit` → PF3, `PA1=…` → PA1), else the
+  key; `does` is `submit` (the key is sent to the program), proposed in the form's `name` question.
+- **Navigation.** A menu table (an XCTL whose program is a field of an OCCURS table that REDEFINES a block of VALUE
+  clauses) gives one item per option (`option`, `label`, the target's form); an option whose program has no form
+  is a question, and the options whose program is not in the model are one `not_available` entry of the menu
+  program (`commands: [XCTL]`, the options in `reason` and as `options[]`, the menu's form) with its question. A row may hold more
+  than the number, label and program (e.g. a user type): the label is its longest other text. XCTL and RETURN
+  TRANSID targets that have a form are items with `option` null.
+- **Rules.** From the map, per input field and input list column: `length {max}`, `numeric` for NUM, `required`
+  for MUSTENTER / MUSTFILL (`origin: map`, `message` null). Protected fields are `input: false`, not rules.
+- **Application name.** The question `application_name` (kind `name`, `resources.json`, path `""`) proposes the
+  first folder name that is not a generic one (`src`, `model`, `app`, ...) from the model's source folder up, then
+  the export's; its answer titles the API and the pages.
+- **Messages.** The literals a program MOVEs (or STRINGs, fields written `{NAME}`) into a field whose value reaches
+  a protected map field that receives at least one such literal, and the VALUE literals moved there; a text needs
+  a letter. `field` is the field the text is moved to; `condition` is null (judged later); attached to the
+  program's operations, or to its forms when it has none. The reading does not follow the control flow, so the list
+  is over-inclusive (a text the program sends by SEND TEXT can be among them) and every attachment is a proposal:
+  each program's messages are one `condition` question (path: its first message) to prune, re-attach and give the
+  conditions.
+- **Login.** A screen program is a candidate when it READs a record with a key taken from one map input, compares a
+  field of that record with another map input, XCTLs to another screen program, and moves into the COMMAREA of an
+  XCTL the user id and a field of the record that no input fills (the type). One candidate → `auth.json.login`
+  (user id / password fields, the user store and record, the password field, the type as `role`, `roles` from the
+  type's condition names (88 levels), the claims `user_id` and `role` ↔ the COMMAREA fields, the session claim
+  `session_id`, `compare_as` null: judged) and a `login` question that also says whether a transaction starts it and which screen programs
+  transfer to it (is it the entry?); two or more → `login` null and a `login` question listing them; none → no
+  login (`session.scope: browser_tab`), and when a program met the keyed-READ and comparison tests only (a near
+  miss), a `login` question naming it with what it lacks.
+- **Queues.** model.json `definitions.queue` of kind `ts` or `td`, sorted by name, recoverability as stated.
+- **Transactions.** model.json `transactions` whose program is a unit of the export, sorted by transaction id;
+  evidence: the RETURN TRANSID commands that name the transaction, else the program's.
+- **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
+  that role's condition (`IF <condition>` / ELSE), the login form excepted, and their entries' operations; an
+  `access` question.
+- **Not available.** Every `order.json` blocker of a program an operation reaches or a form shows, with the
+  operations and forms it affects, and a question (keep them or not).
+- **Evidence.** A malformed evidence id in the export, or an entry with none, stops discovery (exit 1, `evidence:
+  ...`): never dropped silently.
+- **Converted project.** A screen program missing from `handlers.py` `PROGRAMS` is left out (above); a map field
+  missing from `screen_layouts.py` `LAYOUTS`, and a store whose record codec (`RECORDS`) is missing or names
+  other fields than the drafted record, are questions.
+
+## Judgment (`next.py`, `place.py`): what the answers change
+
+One bundle per program (the order of the forms, then of the operations); its answer (`references/answer.md`) is
+placed into the drafts, and `design/judgment/<program>.json` records it (discovery then refuses to overwrite the
+drafts). An answer settles the bundle's judgment questions or leaves them for the review:
+
+- **Settled** questions leave `decisions.json`; the entries they were about become `decided_by: judgment` (an
+  operation when its answer is placed; a resource, a form when no judgment question about it is left and, for a
+  form, every program of it is placed). A question **left for review** stays, with the judgment's reason appended
+  to its text and, when the answer gives one, its new proposal; its entry stays `discovery-proposal`.
+- **Names:** a resource, operation or form renamed by an answer is renamed everywhere it is referred to (opRefs,
+  entries and their names, key and navigation targets, message attachments, `not_available`, `auth.json` login
+  and access, question proposals' `operation(s)` / `form(s)`). A resource or form named by an earlier answer
+  keeps its name.
+- **Merge:** a grouping answered `merge: true` makes the forms of its programs one form (the first one's place,
+  the answer's name and title): programs, screens, fields, lists, entries, keys, rules, sections are joined; each
+  key and rule of a merged form's single screen gets that `screen`; menu items to a merged form open the entry it
+  showed first (`entry`); items of the merged form to itself are dropped.
+- **Operations:** every operation of the program gets its conversation (and paging, version, `uses_version`); a
+  kind change (when asked) changes its form entries' kind; a non-list has no `paging`.
+- **Messages:** each is kept (its condition, the program's operations or form it comes back from) or dropped.
+- **Rules:** a program rule is added to the program's form (`origin: program`, `lines`, the program's screen in a
+  merged form, and `operations`: the program's operations whose exchanges reach the check's paragraph, i.e. for
+  each exchange's key the paragraphs performed in the `WHEN DFH<key>` branch that tests it, and those they
+  perform; a key the program tests no `WHEN DFH<key>` branch for, e.g. `IF EIBAID = ...`, is not derived: the
+  answer gives the rule's `operations` or the rule is refused; a given scope must hold every derived operation and
+  may add others only with evidence, since the reading can miss a path. That evidence is checked for membership
+  only: its ids must be the program's, not that the cited lines reach the check; the review report shows every
+  scope a judgment added, with its evidence, for the person approving. When the scope cannot be derived, an
+  operation the answer gives as `{operation, evidence}` has its evidence checked the same way); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
+  (each program's answer sets its own entry). The rule's
+  message must be moved inside its lines or right after them. A check that reads a store or depends on stored data is
+  refused: its lines run a file command or perform a paragraph that runs one, or name a field of a record a file
+  command reads or writes or a file command's response field, or its first line, or every place the program
+  moves its message, comes after a file command (earlier in the same paragraph and not in another branch of an
+  IF or EVALUATE, or in every paragraph that performs it). The reading follows the text order, not loops: a read
+  later in a loop that comes back to the check is not seen.
+- **Row actions:** the list program's answer gives each selection value it maps to a transfer (`row_actions`): placed
+  as the list's `actions[]` (`form` and `entry`: the read entry of the target program's form, else its first entry;
+  the names follow later renames like every entry reference). The evidence must cite an XCTL of the program to the
+  target inside the action's lines. A value the program's `in` rule on the selection column accepts but no action
+  maps becomes a question `row_action_<program>_<column>` (kind `other`, at the list: proposal `{values, action:
+  null}`, no row action for those values). An input column no action maps, when no `in` rule of the program names
+  the values it accepts, is the same question with `values: []`: what selecting a row does is not known.
+- **Login:** the login program's answer gives `login.compare_as` (`{transform, lines {from, to}, evidence}`):
+  how the program transforms the typed password before comparing it; its lines must be the program's and, for a
+  transform other than `as_is`, name the transform's intrinsic function (`UPPER-CASE`, `LOWER-CASE`, `TRIM`). Placed
+  as `auth.json` `login.compare_as` (`lines.unit` the program, `model_ids` the program); refused when missing from
+  the login program's answer or given by another program's. Approval keeps it when the same program stays the login;
+  another program chosen at review takes its own placed answer's, else the approval is refused (judge it first).
+- **Questions** the answer adds point at the entry they are about; every question's path follows the entries it
+  pointed at.
+
+## The review report (`report.py`)
+
+One self-contained HTML page (`<design>/report.html`, inline styles, no script or external resource), from the
+drafts until approval and the final documents after. Per form: each screen's 3270 layout (the model's screen
+document: literal texts and named fields at their row and column; each named field checked against the converted
+project's `screen_layouts.py` `LAYOUTS`, read as data, and marked when missing), the proposed web form (fields,
+sections, lists, keys), its entries and their operations, its navigation, every rule (field, screen, kind,
+params, message, origin, the COBOL lines with their text, the operations it runs before) and the messages the page
+shows. Per resource: each operation's request, conversation, result, paging, version and messages; its table.
+Then the login, claims, access and session; programs left out and commands not available. Every question is shown
+once, in the section of the entry it is about (its document and path; a whole-document question by its
+`model_ids`; a section that is not rendered: "Other questions"), grouped per kind, with its proposal, its answer or `open`, its evidence (ev id, file, lines and the
+source text: an id whose node names no lines takes the line of its test in its routine, else the routine's lines,
+else the lines of the question's model ids; a statement named by its first line runs to its end; a range longer
+than 40 lines shows its first lines and the lines the question or rule names, with the lines left out said, and a
+cut that hides cited lines is flagged) and where it lands (`<document><path>` and the entry). The summary counts the questions per kind.
+
+## Approval (`approve.py`)
+
+A person answers every question in `decisions.json` and sets `approved: true`; `approve.py` then applies the
+answers to the drafts and writes the final documents. It refuses (nothing written) while `approved` is false or a
+question's `answer` is null, when an answer cannot be applied, when an entry is still `decided_by:
+discovery-proposal` after the answers, and when the final documents do not validate.
+
+An answer `true`, or equal to the proposal, accepts the proposal; any other answer overrides it. Each answer is
+applied by what its question is about (its document and path):
+
+| question | answer (other than the proposal) | applied |
+|---|---|---|
+| a resource's name (`/resources/i/name`) | a name | the resource and every opRef `<old>.<op>` are renamed (entries, rules, messages, `not_available`, login, access, `uses_version`, other questions' proposals); its forms' `resource` |
+| a resource's key (`/resources/i/key`) | a field of the record | `key` and the table's `primary_key` (the column of that field) |
+| an operation's kind (`.../operations/j/kind`) | an operation kind | the kind and its form entries' kind |
+| a form (`name` kind, `/forms/i`) | `{name?, title?, labels?, keys?}` as the proposal | the form renamed everywhere (navigation, key targets, messages, `not_available`, login, access), its title, labels of fields and list columns, keys by `aid` (`{label, does, target}`) |
+| a program's messages (`condition`, `/messages/i`) | `[{id, keep, condition?, operations?, forms?}]` | each message kept with its condition and attachments, or dropped |
+| the login (`auth.json` `/login`) | `false` (or `{program: null}`, `"none"`); `{program: <unit>}` | none: `login` null, no claims and no access, `session` `browser_tab`, the login form becomes a `form`, no `password_hash` column. Another program: its login is drafted again from the model (discovery run with that program as the login, which needs `--project`) and placed on the documents: its form becomes `login`, its read of the user store the sign-on action, `auth.json` (login, claims, access mapped to the documents' forms, session) and the `password_hash` column follow; a program that is no login candidate is refused (re-run discovery). Accepting a near-miss proposal (`login: null`) gives no login; a proposal listing candidates is answered with `{program}` |
+| the access (`auth.json` `/access`) | `[{role, forms}]` | per role its forms (login roles, existing forms) and the operations of their entries |
+| a table decision (`/entities/i/decisions/j`) | the choice (text) | the decision's `choice` |
+| a column's type (`/entities/i/columns/j/type`) | `{sql: char \| varchar \| text \| bytes, length}` | the column's type |
+| a rule (`/forms/i/rules/j`) | `false` or `{keep: false}`; `{keep: true, description?}` | the rule dropped; kept (a custom rule's description) |
+| any question about a form whose answer is a key `{aid, screen?, label?, does, target?, then?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; `then` `"back"` or `{does, target}`; any other property is refused |
+| a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |
+| a blocked command (`/not_available/i`) | `false` / `{keep: false}` | the forms and operations it lists are left out, with what refers to them (entries, keys, navigation, rules whose operations all go, messages left with no operation or form, access, other blocked commands' lists, resources left with no operation), and the operations only those forms offered; a screen program no operation or form uses any more is `left_out` (`left out at review: <reason>`); the entry stays with empty lists (and no `options`); row actions opening a form or entry left out go too. The login's sign-on or form is refused (answer the login first) |
+| the application's name (`application_name`) | a text | the API's and the pages' title |
+| any other | only the proposal | the drafts as they are; another answer is refused with what to re-run (discover.py and the judgment, with the decision as input) |
+
+Every entry an answered question is about (the nearest object on its path that has `decided_by`; for a messages
+question each of its messages, for the access or the login question the login and every role's access) becomes `decided_by: review`.
+Answers are applied to the entries the questions point at in the drafts (resolved before any answer changes them).
+Questions keep their answers and their draft `path`; `final_path` gives the entry's place in the final documents
+when it moved (an entry removed: its nearest remaining parent), and `approved_hash` holds the hash of each final document
+and of the API document written with them (canonical JSON, above; openapi.yaml as read back from its file). The final documents are `<design>/{resources,entities,screens,auth}.json`, beside
+`decisions.json` and `openapi.yaml`. Approving the same decisions again writes the same files.
+
+## `openapi.yaml` — the API document
+
+Generated at approval (and by `openapi.py` from approved documents) as OpenAPI 3.1, language-neutral like the
+documents. The API is resource-shaped; the backend and the client follow this mapping:
+
+| operation | route |
+|---|---|
+| the login's sign-on | `POST /session` |
+| `list` | `GET /<resource>` (request fields and `cursor` as query parameters) |
+| `create` | `POST /<resource>` |
+| `read` | `GET /<resource>/{key}` |
+| `update` | `PUT /<resource>/{key}` |
+| `delete` | `DELETE /<resource>/{key}` |
+| `action` | `POST /<resource>/{key}/<action>` when a request field carries the key, else `POST /<resource>/<action>` |
+
+`{key}` is the resource's key (its schema the key column's), filled from the request field whose record field is
+the key (`x-request-field`). An operation's route depends on that operation only: one named as its kind (`list`,
+`create`, `read`, `update`, `delete`) has the plain route above; any other takes its name as the last segment
+(`GET /<resource>/{key}/<operation>`, `GET /<resource>/<operation>`; a concrete segment is matched before
+`{key}`), so leaving one operation out never moves another. A read, update or delete whose request carries no key
+field is routed as an action. Every operation has `operationId` `<resource>_<operation>`, `x-operation` (its
+opRef), `x-kind`, `x-program`, `x-forms`, and a summary for developers (e.g. `List users`, `Read one of users`;
+program names only in the `x-` keys). `info.title` is the application's name (the `application_name` question's
+answer) followed by `API`.
+
+At approval the operations get this shape (`approve.py`, after the answers):
+1. Reads of one resource by the same program with the same key (a request field on the resource's key) and the
+   same response (result fields, rows, message, version values) are one read: the first by operation name keeps
+   its name and conversation (the backend runs it for all of them); each other is removed and recorded in its
+   `merged` with its program and evidence, and every reference to it (entries, rules, messages, access,
+   `uses_version`, blocked commands) names the kept read. Reads by different programs never merge (each runs its
+   own program, whose messages are its own: the delete screen's read is the delete program's), nor do reads that
+   differ (another key or response): they keep their named routes (`GET /<resource>/{key}/<operation>`).
+2. Per resource and kind, when no operation is named the kind, the first in the order (program id, then operation
+   name) is renamed to it (and every reference follows): that one has the plain route. approve.py prints a `NOTE`
+   line for each such rename (it replaces the name the judgment or the review gave; the form entries keep theirs).
+
+- **Inputs:** a read or delete takes only the key (and, as query parameters, any other request field its
+  exchanges take a value from); a list's request fields are query parameters. A create or update body is shaped by
+  the stored record (`x-record`): each request field that fills a record field is the record column (`$ref` to
+  `<resource>_record/properties/<column>`, `x-request-field` its request name, `x-map-length` the map field's
+  length); others keep their request name as map text. Every value is a JSON string, in requests and responses:
+  the programs check what is typed (no server-side data-entry validation), so a number is its text (leading zeros
+  kept, an empty or wrong value reaches the program and its own message answers); a bytes value is the base64 of its
+  bytes both ways (`contentEncoding: base64`). An update's key is in the path; an update with
+  `uses_version` requires `version` (the token its read returned). There is no body when nothing goes in it.
+  Password fields are `format: password`, `writeOnly`.
+- **Response (200):** the result's response fields (`to`, the text of their map fields; for a list, a field the
+  program fills from its paging keys, e.g. a page number moved from the COMMAREA page counter, is the screen's
+  paging state, not the resource: it is left out and listed in `x-screen-state`), `message` (string or null)
+  when the result names a message field, `rows` (a list: one object per row, at most `page_size`), `next_cursor`
+  and, when the program pages back, `previous_cursor` (null at the end / start), `version` (a read with a version:
+  the signed token), and `next` for a conditional transfer (the form the program went to; `x-next-when` holds the
+  conditions; an unconditional transfer is `x-next`). COMMAREA values read back (`state_to`) stay on the server
+  (the adapter keeps them, e.g. as claims); they are never in a response. A length the map and the record do not
+  give is left out (`x-length: unknown`), never made up.
+- **Sign-on:** `security: []`; 200 is a successful sign-on only: `token` (the JWT) and `next` (the form the
+  program transferred to), both required. A refused sign-on (the program stays on its screen) is `401` with the
+  error model, `code` `sign_on_refused` and `message` the program's message.
+- **Cursor:** the query parameter `cursor` (opaque, absent for the first page; it carries the direction).
+- **Errors:** `components.schemas.Error` `{code, message, fields: {name: message}, abend}` (`code` and `message`
+  required; `abend`, the abend code, with `code` `ABEND` only) for `400`, `401` and `403` (with a login), `409` (an
+  update with a version token), `422` (a runtime refusal: `code` its kind, `RefusedValue`, `RefusedLookup`,
+  `RefusedUnsupported`), `500` (`ABEND` or `internal_error`), `501` (an operation that reaches a command the
+  translation refuses, listed in `x-not-available`) and `default`. Codes: `invalid_request` (400), `unauthenticated`
+  and `sign_on_refused` (401), `forbidden` (403), `stale_version` (409), the refusal's kind (422), `ABEND` and
+  `internal_error` (500), `not_available` (501).
+- **Security:** with a login, `securitySchemes.bearer` (`http`, `bearer`, `JWT`) applied to every operation but the
+  sign-on, and `x-roles` (the access roles whose operations hold it). Without a login: no security scheme and no
+  `security`; every operation takes the `X-Session-Id` header (the per-tab session id).
+- **Messages:** `x-messages` `[{id, text, condition, field}]`, the messages attached to the operation.
+- **Records:** `components.schemas.<resource>_record`, one per table, referenced by the bodies and the key: its
+  columns with their types (`char` → string `maxLength`; `decimal` and the integers → string with `x-cobol-type`
+  `{numeric: true, digits, scale, signed}`, the field's picture as the model gives it, for the client's own
+  formatting and checks; `bytes` → string, `contentEncoding: base64`, `x-max-bytes`; dates), `x-field`, the
+  `password_hash` column `writeOnly`, `x-primary-key`.
+
+## Cross-checks (`validate.py`, after the schemas pass)
+
+1. Every document's `model.index_id` is the model's.
+2. Every `model_ids` and `evidence` entry resolves in the export; unit / screen / store / record keys hold an id of
+   that kind; other model-id keys resolve; a resource's `key`, a column's `field` and the login's `user_key`,
+   `password`, `role` are fields of their record.
+3. Every screen program of the model (a unit with a map screen) is an operation's program, a form's program or a
+   `left_out` entry.
+4. Every operation is used by a form entry; every entry, message, access and login opRef names an operation; a
+   form's entries are operations of its resource.
+5. Every message is attached to at least one operation or form, each of which exists; every `not_available`
+   entry names a unit and existing operations and forms, its `options` distinct and belonging to a form; every `transactions` entry names a unit, once, and is the
+   model's (`model.json` `transactions` maps it to that program).
+6. Names are unique: resources, operations within a resource, request fields, cursor keys and version values within
+   an operation, response fields (`result.fields`, and `rows.columns` apart), messages, forms, tables, columns
+   within a table, roles, claims, questions.
+7. Inside a form: field screens are the form's screens and their map fields exist; list columns have one map
+   field per row, each a field of the list's screen; sections, rule fields, key targets (entry / form) and
+   navigation targets (form, and entry of that form) resolve; key and rule `screen`s are the form's screens; a
+   program rule's `lines` are in one of the form's programs, inside its lines (a unit whose lines the model does
+   not give is reported), and its `operations` exist and are run by that program; a form's resource exists; a
+   `custom` rule has a question; a list's row actions name an input column of the list, another column as
+   `key_from`, distinct values per column, lines of one of the form's programs, and an entry of an existing form.
+8. Conversations (and a list's `next_exchange` / `previous_exchange`): map fields belong to the program's screens;
+   each conditional `next` names a unit, its `when` field resolves or its claim is a claim, only the last has no
+   condition; `next` is a unit; every value source resolves
+   (`request.*` in `request`, `cursor.*` in `paging.cursor_keys`, `version.*` in the version of `uses_version`,
+   `claim.*` in `auth.json` claims); no `state_from` targets a claim's `commarea_field` (who the user is comes
+   from the JWT only; the backend also puts the claims last); no result field of the login program is the login
+   form's password field (a response never carries it).
+9. Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the
+   list's `rows`; `next_from` / `previous_from` keys are cursor keys. `uses_version` names a read of the same
+   resource that has a `version`.
+10. Tables: primary key and index columns exist; every resource's store has a table; with a login, the user table
+    (store = `login.user_store`) has exactly one `password_hash` column, holding `login.password`, and no other
+    table has one.
+11. Login: `compare_as.lines` are lines of the login program; at most one form of kind `login`; when there is one, `auth.json` has `login`, naming it, with fields of
+    that form, one of its programs and screens; the sign-on operation runs `login.program` on `login.user_store`;
+    claims fill COMMAREA fields; the session claim is not a `claims[]` name; access roles are login roles; access
+    forms exist.
+12. Decisions: each `path` exists in its document; `approved: true` with an unanswered question is refused;
+    `approved_hash` matches every document and openapi.yaml, which must be there (not for drafts; a draft cannot
+    be approved). Final documents hold no
+    `decided_by: discovery-proposal`.

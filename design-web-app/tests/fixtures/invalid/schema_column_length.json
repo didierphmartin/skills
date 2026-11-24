@@ -1,0 +1,11 @@
+{
+ "why": "char columns have a length",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "delete",
+   "path": "/entities/0/columns/0/type/length"
+  }
+ ],
+ "expect": "entities.json/entities/0/columns/0/type: missing 'length'"
+}

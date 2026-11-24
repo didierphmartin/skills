@@ -1,0 +1,7 @@
+.app { min-height: 100vh; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem;
+  background: var(--surface); border-bottom: 1px solid var(--line); }
+.name { font-weight: 600; color: var(--text); text-decoration: none; }
+.signOut { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 6px;
+  padding: 0.3rem 0.8rem; cursor: pointer; }
+.main { max-width: 960px; margin: 0 auto; padding: 1rem; }

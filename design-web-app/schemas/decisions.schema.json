@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/decisions.schema.json",
+  "title": "decisions.json: questions and groupings with proposed answers; the approval",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "approved",
+    "questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "decisions"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "approved": {
+      "type": "boolean"
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "document",
+          "path",
+          "question",
+          "proposal",
+          "answer",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "kind": {
+            "enum": [
+              "grouping",
+              "name",
+              "login",
+              "rule",
+              "condition",
+              "conversation",
+              "access",
+              "other"
+            ]
+          },
+          "document": {
+            "enum": [
+              "resources.json",
+              "entities.json",
+              "screens.json",
+              "auth.json"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(/[^/]*)*$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposal": {},
+          "answer": {},
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "final_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(/[^/]*)*$",
+            "description": "written at approval: the path of the entry in the final documents when it differs from `path` (which stays the draft's)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "approved_hash": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "resources.json",
+        "entities.json",
+        "screens.json",
+        "auth.json",
+        "openapi.yaml"
+      ],
+      "properties": {
+        "resources.json": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "entities.json": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "screens.json": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "auth.json": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "openapi.yaml": {
+          "$ref": "common.schema.json#/$defs/sha256",
+          "description": "the hash of openapi.yaml read as data (R41: the API document is part of the approval)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "approved": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "approved_hash"
+        ],
+        "properties": {
+          "approved_hash": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

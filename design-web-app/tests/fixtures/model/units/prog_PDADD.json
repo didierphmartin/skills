@@ -1,0 +1,126 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDADD",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDADD",
+ "file": "cbl/PDADD.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDADD#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a00000000044"
+   ]
+  },
+  {
+   "id": "prog:PDADD#WS-COMM",
+   "name": "WS-COMM",
+   "type": {
+    "t": "named",
+    "ref": "cpy:PDCOMM",
+    "by": "value"
+   },
+   "evidence": [
+    "ev:a000000000c8"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDADD#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDMENU",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDMENU"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a00000000045"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a00000000046"
+   ],
+   "commands": [
+    {
+     "command": "RETURN",
+     "line": 190,
+     "text": "EXEC CICS RETURN TRANSID(...) COMMAREA(WS-COMM) END-EXEC",
+     "options": {
+      "COMMAREA": {
+       "field": "prog:PDADD#WS-COMM"
+      }
+     },
+     "target": null,
+     "known": true,
+     "supported": true,
+     "evidence": [
+      "ev:a000000000c9"
+     ]
+    }
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "file:PARTS",
+   "ops": "C",
+   "record": "cpy:PDPART",
+   "evidence": [
+    "ev:a00000000042"
+   ]
+  },
+  {
+   "store": "screen:PDSET.ADDM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a00000000043"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.ADDM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDADD#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a00000000047"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000048"
+ ],
+ "uses_types": [
+  "cpy:PDCOMM"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "why": "a login form found means auth.json has the login",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login",
+   "value": null
+  },
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/claims",
+   "value": []
+  },
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/access",
+   "value": []
+  },
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/session",
+   "value": {
+    "scope": "browser_tab",
+    "claim": null
+   }
+  }
+ ],
+ "expect": "auth.json/login: form login is a login form but auth.json has no login"
+}

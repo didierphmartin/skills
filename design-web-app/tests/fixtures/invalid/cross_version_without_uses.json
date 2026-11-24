@@ -1,0 +1,11 @@
+{
+ "why": "version.<v> needs uses_version",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/1/operations/3/uses_version"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/state_from/0/from: version.old_name needs uses_version on parts.update"
+}

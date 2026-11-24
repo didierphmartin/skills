@@ -1,0 +1,196 @@
+{
+ "schema_version": "0.1",
+ "document": "resources",
+ "model": {
+  "index_id": "gate"
+ },
+ "resources": [
+  {
+   "name": "users",
+   "store": "file:GTUSERS",
+   "record": "cpy:GTUSER",
+   "key": "cpy:GTUSER#GU-ID",
+   "operations": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "program": "prog:GTSIGN",
+     "request": [
+      {
+       "name": "userid",
+       "field": "cpy:GTUSER#GU-ID"
+      },
+      {
+       "name": "passwd",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USERID",
+          "from": "request.userid"
+         },
+         {
+          "map_field": "PASSWD",
+          "from": "request.passwd"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program transfers to GTUSER, or records the attempt and shows its message"
+       }
+      ],
+      "result": {
+       "state_to": [],
+       "fields": [],
+       "message": "GTMSG",
+       "next": [
+        {
+         "when": null,
+         "unit": "prog:GTUSER",
+         "evidence": [
+          "ev:000000000002"
+         ]
+        }
+       ]
+      }
+     },
+     "model_ids": [
+      "prog:GTSIGN"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ],
+     "decided_by": "review"
+    },
+    {
+     "name": "gt_show",
+     "kind": "action",
+     "program": "prog:GTUSER",
+     "request": [],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [],
+        "state_from": [],
+        "ends_when": "the program shows the user"
+       }
+      ],
+      "result": {
+       "state_to": [],
+       "fields": [
+        {
+         "map_field": "GTLIMIT",
+         "to": "gt_limit"
+        },
+        {
+         "map_field": "GTNOTE",
+         "to": "gt_note"
+        },
+        {
+         "map_field": "GTROLE",
+         "to": "gt_role"
+        }
+       ],
+       "message": "GTMSG",
+       "next": null
+      }
+     },
+     "model_ids": [
+      "prog:GTUSER"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ],
+     "decided_by": "review"
+    },
+    {
+     "name": "gt_save",
+     "kind": "action",
+     "program": "prog:GTUSER",
+     "request": [
+      {
+       "name": "gt_limit",
+       "field": "cpy:GTUSER#GU-LIMIT"
+      },
+      {
+       "name": "gt_note",
+       "field": "cpy:GTUSER#GU-NOTE"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "GTLIMIT",
+          "from": "request.gt_limit"
+         },
+         {
+          "map_field": "GTNOTE",
+          "from": "request.gt_note"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program saves the limit and the note, or says why not"
+       }
+      ],
+      "result": {
+       "state_to": [],
+       "fields": [],
+       "message": "GTMSG",
+       "next": null
+      }
+     },
+     "model_ids": [
+      "prog:GTUSER"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ],
+     "decided_by": "review"
+    }
+   ],
+   "model_ids": [
+    "file:GTUSERS"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ],
+   "decided_by": "review"
+  }
+ ],
+ "messages": [],
+ "left_out": [],
+ "not_available": [],
+ "transactions": [
+  {
+   "transid": "GT00",
+   "program": "prog:GTSIGN",
+   "model_ids": [
+    "transaction:GT00",
+    "prog:GTSIGN"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ]
+  },
+  {
+   "transid": "GT01",
+   "program": "prog:GTUSER",
+   "model_ids": [
+    "transaction:GT01",
+    "prog:GTUSER"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ]
+  }
+ ],
+ "queues": []
+}

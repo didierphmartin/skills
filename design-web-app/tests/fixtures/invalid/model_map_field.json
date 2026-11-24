@@ -1,0 +1,12 @@
+{
+ "why": "a form field is a field of its screen",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/fields/1/map_field",
+   "value": "PARTNO"
+  }
+ ],
+ "expect": "screens.json/forms/2/fields/1/map_field: PARTNO is not a field of screen:PDSET.ADDM"
+}

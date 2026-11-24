@@ -1,0 +1,12 @@
+{
+ "why": "a resource key is a field of its record",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/key",
+   "value": "cpy:PDUSER#USR-ID"
+  }
+ ],
+ "expect": "resources.json/resources/1/key: cpy:PDUSER#USR-ID is not a field of cpy:PDPART"
+}

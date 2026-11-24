@@ -1,0 +1,11 @@
+{
+ "why": "a result says what is read back from the COMMAREA",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/1/operations/1/conversation/result/state_to"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/result: missing 'state_to'"
+}

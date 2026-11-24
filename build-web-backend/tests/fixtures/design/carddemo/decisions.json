@@ -1,0 +1,226 @@
+{
+ "schema_version": "0.1",
+ "document": "decisions",
+ "model": {
+  "index_id": "bf611d0f32f9"
+ },
+ "approved": true,
+ "questions": [
+  {
+   "id": "bytes_usrsec_sec_usr_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/0/columns/5/type",
+   "question": "cpy:CSUSR01Y#SEC-USR-FILLER (sec_usr_filler): prog:COUSR01C WRITEs the record of file:USRSEC and no statement writes this text field (nor a group holding it): the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 23
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CSUSR01Y#SEC-USR-FILLER",
+    "file:USRSEC",
+    "prog:COUSR01C"
+   ],
+   "evidence": [
+    "ev:cda2bfad2c22",
+    "ev:176710275bd8"
+   ],
+   "final_path": "/entities/0/columns/5"
+  },
+  {
+   "id": "access_roles",
+   "kind": "access",
+   "document": "auth.json",
+   "path": "/access",
+   "question": "Each user type may use the pages reachable from the program the login transfers to under that type's condition (menus and the pages they lead to). Is that the access to enforce?",
+   "proposal": [
+    {
+     "role": "admin",
+     "forms": [
+      "admin_menu",
+      "users"
+     ]
+    },
+    {
+     "role": "user",
+     "forms": [
+      "main_menu"
+     ]
+    }
+   ],
+   "answer": true,
+   "model_ids": [
+    "prog:COSGN00C"
+   ],
+   "evidence": [
+    "ev:da72c7d57676"
+   ]
+  },
+  {
+   "id": "login_form",
+   "kind": "login",
+   "document": "auth.json",
+   "path": "/login",
+   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
+   "proposal": {
+    "program": "prog:COSGN00C",
+    "screen": "screen:COSGN00.COSGN0A",
+    "user_id_field": "USERID",
+    "password_field": "PASSWD",
+    "user_store": "file:USRSEC",
+    "user_record": "cpy:CSUSR01Y",
+    "password": "cpy:CSUSR01Y#SEC-USR-PWD",
+    "role": "cpy:CSUSR01Y#SEC-USR-TYPE",
+    "reaches": [
+     "prog:COADM01C",
+     "prog:COMEN01C"
+    ],
+    "transactions": [
+     "CC00"
+    ],
+    "entered_from": [
+     "prog:COADM01C",
+     "prog:COMEN01C",
+     "prog:COUSR00C",
+     "prog:COUSR01C",
+     "prog:COUSR02C",
+     "prog:COUSR03C"
+    ]
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CSUSR01Y#SEC-USR-PWD",
+    "cpy:CSUSR01Y#SEC-USR-TYPE",
+    "file:USRSEC",
+    "prog:COSGN00C",
+    "transaction:CC00"
+   ],
+   "evidence": [
+    "ev:b6131e7c61ca",
+    "ev:5885093373ec",
+    "ev:4443f5533fa5"
+   ]
+  },
+  {
+   "id": "not_available_coadm01c",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/not_available/0",
+   "question": "prog:COADM01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 5 (Transaction Type List/Update (Db2)) -> COTRTLIC; 6 (Transaction Type Maintenance (Db2)) -> COTRTUPC): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "proposal": {
+    "keep": true,
+    "operations": [],
+    "forms": [
+     "admin_menu"
+    ]
+   },
+   "answer": {
+    "keep": true,
+    "operations": [],
+    "forms": [
+     "admin_menu"
+    ]
+   },
+   "model_ids": [
+    "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME",
+    "prog:COADM01C"
+   ],
+   "evidence": [
+    "ev:74bba4bd0169"
+   ]
+  },
+  {
+   "id": "not_available_comen01c",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/not_available/1",
+   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "proposal": {
+    "keep": true,
+    "operations": [],
+    "forms": [
+     "main_menu"
+    ]
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "application_name",
+   "kind": "name",
+   "document": "resources.json",
+   "path": "",
+   "question": "What is the application's name (the API's and the web pages' title)? It is proposed from the folder the model was made from.",
+   "proposal": "carddemo",
+   "answer": "CardDemo",
+   "model_ids": [
+    "screen:COADM01.COADM1A"
+   ],
+   "evidence": [
+    "ev:28ce23dcc80d"
+   ]
+  },
+  {
+   "id": "update_password_not_required",
+   "kind": "rule",
+   "document": "resources.json",
+   "path": "/resources/0/operations/5",
+   "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
+   "proposal": {
+    "client_rule": null,
+    "empty_keeps_current": true
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "update_pf3_save_and_back",
+   "kind": "conversation",
+   "document": "screens.json",
+   "path": "/forms/3",
+   "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
+   "proposal": {
+    "aid": "PF3",
+    "does": "entry",
+    "target": "update",
+    "then": "back"
+   },
+   "answer": {
+    "aid": "PF3",
+    "screen": "screen:COUSR02.COUSR2A",
+    "label": "Save and back",
+    "does": "entry",
+    "target": "update",
+    "then": {
+     "does": "back",
+     "target": null
+    }
+   },
+   "model_ids": [
+    "prog:COUSR02C#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:13f634dd8460"
+   ]
+  }
+ ],
+ "approved_hash": {
+  "resources.json": "a4a3c631e3fdbbdc24e2dd07249a205134acf074e3eb8ff74e1499be18f18c37",
+  "entities.json": "e9b660f6dd00af1e16c4c6a67f21c9e05392ff09c8ff6479d8186a4b254e3491",
+  "screens.json": "126bfb0bafef266edea177b39958f07594075d5c841073b714086a53ff58ec55",
+  "auth.json": "e2ef8e7bafd611b547528abf44a9fdc0a47d95f215507bbd9960f78193adb9c2",
+  "openapi.yaml": "47ec4d8b3ce10a9abe930cf382c465297e49f6bbfad3484519bc4866f4deb2d9"
+ }
+}

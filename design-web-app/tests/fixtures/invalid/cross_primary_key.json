@@ -1,0 +1,12 @@
+{
+ "why": "primary key columns exist",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/0/primary_key/0",
+   "value": "user_id"
+  }
+ ],
+ "expect": "entities.json/entities/0/primary_key/0: no column named user_id in table users"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "a claim fills a COMMAREA field",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/claims/0/commarea_field",
+   "value": "cpy:PDUSER#USR-ID"
+  }
+ ],
+ "expect": "auth.json/claims/0/commarea_field: cpy:PDUSER#USR-ID is not a field of a COMMAREA of the model"
+}

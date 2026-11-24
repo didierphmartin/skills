@@ -1,0 +1,12 @@
+{
+ "why": "a value source is one of the closed set",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from",
+   "value": "form.part_id"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/exchanges/0/fields_from/0/from: \"form.part_id\" does not match ^((request|cursor|version|claim)\\.[a-z][a-z0-9_]*|session\\.id|literal:[\\s\\S]*)$"
+}

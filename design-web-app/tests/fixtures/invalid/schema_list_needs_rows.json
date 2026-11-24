@@ -1,0 +1,11 @@
+{
+ "why": "a list operation returns rows",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/1/operations/0/conversation/result/rows"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/conversation/result: missing 'rows'"
+}

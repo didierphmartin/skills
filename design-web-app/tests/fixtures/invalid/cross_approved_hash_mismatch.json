@@ -1,0 +1,12 @@
+{
+ "why": "the documents are the ones approved",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/title",
+   "value": "Menu"
+  }
+ ],
+ "expect": "decisions.json/approved_hash/screens.json: does not match screens.json (changed since approval)"
+}

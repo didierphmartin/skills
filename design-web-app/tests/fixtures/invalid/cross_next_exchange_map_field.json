@@ -1,0 +1,17 @@
+{
+ "why": "the next-page exchange types into the program's map fields",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/next_exchange/fields_from",
+   "value": [
+    {
+     "map_field": "NOPE",
+     "from": "cursor.part_id"
+    }
+   ]
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/next_exchange/fields_from/0/map_field: NOPE is not a field of the screens of prog:PDLIST"
+}

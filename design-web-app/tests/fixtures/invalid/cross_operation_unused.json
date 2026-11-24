@@ -1,0 +1,11 @@
+{
+ "why": "every operation is used by a form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "delete",
+   "path": "/forms/2/entries/1"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1: operation parts.create is used by no form entry"
+}

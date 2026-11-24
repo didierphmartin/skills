@@ -1,0 +1,1669 @@
+{
+ "schema_version": "0.1",
+ "document": "resources",
+ "model": {
+  "index_id": "bf611d0f32f9"
+ },
+ "resources": [
+  {
+   "name": "users",
+   "store": "file:USRSEC",
+   "record": "cpy:CSUSR01Y",
+   "key": "cpy:CSUSR01Y#SEC-USR-ID",
+   "operations": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "program": "prog:COSGN00C",
+     "request": [
+      {
+       "name": "userid",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      },
+      {
+       "name": "passwd",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USERID",
+          "from": "request.userid"
+         },
+         {
+          "map_field": "PASSWD",
+          "from": "request.passwd"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program transfers (XCTL) to the menu of the user's type, or sends the sign-on screen again with a message"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": [
+        {
+         "when": {
+          "field": "cpy:COCOM01Y#CDEMO-USER-TYPE",
+          "values": [
+           "A"
+          ]
+         },
+         "unit": "prog:COADM01C",
+         "evidence": [
+          "ev:5885093373ec"
+         ]
+        },
+        {
+         "when": null,
+         "unit": "prog:COMEN01C",
+         "evidence": [
+          "ev:daaa0cc5f642"
+         ]
+        }
+       ],
+       "state_to": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-USER-ID",
+         "to": "user_id"
+        },
+        {
+         "field": "cpy:COCOM01Y#CDEMO-USER-TYPE",
+         "to": "user_type"
+        }
+       ]
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:b6131e7c61ca",
+      "ev:96c7a5579d95",
+      "ev:5885093373ec",
+      "ev:daaa0cc5f642"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "list",
+     "kind": "list",
+     "program": "prog:COUSR00C",
+     "request": [
+      {
+       "name": "usridin",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USRIDIN",
+          "from": "request.usridin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program sends the list screen: up to 10 users from the typed user id (from the first when it is empty), or a message"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PAGENUM",
+         "to": "page"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": [],
+       "rows": {
+        "list": "rows",
+        "columns": [
+         {
+          "column": "usrid",
+          "to": "user_id"
+         },
+         {
+          "column": "fname",
+          "to": "first_name"
+         },
+         {
+          "column": "lname",
+          "to": "last_name"
+         },
+         {
+          "column": "utype",
+          "to": "user_type"
+         }
+        ]
+       }
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR00C"
+     ],
+     "evidence": [
+      "ev:68199151a80d",
+      "ev:809c0d71e303",
+      "ev:309b3c40ce92",
+      "ev:d838837f8af7",
+      "ev:45576f299dee",
+      "ev:6509853cad3e",
+      "ev:d34fadd39453"
+     ],
+     "decided_by": "judgment",
+     "paging": {
+      "page_size": 10,
+      "order": [
+       {
+        "field": "cpy:CSUSR01Y#SEC-USR-ID",
+        "direction": "asc"
+       }
+      ],
+      "cursor_keys": [
+       {
+        "name": "first",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+       },
+       {
+        "name": "last",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+       },
+       {
+        "name": "page",
+        "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+       },
+       {
+        "name": "more",
+        "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+       }
+      ],
+      "next_from": [
+       {
+        "key": "first",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+       },
+       {
+        "key": "last",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+       },
+       {
+        "key": "page",
+        "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+       },
+       {
+        "key": "more",
+        "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+       }
+      ],
+      "previous_from": [
+       {
+        "key": "first",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+       },
+       {
+        "key": "last",
+        "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+       },
+       {
+        "key": "page",
+        "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+       },
+       {
+        "key": "more",
+        "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+       }
+      ],
+      "next_exchange": {
+       "aid": "PF8",
+       "fields_from": [],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+         "from": "literal:1"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST",
+         "from": "cursor.first"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST",
+         "from": "cursor.last"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the next 10 users after the last one shown, or says it is at the bottom"
+      },
+      "previous_exchange": {
+       "aid": "PF7",
+       "fields_from": [],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+         "from": "literal:1"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST",
+         "from": "cursor.first"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST",
+         "from": "cursor.last"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 10 users before the first one shown, or says it is at the top"
+      }
+     }
+    },
+    {
+     "name": "create",
+     "kind": "create",
+     "program": "prog:COUSR01C",
+     "request": [
+      {
+       "name": "fname",
+       "field": "cpy:CSUSR01Y#SEC-USR-FNAME"
+      },
+      {
+       "name": "lname",
+       "field": "cpy:CSUSR01Y#SEC-USR-LNAME"
+      },
+      {
+       "name": "userid",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      },
+      {
+       "name": "passwd",
+       "field": "cpy:CSUSR01Y#SEC-USR-PWD"
+      },
+      {
+       "name": "usrtype",
+       "field": "cpy:CSUSR01Y#SEC-USR-TYPE"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "FNAME",
+          "from": "request.fname"
+         },
+         {
+          "map_field": "LNAME",
+          "from": "request.lname"
+         },
+         {
+          "map_field": "USERID",
+          "from": "request.userid"
+         },
+         {
+          "map_field": "PASSWD",
+          "from": "request.passwd"
+         },
+         {
+          "map_field": "USRTYPE",
+          "from": "request.usrtype"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program writes the user and says so, or sends a message why not"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR01C"
+     ],
+     "evidence": [
+      "ev:176710275bd8",
+      "ev:16affd2bc144",
+      "ev:608f8b1d3ad1"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:COUSR02C",
+     "request": [
+      {
+       "name": "usridin",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      },
+      {
+       "name": "fname",
+       "field": "cpy:CSUSR01Y#SEC-USR-FNAME"
+      },
+      {
+       "name": "lname",
+       "field": "cpy:CSUSR01Y#SEC-USR-LNAME"
+      },
+      {
+       "name": "passwd",
+       "field": "cpy:CSUSR01Y#SEC-USR-PWD"
+      },
+      {
+       "name": "usrtype",
+       "field": "cpy:CSUSR01Y#SEC-USR-TYPE"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USRIDIN",
+          "from": "request.usridin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program shows the user's names and type and asks for PF5, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "FNAME",
+         "to": "first_name"
+        },
+        {
+         "map_field": "LNAME",
+         "to": "last_name"
+        },
+        {
+         "map_field": "USRTYPE",
+         "to": "user_type"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:d58a88b4fbb0",
+      "ev:cbd8d37972dd",
+      "ev:7e48fa267ffb",
+      "ev:4a33e38ab7b9"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "read_for_delete",
+     "kind": "read",
+     "program": "prog:COUSR03C",
+     "request": [
+      {
+       "name": "usridin",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "USRIDIN",
+          "from": "request.usridin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program shows the user's names and type and asks for PF5 to delete, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "FNAME",
+         "to": "first_name"
+        },
+        {
+         "map_field": "LNAME",
+         "to": "last_name"
+        },
+        {
+         "map_field": "USRTYPE",
+         "to": "user_type"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:b6b84462ceda",
+      "ev:f5e003233f4f",
+      "ev:03e2e2b09f25",
+      "ev:de447bdfc813"
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "update",
+     "kind": "update",
+     "program": "prog:COUSR02C",
+     "request": [
+      {
+       "name": "usridin",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      },
+      {
+       "name": "fname",
+       "field": "cpy:CSUSR01Y#SEC-USR-FNAME"
+      },
+      {
+       "name": "lname",
+       "field": "cpy:CSUSR01Y#SEC-USR-LNAME"
+      },
+      {
+       "name": "passwd",
+       "field": "cpy:CSUSR01Y#SEC-USR-PWD"
+      },
+      {
+       "name": "usrtype",
+       "field": "cpy:CSUSR01Y#SEC-USR-TYPE"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "USRIDIN",
+          "from": "request.usridin"
+         },
+         {
+          "map_field": "FNAME",
+          "from": "request.fname"
+         },
+         {
+          "map_field": "LNAME",
+          "from": "request.lname"
+         },
+         {
+          "map_field": "PASSWD",
+          "from": "request.passwd"
+         },
+         {
+          "map_field": "USRTYPE",
+          "from": "request.usrtype"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program re-reads the user, rewrites it when a value changed and says so, or says why not (nothing changed, not found)"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR02C"
+     ],
+     "evidence": [
+      "ev:d58a88b4fbb0",
+      "ev:cbd8d37972dd",
+      "ev:833daa2fcb92",
+      "ev:d8381c567672"
+     ],
+     "decided_by": "review"
+    },
+    {
+     "name": "delete",
+     "kind": "delete",
+     "program": "prog:COUSR03C",
+     "request": [
+      {
+       "name": "usridin",
+       "field": "cpy:CSUSR01Y#SEC-USR-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "USRIDIN",
+          "from": "request.usridin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the user for update, deletes it and says so, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:USRSEC",
+      "prog:COUSR03C"
+     ],
+     "evidence": [
+      "ev:b6b84462ceda",
+      "ev:f5e003233f4f",
+      "ev:b9fb12dbf520",
+      "ev:a2ac2102cad0"
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "cpy:CSUSR01Y",
+    "file:USRSEC"
+   ],
+   "evidence": [
+    "ev:b6131e7c61ca",
+    "ev:68199151a80d",
+    "ev:809c0d71e303",
+    "ev:309b3c40ce92",
+    "ev:d838837f8af7",
+    "ev:176710275bd8",
+    "ev:d58a88b4fbb0",
+    "ev:cbd8d37972dd",
+    "ev:b6b84462ceda",
+    "ev:f5e003233f4f"
+   ],
+   "decided_by": "judgment"
+  }
+ ],
+ "messages": [
+  {
+   "id": "coadm01c_2",
+   "text": "Please enter a valid option number...",
+   "program": "prog:COADM01C",
+   "field": "prog:COADM01C#WS-MESSAGE",
+   "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
+   "operations": [],
+   "forms": [
+    "admin_menu"
+   ],
+   "model_ids": [
+    "prog:COADM01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:2b3fb170ace7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coadm01c_3",
+   "text": "This option is not installed ...",
+   "program": "prog:COADM01C",
+   "field": "prog:COADM01C#WS-MESSAGE",
+   "condition": "the option chosen names a program whose name starts with DUMMY (not installed)",
+   "operations": [],
+   "forms": [
+    "admin_menu"
+   ],
+   "model_ids": [
+    "prog:COADM01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:2b3fb170ace7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "comen01c_2",
+   "text": "Please enter a valid option number...",
+   "program": "prog:COMEN01C",
+   "field": "prog:COMEN01C#WS-MESSAGE",
+   "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
+   "operations": [],
+   "forms": [
+    "main_menu"
+   ],
+   "model_ids": [
+    "prog:COMEN01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "comen01c_3",
+   "text": "No access - Admin Only option... ",
+   "program": "prog:COMEN01C",
+   "field": "prog:COMEN01C#WS-MESSAGE",
+   "condition": "a regular user chooses an option reserved to administrators (the option's user type is A)",
+   "operations": [],
+   "forms": [
+    "main_menu"
+   ],
+   "model_ids": [
+    "prog:COMEN01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "comen01c_4",
+   "text": "This option {CDEMO-MENU-OPT-NAME} is not installed...",
+   "program": "prog:COMEN01C",
+   "field": "prog:COMEN01C#WS-MESSAGE",
+   "condition": "the pending authorization option's program is not installed (INQUIRE PROGRAM fails)",
+   "operations": [],
+   "forms": [
+    "main_menu"
+   ],
+   "model_ids": [
+    "prog:COMEN01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "comen01c_5",
+   "text": "This option {CDEMO-MENU-OPT-NAME}is coming soon ...",
+   "program": "prog:COMEN01C",
+   "field": "prog:COMEN01C#WS-MESSAGE",
+   "condition": "the option chosen names a program whose name starts with DUMMY (coming soon)",
+   "operations": [],
+   "forms": [
+    "main_menu"
+   ],
+   "model_ids": [
+    "prog:COMEN01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:6870a28a31d3"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cosgn00c_3",
+   "text": "Please enter User ID ...",
+   "program": "prog:COSGN00C",
+   "field": "prog:COSGN00C#WS-MESSAGE",
+   "condition": "the user id is empty (spaces or low values)",
+   "operations": [
+    "users.sign_on"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COSGN00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cosgn00c_4",
+   "text": "Please enter Password ...",
+   "program": "prog:COSGN00C",
+   "field": "prog:COSGN00C#WS-MESSAGE",
+   "condition": "the user id is given but the password is empty",
+   "operations": [
+    "users.sign_on"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COSGN00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:340ae4ccd2d6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cosgn00c_5",
+   "text": "Wrong Password. Try again ...",
+   "program": "prog:COSGN00C",
+   "field": "prog:COSGN00C#WS-MESSAGE",
+   "condition": "the user is found but the stored password differs from the typed one (both upper-cased)",
+   "operations": [
+    "users.sign_on"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COSGN00C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cosgn00c_6",
+   "text": "User not found. Try again ...",
+   "program": "prog:COSGN00C",
+   "field": "prog:COSGN00C#WS-MESSAGE",
+   "condition": "no user has the typed id (READ response 13, NOTFND)",
+   "operations": [
+    "users.sign_on"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COSGN00C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cosgn00c_7",
+   "text": "Unable to verify the User ...",
+   "program": "prog:COSGN00C",
+   "field": "prog:COSGN00C#WS-MESSAGE",
+   "condition": "the READ of the user file fails with another response",
+   "operations": [
+    "users.sign_on"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COSGN00C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:f6c8f16d805a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_2",
+   "text": "Invalid selection. Valid values are U and D",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "a row is selected with a value other than U or D",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:2019c04d1c75"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_3",
+   "text": "You are already at the top of the page...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "PF7 on the first page",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#PROCESS-PF7-KEY"
+   ],
+   "evidence": [
+    "ev:65e48bee508e"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_4",
+   "text": "You are already at the bottom of the page...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "PF8 when the program found no next page",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#PROCESS-PF8-KEY"
+   ],
+   "evidence": [
+    "ev:80f4c7eefa6c"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_5",
+   "text": "You are at the top of the page...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "the browse finds no user from the starting id (STARTBR NOTFND)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#STARTBR-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:ac888f3011e2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_6",
+   "text": "Unable to lookup User...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "the browse of the user file fails with another response",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#STARTBR-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:ac888f3011e2",
+    "ev:9ab8b173cfe9",
+    "ev:72646abaf710"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_7",
+   "text": "You have reached the bottom of the page...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "reading forward reaches the end of the user file (READNEXT ENDFILE)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#READNEXT-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:9ab8b173cfe9"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr00c_8",
+   "text": "You have reached the top of the page...",
+   "program": "prog:COUSR00C",
+   "field": "prog:COUSR00C#WS-MESSAGE",
+   "condition": "reading backward reaches the start of the user file (READPREV ENDFILE)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR00C#READPREV-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:72646abaf710"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_2",
+   "text": "First Name can NOT be empty...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the first name is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_3",
+   "text": "Last Name can NOT be empty...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the last name is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_4",
+   "text": "User ID can NOT be empty...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the user id is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_5",
+   "text": "Password can NOT be empty...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the password is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_6",
+   "text": "User Type can NOT be empty...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the user type is empty",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:608f8b1d3ad1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_7",
+   "text": "User {SEC-USR-ID} has been added ...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the user record was written",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#WRITE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:549891892d94"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_8",
+   "text": "User ID already exist...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "a user with that id already exists (WRITE DUPKEY or DUPREC)",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#WRITE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:549891892d94"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr01c_9",
+   "text": "Unable to Add User...",
+   "program": "prog:COUSR01C",
+   "field": "prog:COUSR01C#WS-MESSAGE",
+   "condition": "the WRITE fails with another response",
+   "operations": [
+    "users.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR01C#WRITE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:549891892d94"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_2",
+   "text": "User ID can NOT be empty...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the user id is empty",
+   "operations": [
+    "users.read",
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:4a33e38ab7b9",
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_3",
+   "text": "First Name can NOT be empty...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the first name is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_4",
+   "text": "Last Name can NOT be empty...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the last name is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_5",
+   "text": "Password can NOT be empty...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the password is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_6",
+   "text": "User Type can NOT be empty...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the user type is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_7",
+   "text": "Please modify to update ...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "no value typed differs from the stored user",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_8",
+   "text": "Press PF5 key to save your updates ...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the user was found and is shown",
+   "operations": [
+    "users.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:7dd473c3efe9"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_9",
+   "text": "User ID NOT found...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "no user has the typed id (READ or REWRITE NOTFND)",
+   "operations": [
+    "users.read",
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:7dd473c3efe9",
+    "ev:aba1d0c95d5e"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_10",
+   "text": "Unable to lookup User...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the READ of the user fails with another response",
+   "operations": [
+    "users.read",
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:7dd473c3efe9"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_11",
+   "text": "User {SEC-USR-ID} has been updated ...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the user record was rewritten",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:aba1d0c95d5e"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr02c_12",
+   "text": "Unable to Update User...",
+   "program": "prog:COUSR02C",
+   "field": "prog:COUSR02C#WS-MESSAGE",
+   "condition": "the REWRITE fails with another response",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:aba1d0c95d5e"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_2",
+   "text": "User ID can NOT be empty...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "the user id is empty",
+   "operations": [
+    "users.read_for_delete",
+    "users.delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:de447bdfc813",
+    "ev:a2ac2102cad0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_3",
+   "text": "Press PF5 key to delete this user ...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "the user was found and is shown",
+   "operations": [
+    "users.read_for_delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:8794005012c2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_4",
+   "text": "User ID NOT found...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "no user has the typed id (READ or DELETE NOTFND)",
+   "operations": [
+    "users.read_for_delete",
+    "users.delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:8794005012c2",
+    "ev:37182c8a01eb"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_5",
+   "text": "Unable to lookup User...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "the READ of the user fails with another response",
+   "operations": [
+    "users.read_for_delete",
+    "users.delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#READ-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:8794005012c2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_6",
+   "text": "User {SEC-USR-ID} has been deleted ...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "the user record was deleted",
+   "operations": [
+    "users.delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#DELETE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:37182c8a01eb"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cousr03c_7",
+   "text": "Unable to Update User...",
+   "program": "prog:COUSR03C",
+   "field": "prog:COUSR03C#WS-MESSAGE",
+   "condition": "the DELETE fails with another response (the program's text says Update)",
+   "operations": [
+    "users.delete"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COUSR03C#DELETE-USER-SEC-FILE"
+   ],
+   "evidence": [
+    "ev:37182c8a01eb"
+   ],
+   "decided_by": "judgment"
+  }
+ ],
+ "left_out": [],
+ "not_available": [
+  {
+   "program": "prog:COADM01C",
+   "commands": [
+    "XCTL"
+   ],
+   "reason": "menu options transfer to programs that are not in this model: 5 (Transaction Type List/Update (Db2)) -> COTRTLIC; 6 (Transaction Type Maintenance (Db2)) -> COTRTUPC",
+   "operations": [],
+   "forms": [
+    "admin_menu"
+   ],
+   "options": [
+    {
+     "option": "5",
+     "label": "Transaction Type List/Update (Db2)",
+     "program": "COTRTLIC",
+     "evidence": [
+      "ev:74bba4bd0169"
+     ]
+    },
+    {
+     "option": "6",
+     "label": "Transaction Type Maintenance (Db2)",
+     "program": "COTRTUPC",
+     "evidence": [
+      "ev:74bba4bd0169"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COADM01C",
+    "cpy:COADM02Y#CDEMO-ADMIN-OPT-PGMNAME"
+   ],
+   "evidence": [
+    "ev:74bba4bd0169"
+   ]
+  },
+  {
+   "program": "prog:COMEN01C",
+   "commands": [
+    "XCTL"
+   ],
+   "reason": "menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C",
+   "operations": [],
+   "forms": [
+    "main_menu"
+   ],
+   "options": [
+    {
+     "option": "1",
+     "label": "Account View",
+     "program": "COACTVWC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "2",
+     "label": "Account Update",
+     "program": "COACTUPC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "3",
+     "label": "Credit Card List",
+     "program": "COCRDLIC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "4",
+     "label": "Credit Card View",
+     "program": "COCRDSLC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "5",
+     "label": "Credit Card Update",
+     "program": "COCRDUPC",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "6",
+     "label": "Transaction List",
+     "program": "COTRN00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "7",
+     "label": "Transaction View",
+     "program": "COTRN01C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "8",
+     "label": "Transaction Add",
+     "program": "COTRN02C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "9",
+     "label": "Transaction Reports",
+     "program": "CORPT00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "10",
+     "label": "Bill Payment",
+     "program": "COBIL00C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "option": "11",
+     "label": "Pending Authorization View",
+     "program": "COPAUS0C",
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COMEN01C",
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  }
+ ],
+ "transactions": [
+  {
+   "transid": "CA00",
+   "program": "prog:COADM01C",
+   "model_ids": [
+    "transaction:CA00",
+    "prog:COADM01C"
+   ],
+   "evidence": [
+    "ev:b5907003722d",
+    "ev:dc61ae72ee7c"
+   ]
+  },
+  {
+   "transid": "CC00",
+   "program": "prog:COSGN00C",
+   "model_ids": [
+    "transaction:CC00",
+    "prog:COSGN00C"
+   ],
+   "evidence": [
+    "ev:4443f5533fa5"
+   ]
+  },
+  {
+   "transid": "CM00",
+   "program": "prog:COMEN01C",
+   "model_ids": [
+    "transaction:CM00",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:8e8eb9db3ed8"
+   ]
+  },
+  {
+   "transid": "CU00",
+   "program": "prog:COUSR00C",
+   "model_ids": [
+    "transaction:CU00",
+    "prog:COUSR00C"
+   ],
+   "evidence": [
+    "ev:9fa7ce227484"
+   ]
+  },
+  {
+   "transid": "CU01",
+   "program": "prog:COUSR01C",
+   "model_ids": [
+    "transaction:CU01",
+    "prog:COUSR01C"
+   ],
+   "evidence": [
+    "ev:caa4610c68f2"
+   ]
+  },
+  {
+   "transid": "CU02",
+   "program": "prog:COUSR02C",
+   "model_ids": [
+    "transaction:CU02",
+    "prog:COUSR02C"
+   ],
+   "evidence": [
+    "ev:01fd22c7fe47"
+   ]
+  },
+  {
+   "transid": "CU03",
+   "program": "prog:COUSR03C",
+   "model_ids": [
+    "transaction:CU03",
+    "prog:COUSR03C"
+   ],
+   "evidence": [
+    "ev:342c8e30c8b8"
+   ]
+  }
+ ],
+ "queues": []
+}

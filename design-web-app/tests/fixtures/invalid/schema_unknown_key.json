@@ -1,0 +1,12 @@
+{
+ "why": "no key outside the contract",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/colour",
+   "value": "blue"
+  }
+ ],
+ "expect": "resources.json/resources/0: unknown key 'colour'"
+}

@@ -1,0 +1,77 @@
+// The validators of every rule kind, with the rule's message (generic: the rules here are made up).
+import { describe, expect, it } from 'vitest';
+import {
+  checkRule, date, decimal, length, numeric, oneOf, pattern, range, required, rulesFor, serverOnly, validate,
+  type Rule, type Test,
+} from '../runtime/rules';
+
+const rule = (test: Test, extra: Partial<Rule> = {}): Rule => ({
+  field: 'f', screen: null, kind: 'k', origin: 'program', operations: [], chain: null, message: 'the message', test, ...extra,
+});
+
+describe('rule kinds', () => {
+  const cases: [string, Test, string[], string[]][] = [
+    ['required', required(), ['', '   '], ['a']],
+    ['numeric', numeric(), ['', 'a1', '1.5', '-1'], ['0', '42']],
+    ['numeric allow_blank', numeric(true), ['x'], ['', '7']],
+    ['length', length(3, 2), ['abcd', 'a'], ['ab', 'abc']],
+    ['decimal', decimal(5, 2), ['1234', '1.234', 'x', '.'], ['123.45', '0', '-1.5', '.5']],
+    ['date', date('YYYY-MM-DD'), ['2024-02-30', '2024/01/01', 'x'], ['2024-02-29']],
+    ['date CCYYMMDD', date('CCYYMMDD'), ['20230229'], ['20240229']],
+    ['date MM/DD/YY', date('MM/DD/YY'), ['13/01/24'], ['12/31/24']],
+    ['in', oneOf(['A', 'B']), ['C', ''], ['A', 'B ']],
+    ['in allow_blank', oneOf(['A'], true), ['C'], ['', 'A']],
+    ['range', range(1, 6), ['0', '7', 'x', ''], ['1', '6', '03']],
+    ['pattern', pattern('[A-Z]{2}\\d'), ['ab1', 'AB12'], ['AB1']],
+    ['custom', serverOnly(), [], ['', 'anything']],
+  ];
+  for (const [name, test, bad, good] of cases) {
+    it(`${name} gives its message on a refused value and none on an accepted one`, () => {
+      for (const v of bad) expect(checkRule(rule(test), v), `${name} ${JSON.stringify(v)}`).toBe('the message');
+      for (const v of good) expect(checkRule(rule(test), v), `${name} ${JSON.stringify(v)}`).toBeNull();
+    });
+  }
+});
+
+describe('when rules run (R13)', () => {
+  const map = rule(length(2), { origin: 'map', operations: null, message: 'map' });
+  const always = rule(required(), { message: 'always' });
+  const onX = rule(required(), { operations: ['r.x'], message: 'x' });
+  const elsewhere = rule(required(), { screen: 'other', message: 'elsewhere' });
+  const all = [map, always, onX, elsewhere];
+
+  it('a program rule runs before the operations it lists only', () => {
+    expect(rulesFor(all, { screen: 's', operation: 'r.x' })).toEqual([map, always, onX]);
+    expect(rulesFor(all, { screen: 's', operation: 'r.y' })).toEqual([map, always]);
+    expect(rulesFor(all, { screen: 's', operation: null })).toEqual([map, always]);
+  });
+  it('while typing, the rules of the screen operations run', () => {
+    expect(rulesFor(all, { screen: 's', screenOperations: ['r.x'] })).toEqual([map, always, onX]);
+    expect(rulesFor(all, { screen: 's', screenOperations: [] })).toEqual([map, always]);
+  });
+  it('a rule of another screen does not run', () => {
+    expect(rulesFor(all, { screen: 'other', operation: 'r.y' })).toContain(elsewhere);
+  });
+});
+
+describe('validate', () => {
+  const values = (fields: Record<string, string>, rows: Record<string, Record<string, string>> = {}) => ({ fields, rows });
+
+  it('gives the first failing rule of each field', () => {
+    const rules = [rule(required(), { message: 'empty' }), rule(numeric(), { message: 'digits' })];
+    expect(validate(rules, values({ f: '' }), new Set(['f']), 0)).toEqual({ f: 'empty' });
+    expect(validate(rules, values({ f: 'a' }), new Set(['f']), 0)).toEqual({ f: 'digits' });
+  });
+  it('shows only the first failure of a first-failure chain', () => {
+    const rules = [
+      rule(required(), { field: 'a', chain: 'p', message: 'a empty' }),
+      rule(required(), { field: 'b', chain: 'p', message: 'b empty' }),
+      rule(required(), { field: 'c', message: 'c empty' }),
+    ];
+    expect(validate(rules, values({}), new Set(['a', 'b', 'c']), 0)).toEqual({ a: 'a empty', c: 'c empty' });
+  });
+  it('checks each row of a list column and skips fields not typed on the screen', () => {
+    const rules = [rule(oneOf(['U'], true), { field: 'pick', message: 'bad' }), rule(required(), { field: 'gone' })];
+    expect(validate(rules, values({}, { pick: { 0: '', 1: 'X' } }), new Set(['pick']), 2)).toEqual({ 'pick.1': 'bad' });
+  });
+});

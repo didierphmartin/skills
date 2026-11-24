@@ -1,0 +1,12 @@
+{
+ "why": "operation names are unique in a resource",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/name",
+   "value": "list"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/name: duplicate operation name list in resource parts"
+}

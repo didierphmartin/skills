@@ -1,0 +1,12 @@
+{
+ "why": "operation kinds are fixed",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/kind",
+   "value": "browse"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/kind: \"browse\" is not one of [\"list\", \"create\", \"read\", \"update\", \"delete\", \"action\"]"
+}

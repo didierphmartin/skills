@@ -1,0 +1,12 @@
+{
+ "why": "final documents hold no unconfirmed discovery proposal",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/decided_by",
+   "value": "discovery-proposal"
+  }
+ ],
+ "expect": "resources.json/resources/1/decided_by: a discovery proposal never confirmed (drafts only)"
+}

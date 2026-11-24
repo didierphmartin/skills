@@ -1,0 +1,62 @@
+{
+ "schema_version": "0.7",
+ "index_id": "parts-depot",
+ "source_root": "/src/parts-depot",
+ "languages": [
+  "cobol"
+ ],
+ "files": {
+  "units": {
+   "prog:PDSIGN": "units/prog_PDSIGN.json",
+   "prog:PDMENU": "units/prog_PDMENU.json",
+   "prog:PDLIST": "units/prog_PDLIST.json",
+   "prog:PDADD": "units/prog_PDADD.json",
+   "prog:PDRPT": "units/prog_PDRPT.json",
+   "prog:PDUPD": "units/prog_PDUPD.json"
+  },
+  "types": {
+   "cpy:PDUSER": "types/cpy_PDUSER.json",
+   "cpy:PDPART": "types/cpy_PDPART.json",
+   "cpy:PDCOMM": "types/cpy_PDCOMM.json"
+  },
+  "screens": {
+   "screen:PDSET.SIGNM": "screens/screen_PDSET.SIGNM.json",
+   "screen:PDSET.MENUM": "screens/screen_PDSET.MENUM.json",
+   "screen:PDSET.LISTM": "screens/screen_PDSET.LISTM.json",
+   "screen:PDSET.ADDM": "screens/screen_PDSET.ADDM.json",
+   "screen:PDSET.RPTM": "screens/screen_PDSET.RPTM.json",
+   "screen:PDSET.UPDM": "screens/screen_PDSET.UPDM.json"
+  },
+  "order": "order.json"
+ },
+ "transactions": {
+  "PDSG": "prog:PDSIGN",
+  "PDMN": "prog:PDMENU",
+  "PDLS": "prog:PDLIST",
+  "PDAD": "prog:PDADD",
+  "PDRP": "prog:PDRPT",
+  "PDUP": "prog:PDUPD"
+ },
+ "definitions": {
+  "file": {
+   "USERS": {
+    "attributes": {},
+    "recoverable": true,
+    "evidence": [
+     "ev:a00000000050"
+    ]
+   },
+   "PARTS": {
+    "attributes": {},
+    "recoverable": false,
+    "evidence": [
+     "ev:a00000000051"
+    ]
+   }
+  }
+ },
+ "platform_profile": {
+  "name": "zos",
+  "source": "default"
+ }
+}

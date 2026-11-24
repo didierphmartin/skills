@@ -1,0 +1,11 @@
+{
+ "why": "every screen program is accounted for",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/left_out/0"
+  }
+ ],
+ "expect": "resources.json/left_out: screen program prog:PDRPT is accounted for nowhere (no operation, form or left_out entry)"
+}

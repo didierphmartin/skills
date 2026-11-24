@@ -1,0 +1,12 @@
+{
+ "why": "a conversation sends fields of the program's screens",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/conversation/exchanges/0/fields_from/0/map_field",
+   "value": "PID1"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/conversation/exchanges/0/fields_from/0/map_field: PID1 is not a field of the screens of prog:PDADD"
+}

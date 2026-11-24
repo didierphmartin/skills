@@ -1,0 +1,12 @@
+{
+ "why": "a transaction that starts another program than the model's",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/transactions/0/program",
+   "value": "prog:PDLIST"
+  }
+ ],
+ "expect": "resources.json/transactions/0: the model's transaction PDAD starts prog:PDADD, not prog:PDLIST"
+}

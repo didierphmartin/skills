@@ -1,0 +1,11 @@
+{
+ "why": "approval records the documents' hashes",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "delete",
+   "path": "/approved_hash"
+  }
+ ],
+ "expect": "decisions.json: missing 'approved_hash'"
+}

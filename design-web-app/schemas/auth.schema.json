@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/auth.schema.json",
+  "title": "auth.json: the login form (or none), JWT claims <-> COMMAREA fields, role access",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "login",
+    "claims",
+    "access",
+    "session"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "auth"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "login": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "form",
+        "operation",
+        "program",
+        "screen",
+        "user_id_field",
+        "password_field",
+        "user_store",
+        "user_record",
+        "user_key",
+        "password",
+        "role",
+        "roles",
+        "compare_as",
+        "model_ids",
+        "evidence",
+        "decided_by"
+      ],
+      "properties": {
+        "form": {
+          "$ref": "common.schema.json#/$defs/name"
+        },
+        "operation": {
+          "$ref": "common.schema.json#/$defs/opRef"
+        },
+        "program": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "screen": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "user_id_field": {
+          "$ref": "common.schema.json#/$defs/name"
+        },
+        "password_field": {
+          "$ref": "common.schema.json#/$defs/name"
+        },
+        "user_store": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "user_record": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "user_key": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "password": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+          "description": "a codemap model id: <prefix>:<name>[#member]"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "name",
+              "model_ids",
+              "evidence"
+            ],
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "name": {
+                "$ref": "common.schema.json#/$defs/name"
+              },
+              "model_ids": {
+                "$ref": "common.schema.json#/$defs/modelIds"
+              },
+              "evidence": {
+                "$ref": "common.schema.json#/$defs/evidence"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "compare_as": {
+          "type": "object",
+          "x-draft-nullable": true,
+          "description": "how the login program transforms the typed password before it compares it with the stored one (the backend verifies the hash of the value as the program compares it): transform (as_is, upper, lower, trim_right, trim_left, trim) and the program's lines doing it",
+          "required": [
+            "transform",
+            "lines",
+            "model_ids",
+            "evidence"
+          ],
+          "properties": {
+            "transform": {
+              "enum": [
+                "as_is",
+                "upper",
+                "lower",
+                "trim_right",
+                "trim_left",
+                "trim"
+              ]
+            },
+            "lines": {
+              "type": "object",
+              "required": [
+                "unit",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "unit": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "from": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "to": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "model_ids": {
+              "$ref": "common.schema.json#/$defs/modelIds"
+            },
+            "evidence": {
+              "$ref": "common.schema.json#/$defs/evidence"
+            }
+          },
+          "additionalProperties": false
+        },
+        "model_ids": {
+          "$ref": "common.schema.json#/$defs/modelIds"
+        },
+        "evidence": {
+          "$ref": "common.schema.json#/$defs/evidence"
+        },
+        "decided_by": {
+          "$ref": "common.schema.json#/$defs/decidedBy"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "roles": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "commarea_field",
+          "from",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "commarea_field": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "from": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "access": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "forms",
+          "operations",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "uniqueItems": true
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "scope",
+        "claim"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "login",
+            "browser_tab"
+          ]
+        },
+        "claim": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "login": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "claims": {
+            "maxItems": 0
+          },
+          "access": {
+            "maxItems": 0
+          },
+          "session": {
+            "properties": {
+              "scope": {
+                "const": "browser_tab"
+              },
+              "claim": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "session": {
+            "properties": {
+              "scope": {
+                "const": "login"
+              },
+              "claim": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "login"
+        ],
+        "properties": {
+          "login": {
+            "type": "object",
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "access": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}

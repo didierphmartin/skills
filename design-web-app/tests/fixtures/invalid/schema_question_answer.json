@@ -1,0 +1,11 @@
+{
+ "why": "a question carries its answer (null while open)",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "delete",
+   "path": "/questions/0/answer"
+  }
+ ],
+ "expect": "decisions.json/questions/0: missing 'answer'"
+}

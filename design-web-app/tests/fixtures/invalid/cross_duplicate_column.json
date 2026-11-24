@@ -1,0 +1,12 @@
+{
+ "why": "column names are unique in a table",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/columns/1/name",
+   "value": "part_id"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/1/name: duplicate column name part_id in table parts"
+}

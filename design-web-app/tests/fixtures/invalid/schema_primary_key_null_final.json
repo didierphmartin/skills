@@ -1,0 +1,12 @@
+{
+ "why": "only a draft may leave a table's primary key open",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/primary_key",
+   "value": null
+  }
+ ],
+ "expect": "entities.json/entities/1/primary_key: null is not of type array"
+}

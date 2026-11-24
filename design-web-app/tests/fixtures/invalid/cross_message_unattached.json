@@ -1,0 +1,12 @@
+{
+ "why": "every message is attached to an operation or a form",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/2/operations",
+   "value": []
+  }
+ ],
+ "expect": "resources.json/messages/2: message part_added is attached to no operation or form"
+}

@@ -1,0 +1,14 @@
+{
+ "why": "first_failure_only names programs of the form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/first_failure_only",
+   "value": [
+    "prog:PDSIGN"
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/first_failure_only/0: prog:PDSIGN is not one of the form's programs"
+}

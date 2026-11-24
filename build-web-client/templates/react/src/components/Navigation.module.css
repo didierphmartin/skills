@@ -1,0 +1,9 @@
+.nav { display: flex; flex-direction: column; gap: 0.75rem; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.item, .off { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0.6rem; border: 1px solid var(--line);
+  border-radius: 6px; text-decoration: none; color: var(--text); }
+.item:hover { border-color: var(--accent); }
+.off { color: var(--muted); border-style: dashed; cursor: not-allowed; }
+.option { font-family: ui-monospace, monospace; min-width: 1.5rem; text-align: right; color: var(--muted); }
+.why { margin-left: auto; font-size: 0.8rem; }
+.other { list-style: none; margin: 0; padding: 0; display: flex; gap: 1rem; flex-wrap: wrap; }

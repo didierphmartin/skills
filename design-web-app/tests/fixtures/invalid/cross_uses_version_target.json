@@ -1,0 +1,12 @@
+{
+ "why": "an update replays a read of its resource that has a version",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/uses_version",
+   "value": "parts.list"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/uses_version: parts.list is not a read operation of resource parts with a version"
+}

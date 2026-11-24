@@ -1,0 +1,221 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "gate"
+ },
+ "forms": [
+  {
+   "name": "sign_on",
+   "title": "Sign on",
+   "kind": "login",
+   "programs": [
+    "prog:GTSIGN"
+   ],
+   "screens": [
+    "screen:GTSET.GTSIGNM"
+   ],
+   "resource": "users",
+   "sections": [],
+   "fields": [
+    {
+     "name": "userid",
+     "screen": "screen:GTSET.GTSIGNM",
+     "map_field": "USERID",
+     "label": "Userid",
+     "length": 4,
+     "type": "text",
+     "input": true,
+     "row": 5,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTSIGNM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "passwd",
+     "screen": "screen:GTSET.GTSIGNM",
+     "map_field": "PASSWD",
+     "label": "Passwd",
+     "length": 8,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTSIGNM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gt_msg",
+     "screen": "screen:GTSET.GTSIGNM",
+     "map_field": "GTMSG",
+     "label": "Gt_msg",
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTSIGNM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "sign_on",
+     "kind": "action",
+     "operation": "users.sign_on"
+    }
+   ],
+   "keys": [],
+   "navigation": [
+    {
+     "label": "User",
+     "option": null,
+     "to": "gt_user",
+     "model_ids": [
+      "prog:GTSIGN",
+      "prog:GTUSER"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    }
+   ],
+   "rules": [],
+   "model_ids": [
+    "prog:GTSIGN",
+    "screen:GTSET.GTSIGNM"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ],
+   "decided_by": "review"
+  },
+  {
+   "name": "gt_user",
+   "title": "User",
+   "kind": "form",
+   "programs": [
+    "prog:GTUSER"
+   ],
+   "screens": [
+    "screen:GTSET.GTUSERM"
+   ],
+   "resource": "users",
+   "sections": [],
+   "fields": [
+    {
+     "name": "gt_limit",
+     "screen": "screen:GTSET.GTUSERM",
+     "map_field": "GTLIMIT",
+     "label": "Gt_limit",
+     "length": 4,
+     "type": "numeric",
+     "input": true,
+     "row": 5,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTUSERM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gt_note",
+     "screen": "screen:GTSET.GTUSERM",
+     "map_field": "GTNOTE",
+     "label": "Gt_note",
+     "length": 6,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTUSERM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gt_role",
+     "screen": "screen:GTSET.GTUSERM",
+     "map_field": "GTROLE",
+     "label": "Gt_role",
+     "length": 2,
+     "type": "text",
+     "input": false,
+     "row": 7,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTUSERM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gt_msg",
+     "screen": "screen:GTSET.GTUSERM",
+     "map_field": "GTMSG",
+     "label": "Gt_msg",
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:GTSET.GTUSERM"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "gt_show",
+     "kind": "action",
+     "operation": "users.gt_show"
+    },
+    {
+     "name": "gt_save",
+     "kind": "action",
+     "operation": "users.gt_save"
+    }
+   ],
+   "keys": [],
+   "navigation": [],
+   "rules": [],
+   "model_ids": [
+    "prog:GTUSER",
+    "screen:GTSET.GTUSERM"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

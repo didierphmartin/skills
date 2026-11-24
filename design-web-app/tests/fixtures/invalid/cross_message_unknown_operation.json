@@ -1,0 +1,12 @@
+{
+ "why": "a message's operations exist",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/2/operations/0",
+   "value": "parts.remove"
+  }
+ ],
+ "expect": "resources.json/messages/2/operations/0: unknown operation parts.remove"
+}

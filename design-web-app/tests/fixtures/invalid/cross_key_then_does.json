@@ -1,0 +1,15 @@
+{
+ "why": "only a key that runs an entry or submits goes on after it",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/keys/1/then",
+   "value": {
+    "does": "back",
+    "target": null
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/keys/1/then: only a key that runs an entry or submits has a then"
+}

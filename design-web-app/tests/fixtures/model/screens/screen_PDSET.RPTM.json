@@ -1,0 +1,51 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.RPTM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "RPTM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  1,
+  40
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "fields": [
+  {
+   "name": "RPTDATE",
+   "row": 3,
+   "col": 12,
+   "length": 10,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a00000000023"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000024"
+   ]
+  }
+ ],
+ "repeats": [],
+ "evidence": [
+  "ev:a00000000029"
+ ]
+}

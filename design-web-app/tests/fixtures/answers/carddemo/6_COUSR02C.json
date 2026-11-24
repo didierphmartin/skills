@@ -1,0 +1,399 @@
+{
+ "program": "prog:COUSR02C",
+ "operations": [
+  {
+   "operation": "users.read_cousr02c",
+   "name": "read_for_update",
+   "kind": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "USRIDIN",
+        "from": "request.usridin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program shows the user's names and type and asks for PF5, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "FNAME",
+       "to": "first_name"
+      },
+      {
+       "map_field": "LNAME",
+       "to": "last_name"
+      },
+      {
+       "map_field": "USRTYPE",
+       "to": "user_type"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": null,
+   "evidence": [
+    "ev:7e48fa267ffb",
+    "ev:4a33e38ab7b9",
+    "ev:d58a88b4fbb0"
+   ]
+  },
+  {
+   "operation": "users.update",
+   "name": "update",
+   "kind": "update",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "PF5",
+      "fields_from": [
+       {
+        "map_field": "USRIDIN",
+        "from": "request.usridin"
+       },
+       {
+        "map_field": "FNAME",
+        "from": "request.fname"
+       },
+       {
+        "map_field": "LNAME",
+        "from": "request.lname"
+       },
+       {
+        "map_field": "PASSWD",
+        "from": "request.passwd"
+       },
+       {
+        "map_field": "USRTYPE",
+        "from": "request.usrtype"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program re-reads the user, rewrites it when a value changed and says so, or says why not (nothing changed, not found)"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "uses_version": null,
+   "evidence": [
+    "ev:833daa2fcb92",
+    "ev:d8381c567672",
+    "ev:d58a88b4fbb0",
+    "ev:cbd8d37972dd"
+   ]
+  }
+ ],
+ "form": {
+  "labels": {
+   "usridin": "User ID"
+  },
+  "first_failure_only": true,
+  "keys": {
+   "ENTER": {
+    "label": "Fetch",
+    "does": "entry",
+    "target": "read_cousr02c"
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   },
+   "PF5": {
+    "label": "Save",
+    "does": "entry",
+    "target": "update"
+   },
+   "PF12": {
+    "label": "Cancel",
+    "does": "navigate",
+    "target": "admin_menu"
+   }
+  },
+  "evidence": [
+   "ev:7e48fa267ffb",
+   "ev:13f634dd8460",
+   "ev:ac199c5db3d7",
+   "ev:833daa2fcb92",
+   "ev:0520647b74eb"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cousr02c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:2ac942dbb5c9"
+   ]
+  },
+  {
+   "id": "cousr02c_2",
+   "keep": true,
+   "condition": "the user id is empty",
+   "operations": [
+    "users.read_cousr02c",
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:4a33e38ab7b9",
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_3",
+   "keep": true,
+   "condition": "the first name is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_4",
+   "keep": true,
+   "condition": "the last name is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_5",
+   "keep": true,
+   "condition": "the password is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_6",
+   "keep": true,
+   "condition": "the user type is empty",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_7",
+   "keep": true,
+   "condition": "no value typed differs from the stored user",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "cousr02c_8",
+   "keep": true,
+   "condition": "the user was found and is shown",
+   "operations": [
+    "users.read_cousr02c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:7dd473c3efe9"
+   ]
+  },
+  {
+   "id": "cousr02c_9",
+   "keep": true,
+   "condition": "no user has the typed id (READ or REWRITE NOTFND)",
+   "operations": [
+    "users.read_cousr02c",
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:7dd473c3efe9",
+    "ev:aba1d0c95d5e"
+   ]
+  },
+  {
+   "id": "cousr02c_10",
+   "keep": true,
+   "condition": "the READ of the user fails with another response",
+   "operations": [
+    "users.read_cousr02c",
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:7dd473c3efe9"
+   ]
+  },
+  {
+   "id": "cousr02c_11",
+   "keep": true,
+   "condition": "the user record was rewritten",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:aba1d0c95d5e"
+   ]
+  },
+  {
+   "id": "cousr02c_12",
+   "keep": true,
+   "condition": "the REWRITE fails with another response",
+   "operations": [
+    "users.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:aba1d0c95d5e"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "usridin",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_2",
+   "lines": {
+    "from": 145,
+    "to": 151
+   },
+   "evidence": [
+    "ev:4a33e38ab7b9"
+   ]
+  },
+  {
+   "field": "usridin",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_2",
+   "lines": {
+    "from": 179,
+    "to": 185
+   },
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "field": "fname",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_3",
+   "lines": {
+    "from": 186,
+    "to": 191
+   },
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "field": "lname",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_4",
+   "lines": {
+    "from": 192,
+    "to": 197
+   },
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "field": "usrtype",
+   "kind": "required",
+   "params": {},
+   "message": "cousr02c_6",
+   "lines": {
+    "from": 204,
+    "to": 209
+   },
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "update_password_not_required",
+   "kind": "rule",
+   "about": {
+    "operation": "users.update"
+   },
+   "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
+   "proposal": {
+    "client_rule": null,
+    "empty_keeps_current": true
+   },
+   "model_ids": [
+    "prog:COUSR02C#UPDATE-USER-INFO"
+   ],
+   "evidence": [
+    "ev:d8381c567672"
+   ]
+  },
+  {
+   "id": "update_pf3_save_and_back",
+   "kind": "conversation",
+   "about": {
+    "form": "users"
+   },
+   "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
+   "proposal": {
+    "aid": "PF3",
+    "does": "entry",
+    "target": "update",
+    "then": "back"
+   },
+   "model_ids": [
+    "prog:COUSR02C#MAIN-PARA"
+   ],
+   "evidence": [
+    "ev:13f634dd8460"
+   ]
+  }
+ ],
+ "review": []
+}

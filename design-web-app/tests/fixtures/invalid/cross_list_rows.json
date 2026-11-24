@@ -1,0 +1,14 @@
+{
+ "why": "a list column has one map field per row",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/columns/1/map_fields",
+   "value": [
+    "PNM1"
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/columns/1/map_fields: 1 map fields for 2 rows"
+}

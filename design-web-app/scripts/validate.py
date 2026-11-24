@@ -1,0 +1,985 @@
+#!/usr/bin/env python3
+"""Validate the five design documents of a web application against their schemas and the codemap model.
+
+    validate.py --design <dir> --model <export dir> [--draft]
+
+<dir> holds resources.json, entities.json, screens.json, auth.json and decisions.json. Exit 0 prints
+`VALID: 5 documents`; exit 1 prints one `path: problem` line per problem (path = document name + JSON pointer);
+exit 2 prints `model: <problem>` when the model export cannot be read.
+
+Approved documents: decisions.json `approved_hash` holds the hash of each of the four documents and of
+<dir>/openapi.yaml (R41: the API document is part of the approval), which must be there and match.
+
+`--draft` checks the drafts discovery writes (`design/draft/`): an operation's `conversation` and `paging` may be
+null (not judged yet), `decisions.json` is read from <dir> or, when it is not there, from its parent, the drafts
+cannot be approved, and the approval hashes are not checked. Every other check runs.
+
+Checks, in order: each document parses and matches its schema (schemas/*.schema.json, JSON Schema 2020-12); when
+every document does, the cross-checks listed in references/documents.md ("Cross-checks"). Nothing here knows an
+application: every name comes from the documents and the model.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+SKILL = Path(__file__).resolve().parents[1]
+DOCUMENTS = ["resources.json", "entities.json", "screens.json", "auth.json", "decisions.json"]
+APPROVED = DOCUMENTS[:4]
+EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
+
+
+class ModelError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- canonical form (documents.md, "Approval")
+
+def _normal(value):
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {k: _normal(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_normal(v) for v in value]
+    return value
+
+
+def canonical_json(doc):
+    """The bytes a document's approval hash is taken over."""
+    return json.dumps(_normal(doc), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False).encode("utf-8")
+
+
+def document_hash(doc):
+    return hashlib.sha256(canonical_json(doc)).hexdigest()
+
+
+# ---------------------------------------------------------------- the model export
+
+def _field_ids(fields, lazy, seen=()):
+    """Every field id under these fields, following nested records, arrays and named types."""
+    out = set()
+    for f in fields or []:
+        if f.get("id"):
+            out.add(f["id"])
+        out |= _type_ids(f.get("type") or {}, lazy, seen)
+        out |= _field_ids(f.get("fields"), lazy, seen)
+    return out
+
+
+def _type_ids(t, lazy, seen):
+    out = set()
+    if t.get("t") == "named" and t.get("ref") in lazy and t["ref"] not in seen:
+        out |= lazy[t["ref"]](seen + (t["ref"],))
+    out |= _field_ids(t.get("fields"), lazy, seen)
+    if isinstance(t.get("of"), dict):
+        out |= _type_ids(t["of"], lazy, seen)
+    return out
+
+
+class Model:
+    """What the cross-checks need from a codemap export: ids, evidence ids, screens, record and COMMAREA fields."""
+
+    def __init__(self, folder):
+        folder = Path(folder)
+        self.root = self._read(folder / "model.json", folder)
+        self.index_id = self.root.get("index_id")
+        files = self.root.get("files") or {}
+        docs = {}
+        for group in ("units", "types", "screens"):
+            for mid, rel in (files.get(group) or {}).items():
+                docs[(group, mid)] = self._read(folder / rel, folder)
+        order = files.get("order", "order.json")
+        order_doc = self._read(folder / order, folder) if (folder / order).exists() else {}
+
+        self.units = {mid for g, mid in docs if g == "units"}
+        self.types = {mid for g, mid in docs if g == "types"}
+        self.screens = {mid for g, mid in docs if g == "screens"}
+        self.screen_fields = {mid: {f["name"] for f in d.get("fields", []) if f.get("name")}
+                              for (g, mid), d in docs.items() if g == "screens"}
+        self.ids = self.units | self.types | self.screens
+        self.ids |= {f"transaction:{t}" for t in (self.root.get("transactions") or {})}
+        self.queues = ((self.root.get("definitions") or {}).get("queue") or {})
+        self.ids |= {f"queue:{q}" for q in self.queues}
+        self.stores = set()
+        self.evidence = set()
+        for d in [self.root, order_doc, *docs.values()]:
+            self._walk(d)
+        self.ids |= self.stores
+
+        type_docs = {mid: d for (g, mid), d in docs.items() if g == "types"}
+        lazy = {mid: (lambda seen, d=d: _field_ids(d.get("fields"), lazy, seen)) for mid, d in type_docs.items()}
+        self.type_fields = {mid: lazy[mid]((mid,)) for mid in type_docs}
+        # a record is a type, or a field of a unit (the record a command reads INTO or writes FROM when no copybook
+        # holds its layout); its fields are the field itself and every field under it
+        def unit_records(fields):
+            for f in fields or []:
+                if f.get("id"):
+                    self.type_fields.setdefault(f["id"], _field_ids([f], lazy))
+                t = f.get("type") or {}
+                unit_records(t.get("fields"))
+                unit_records((t.get("of") or {}).get("fields") if isinstance(t.get("of"), dict) else None)
+        for (g, mid), d in docs.items():
+            if g == "units":
+                unit_records(d.get("fields"))
+        self.records = set(self.type_fields)
+
+        self.unit_screens, self.commarea_fields, self.unit_lines = {}, set(), {}
+        for (g, mid), d in docs.items():
+            if g != "units":
+                continue
+            if isinstance(d.get("lines"), list) and len(d["lines"]) == 2:
+                self.unit_lines[mid] = tuple(d["lines"])
+            used = {s["screen"] for s in d.get("screens") or [] if s.get("layout") == "map"}
+            used |= {s["store"] for s in d.get("stores") or [] if str(s.get("store", "")).startswith("screen:")
+                     and s["store"] in self.screens}
+            self.unit_screens[mid] = used
+            self.commarea_fields |= self._commarea(d, lazy)
+        self.screen_programs = sorted(u for u, used in self.unit_screens.items() if used)
+
+    @staticmethod
+    def _commarea(unit, lazy):
+        """The fields of every record a command of the unit names in its COMMAREA option."""
+        roots = set()
+        for r in unit.get("routines") or []:
+            for c in r.get("commands") or []:
+                opt = (c.get("options") or {}).get("COMMAREA")
+                if isinstance(opt, dict) and opt.get("field"):
+                    roots.add(opt["field"])
+        out = set()
+
+        def visit(fields):
+            for f in fields or []:
+                if f.get("id") in roots:
+                    out.update(_field_ids([f], lazy))
+                visit(f.get("fields"))
+                visit((f.get("type") or {}).get("fields"))
+        visit(unit.get("fields"))
+        return out
+
+    @staticmethod
+    def _read(path, folder):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            raise ModelError(f"{path.relative_to(folder) if path.is_relative_to(folder) else path} not found "
+                             f"in {folder}")
+        except (OSError, ValueError) as e:
+            raise ModelError(f"cannot read {path}: {e}")
+
+    def _walk(self, node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == "id" and isinstance(v, str):
+                    self.ids.add(v)
+                elif k == "store" and isinstance(v, str):
+                    self.stores.add(v)
+                self._walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                self._walk(v)
+        elif isinstance(node, str) and EVIDENCE.match(node):
+            self.evidence.add(node)
+
+    def program_fields(self, program):
+        out = set()
+        for s in self.unit_screens.get(program, ()):
+            out |= self.screen_fields.get(s, set())
+        return out
+
+
+# ---------------------------------------------------------------- schemas
+
+def _draftable(node):
+    """Draft schemas: a node marked x-draft-nullable also accepts null."""
+    if isinstance(node, dict):
+        node = {k: _draftable(v) for k, v in node.items()}
+        if node.get("x-draft-nullable"):
+            node["type"] = [node["type"], "null"]
+        return node
+    if isinstance(node, list):
+        return [_draftable(v) for v in node]
+    return node
+
+
+def _schemas(draft):
+    found = {}
+    for f in sorted((SKILL / "schemas").glob("*.schema.json")):
+        schema = json.loads(f.read_text(encoding="utf-8"))
+        found[f.name] = _draftable(copy.deepcopy(schema)) if draft else schema
+    registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in found.values())
+    return {doc: Draft202012Validator(found[doc.replace(".json", ".schema.json")], registry=registry)
+            for doc in DOCUMENTS}
+
+
+def _short(value):
+    text = json.dumps(value)
+    return text if len(text) <= 40 else text[:37] + "..."
+
+
+def _say(err):
+    v, value, inst = err.validator, err.validator_value, err.instance
+    if v == "not" and value == {}:  # the operation schema forbids keys by kind
+        return "not allowed for this operation's kind"
+    if v == "required":
+        return "missing " + err.message.split(" is a required property")[0]
+    if v == "additionalProperties":
+        extra = sorted(set(inst) - set(err.schema.get("properties", {})))
+        return ("unknown key " if len(extra) == 1 else "unknown keys ") + ", ".join(f"'{k}'" for k in extra)
+    if v == "const":
+        return f"must be {json.dumps(value)}"
+    if v == "enum":
+        return f"{_short(inst)} is not one of {json.dumps(value)}"
+    if v == "pattern":
+        return f"{_short(inst)} does not match {value}"
+    if v == "type":
+        types = value if isinstance(value, list) else [value]
+        return f"{_short(inst)} is not of type {' or '.join(types)}"
+    if v == "minItems":
+        return f"needs at least {value} item" + ("s" if value != 1 else "")
+    if v == "maxItems":
+        return "must be empty" if value == 0 else f"must have at most {value} items"
+    if v == "uniqueItems":
+        return "has duplicate items"
+    if v == "minLength":
+        return "must not be empty"
+    if v == "minimum":
+        return f"{inst} is less than {value}"
+    return err.message
+
+
+def _locate(design, name, draft):
+    path = Path(design) / name
+    if draft and name == "decisions.json" and not path.exists():
+        return Path(design).parent / name
+    return path
+
+
+def check_schemas(design, draft=False):
+    """(documents, problems): the documents that parsed, one line per parse or schema problem."""
+    validators = _schemas(draft)
+    docs, problems = {}, []
+    for name in DOCUMENTS:
+        path = _locate(design, name, draft)
+        if not path.exists():
+            problems.append(f"{name}: missing")
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            problems.append(f"{name}: not JSON (line {e.lineno}, column {e.colno})")
+            continue
+        except (OSError, UnicodeDecodeError) as e:
+            problems.append(f"{name}: cannot be read ({e})")
+            continue
+        problems += _schema_lines(validators[name], name, doc)
+        docs[name] = doc
+    return docs, problems
+
+
+def _schema_lines(validator, name, doc):
+    errors = sorted(validator.iter_errors(doc), key=lambda e: ([str(p) for p in e.absolute_path], _say(e)))
+    lines = []
+    for e in errors:
+        line = name + "".join(f"/{p}" for p in e.absolute_path) + ": " + _say(e)
+        if line not in lines:
+            lines.append(line)
+    return lines
+
+
+# ---------------------------------------------------------------- cross-checks
+
+def _pointer_exists(doc, pointer):
+    node = doc
+    for part in pointer.split("/")[1:]:
+        part = part.replace("~1", "/").replace("~0", "~")
+        if isinstance(node, list):
+            if not part.isdigit() or int(part) >= len(node):
+                return False
+            node = node[int(part)]
+        elif isinstance(node, dict):
+            if part not in node:
+                return False
+            node = node[part]
+        else:
+            return False
+    return True
+
+
+class Cross:
+    def __init__(self, docs, model, draft=False, api=False):
+        """api: the API document (openapi.yaml) to check against approved_hash, None when it is missing, False
+        when it is not checked."""
+        self.d, self.m, self.draft, self.problems = docs, model, draft, []
+        self.api = api
+
+    def bad(self, path, problem):
+        self.problems.append(f"{path}: {problem}")
+
+    # typed model references
+    def unit(self, path, v):
+        if v not in self.m.units:
+            self.bad(path, f"{v} is not a unit of the model")
+
+    def screen(self, path, v):
+        if v not in self.m.screens:
+            self.bad(path, f"{v} is not a screen of the model")
+
+    def store(self, path, v):
+        if v not in self.m.stores:
+            self.bad(path, f"{v} is not a store of the model")
+
+    def record(self, path, v):
+        if v not in self.m.records:
+            self.bad(path, f"{v} is not a record of the model (a type or a field of a unit)")
+
+    def anyid(self, path, v):
+        if v is not None and v not in self.m.ids:
+            self.bad(path, f"unknown model id {v}")
+
+    def record_field(self, path, v, record):
+        """v is a field of the record type (said only when the record resolves; otherwise type() says it)."""
+        if v is None:
+            return
+        if v not in self.m.ids:
+            self.bad(path, f"unknown model id {v}")
+        elif record in self.m.type_fields and v not in self.m.type_fields[record]:
+            self.bad(path, f"{v} is not a field of {record}")
+
+    def dup(self, seen, path, what, name, where=""):
+        if name in seen:
+            self.bad(path, f"duplicate {what} {name}{where}")
+        seen.add(name)
+
+    def run(self):
+        for name, doc in self.d.items():
+            if name not in DOCUMENTS:
+                continue
+            got = doc["model"]["index_id"]
+            if got != self.m.index_id:
+                self.bad(f"{name}/model/index_id", f"{got} is not the model's index_id {self.m.index_id}")
+            self.citations(doc, name)
+        self.claims = {c["name"] for c in self.d["auth.json"]["claims"]}
+        self.resources()
+        self.entities()
+        self.forms()
+        self.operations()
+        self.messages()
+        self.not_available()
+        self.accounted()
+        self.auth()
+        self.passwords()
+        self.decisions()
+        return self.problems
+
+    def citations(self, node, path):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("proposal", "answer"):
+                    continue
+                if k == "model_ids" and isinstance(v, list):
+                    for i, x in enumerate(v):
+                        if x not in self.m.ids:
+                            self.bad(f"{path}/model_ids/{i}", f"unknown model id {x}")
+                elif k == "evidence" and isinstance(v, list):
+                    for i, x in enumerate(v):
+                        if x not in self.m.evidence:
+                            self.bad(f"{path}/evidence/{i}", f"unknown evidence id {x}")
+                else:
+                    self.citations(v, f"{path}/{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                self.citations(v, f"{path}/{i}")
+
+    def map_field(self, path, field, fields, owner):
+        if field not in fields:
+            self.bad(path, f"{field} is not a field of {owner}")
+
+    # ---- resources.json
+    def resources(self):
+        R = self.d["resources.json"]
+        entity_stores = {e["store"] for e in self.d["entities.json"]["entities"]}
+        self.ops = {}  # opRef -> (path, operation, resource)
+        names = set()
+        for i, r in enumerate(R["resources"]):
+            rp = f"resources.json/resources/{i}"
+            self.dup(names, rp + "/name", "resource name", r["name"])
+            self.store(rp + "/store", r["store"])
+            self.record(rp + "/record", r["record"])
+            self.record_field(rp + "/key", r["key"], r["record"])
+            if r["store"] not in entity_stores:
+                self.bad(rp + "/store", f"no entity has store {r['store']}")
+            opnames = set()
+            for j, o in enumerate(r["operations"]):
+                op = f"{rp}/operations/{j}"
+                self.dup(opnames, op + "/name", "operation name", o["name"], f" in resource {r['name']}")
+                self.ops.setdefault(f"{r['name']}.{o['name']}", (op, o, r))
+                self.unit(op + "/program", o["program"])
+        for i, left in enumerate(R["left_out"]):
+            self.unit(f"resources.json/left_out/{i}/program", left["program"])
+        qseen = set()
+        for i, q in enumerate(R.get("queues") or []):
+            qp = f"resources.json/queues/{i}"
+            self.dup(qseen, qp + "/name", "queue", q["name"])
+            d = self.m.queues.get(q["name"])
+            if d is None:
+                self.bad(qp + "/name", f"the model defines no queue {q['name']}")
+            elif (d.get("attributes") or {}).get("queue_kind") != q["kind"] or d.get("recoverable") != q["recoverable"]:
+                self.bad(qp, f"the model's queue {q['name']} is {(d.get('attributes') or {}).get('queue_kind')} with "
+                             f"recoverable {d.get('recoverable')}")
+        model_tx = self.m.root.get("transactions") or {}
+        seen = set()
+        for i, t in enumerate(R.get("transactions") or []):
+            tp = f"resources.json/transactions/{i}"
+            self.dup(seen, tp + "/transid", "transaction", t["transid"])
+            self.unit(tp + "/program", t["program"])
+            if model_tx.get(t["transid"]) != t["program"]:
+                self.bad(tp, f"the model's transaction {t['transid']} starts {model_tx.get(t['transid'])}, not "
+                             f"{t['program']}")
+
+    def not_available(self):
+        for i, n in enumerate(self.d["resources.json"]["not_available"]):
+            np_ = f"resources.json/not_available/{i}"
+            self.unit(np_ + "/program", n["program"])
+            for k, ref in enumerate(n["operations"]):
+                if ref not in self.ops:
+                    self.bad(f"{np_}/operations/{k}", f"unknown operation {ref}")
+            for k, f in enumerate(n["forms"]):
+                if f not in self.form_names:
+                    self.bad(f"{np_}/forms/{k}", f"no form named {f}")
+            seen = set()
+            for k, o in enumerate(n.get("options") or []):
+                self.dup(seen, f"{np_}/options/{k}/option", "option", o["option"], f" in {np_}")
+            if n.get("options") and not n["forms"]:
+                self.bad(f"{np_}/options", "menu options belong to a form: the entry lists none")
+
+    def operations(self):
+        """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
+        for ref, (op, o, r) in self.ops.items():
+            where = f" in operation {ref}"
+            request = set()
+            for k, q in enumerate(o["request"]):
+                self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)
+                self.anyid(f"{op}/request/{k}/field", q["field"])
+            for k, m in enumerate(o.get("merged") or []):
+                self.unit(f"{op}/merged/{k}/program", m["program"])
+                if o["kind"] != "read":
+                    self.bad(f"{op}/merged", "only a read merges other reads")
+            cursor = set()
+            paging = o.get("paging")
+            if paging:
+                for k, order in enumerate(paging["order"]):
+                    self.anyid(f"{op}/paging/order/{k}/field", order["field"])
+                for k, ck in enumerate(paging["cursor_keys"]):
+                    self.dup(cursor, f"{op}/paging/cursor_keys/{k}/name", "cursor key", ck["name"], where)
+                    self.anyid(f"{op}/paging/cursor_keys/{k}/field", ck["field"])
+                for side in ("next_from", "previous_from"):
+                    for k, kv in enumerate(paging[side]):
+                        if kv["key"] not in cursor:
+                            self.bad(f"{op}/paging/{side}/{k}/key", f"no cursor key named {kv['key']}")
+                        self.anyid(f"{op}/paging/{side}/{k}/field", kv["field"])
+            versions = set()
+            for k, v in enumerate(o.get("version") or []):
+                self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
+                self.anyid(f"{op}/version/{k}/field", v["field"])
+            replayed = None
+            if "uses_version" in o:
+                target = self.ops.get(o["uses_version"])
+                if (target is None or target[2] is not r or target[1]["kind"] != "read"
+                        or not target[1].get("version")):
+                    self.bad(op + "/uses_version",
+                             f"{o['uses_version']} is not a read operation of resource {r['name']} with a version")
+                else:
+                    replayed = {v["name"] for v in target[1]["version"]}
+            if o["conversation"] is not None:
+                self.conversation(op + "/conversation", ref, o, request, cursor, replayed, paging)
+            for side in ("next_exchange", "previous_exchange"):
+                if paging and paging.get(side):
+                    self.exchange(f"{op}/paging/{side}", paging[side], ref, o, request, cursor, replayed)
+
+    def source(self, path, src, ref, o, request, cursor, replayed):
+        kind, _, name = src.partition(".")
+        if kind == "request" and name not in request:
+            self.bad(path, f"{src} names no request field of {ref}")
+        elif kind == "cursor" and name not in cursor:
+            self.bad(path, f"{src} names no cursor key of {ref}")
+        elif kind == "version":
+            if "uses_version" not in o:
+                self.bad(path, f"{src} needs uses_version on {ref}")
+            elif replayed is not None and name not in replayed:
+                self.bad(path, f"{src} names no version value of {o['uses_version']}")
+        elif kind == "claim" and name not in self.claims:
+            self.bad(path, f"{src} names no claim of auth.json")
+
+    def exchange(self, xp, x, ref, o, request, cursor, replayed):
+        program = o["program"]
+        fields = self.m.program_fields(program)
+        for n, f in enumerate(x["fields_from"]):
+            if program in self.m.units:
+                self.map_field(f"{xp}/fields_from/{n}/map_field", f["map_field"], fields, f"the screens of {program}")
+            self.source(f"{xp}/fields_from/{n}/from", f["from"], ref, o, request, cursor, replayed)
+        claimed = {c["commarea_field"]: c["name"] for c in self.d["auth.json"]["claims"]}
+        for n, s in enumerate(x["state_from"]):
+            self.anyid(f"{xp}/state_from/{n}/field", s["field"])
+            if s["field"] in claimed:
+                self.bad(f"{xp}/state_from/{n}/field", f"{s['field']} is the COMMAREA field of the claim "
+                                                       f"{claimed[s['field']]}: who the user is comes from the JWT only")
+            self.source(f"{xp}/state_from/{n}/from", s["from"], ref, o, request, cursor, replayed)
+
+    def conversation(self, cp, ref, o, request, cursor, replayed, paging):
+        program = o["program"]
+        known = program in self.m.units
+        fields = self.m.program_fields(program)
+        owner = f"the screens of {program}"
+        for k, x in enumerate(o["conversation"]["exchanges"]):
+            self.exchange(f"{cp}/exchanges/{k}", x, ref, o, request, cursor, replayed)
+        result = o["conversation"]["result"]
+        tos = set()
+        secret = self.password_map_field()
+        for n, f in enumerate(result["fields"]):
+            if known:
+                self.map_field(f"{cp}/result/fields/{n}/map_field", f["map_field"], fields, owner)
+            if secret == (program, f["map_field"]):
+                self.bad(f"{cp}/result/fields/{n}/map_field", f"{f['map_field']} is the login's password field: a "
+                                                              "response never carries it")
+            self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
+        if known and result["message"] is not None:
+            self.map_field(f"{cp}/result/message", result["message"], fields, owner)
+        nxt = result["next"]
+        if isinstance(nxt, str):
+            self.unit(f"{cp}/result/next", nxt)
+        elif isinstance(nxt, list):
+            for n, t in enumerate(nxt):
+                tp = f"{cp}/result/next/{n}"
+                self.unit(tp + "/unit", t["unit"])
+                when = t["when"]
+                if when is None and n != len(nxt) - 1:
+                    self.bad(tp + "/when", "only the last transfer may have no condition")
+                elif when is not None and "field" in when:
+                    self.anyid(tp + "/when/field", when["field"])
+                elif when is not None and when.get("claim") not in self.claims:
+                    self.bad(tp + "/when/claim", f"{when['claim']} names no claim of auth.json")
+        for n, s in enumerate(result["state_to"]):
+            self.anyid(f"{cp}/result/state_to/{n}/field", s["field"])
+        rows = result.get("rows")
+        if rows:
+            lists = [lst for f in self.offering.get(ref, []) for lst in f["lists"] if lst["name"] == rows["list"]]
+            if not lists:
+                self.bad(f"{cp}/result/rows/list", f"no list named {rows['list']} in a form offering {ref}")
+            columns = {c["name"] for lst in lists for c in lst["columns"]}
+            row_tos = set()
+            for n, c in enumerate(rows["columns"]):
+                if lists and c["column"] not in columns:
+                    self.bad(f"{cp}/result/rows/columns/{n}/column",
+                             f"no column named {c['column']} in list {rows['list']}")
+                self.dup(row_tos, f"{cp}/result/rows/columns/{n}/to", "response field", c["to"])
+            if lists and paging and paging["page_size"] != lists[0]["rows"]:
+                self.bad(cp.rsplit("/", 1)[0] + "/paging/page_size",
+                         f"{paging['page_size']} is not the rows of list {rows['list']} ({lists[0]['rows']})")
+
+    def messages(self):
+        ids = set()
+        for i, msg in enumerate(self.d["resources.json"]["messages"]):
+            mp = f"resources.json/messages/{i}"
+            self.dup(ids, mp + "/id", "message id", msg["id"])
+            self.unit(mp + "/program", msg["program"])
+            self.anyid(mp + "/field", msg["field"])
+            if not msg["operations"] and not msg["forms"]:
+                self.bad(mp, f"message {msg['id']} is attached to no operation or form")
+            for k, ref in enumerate(msg["operations"]):
+                if ref not in self.ops:
+                    self.bad(f"{mp}/operations/{k}", f"unknown operation {ref}")
+            for k, f in enumerate(msg["forms"]):
+                if f not in self.form_names:
+                    self.bad(f"{mp}/forms/{k}", f"no form named {f}")
+
+    # ---- entities.json
+    def entities(self):
+        tables = set()
+        for i, e in enumerate(self.d["entities.json"]["entities"]):
+            ep = f"entities.json/entities/{i}"
+            self.dup(tables, ep + "/table", "table name", e["table"])
+            self.store(ep + "/store", e["store"])
+            self.record(ep + "/record", e["record"])
+            cols = set()
+            for j, c in enumerate(e["columns"]):
+                self.dup(cols, f"{ep}/columns/{j}/name", "column name", c["name"], f" in table {e['table']}")
+                self.record_field(f"{ep}/columns/{j}/field", c["field"], e["record"])
+            where = f" in table {e['table']}"
+            for j, c in enumerate(e["primary_key"] or []):
+                if c not in cols:
+                    self.bad(f"{ep}/primary_key/{j}", f"no column named {c}{where}")
+            for j, ix in enumerate(e["indexes"]):
+                for k, c in enumerate(ix["columns"]):
+                    if c not in cols:
+                        self.bad(f"{ep}/indexes/{j}/columns/{k}", f"no column named {c}{where}")
+            for j, dec in enumerate(e["decisions"]):
+                self.anyid(f"{ep}/decisions/{j}/field", dec["field"])
+
+    def passwords(self):
+        login = self.d["auth.json"]["login"]
+        for i, e in enumerate(self.d["entities.json"]["entities"]):
+            ep = f"entities.json/entities/{i}"
+            hashes = [(j, c) for j, c in enumerate(e["columns"]) if c.get("role") == "password_hash"]
+            if login is None or e["store"] != login["user_store"]:
+                for j, _ in hashes:
+                    self.bad(f"{ep}/columns/{j}/role", "a password_hash column outside the login's user table")
+            elif not hashes:
+                self.bad(ep, f"table {e['table']} holds the login's users but has no password_hash column")
+            elif len(hashes) > 1:
+                self.bad(ep, f"table {e['table']} has {len(hashes)} password_hash columns")
+            elif hashes[0][1]["field"] != login["password"]:
+                j, c = hashes[0]
+                self.bad(f"{ep}/columns/{j}/field", f"the password_hash column holds {c['field']}, "
+                                                    f"not the login's password {login['password']}")
+
+    # ---- screens.json
+    def forms(self):
+        S = self.d["screens.json"]
+        resources = {r["name"] for r in self.d["resources.json"]["resources"]}
+        self.form_names, names = {}, set()
+        for i, f in enumerate(S["forms"]):
+            self.dup(names, f"screens.json/forms/{i}/name", "form name", f["name"])
+            self.form_names.setdefault(f["name"], f)
+        self.offering, self.login_forms = {}, []
+        for i, f in enumerate(S["forms"]):
+            fp = f"screens.json/forms/{i}"
+            if f["kind"] == "login":
+                if self.login_forms:
+                    self.bad(fp + "/kind", f"a second login form (the first is {self.login_forms[0]})")
+                self.login_forms.append(f["name"])
+            for j, p in enumerate(f["programs"]):
+                self.unit(f"{fp}/programs/{j}", p)
+            for j, s in enumerate(f["screens"]):
+                self.screen(f"{fp}/screens/{j}", s)
+            if f["resource"] is not None and f["resource"] not in resources:
+                self.bad(fp + "/resource", f"no resource named {f['resource']}")
+            sections = {s["name"] for s in f["sections"]}
+            fields = set()
+            for j, fl in enumerate(f["fields"]):
+                lp = f"{fp}/fields/{j}"
+                fields.add(fl["name"])
+                if self.form_screen(lp + "/screen", fl["screen"], f):
+                    self.map_field(lp + "/map_field", fl["map_field"], self.m.screen_fields[fl["screen"]],
+                                   fl["screen"])
+                if fl["section"] is not None and fl["section"] not in sections:
+                    self.bad(lp + "/section", f"no section named {fl['section']} in form {f['name']}")
+            for j, lst in enumerate(f["lists"]):
+                lp = f"{fp}/lists/{j}"
+                ok = self.form_screen(lp + "/screen", lst["screen"], f)
+                for k, col in enumerate(lst["columns"]):
+                    cp = f"{lp}/columns/{k}"
+                    fields.add(col["name"])
+                    if len(col["map_fields"]) != lst["rows"]:
+                        self.bad(cp + "/map_fields", f"{len(col['map_fields'])} map fields for {lst['rows']} rows")
+                    if ok:
+                        for n, mf in enumerate(col["map_fields"]):
+                            self.map_field(f"{cp}/map_fields/{n}", mf, self.m.screen_fields[lst["screen"]],
+                                           lst["screen"])
+            entries = set()
+            for j, e in enumerate(f["entries"]):
+                entries.add(e["name"])
+                self.offering.setdefault(e["operation"], []).append(f)
+                ep = f"{fp}/entries/{j}/operation"
+                if e["operation"] not in self.ops:
+                    self.bad(ep, f"unknown operation {e['operation']}")
+                elif f["resource"] is None:
+                    self.bad(ep, f"{e['operation']} is an entry of form {f['name']}, which has no resource")
+                elif self.ops[e["operation"]][2]["name"] != f["resource"]:
+                    self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
+            for j, k in enumerate(f["keys"]):
+                if k.get("screen") is not None:
+                    self.form_screen(f"{fp}/keys/{j}/screen", k["screen"], f)
+                if k["does"] == "entry" and k["target"] not in entries:
+                    self.bad(f"{fp}/keys/{j}/target", f"no entry named {k['target']} in form {f['name']}")
+                if k["does"] == "navigate" and k["target"] not in self.form_names:
+                    self.bad(f"{fp}/keys/{j}/target", f"no form named {k['target']}")
+                then = k.get("then")
+                if then is not None:
+                    if k["does"] not in ("entry", "submit"):
+                        self.bad(f"{fp}/keys/{j}/then", "only a key that runs an entry or submits has a then")
+                    if then["does"] == "navigate" and then["target"] not in self.form_names:
+                        self.bad(f"{fp}/keys/{j}/then/target", f"no form named {then['target']}")
+            for j, u in enumerate(f.get("first_failure_only") or []):
+                if u not in f["programs"]:
+                    self.bad(f"{fp}/first_failure_only/{j}", f"{u} is not one of the form's programs")
+            for j, r in enumerate(f["rules"]):
+                if r["field"] not in fields:
+                    self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")
+                if r.get("screen") is not None:
+                    self.form_screen(f"{fp}/rules/{j}/screen", r["screen"], f)
+                if r.get("lines"):
+                    self.rule_lines(f"{fp}/rules/{j}/lines", r["lines"], f)
+                for k, ref in enumerate(r.get("operations") or []):
+                    rp = f"{fp}/rules/{j}/operations/{k}"
+                    if ref not in self.ops:
+                        self.bad(rp, f"unknown operation {ref}")
+                    elif r.get("lines") and r["lines"]["unit"] not in [
+                            self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
+                        self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
+                                     f"(the rule's lines)")
+                if r["kind"] == "custom":
+                    pointer = f"/forms/{i}/rules/{j}"
+                    if not any(q["document"] == "screens.json" and q["path"] == pointer
+                               for q in self.d["decisions.json"]["questions"]):
+                        self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
+        for i, f in enumerate(S["forms"]):
+            for j, lst in enumerate(f["lists"]):
+                self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
+            for j, n in enumerate(f["navigation"]):
+                if n["to"] not in self.form_names:
+                    self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
+                elif n.get("entry") is not None and n["entry"] not in {e["name"] for e in self.form_names[n["to"]]["entries"]}:
+                    self.bad(f"screens.json/forms/{i}/navigation/{j}/entry", f"no entry named {n['entry']} in form {n['to']}")
+        for ref, (op, _, _) in self.ops.items():
+            if ref not in self.offering:
+                self.bad(op, f"operation {ref} is used by no form entry")
+
+    def row_actions(self, lp, lst, form):
+        """A list's row actions: an input column of the list, another column as the key, distinct values, the
+        list program's lines, and an entry of an existing form."""
+        cols = {c["name"]: c for c in lst["columns"]}
+        seen = set()
+        for k, a in enumerate(lst.get("actions") or []):
+            ap = f"{lp}/actions/{k}"
+            if a["column"] not in cols or not cols[a["column"]]["input"]:
+                self.bad(ap + "/column", f"{a['column']} is no input column of the list {lst['name']}")
+            if a["key_from"] not in cols or a["key_from"] == a["column"]:
+                self.bad(ap + "/key_from", f"{a['key_from']} is no other column of the list {lst['name']}")
+            for v in a["values"]:
+                self.dup(seen, ap + "/values", "selection value", f"{a['column']}={v}", f" in list {lst['name']}")
+            self.rule_lines(ap + "/lines", a["lines"], form)
+            target = self.form_names.get(a["form"])
+            if target is None:
+                self.bad(ap + "/form", f"no form named {a['form']}")
+            elif a["entry"] not in {e["name"] for e in target["entries"]}:
+                self.bad(ap + "/entry", f"no entry named {a['entry']} in form {a['form']}")
+
+    def rule_lines(self, path, lines, form):
+        unit = lines["unit"]
+        if unit not in form["programs"]:
+            self.bad(path + "/unit", f"{unit} is not one of the form's programs")
+            return
+        span = self.m.unit_lines.get(unit)
+        if span is None and unit in self.m.units:
+            self.bad(path, f"the lines of {unit} are not known in the model: lines {lines['from']}-{lines['to']} "
+                           f"cannot be checked")
+        elif lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and lines["to"] <= span[1])):
+            where = f" ({span[0]}-{span[1]})" if span else ""
+            self.bad(path, f"lines {lines['from']}-{lines['to']} are not lines of {unit}{where}")
+
+    def form_screen(self, path, screen, form):
+        if screen not in form["screens"]:
+            self.bad(path, f"{screen} is not one of the form's screens")
+            return False
+        return screen in self.m.screens
+
+    def accounted(self):
+        R = self.d["resources.json"]
+        programs = {o["program"] for r in R["resources"] for o in r["operations"]}
+        programs |= {p for f in self.d["screens.json"]["forms"] for p in f["programs"]}
+        programs |= {left["program"] for left in R["left_out"]}
+        for p in self.m.screen_programs:
+            if p not in programs:
+                self.bad("resources.json/left_out",
+                         f"screen program {p} is accounted for nowhere (no operation, form or left_out entry)")
+
+    # ---- auth.json
+    def password_map_field(self):
+        """(login program, map field) of the login form's password field, or None."""
+        login = self.d["auth.json"]["login"]
+        form = self.form_names.get(login["form"]) if login else None
+        mf = next((f["map_field"] for f in (form or {}).get("fields") or [] if f["name"] == login["password_field"]),
+                  None)
+        return (login["program"], mf) if mf else None
+
+    def auth(self):
+        A = self.d["auth.json"]
+        login = A["login"]
+        roles = set()
+        if login is None:
+            if self.login_forms:
+                self.bad("auth.json/login", f"form {self.login_forms[0]} is a login form but auth.json has no login")
+        else:
+            lp = "auth.json/login"
+            form = self.form_names.get(login["form"])
+            if form is None:
+                self.bad(lp + "/form", f"no form named {login['form']}")
+            elif form["kind"] != "login":
+                self.bad(lp + "/form", f"form {login['form']} is not of kind login")
+            sign_on = self.ops.get(login["operation"])
+            if sign_on is None:
+                self.bad(lp + "/operation", f"unknown operation {login['operation']}")
+            else:
+                if sign_on[1]["program"] != login["program"]:
+                    self.bad(lp + "/operation", f"{login['operation']} runs {sign_on[1]['program']}, "
+                                                f"not the login program {login['program']}")
+                if sign_on[2]["store"] != login["user_store"]:
+                    self.bad(lp + "/user_store", f"{login['user_store']} is not the store of {login['operation']} "
+                                                 f"({sign_on[2]['store']})")
+            self.unit(lp + "/program", login["program"])
+            self.screen(lp + "/screen", login["screen"])
+            if form is not None:
+                fields = {f["name"] for f in form["fields"]}
+                for key in ("user_id_field", "password_field"):
+                    if login[key] not in fields:
+                        self.bad(f"{lp}/{key}", f"no field named {login[key]} in form {form['name']}")
+                if login["program"] not in form["programs"]:
+                    self.bad(lp + "/program", f"{login['program']} is not a program of form {form['name']}")
+                if login["screen"] not in form["screens"]:
+                    self.bad(lp + "/screen", f"{login['screen']} is not a screen of form {form['name']}")
+            self.store(lp + "/user_store", login["user_store"])
+            self.record(lp + "/user_record", login["user_record"])
+            for key in ("user_key", "password", "role"):
+                self.record_field(f"{lp}/{key}", login[key], login["user_record"])
+            for i, role in enumerate(login["roles"]):
+                self.dup(roles, f"{lp}/roles/{i}/name", "role name", role["name"])
+            ca = login.get("compare_as")
+            if isinstance(ca, dict):
+                lines = ca["lines"]
+                if lines["unit"] != login["program"]:
+                    self.bad(lp + "/compare_as/lines/unit", f"{lines['unit']} is not the login program "
+                                                            f"{login['program']}")
+                else:
+                    span = self.m.unit_lines.get(lines["unit"])
+                    if lines["from"] > lines["to"] or (span and not (span[0] <= lines["from"] and
+                                                                     lines["to"] <= span[1])):
+                        where = f" ({span[0]}-{span[1]})" if span else ""
+                        self.bad(lp + "/compare_as/lines", f"lines {lines['from']}-{lines['to']} are not lines of "
+                                                           f"{lines['unit']}{where}")
+        claims = set()
+        for i, c in enumerate(A["claims"]):
+            cp = f"auth.json/claims/{i}"
+            self.dup(claims, cp + "/name", "claim name", c["name"])
+            if c["commarea_field"] not in self.m.ids:
+                self.bad(cp + "/commarea_field", f"unknown model id {c['commarea_field']}")
+            elif c["commarea_field"] not in self.m.commarea_fields:
+                self.bad(cp + "/commarea_field", f"{c['commarea_field']} is not a field of a COMMAREA of the model")
+            self.anyid(cp + "/from", c["from"])
+        sid = A["session"]["claim"]
+        if sid is not None and sid in claims:
+            self.bad("auth.json/session/claim", f"{sid} is also a name in claims")
+        for i, a in enumerate(A["access"]):
+            ap = f"auth.json/access/{i}"
+            if a["role"] not in roles:
+                self.bad(ap + "/role", f"no role named {a['role']}")
+            for j, f in enumerate(a["forms"]):
+                if f not in self.form_names:
+                    self.bad(f"{ap}/forms/{j}", f"no form named {f}")
+            for j, ref in enumerate(a["operations"]):
+                if ref not in self.ops:
+                    self.bad(f"{ap}/operations/{j}", f"unknown operation {ref}")
+
+    def proposals(self, node, path):
+        """Final documents hold no discovery-proposal: judgment or review confirmed (or replaced) each."""
+        if isinstance(node, dict):
+            if node.get("decided_by") == "discovery-proposal":
+                self.bad(path + "/decided_by", "a discovery proposal never confirmed (drafts only)")
+            for k, v in node.items():
+                self.proposals(v, f"{path}/{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                self.proposals(v, f"{path}/{i}")
+
+    # ---- decisions.json
+    def decisions(self):
+        D = self.d["decisions.json"]
+        ids = set()
+        for i, q in enumerate(D["questions"]):
+            qp = f"decisions.json/questions/{i}"
+            self.dup(ids, qp + "/id", "question id", q["id"])
+            # final documents: the entry's final path when approval moved it (`path` stays the draft's)
+            key = "final_path" if not self.draft and q.get("final_path") is not None else "path"
+            if not _pointer_exists(self.d[q["document"]], q[key]):
+                self.bad(f"{qp}/{key}", f"{q[key]} does not exist in {q['document']}")
+            if D["approved"] and q["answer"] is None:
+                self.bad(qp + "/answer", f"approved is true but question {q['id']} is unanswered")
+        if not self.draft:
+            for name in APPROVED:
+                self.proposals(self.d[name], name)
+        if self.draft:
+            if D["approved"]:
+                self.bad("decisions.json/approved", "a draft cannot be approved")
+        elif D["approved"]:
+            for name in APPROVED:
+                if document_hash(self.d[name]) != D["approved_hash"][name]:
+                    self.bad(f"decisions.json/approved_hash/{name}", f"does not match {name} (changed since approval)")
+            if self.api is not False:           # R41: the API document is part of the approval
+                if self.api is None:
+                    self.bad("openapi.yaml", "missing (approve.py writes it with the approval)")
+                elif document_hash(self.api) != D["approved_hash"]["openapi.yaml"]:
+                    self.bad("decisions.json/approved_hash/openapi.yaml",
+                             "does not match openapi.yaml (changed since approval: approve again)")
+
+
+# ---------------------------------------------------------------- entry
+
+def read_api(design):
+    """<design>/openapi.yaml as data, None when it is not there; ValueError when it cannot be read."""
+    p = Path(design) / "openapi.yaml"
+    if not p.exists():
+        return None
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        raise ValueError(f"openapi.yaml: cannot be read ({e})") from None
+
+
+def validate(design, model, draft=False, api=True):
+    """Every problem line (empty when the documents are valid). api=False: openapi.yaml is not checked against
+    approved_hash (openapi.py writing it again)."""
+    docs, problems = check_schemas(design, draft)
+    if problems:
+        return problems
+    doc = False
+    if api and not draft:
+        try:
+            doc = read_api(design)
+        except ValueError as e:
+            return [str(e)]
+    return Cross(docs, model, draft, doc).run()
+
+
+def validate_documents(docs, model, draft=False, api=False):
+    """Every problem line of the five documents given in memory ({name: document}), as validate() reads them; `api`
+    the API document to check against approved_hash (False: not checked)."""
+    validators = _schemas(draft)
+    problems = []
+    for name in DOCUMENTS:
+        problems += _schema_lines(validators[name], name, docs[name])
+    if problems:
+        return problems
+    return Cross(docs, model, draft, api).run()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--design", required=True, help="folder holding the design documents")
+    ap.add_argument("--model", required=True, help="the codemap model export folder")
+    ap.add_argument("--draft", action="store_true", help="the folder holds drafts (see the module text)")
+    args = ap.parse_args(argv)
+    try:
+        model = Model(args.model)
+    except ModelError as e:
+        print(f"model: {e}")
+        return 2
+    problems = validate(args.design, model, args.draft)
+    for line in problems:
+        print(line)
+    if problems:
+        return 1
+    print(f"VALID: {len(DOCUMENTS)} documents" + (" (draft)" if args.draft else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

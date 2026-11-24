@@ -1,0 +1,17 @@
+{
+ "why": "a version token comes from a read",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/version",
+   "value": [
+    {
+     "name": "v",
+     "field": "cpy:PDCOMM#CM-OLDNAME"
+    }
+   ]
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/version: not allowed for this operation's kind"
+}

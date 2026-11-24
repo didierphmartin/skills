@@ -1,0 +1,11 @@
+{
+ "why": "a program rule says which operations it runs before",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "delete",
+   "path": "/forms/2/rules/1/operations"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1: missing 'operations'"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "request field names are unique",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/1/request/1/name",
+   "value": "part_id"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/1/request/1/name: duplicate request field part_id in operation parts.create"
+}

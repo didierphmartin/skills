@@ -1,0 +1,133 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:PDSET.LISTM",
+ "kind": "screen",
+ "lang_kind": "bms.map",
+ "mapset": "PDSET",
+ "map": "LISTM",
+ "file": "bms/PDSET.bms",
+ "lines": [
+  1,
+  40
+ ],
+ "size": {
+  "rows": 24,
+  "cols": 80
+ },
+ "fields": [
+  {
+   "name": null,
+   "row": 3,
+   "col": 1,
+   "length": 6,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000015"
+   ],
+   "initial": "Start:"
+  },
+  {
+   "name": "PSTART",
+   "row": 3,
+   "col": 8,
+   "length": 6,
+   "attrb": [
+    "UNPROT",
+    "IC"
+   ],
+   "input": true,
+   "evidence": [
+    "ev:a00000000016"
+   ]
+  },
+  {
+   "name": "PID1",
+   "row": 5,
+   "col": 1,
+   "length": 6,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000017"
+   ]
+  },
+  {
+   "name": "PNM1",
+   "row": 5,
+   "col": 10,
+   "length": 20,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000018"
+   ]
+  },
+  {
+   "name": "PID2",
+   "row": 6,
+   "col": 1,
+   "length": 6,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a00000000019"
+   ]
+  },
+  {
+   "name": "PNM2",
+   "row": 6,
+   "col": 10,
+   "length": 20,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000001a"
+   ]
+  },
+  {
+   "name": "MSG",
+   "row": 24,
+   "col": 1,
+   "length": 78,
+   "attrb": [
+    "ASKIP",
+    "NORM"
+   ],
+   "input": false,
+   "evidence": [
+    "ev:a0000000001b"
+   ]
+  }
+ ],
+ "repeats": [
+  {
+   "rows": [
+    5,
+    6
+   ],
+   "fields": [
+    "PID",
+    "PNM"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000027"
+ ]
+}

@@ -1,0 +1,919 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/resources.schema.json",
+  "title": "resources.json: CRUD discovery, operations and their conversations",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "resources",
+    "messages",
+    "left_out",
+    "not_available",
+    "transactions",
+    "queues"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "resources"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "store",
+          "record",
+          "key",
+          "operations",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "store": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "record": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+            "description": "a codemap model id: the key field of the record (null in a draft when discovery could not tell)",
+            "x-draft-nullable": true
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "kind",
+                "program",
+                "request",
+                "conversation",
+                "model_ids",
+                "evidence",
+                "decided_by"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "kind": {
+                  "enum": [
+                    "list",
+                    "create",
+                    "read",
+                    "update",
+                    "delete",
+                    "action"
+                  ]
+                },
+                "program": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "request": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "field"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "field": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "conversation": {
+                  "type": "object",
+                  "required": [
+                    "exchanges",
+                    "result"
+                  ],
+                  "properties": {
+                    "exchanges": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/exchange"
+                      },
+                      "minItems": 1
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "fields",
+                        "message",
+                        "next",
+                        "state_to"
+                      ],
+                      "properties": {
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "map_field",
+                              "to"
+                            ],
+                            "properties": {
+                              "map_field": {
+                                "$ref": "common.schema.json#/$defs/mapField"
+                              },
+                              "to": {
+                                "$ref": "common.schema.json#/$defs/name"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "description": "a field name of a screen document"
+                        },
+                        "next": {
+                          "description": "the unit the program transfers to: one unit, null, or a list of {when, unit} in order (when null: otherwise, last only)",
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "common.schema.json#/$defs/modelId"
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "$ref": "#/$defs/nextWhen"
+                              }
+                            }
+                          ]
+                        },
+                        "state_to": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field",
+                              "to"
+                            ],
+                            "properties": {
+                              "field": {
+                                "$ref": "common.schema.json#/$defs/modelId"
+                              },
+                              "to": {
+                                "$ref": "common.schema.json#/$defs/name"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "rows": {
+                          "type": "object",
+                          "required": [
+                            "list",
+                            "columns"
+                          ],
+                          "properties": {
+                            "list": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "column",
+                                  "to"
+                                ],
+                                "properties": {
+                                  "column": {
+                                    "$ref": "common.schema.json#/$defs/name"
+                                  },
+                                  "to": {
+                                    "$ref": "common.schema.json#/$defs/name"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "minItems": 1
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false,
+                  "x-draft-nullable": true
+                },
+                "paging": {
+                  "type": "object",
+                  "required": [
+                    "page_size",
+                    "order",
+                    "cursor_keys",
+                    "next_from",
+                    "previous_from"
+                  ],
+                  "properties": {
+                    "page_size": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "order": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "field",
+                          "direction"
+                        ],
+                        "properties": {
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "direction": {
+                            "enum": [
+                              "asc",
+                              "desc"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "cursor_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "field"
+                        ],
+                        "properties": {
+                          "name": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "next_from": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "field"
+                        ],
+                        "properties": {
+                          "key": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "previous_from": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "field"
+                        ],
+                        "properties": {
+                          "key": {
+                            "$ref": "common.schema.json#/$defs/name"
+                          },
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_exchange": {
+                      "description": "the exchange that gives the next page (its sources may take cursor.<k>); null or absent: the operation's own exchanges with the cursor's values",
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/exchange"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "previous_exchange": {
+                      "description": "the exchange that gives the previous page (its sources may take cursor.<k>); null or absent: the operation's own exchanges with the cursor's values",
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/exchange"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "x-draft-nullable": true
+                },
+                "version": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "field"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "field": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 1
+                },
+                "uses_version": {
+                  "$ref": "common.schema.json#/$defs/opRef"
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "decided_by": {
+                  "$ref": "common.schema.json#/$defs/decidedBy"
+                },
+                "merged": {
+                  "description": "written at approval: the reads of the same resource with the same key and response merged into this one (their programs' conversations are not run; this operation's is)",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "program",
+                      "why",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "program": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      },
+                      "why": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "list"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "paging"
+                    ],
+                    "properties": {
+                      "conversation": {
+                        "properties": {
+                          "result": {
+                            "required": [
+                              "rows"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "list"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "paging": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      },
+                      "conversation": {
+                        "properties": {
+                          "result": {
+                            "properties": {
+                              "rows": {
+                                "not": {},
+                                "description": "not allowed for this operation's kind"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "read"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "version": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "update"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "uses_version": {
+                        "not": {},
+                        "description": "not allowed for this operation's kind"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "program",
+          "field",
+          "condition",
+          "operations",
+          "forms",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+            "description": "a codemap model id: <prefix>:<name>[#member]"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "uniqueItems": true
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "left_out": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "reason",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "not_available": {
+      "type": "array",
+      "description": "programs the documents use that hold commands the translation cannot run (order.json blockers): each stands as a refusal at its place",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "commands",
+          "reason",
+          "operations",
+          "forms",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "uniqueItems": true
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "options": {
+            "type": "array",
+            "description": "the menu options the blocked command stands for (a menu's XCTL to programs outside the model): what the client shows disabled. `program` is the target as the menu table names it (developer metadata: never shown to users)",
+            "items": {
+              "type": "object",
+              "required": [
+                "option",
+                "label",
+                "program",
+                "evidence"
+              ],
+              "properties": {
+                "option": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "program": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "description": "the model's transactions whose program is a unit of the export (model.json transactions): the backend maps a RETURN TRANSID to the program that runs next",
+      "items": {
+        "type": "object",
+        "required": [
+          "transid",
+          "program",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "transid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "queues": {
+      "type": "array",
+      "description": "the TS and TD queues the region defines (model.json definitions.queue) with their recoverability as the model states it (null: not stated)",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "dest_type",
+          "recoverable",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "ts",
+              "td"
+            ]
+          },
+          "dest_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recoverable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "exchange": {
+      "type": "object",
+      "required": [
+        "aid",
+        "fields_from",
+        "state_from",
+        "ends_when"
+      ],
+      "properties": {
+        "aid": {
+          "$ref": "common.schema.json#/$defs/aid"
+        },
+        "fields_from": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "map_field",
+              "from"
+            ],
+            "properties": {
+              "map_field": {
+                "$ref": "common.schema.json#/$defs/mapField"
+              },
+              "from": {
+                "$ref": "common.schema.json#/$defs/source"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "state_from": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "field",
+              "from"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "common.schema.json#/$defs/modelId"
+              },
+              "from": {
+                "$ref": "common.schema.json#/$defs/source"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ends_when": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "nextWhen": {
+      "type": "object",
+      "required": [
+        "when",
+        "unit",
+        "evidence"
+      ],
+      "properties": {
+        "when": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "values"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "claim": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              },
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "field"
+                  ]
+                },
+                {
+                  "required": [
+                    "claim"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "unit": {
+          "$ref": "common.schema.json#/$defs/modelId"
+        },
+        "model_ids": {
+          "$ref": "common.schema.json#/$defs/modelIds"
+        },
+        "evidence": {
+          "$ref": "common.schema.json#/$defs/evidence"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

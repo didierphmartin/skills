@@ -1,0 +1,167 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "parts-depot"
+ },
+ "entities": [
+  {
+   "table": "users",
+   "store": "file:USERS",
+   "record": "cpy:PDUSER",
+   "recoverable": true,
+   "columns": [
+    {
+     "name": "usr_id",
+     "type": {
+      "length": 8,
+      "sql": "char"
+     },
+     "nullable": false,
+     "field": "cpy:PDUSER#USR-ID",
+     "model_ids": [
+      "cpy:PDUSER#USR-ID"
+     ],
+     "evidence": [
+      "ev:a00000000001"
+     ]
+    },
+    {
+     "name": "usr_pwd",
+     "type": {
+      "length": 128,
+      "sql": "varchar"
+     },
+     "nullable": false,
+     "field": "cpy:PDUSER#USR-PWD",
+     "model_ids": [
+      "cpy:PDUSER#USR-PWD"
+     ],
+     "evidence": [
+      "ev:a00000000002"
+     ],
+     "role": "password_hash"
+    },
+    {
+     "name": "usr_type",
+     "type": {
+      "length": 1,
+      "sql": "char"
+     },
+     "nullable": false,
+     "field": "cpy:PDUSER#USR-TYPE",
+     "model_ids": [
+      "cpy:PDUSER#USR-TYPE"
+     ],
+     "evidence": [
+      "ev:a00000000003"
+     ]
+    }
+   ],
+   "primary_key": [
+    "usr_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:USERS",
+    "cpy:PDUSER"
+   ],
+   "evidence": [
+    "ev:a00000000004"
+   ],
+   "decided_by": "discovery"
+  },
+  {
+   "table": "parts",
+   "store": "file:PARTS",
+   "record": "cpy:PDPART",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "part_id",
+     "type": {
+      "length": 6,
+      "sql": "char"
+     },
+     "nullable": false,
+     "field": "cpy:PDPART#PART-ID",
+     "model_ids": [
+      "cpy:PDPART#PART-ID"
+     ],
+     "evidence": [
+      "ev:a00000000005"
+     ]
+    },
+    {
+     "name": "part_name",
+     "type": {
+      "length": 20,
+      "sql": "char"
+     },
+     "nullable": false,
+     "field": "cpy:PDPART#PART-NAME",
+     "model_ids": [
+      "cpy:PDPART#PART-NAME"
+     ],
+     "evidence": [
+      "ev:a00000000006"
+     ]
+    },
+    {
+     "name": "part_qty",
+     "type": {
+      "precision": 5,
+      "scale": 0,
+      "sql": "decimal"
+     },
+     "nullable": false,
+     "field": "cpy:PDPART#PART-QTY",
+     "model_ids": [
+      "cpy:PDPART#PART-QTY"
+     ],
+     "evidence": [
+      "ev:a00000000007"
+     ]
+    },
+    {
+     "name": "part_id_sort",
+     "type": {
+      "sql": "bytes",
+      "length": 6
+     },
+     "nullable": false,
+     "field": "cpy:PDPART#PART-ID",
+     "role": "sort_key",
+     "model_ids": [
+      "cpy:PDPART#PART-ID"
+     ],
+     "evidence": [
+      "ev:a00000000005"
+     ]
+    }
+   ],
+   "primary_key": [
+    "part_id"
+   ],
+   "indexes": [
+    {
+     "name": "parts_by_name",
+     "columns": [
+      "part_name"
+     ],
+     "unique": false
+    }
+   ],
+   "decisions": [],
+   "model_ids": [
+    "file:PARTS",
+    "cpy:PDPART"
+   ],
+   "evidence": [
+    "ev:a00000000008"
+   ],
+   "decided_by": "discovery"
+  }
+ ]
+}

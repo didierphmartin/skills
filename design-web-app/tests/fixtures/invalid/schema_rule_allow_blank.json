@@ -1,0 +1,12 @@
+{
+ "why": "allow_blank is a boolean",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/2/params/allow_blank",
+   "value": "yes"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/2/params/allow_blank: \"yes\" is not of type boolean"
+}

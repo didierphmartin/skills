@@ -1,0 +1,158 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "gate"
+ },
+ "entities": [
+  {
+   "table": "gtusers",
+   "store": "file:GTUSERS",
+   "record": "cpy:GTUSER",
+   "recoverable": true,
+   "columns": [
+    {
+     "name": "gu_id",
+     "type": {
+      "sql": "char",
+      "length": 4
+     },
+     "nullable": false,
+     "field": "cpy:GTUSER#GU-ID",
+     "model_ids": [
+      "cpy:GTUSER#GU-ID"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gu_pwd",
+     "type": {
+      "sql": "char",
+      "length": 8
+     },
+     "nullable": false,
+     "field": "cpy:GTUSER#GU-PWD",
+     "model_ids": [
+      "cpy:GTUSER#GU-PWD"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ],
+     "role": "password_hash"
+    },
+    {
+     "name": "gu_role",
+     "type": {
+      "sql": "char",
+      "length": 2
+     },
+     "nullable": false,
+     "field": "cpy:GTUSER#GU-ROLE",
+     "model_ids": [
+      "cpy:GTUSER#GU-ROLE"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gu_limit",
+     "type": {
+      "sql": "decimal",
+      "precision": 4,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:GTUSER#GU-LIMIT",
+     "model_ids": [
+      "cpy:GTUSER#GU-LIMIT"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gu_note",
+     "type": {
+      "sql": "bytes",
+      "length": 6
+     },
+     "nullable": false,
+     "field": "cpy:GTUSER#GU-NOTE",
+     "model_ids": [
+      "cpy:GTUSER#GU-NOTE"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    }
+   ],
+   "primary_key": [
+    "gu_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:GTUSERS",
+    "cpy:GTUSER"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ],
+   "decided_by": "review"
+  },
+  {
+   "table": "gtlog",
+   "store": "file:GTLOG",
+   "record": "cpy:GTLOG",
+   "recoverable": true,
+   "columns": [
+    {
+     "name": "gl_id",
+     "type": {
+      "sql": "char",
+      "length": 4
+     },
+     "nullable": false,
+     "field": "cpy:GTLOG#GL-ID",
+     "model_ids": [
+      "cpy:GTLOG#GL-ID"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    },
+    {
+     "name": "gl_text",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:GTLOG#GL-TEXT",
+     "model_ids": [
+      "cpy:GTLOG#GL-TEXT"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ]
+    }
+   ],
+   "primary_key": [
+    "gl_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:GTLOG",
+    "cpy:GTLOG"
+   ],
+   "evidence": [
+    "ev:000000000002"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

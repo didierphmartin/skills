@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "keeper"
+ },
+ "forms": [
+  {
+   "name": "accounts",
+   "title": "Accounts",
+   "kind": "form",
+   "programs": [
+    "prog:KPACCT",
+    "prog:KPSTAMP"
+   ],
+   "screens": [
+    "screen:KPSET.KPMAP",
+    "screen:KPSET.KPMAP2"
+   ],
+   "resource": "accounts",
+   "sections": [],
+   "fields": [],
+   "lists": [],
+   "entries": [
+    {
+     "name": "read",
+     "kind": "view",
+     "operation": "accounts.read"
+    },
+    {
+     "name": "update",
+     "kind": "edit",
+     "operation": "accounts.update"
+    },
+    {
+     "name": "stamp",
+     "kind": "action",
+     "operation": "accounts.stamp"
+    },
+    {
+     "name": "sync",
+     "kind": "action",
+     "operation": "accounts.sync"
+    }
+   ],
+   "keys": [],
+   "navigation": [],
+   "rules": [],
+   "model_ids": [
+    "prog:KPACCT"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "why": "decimal columns have precision and scale",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "delete",
+   "path": "/entities/1/columns/2/type/scale"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/2/type: missing 'scale'"
+}

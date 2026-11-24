@@ -1,0 +1,126 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDSIGN",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDSIGN",
+ "file": "cbl/PDSIGN.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDSIGN#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a0000000002c"
+   ]
+  },
+  {
+   "id": "prog:PDSIGN#WS-COMM",
+   "name": "WS-COMM",
+   "type": {
+    "t": "named",
+    "ref": "cpy:PDCOMM",
+    "by": "value"
+   },
+   "evidence": [
+    "ev:a000000000c1"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDSIGN#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDMENU",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDMENU"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a0000000002d"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a0000000002e"
+   ],
+   "commands": [
+    {
+     "command": "RETURN",
+     "line": 190,
+     "text": "EXEC CICS RETURN TRANSID(...) COMMAREA(WS-COMM) END-EXEC",
+     "options": {
+      "COMMAREA": {
+       "field": "prog:PDSIGN#WS-COMM"
+      }
+     },
+     "target": null,
+     "known": true,
+     "supported": true,
+     "evidence": [
+      "ev:a000000000c2"
+     ]
+    }
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "file:USERS",
+   "ops": "R",
+   "record": "cpy:PDUSER",
+   "evidence": [
+    "ev:a0000000002a"
+   ]
+  },
+  {
+   "store": "screen:PDSET.SIGNM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a0000000002b"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.SIGNM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDSIGN#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a0000000002f"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000030"
+ ],
+ "uses_types": [
+  "cpy:PDCOMM"
+ ]
+}

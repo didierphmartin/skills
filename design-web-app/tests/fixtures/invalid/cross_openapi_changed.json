@@ -1,0 +1,11 @@
+{
+ "why": "openapi.yaml is part of the approval (R41): a changed API document is refused",
+ "edits": [
+  {
+   "doc": "openapi.yaml",
+   "op": "write_text",
+   "value": "openapi: 3.1.0\ninfo:\n  title: Changed API\n  version: '0.1'\npaths: {}\n"
+  }
+ ],
+ "expect": "decisions.json/approved_hash/openapi.yaml: does not match openapi.yaml (changed since approval: approve again)"
+}

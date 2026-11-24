@@ -1,0 +1,12 @@
+{
+ "why": "a transfer's condition on a field names a model field",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/operations/0/conversation/result/next/0/when/field",
+   "value": "cpy:PDCOMM#NOPE"
+  }
+ ],
+ "expect": "resources.json/resources/0/operations/0/conversation/result/next/0/when/field: unknown model id cpy:PDCOMM#NOPE"
+}

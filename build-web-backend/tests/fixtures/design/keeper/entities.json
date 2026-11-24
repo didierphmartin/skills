@@ -1,0 +1,125 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "keeper"
+ },
+ "entities": [
+  {
+   "table": "accts",
+   "store": "file:ACCTS",
+   "record": "cpy:ACCTREC",
+   "recoverable": true,
+   "columns": [
+    {
+     "name": "acct_id",
+     "type": {
+      "sql": "char",
+      "length": 4
+     },
+     "nullable": false,
+     "field": "cpy:ACCTREC#ACCT-ID",
+     "model_ids": [
+      "cpy:ACCTREC#ACCT-ID"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    },
+    {
+     "name": "acct_name",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:ACCTREC#ACCT-NAME",
+     "model_ids": [
+      "cpy:ACCTREC#ACCT-NAME"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    },
+    {
+     "name": "acct_bal",
+     "type": {
+      "sql": "decimal",
+      "precision": 5,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:ACCTREC#ACCT-BAL",
+     "model_ids": [
+      "cpy:ACCTREC#ACCT-BAL"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    }
+   ],
+   "primary_key": [
+    "acct_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:ACCTS"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ],
+   "decided_by": "review"
+  },
+  {
+   "table": "audit",
+   "store": "file:AUDIT",
+   "record": "cpy:AUDREC",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "aud_id",
+     "type": {
+      "sql": "char",
+      "length": 4
+     },
+     "nullable": false,
+     "field": "cpy:AUDREC#AUD-ID",
+     "model_ids": [
+      "cpy:AUDREC#AUD-ID"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    },
+    {
+     "name": "aud_text",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:AUDREC#AUD-TEXT",
+     "model_ids": [
+      "cpy:AUDREC#AUD-TEXT"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    }
+   ],
+   "primary_key": [
+    "aud_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:AUDIT"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

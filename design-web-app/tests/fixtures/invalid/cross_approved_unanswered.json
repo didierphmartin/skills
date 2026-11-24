@@ -1,0 +1,12 @@
+{
+ "why": "approval needs every question answered",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "set",
+   "path": "/questions/0/answer",
+   "value": null
+  }
+ ],
+ "expect": "decisions.json/questions/0/answer: approved is true but question merge_parts_forms is unanswered"
+}

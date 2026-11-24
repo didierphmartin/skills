@@ -1,0 +1,11 @@
+{
+ "why": "a custom rule is asked in decisions.json",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "delete",
+   "path": "/questions/1"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/3: a custom rule needs a decisions.json question at /forms/2/rules/3"
+}

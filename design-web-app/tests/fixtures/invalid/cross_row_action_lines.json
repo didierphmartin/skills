@@ -1,0 +1,41 @@
+{
+ "why": "a row action's lines are the list program's",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/columns/0/input",
+   "value": true
+  },
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/actions",
+   "value": [
+    {
+     "column": "part_id",
+     "values": [
+      "S"
+     ],
+     "label": "Show",
+     "form": "parts",
+     "entry": "view",
+     "key_from": "name",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 900
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/actions/0/lines: lines 10-900 are not lines of prog:PDLIST (1-200)"
+}

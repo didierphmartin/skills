@@ -1,0 +1,12 @@
+{
+ "why": "a rule of a merged form belongs to one of the form's screens",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/screen",
+   "value": "screen:PDSET.SIGNM"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/screen: screen:PDSET.SIGNM is not one of the form's screens"
+}

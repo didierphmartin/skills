@@ -1,0 +1,12 @@
+{
+ "why": "a list's map fields are fields of its screen",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/columns/0/map_fields/1",
+   "value": "PID9"
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/columns/0/map_fields/1: PID9 is not a field of screen:PDSET.LISTM"
+}

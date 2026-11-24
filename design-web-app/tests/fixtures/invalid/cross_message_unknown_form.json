@@ -1,0 +1,12 @@
+{
+ "why": "a message's forms exist",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/4/forms/0",
+   "value": "settings"
+  }
+ ],
+ "expect": "resources.json/messages/4/forms/0: no form named settings"
+}

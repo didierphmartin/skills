@@ -1,0 +1,12 @@
+{
+ "why": "a hash is sha256 hex",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "set",
+   "path": "/approved_hash/auth.json",
+   "value": "abc"
+  }
+ ],
+ "expect": "decisions.json/approved_hash/auth.json: \"abc\" does not match ^[0-9a-f]{64}$"
+}

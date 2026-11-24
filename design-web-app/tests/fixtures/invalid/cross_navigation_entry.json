@@ -1,0 +1,12 @@
+{
+ "why": "a menu item's entry is an entry of its target form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/1/navigation/0/entry",
+   "value": "nope"
+  }
+ ],
+ "expect": "screens.json/forms/1/navigation/0/entry: no entry named nope in form parts"
+}

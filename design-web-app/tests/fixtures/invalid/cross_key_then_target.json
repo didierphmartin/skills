@@ -1,0 +1,15 @@
+{
+ "why": "a key's then navigate names a form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/keys/0/then",
+   "value": {
+    "does": "navigate",
+    "target": "nowhere"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/keys/0/then/target: no form named nowhere"
+}

@@ -1,0 +1,16 @@
+{
+ "why": "the password comparison's lines outside the login program",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/compare_as/lines",
+   "value": {
+    "unit": "prog:PDSIGN",
+    "from": 190,
+    "to": 260
+   }
+  }
+ ],
+ "expect": "auth.json/login/compare_as/lines: lines 190-260 are not lines of prog:PDSIGN (1-200)"
+}

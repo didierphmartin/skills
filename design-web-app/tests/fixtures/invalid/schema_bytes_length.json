@@ -1,0 +1,11 @@
+{
+ "why": "bytes columns have a length",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "delete",
+   "path": "/entities/1/columns/3/type/length"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/3/type: missing 'length'"
+}

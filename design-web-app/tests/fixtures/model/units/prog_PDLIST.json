@@ -1,0 +1,146 @@
+{
+ "schema_version": "0.7",
+ "id": "prog:PDLIST",
+ "kind": "module",
+ "lang_kind": "cobol.program",
+ "language": "cobol",
+ "name": "PDLIST",
+ "file": "cbl/PDLIST.cbl",
+ "lines": [
+  1,
+  200
+ ],
+ "fields": [
+  {
+   "id": "prog:PDLIST#WS-MSG",
+   "name": "WS-MSG",
+   "type": {
+    "t": "text",
+    "length": 78,
+    "fixed": true
+   },
+   "evidence": [
+    "ev:a0000000003b"
+   ]
+  },
+  {
+   "id": "prog:PDLIST#WS-COMM",
+   "name": "WS-COMM",
+   "type": {
+    "t": "named",
+    "ref": "cpy:PDCOMM",
+    "by": "value"
+   },
+   "evidence": [
+    "ev:a000000000c6"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "prog:PDLIST#MAIN-PARA",
+   "kind": "routine",
+   "name": "MAIN-PARA",
+   "lines": [
+    20,
+    200
+   ],
+   "transfers": [
+    {
+     "target": "prog:PDMENU",
+     "kind": "xctl",
+     "candidates": [
+      "prog:PDMENU"
+     ],
+     "how": "pattern",
+     "evidence": [
+      "ev:a0000000003c"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:a0000000003d"
+   ],
+   "commands": [
+    {
+     "command": "RETURN",
+     "line": 190,
+     "text": "EXEC CICS RETURN TRANSID(...) COMMAREA(WS-COMM) END-EXEC",
+     "options": {
+      "COMMAREA": {
+       "field": "prog:PDLIST#WS-COMM"
+      }
+     },
+     "target": null,
+     "known": true,
+     "supported": true,
+     "evidence": [
+      "ev:a000000000c7"
+     ]
+    }
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "store": "file:PARTS",
+   "ops": "R",
+   "record": "cpy:PDPART",
+   "evidence": [
+    "ev:a00000000039"
+   ]
+  },
+  {
+   "store": "screen:PDSET.LISTM",
+   "ops": "RW",
+   "evidence": [
+    "ev:a0000000003a"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "screen": "screen:PDSET.LISTM",
+   "ops": "RW",
+   "layout": "map"
+  }
+ ],
+ "keys": [
+  {
+   "aid": "PF3",
+   "constant": "DFHPF3",
+   "routine": "prog:PDLIST#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF3",
+   "via": null,
+   "evidence": [
+    "ev:a0000000003e"
+   ]
+  },
+  {
+   "aid": "PF7",
+   "constant": "DFHPF7",
+   "routine": "prog:PDLIST#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF7",
+   "via": null,
+   "evidence": [
+    "ev:a0000000003f"
+   ]
+  },
+  {
+   "aid": "PF8",
+   "constant": "DFHPF8",
+   "routine": "prog:PDLIST#MAIN-PARA",
+   "test": "IF EIBAID = DFHPF8",
+   "via": null,
+   "evidence": [
+    "ev:a00000000040"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000041"
+ ],
+ "uses_types": [
+  "cpy:PDCOMM"
+ ]
+}

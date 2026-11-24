@@ -1,0 +1,30 @@
+{
+ "why": "a not_available program is a unit",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/not_available",
+   "value": {
+    "program": "prog:NOSUCH",
+    "commands": [
+     "ENQ"
+    ],
+    "reason": "family not built yet: deferred",
+    "operations": [
+     "parts.list"
+    ],
+    "forms": [
+     "parts"
+    ],
+    "model_ids": [
+     "prog:PDLIST"
+    ],
+    "evidence": [
+     "ev:a00000000039"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/not_available/0/program: prog:NOSUCH is not a unit of the model"
+}

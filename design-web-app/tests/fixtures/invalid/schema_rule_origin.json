@@ -1,0 +1,12 @@
+{
+ "why": "a rule comes from the map or the program",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/0/rules/1/origin",
+   "value": "guess"
+  }
+ ],
+ "expect": "screens.json/forms/0/rules/1/origin: \"guess\" is not one of [\"map\", \"program\"]"
+}

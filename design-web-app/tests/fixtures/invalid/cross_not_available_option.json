@@ -1,0 +1,46 @@
+{
+ "why": "menu options of a blocked command are distinct",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/not_available",
+   "value": {
+    "program": "prog:PDLIST",
+    "commands": [
+     "XCTL"
+    ],
+    "reason": "menu options outside the model",
+    "operations": [],
+    "forms": [
+     "parts"
+    ],
+    "options": [
+     {
+      "option": "7",
+      "label": "Seven",
+      "program": "PDOUT",
+      "evidence": [
+       "ev:a0000000003a"
+      ]
+     },
+     {
+      "option": "7",
+      "label": "Again",
+      "program": "PDOUT2",
+      "evidence": [
+       "ev:a0000000003a"
+      ]
+     }
+    ],
+    "model_ids": [
+     "prog:PDLIST"
+    ],
+    "evidence": [
+     "ev:a0000000003a"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/not_available/0/options/1/option: duplicate option 7 in resources.json/not_available/0"
+}

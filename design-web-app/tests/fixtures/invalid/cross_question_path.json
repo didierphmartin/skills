@@ -1,0 +1,12 @@
+{
+ "why": "a question points into its document",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "set",
+   "path": "/questions/0/path",
+   "value": "/forms/9"
+  }
+ ],
+ "expect": "decisions.json/questions/0/path: /forms/9 does not exist in screens.json"
+}

@@ -1,0 +1,10 @@
+{
+ "why": "all five documents are required",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "remove_file"
+  }
+ ],
+ "expect": "entities.json: missing"
+}

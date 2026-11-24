@@ -1,0 +1,64 @@
+{
+ "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo slice 1 (tests/fixtures/answers/carddemo), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
+ "approved": true,
+ "answers": {
+  "access_roles": true,
+  "login_form": true,
+  "not_available_coadm01c": {
+   "keep": true,
+   "operations": [],
+   "forms": [
+    "admin_menu"
+   ]
+  },
+  "not_available_comen01c": true,
+  "update_password_not_required": true,
+  "update_pf3_save_and_back": {
+   "aid": "PF3",
+   "screen": "screen:COUSR02.COUSR2A",
+   "label": "Save and back",
+   "does": "entry",
+   "target": "update",
+   "then": {
+    "does": "back",
+    "target": null
+   }
+  },
+  "application_name": "CardDemo",
+  "bytes_usrsec_sec_usr_filler": true
+ },
+ "why": {
+  "access_roles": {
+   "judgment": false,
+   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's to no slice-1 form."
+  },
+  "login_form": {
+   "judgment": false,
+   "text": "COSGN00C reads USRSEC by the typed user id (lines 211-219), compares SEC-USR-PWD with the typed password (line 223) and transfers by the user type (230-240); transaction CC00 starts it and every other program returns to it."
+  },
+  "not_available_coadm01c": {
+   "judgment": false,
+   "text": "Options 5 and 6 of the admin menu name programs outside the model (later slices): they stay refusals, the menu itself is kept."
+  },
+  "not_available_comen01c": {
+   "judgment": false,
+   "text": "The main menu's options 1-11 name programs of later slices: kept as refusals."
+  },
+  "update_password_not_required": {
+   "judgment": false,
+   "text": "The declared exception (spec, Passwords): an empty password on update keeps the current hash; COUSR02C lines 198-203 still run on the server with the current password."
+  },
+  "update_pf3_save_and_back": {
+   "judgment": false,
+   "text": "COUSR02C lines 111-119: PF3 performs UPDATE-USER-INFO, then returns to the calling program (CDEMO-FROM-PROGRAM, else the admin menu). The key runs the update entry and, once it succeeds, the client goes back to the calling form (key `then`, ruling R19)."
+  },
+  "application_name": {
+   "judgment": false,
+   "text": "The application's own name (the menus' titles say CardDemo); the proposal is the fixture folder's name."
+  },
+  "bytes_usrsec_sec_usr_filler": {
+   "judgment": false,
+   "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
+  }
+ }
+}

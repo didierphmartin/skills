@@ -1,0 +1,973 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-web-app.schemas.invalid/screens.schema.json",
+  "title": "screens.json: web forms from the terminal screens, their entries, keys, navigation and validation rules",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document",
+    "model",
+    "forms"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "document": {
+      "const": "screens"
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelRef"
+    },
+    "forms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "kind",
+          "programs",
+          "screens",
+          "resource",
+          "sections",
+          "fields",
+          "lists",
+          "entries",
+          "keys",
+          "navigation",
+          "rules",
+          "model_ids",
+          "evidence",
+          "decided_by"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "form",
+              "menu",
+              "login"
+            ]
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/modelId"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/modelId"
+            },
+            "minItems": 0,
+            "uniqueItems": true,
+            "description": "the BMS maps merged into this form; empty for a program with no screen (its page offers its operations only)"
+          },
+          "resource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "a language-neutral identifier: lower case, digits, underscores"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "title"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "screen",
+                "map_field",
+                "label",
+                "length",
+                "type",
+                "input",
+                "row",
+                "col",
+                "section",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "screen": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "map_field": {
+                  "$ref": "common.schema.json#/$defs/mapField"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "numeric",
+                    "decimal",
+                    "date"
+                  ]
+                },
+                "input": {
+                  "type": "boolean"
+                },
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "col": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "section": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "a language-neutral identifier: lower case, digits, underscores"
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "screen",
+                "rows",
+                "columns",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "screen": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "label",
+                      "length",
+                      "type",
+                      "input",
+                      "map_fields"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1
+                      },
+                      "length": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "type": {
+                        "enum": [
+                          "text",
+                          "numeric",
+                          "decimal",
+                          "date"
+                        ]
+                      },
+                      "input": {
+                        "type": "boolean"
+                      },
+                      "map_fields": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "common.schema.json#/$defs/mapField"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 1
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "actions": {
+                  "type": "array",
+                  "description": "row actions: the values of the list's selection column that the program maps to a transfer (an EVALUATE / IF on the selection leading to an XCTL with the row's key in the COMMAREA); the client shows each as a button on every row that opens `entry` of `form` with the row's `key_from` value as its key, and runs it as the target's first show does",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "column",
+                      "values",
+                      "label",
+                      "form",
+                      "entry",
+                      "key_from",
+                      "lines",
+                      "model_ids",
+                      "evidence",
+                      "decided_by"
+                    ],
+                    "properties": {
+                      "column": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the selection column (an input column of the list)"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "description": "the selection values that lead to this transfer (e.g. upper and lower case of one letter)"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "form": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the form the transfer opens"
+                      },
+                      "entry": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the entry of `form` the target program's first show runs (a read of the selected key)"
+                      },
+                      "key_from": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the list column whose row value the program passes as the key"
+                      },
+                      "lines": {
+                        "type": "object",
+                        "required": [
+                          "unit",
+                          "from",
+                          "to"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "the list program's lines testing the selection and transferring"
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      },
+                      "decided_by": {
+                        "$ref": "common.schema.json#/$defs/decidedBy"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "kind",
+                "operation"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "kind": {
+                  "enum": [
+                    "list",
+                    "add",
+                    "edit",
+                    "delete",
+                    "view",
+                    "action"
+                  ]
+                },
+                "operation": {
+                  "$ref": "common.schema.json#/$defs/opRef"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "aid",
+                "label",
+                "does",
+                "target",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "aid": {
+                  "$ref": "common.schema.json#/$defs/aid"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "does": {
+                  "enum": [
+                    "submit",
+                    "entry",
+                    "navigate",
+                    "back",
+                    "exit",
+                    "clear",
+                    "page_next",
+                    "page_previous"
+                  ]
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "screen": {
+                  "description": "one of the form's screens: the key (rule) belongs to that screen of a merged form; null or absent: every screen",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "then": {
+                  "description": "after the entry or submit succeeds, the client goes on (e.g. the terminal key saves, then returns to the caller): back to the calling form, or to the form `target`; null or absent: it stays",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "does",
+                        "target"
+                      ],
+                      "properties": {
+                        "does": {
+                          "enum": [
+                            "back",
+                            "navigate"
+                          ]
+                        },
+                        "target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "does": {
+                                "const": "navigate"
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "target": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "does": {
+                        "enum": [
+                          "entry",
+                          "navigate"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "navigation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "option",
+                "to",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "option": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "to": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "entry": {
+                  "description": "the entry of the target form the item opens; null or absent: the form itself",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/name"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "kind",
+                "params",
+                "message",
+                "origin",
+                "model_ids",
+                "evidence",
+                "decided_by"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "kind": {
+                  "enum": [
+                    "required",
+                    "length",
+                    "numeric",
+                    "decimal",
+                    "date",
+                    "in",
+                    "range",
+                    "pattern",
+                    "custom"
+                  ]
+                },
+                "params": {
+                  "type": "object"
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "origin": {
+                  "enum": [
+                    "map",
+                    "program"
+                  ]
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "decided_by": {
+                  "$ref": "common.schema.json#/$defs/decidedBy"
+                },
+                "screen": {
+                  "description": "one of the form's screens: the key (rule) belongs to that screen of a merged form; null or absent: every screen",
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lines": {
+                  "description": "the COBOL lines of the program's check: unit (one of the form's programs) and its first and last line",
+                  "type": "object",
+                  "required": [
+                    "unit",
+                    "from",
+                    "to"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "$ref": "common.schema.json#/$defs/modelId"
+                    },
+                    "from": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "to": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "operations": {
+                  "description": "program rules: the operations (opRefs) whose exchanges reach the check: the rule runs before those entries / keys; empty: before every submit of the screen",
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/opRef"
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "required"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [],
+                        "properties": {},
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "length"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "max"
+                        ],
+                        "properties": {
+                          "min": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "max": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "numeric"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [],
+                        "properties": {
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "decimal"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "precision",
+                          "scale"
+                        ],
+                        "properties": {
+                          "precision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "scale": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "date"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "format"
+                        ],
+                        "properties": {
+                          "format": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "in"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "values"
+                        ],
+                        "properties": {
+                          "values": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 1,
+                            "uniqueItems": true
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "range"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "properties": {
+                          "min": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "max": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "pattern"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "regex"
+                        ],
+                        "properties": {
+                          "regex": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "allow_blank": {
+                            "type": "boolean",
+                            "description": "a blank value passes (the program checks only a non-blank one)"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "custom"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "type": "object",
+                        "required": [
+                          "description"
+                        ],
+                        "properties": {
+                          "description": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "origin": {
+                        "const": "program"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "lines",
+                      "operations"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "decided_by": {
+            "$ref": "common.schema.json#/$defs/decidedBy"
+          },
+          "first_failure_only": {
+            "description": "the form's programs whose checks run in one chain (EVALUATE TRUE) and show only the first failing check's message: their program rules (lines.unit) show the first failure only",
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/modelId"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

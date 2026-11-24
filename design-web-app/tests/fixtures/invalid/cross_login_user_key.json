@@ -1,0 +1,12 @@
+{
+ "why": "the user key is a field of the user record",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/user_key",
+   "value": "cpy:PDPART#PART-ID"
+  }
+ ],
+ "expect": "auth.json/login/user_key: cpy:PDPART#PART-ID is not a field of cpy:PDUSER"
+}

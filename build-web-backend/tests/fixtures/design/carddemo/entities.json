@@ -1,0 +1,121 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "bf611d0f32f9"
+ },
+ "entities": [
+  {
+   "table": "usrsec",
+   "store": "file:USRSEC",
+   "record": "cpy:CSUSR01Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "sec_usr_id",
+     "type": {
+      "sql": "char",
+      "length": 8
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-ID",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-ID"
+     ],
+     "evidence": [
+      "ev:694f8b2a219e"
+     ]
+    },
+    {
+     "name": "sec_usr_fname",
+     "type": {
+      "sql": "char",
+      "length": 20
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-FNAME",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-FNAME"
+     ],
+     "evidence": [
+      "ev:19f0ccc4bd7d"
+     ]
+    },
+    {
+     "name": "sec_usr_lname",
+     "type": {
+      "sql": "char",
+      "length": 20
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-LNAME",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-LNAME"
+     ],
+     "evidence": [
+      "ev:2214867df46d"
+     ]
+    },
+    {
+     "name": "sec_usr_pwd",
+     "type": {
+      "sql": "char",
+      "length": 8
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-PWD",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-PWD"
+     ],
+     "evidence": [
+      "ev:7b427e014e34"
+     ],
+     "role": "password_hash"
+    },
+    {
+     "name": "sec_usr_type",
+     "type": {
+      "sql": "char",
+      "length": 1
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-TYPE",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-TYPE"
+     ],
+     "evidence": [
+      "ev:72620a485ad0"
+     ]
+    },
+    {
+     "name": "sec_usr_filler",
+     "type": {
+      "sql": "bytes",
+      "length": 23
+     },
+     "nullable": false,
+     "field": "cpy:CSUSR01Y#SEC-USR-FILLER",
+     "model_ids": [
+      "cpy:CSUSR01Y#SEC-USR-FILLER"
+     ],
+     "evidence": [
+      "ev:cda2bfad2c22"
+     ]
+    }
+   ],
+   "primary_key": [
+    "sec_usr_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:USRSEC",
+    "cpy:CSUSR01Y"
+   ],
+   "evidence": [
+    "ev:28e9ec24d248"
+   ],
+   "decided_by": "review"
+  }
+ ]
+}

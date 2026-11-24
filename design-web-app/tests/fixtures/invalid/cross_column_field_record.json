@@ -1,0 +1,12 @@
+{
+ "why": "a column holds a field of its table's record",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/columns/0/field",
+   "value": "cpy:PDUSER#USR-ID"
+  }
+ ],
+ "expect": "entities.json/entities/1/columns/0/field: cpy:PDUSER#USR-ID is not a field of cpy:PDPART"
+}

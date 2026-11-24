@@ -1,0 +1,12 @@
+{
+ "why": "a field of a unit is a record; the key must still be one of its fields",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/record",
+   "value": "prog:PDLIST#WS-MSG"
+  }
+ ],
+ "expect": "resources.json/resources/1/key: cpy:PDPART#PART-ID is not a field of prog:PDLIST#WS-MSG"
+}

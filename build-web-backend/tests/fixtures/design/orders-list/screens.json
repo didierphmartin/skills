@@ -1,0 +1,40 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "9257e706fb20"
+ },
+ "forms": [
+  {
+   "name": "orders",
+   "title": "Orders",
+   "kind": "form",
+   "programs": [
+    "prog:ORDLIST"
+   ],
+   "screens": [],
+   "resource": "orders",
+   "sections": [],
+   "fields": [],
+   "lists": [],
+   "entries": [
+    {
+     "name": "count",
+     "kind": "action",
+     "operation": "orders.count"
+    }
+   ],
+   "keys": [],
+   "navigation": [],
+   "rules": [],
+   "model_ids": [
+    "prog:ORDLIST"
+   ],
+   "evidence": [
+    "ev:ed495a072c54",
+    "ev:a594f7d046d5"
+   ],
+   "decided_by": "judgment"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "why": "the page size is the screen list's rows",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/page_size",
+   "value": 3
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/page_size: 3 is not the rows of list parts (2)"
+}

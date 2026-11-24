@@ -1,0 +1,60 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "9257e706fb20"
+ },
+ "entities": [
+  {
+   "table": "orders",
+   "store": "file:ORDERS",
+   "record": "cpy:ORDREC",
+   "recoverable": true,
+   "columns": [
+    {
+     "name": "ord_key",
+     "type": {
+      "sql": "char",
+      "length": 8
+     },
+     "nullable": false,
+     "field": "cpy:ORDREC#ORD-KEY",
+     "model_ids": [
+      "cpy:ORDREC#ORD-KEY"
+     ],
+     "evidence": [
+      "ev:0f9f7acad74c"
+     ]
+    },
+    {
+     "name": "ord_text",
+     "type": {
+      "sql": "char",
+      "length": 32
+     },
+     "nullable": false,
+     "field": "cpy:ORDREC#ORD-TEXT",
+     "model_ids": [
+      "cpy:ORDREC#ORD-TEXT"
+     ],
+     "evidence": [
+      "ev:fcd22cdf154e"
+     ]
+    }
+   ],
+   "primary_key": [
+    "ord_key"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:ORDERS",
+    "cpy:ORDREC"
+   ],
+   "evidence": [
+    "ev:92fcb08e0a2d"
+   ],
+   "decided_by": "discovery"
+  }
+ ]
+}

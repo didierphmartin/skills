@@ -1,0 +1,12 @@
+{
+ "why": "the sign-on operation runs the login program",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "set",
+   "path": "/login/operation",
+   "value": "parts.list"
+  }
+ ],
+ "expect": "auth.json/login/operation: parts.list runs prog:PDLIST, not the login program prog:PDSIGN"
+}

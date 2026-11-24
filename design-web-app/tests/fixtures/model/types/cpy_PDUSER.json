@@ -1,0 +1,76 @@
+{
+ "schema_version": "0.7",
+ "id": "cpy:PDUSER",
+ "kind": "type",
+ "lang_kind": "cobol.copybook",
+ "name": "PDUSER",
+ "file": "cpy/PDUSER.cpy",
+ "lines": [
+  1,
+  3
+ ],
+ "fields": [
+  {
+   "id": "cpy:PDUSER#USR-ID",
+   "name": "USR-ID",
+   "type": {
+    "t": "text",
+    "length": 8,
+    "fixed": true,
+    "source_type": "PIC X(8)"
+   },
+   "evidence": [
+    "ev:a00000000001"
+   ]
+  },
+  {
+   "id": "cpy:PDUSER#USR-PWD",
+   "name": "USR-PWD",
+   "type": {
+    "t": "text",
+    "length": 8,
+    "fixed": true,
+    "source_type": "PIC X(8)"
+   },
+   "evidence": [
+    "ev:a00000000002"
+   ]
+  },
+  {
+   "id": "cpy:PDUSER#USR-TYPE",
+   "name": "USR-TYPE",
+   "type": {
+    "t": "text",
+    "length": 1,
+    "fixed": true,
+    "source_type": "PIC X(1)"
+   },
+   "evidence": [
+    "ev:a00000000003"
+   ],
+   "conditions": [
+    {
+     "name": "USR-ADMIN",
+     "values": [
+      {
+       "text": "A",
+       "kind": "literal"
+      }
+     ]
+    },
+    {
+     "name": "USR-CLERK",
+     "values": [
+      {
+       "text": "C",
+       "kind": "literal"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:a00000000004"
+ ]
+}

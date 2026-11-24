@@ -1,0 +1,396 @@
+{
+ "program": "prog:COUSR00C",
+ "operations": [
+  {
+   "operation": "users.list",
+   "name": "list",
+   "kind": "list",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "USRIDIN",
+        "from": "request.usridin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program sends the list screen: up to 10 users from the typed user id (from the first when it is empty), or a message"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "PAGENUM",
+       "to": "page"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": [],
+     "rows": {
+      "list": "rows",
+      "columns": [
+       {
+        "column": "usrid",
+        "to": "user_id"
+       },
+       {
+        "column": "fname",
+        "to": "first_name"
+       },
+       {
+        "column": "lname",
+        "to": "last_name"
+       },
+       {
+        "column": "utype",
+        "to": "user_type"
+       }
+      ]
+     }
+    }
+   },
+   "paging": {
+    "page_size": 10,
+    "order": [
+     {
+      "field": "cpy:CSUSR01Y#SEC-USR-ID",
+      "direction": "asc"
+     }
+    ],
+    "cursor_keys": [
+     {
+      "name": "first",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+     },
+     {
+      "name": "last",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+     },
+     {
+      "name": "page",
+      "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+     },
+     {
+      "name": "more",
+      "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+     }
+    ],
+    "next_from": [
+     {
+      "key": "first",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+     },
+     {
+      "key": "last",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+     },
+     {
+      "key": "page",
+      "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+     },
+     {
+      "key": "more",
+      "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+     }
+    ],
+    "previous_from": [
+     {
+      "key": "first",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST"
+     },
+     {
+      "key": "last",
+      "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST"
+     },
+     {
+      "key": "page",
+      "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM"
+     },
+     {
+      "key": "more",
+      "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG"
+     }
+    ],
+    "next_exchange": {
+     "aid": "PF8",
+     "fields_from": [],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+       "from": "literal:1"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST",
+       "from": "cursor.first"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST",
+       "from": "cursor.last"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the next 10 users after the last one shown, or says it is at the bottom"
+    },
+    "previous_exchange": {
+     "aid": "PF7",
+     "fields_from": [],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+       "from": "literal:1"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-USRID-FIRST",
+       "from": "cursor.first"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-USRID-LAST",
+       "from": "cursor.last"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-PAGE-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COUSR00C#CDEMO-CU00-NEXT-PAGE-FLG",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the 10 users before the first one shown, or says it is at the top"
+    }
+   },
+   "evidence": [
+    "ev:45576f299dee",
+    "ev:6509853cad3e",
+    "ev:d34fadd39453",
+    "ev:68199151a80d",
+    "ev:809c0d71e303",
+    "ev:309b3c40ce92"
+   ]
+  }
+ ],
+ "merge": {
+  "question": "merge_usrsec_forms",
+  "merge": true,
+  "name": "users",
+  "title": "Users",
+  "why": "the four programs list, add, update and delete the records of the same user file; the list's selection (U, D) transfers to the update and delete programs",
+  "evidence": [
+   "ev:2692d8ca7457",
+   "ev:784ab8561743",
+   "ev:68199151a80d"
+  ]
+ },
+ "form": {
+  "name": "users",
+  "title": "Users",
+  "labels": {
+   "usridin": "Search User ID",
+   "sel": "Select"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Search",
+    "does": "entry",
+    "target": "list"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "navigate",
+    "target": "admin_menu"
+   },
+   "PF7": {
+    "label": "Previous page",
+    "does": "page_previous",
+    "target": null
+   },
+   "PF8": {
+    "label": "Next page",
+    "does": "page_next",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:45576f299dee",
+   "ev:d3f3d96d9d51",
+   "ev:6509853cad3e",
+   "ev:d34fadd39453"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cousr00c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:b4907e994525"
+   ]
+  },
+  {
+   "id": "cousr00c_2",
+   "keep": true,
+   "condition": "a row is selected with a value other than U or D",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2019c04d1c75"
+   ]
+  },
+  {
+   "id": "cousr00c_3",
+   "keep": true,
+   "condition": "PF7 on the first page",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:65e48bee508e"
+   ]
+  },
+  {
+   "id": "cousr00c_4",
+   "keep": true,
+   "condition": "PF8 when the program found no next page",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:80f4c7eefa6c"
+   ]
+  },
+  {
+   "id": "cousr00c_5",
+   "keep": true,
+   "condition": "the browse finds no user from the starting id (STARTBR NOTFND)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ac888f3011e2"
+   ]
+  },
+  {
+   "id": "cousr00c_6",
+   "keep": true,
+   "condition": "the browse of the user file fails with another response",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ac888f3011e2",
+    "ev:9ab8b173cfe9",
+    "ev:72646abaf710"
+   ]
+  },
+  {
+   "id": "cousr00c_7",
+   "keep": true,
+   "condition": "reading forward reaches the end of the user file (READNEXT ENDFILE)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:9ab8b173cfe9"
+   ]
+  },
+  {
+   "id": "cousr00c_8",
+   "keep": true,
+   "condition": "reading backward reaches the start of the user file (READPREV ENDFILE)",
+   "operations": [
+    "users.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:72646abaf710"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "sel",
+   "kind": "in",
+   "params": {
+    "values": [
+     "U",
+     "u",
+     "D",
+     "d"
+    ],
+    "allow_blank": true
+   },
+   "message": "cousr00c_2",
+   "lines": {
+    "from": 187,
+    "to": 215
+   },
+   "evidence": [
+    "ev:2019c04d1c75"
+   ]
+  }
+ ],
+ "row_actions": [
+  {
+   "list": "rows",
+   "column": "sel",
+   "values": [
+    "U",
+    "u"
+   ],
+   "label": "Update",
+   "program": "prog:COUSR02C",
+   "key_from": "usrid",
+   "lines": {
+    "from": 189,
+    "to": 199
+   },
+   "evidence": [
+    "ev:2019c04d1c75",
+    "ev:2692d8ca7457"
+   ]
+  },
+  {
+   "list": "rows",
+   "column": "sel",
+   "values": [
+    "D",
+    "d"
+   ],
+   "label": "Delete",
+   "program": "prog:COUSR03C",
+   "key_from": "usrid",
+   "lines": {
+    "from": 200,
+    "to": 209
+   },
+   "evidence": [
+    "ev:2019c04d1c75",
+    "ev:784ab8561743"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

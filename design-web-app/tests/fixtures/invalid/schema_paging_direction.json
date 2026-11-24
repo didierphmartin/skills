@@ -1,0 +1,12 @@
+{
+ "why": "an order is asc or desc",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/order/0/direction",
+   "value": "up"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/order/0/direction: \"up\" is not one of [\"asc\", \"desc\"]"
+}

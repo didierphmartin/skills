@@ -1,0 +1,11 @@
+{
+ "why": "a message lists its forms",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/messages/0/forms"
+  }
+ ],
+ "expect": "resources.json/messages/0: missing 'forms'"
+}

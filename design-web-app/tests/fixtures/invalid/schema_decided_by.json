@@ -1,0 +1,12 @@
+{
+ "why": "decided_by is discovery, discovery-proposal, judgment or review",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/decided_by",
+   "value": "llm"
+  }
+ ],
+ "expect": "resources.json/resources/0/decided_by: \"llm\" is not one of [\"discovery\", \"discovery-proposal\", \"judgment\", \"review\"]"
+}

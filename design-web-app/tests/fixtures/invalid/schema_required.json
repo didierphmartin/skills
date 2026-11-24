@@ -1,0 +1,11 @@
+{
+ "why": "a resource needs its key",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "delete",
+   "path": "/resources/0/key"
+  }
+ ],
+ "expect": "resources.json/resources/0: missing 'key'"
+}

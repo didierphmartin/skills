@@ -1,0 +1,17 @@
+{
+ "why": "a transfer's condition on a claim names a claim",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/operations/0/conversation/result/next/0/when",
+   "value": {
+    "claim": "nosuch",
+    "values": [
+     "A"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/resources/0/operations/0/conversation/result/next/0/when/claim: nosuch names no claim of auth.json"
+}

@@ -1,0 +1,11 @@
+{
+ "why": "auth.json states the session",
+ "edits": [
+  {
+   "doc": "auth.json",
+   "op": "delete",
+   "path": "/session"
+  }
+ ],
+ "expect": "auth.json: missing 'session'"
+}

@@ -1,0 +1,310 @@
+# written by hand for the adapter tests (JSON is YAML), in design-web-app's openapi.yaml shape
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Gate API",
+  "version": "0.1+0ae86c10be0b",
+  "description": "a fictional application with a sign-on for build-web-backend's adapter tests (written by hand, in design-web-app's shape)"
+ },
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "a refusal",
+    "content": {
+     "application/json": {
+      "schema": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "message": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "users_record": {
+    "type": "object",
+    "properties": {
+     "gu_id": {
+      "type": "string",
+      "maxLength": 4,
+      "x-field": "cpy:GTUSER#GU-ID"
+     },
+     "gu_pwd": {
+      "type": "string",
+      "maxLength": 8,
+      "x-field": "cpy:GTUSER#GU-PWD",
+      "writeOnly": true
+     },
+     "gu_role": {
+      "type": "string",
+      "maxLength": 2,
+      "x-field": "cpy:GTUSER#GU-ROLE"
+     },
+     "gu_limit": {
+      "type": "string",
+      "x-cobol-type": {
+       "numeric": true,
+       "digits": 4,
+       "scale": 0,
+       "signed": false
+      },
+      "x-field": "cpy:GTUSER#GU-LIMIT"
+     },
+     "gu_note": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "x-max-bytes": 6,
+      "x-field": "cpy:GTUSER#GU-NOTE"
+     }
+    },
+    "x-primary-key": [
+     "gu_id"
+    ]
+   }
+  }
+ },
+ "paths": {
+  "/session": {
+   "post": {
+    "operationId": "users_sign_on",
+    "x-operation": "users.sign_on",
+    "x-kind": "action",
+    "x-program": "prog:GTSIGN",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "gu_id": {
+          "$ref": "#/components/schemas/users_record/properties/gu_id",
+          "x-request-field": "userid",
+          "x-map-length": 4
+         },
+         "passwd": {
+          "type": "string",
+          "maxLength": 8,
+          "x-request-field": "passwd",
+          "format": "password",
+          "writeOnly": true
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "token": {
+           "type": "string"
+          },
+          "next": {
+           "type": "string",
+           "enum": [
+            "gt_user"
+           ]
+          }
+         },
+         "required": [
+          "token",
+          "next"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "500": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/users/gt_show": {
+   "post": {
+    "operationId": "users_gt_show",
+    "x-operation": "users.gt_show",
+    "x-kind": "action",
+    "x-program": "prog:GTUSER",
+    "x-roles": [
+     "admin"
+    ],
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "gt_limit": {
+           "type": "string",
+           "maxLength": 4,
+           "x-numeric": true
+          },
+          "gt_note": {
+           "type": "string",
+           "contentEncoding": "base64",
+           "x-max-bytes": 6
+          },
+          "gt_role": {
+           "type": "string",
+           "maxLength": 2
+          },
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "gt_limit",
+          "gt_note",
+          "gt_role",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "500": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/users/gt_save": {
+   "post": {
+    "operationId": "users_gt_save",
+    "x-operation": "users.gt_save",
+    "x-kind": "action",
+    "x-program": "prog:GTUSER",
+    "x-roles": [
+     "admin"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "gu_limit": {
+          "$ref": "#/components/schemas/users_record/properties/gu_limit",
+          "x-request-field": "gt_limit",
+          "x-map-length": 4
+         },
+         "gu_note": {
+          "$ref": "#/components/schemas/users_record/properties/gu_note",
+          "x-request-field": "gt_note",
+          "x-map-length": 6
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "500": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  }
+ }
+}
