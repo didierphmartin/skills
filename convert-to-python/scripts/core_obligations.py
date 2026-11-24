@@ -13,7 +13,7 @@ TEST_REQUIRED = {"behavior", "resource", "transaction", "concurrency", "alter"}
 
 def _ob(out, category, element, key, text, evidence, test_required=None, **extra):
     """extra: `call` (text the code must contain, whitespace aside), `signature` (a `def` line to list in
-    `signatures`)."""
+    `signatures`), `must_report` (true: the answer must list it in `reported`, never answer it as written)."""
     oid = f"{category}:{element}" + (f":{key}" if key is not None else "")
     if any(o["id"] == oid for o in out):
         return
@@ -56,7 +56,8 @@ def command_obligations(out, model, item, unit, r, T, names):
     command's target): the exact call the target renders, else the command written from its source text; a target
     that renders none says the runtime does not provide it yet. A call command the target renders as an exact call
     (the platform runs the called program, e.g. at its own handler level) gets that obligation too; the call edge
-    stays the model's call."""
+    stays the model's call. One the target refuses (`cics_call_refusal` gives the reason) is a blocker the answer
+    must report."""
     cat = common.command_category(T, unit.get("language"))
     call_forms = common.call_commands(T, unit.get("language"))
     render = getattr(T, "render_cics", None)
@@ -71,6 +72,12 @@ def command_obligations(out, model, item, unit, r, T, names):
             if call:
                 _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("call", call=call), ev, test_required=False,
                     call=call)
+                continue
+            refusal = getattr(T, "cics_call_refusal", None)
+            why = refusal(model, unit, c) if refusal is not None and render is not None else None
+            if why:             # the target cannot write this call the way the platform runs it: a blocker
+                _ob(out, cat, r["id"], line, f"{head}: " + T.cics_text("unsupported", text=c.get("text")) +
+                    f" ({why})", ev, test_required=False, must_report=True)
             continue
         if c.get("target") and (line, c["target"]) in calls:
             continue

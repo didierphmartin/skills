@@ -14,6 +14,7 @@
   "call": "write exactly: `{call}`",
   "fallback": "write this command from its source text `{text}` onto `Cics` (API.md) and say in `how` what you wrote",
   "unsupported": "the command or an option of it is not supported (`{text}`): put this obligation in `reported`, never translate it by guess",
+  "called_and_run": "callee both CALLed and LINKed: not supported",
   "entry": "write `{signature}` in it and list it in `signatures`: the request handler calls it once per request (after `__init__`); `self.cics` is the `Cics` collaborator (the skeleton's first `__init__` parameter); DFHCOMMAREA is `self.cics.commarea`, DFHEIBLK is `self.cics.eib` (its fields: `EIB[\"EIBCALEN\"].int_value(self.cics.eib)`, `EIB[\"EIBAID\"].text(self.cics.eib)`, from the runtime's `cics` module); nothing after XCTL/RETURN runs (they raise `Transfer`: never catch it, never write code after them)",
   "values": "the source compares against these platform values: write the runtime constant given (`from {runtime} import dfh`), never the number or character; one with no constant: report it"
  },

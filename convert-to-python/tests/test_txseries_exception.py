@@ -19,6 +19,7 @@ import copy
 from types import SimpleNamespace
 import importlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -529,7 +530,35 @@ def test_fixture_obligations():
 LINK_CALL = 'self.cics.link(self.exc02c, "EXC02C", commarea=self.ws.ws_commarea_area(), length=20)'
 
 
-def _answer(repo, bundle, edit=None):
+def _with_a_plain_call(tmp):
+    """The fixture's export with EXC01C also CALLing EXC02C (a plain call at line 97, 8100-BAD-KEY)."""
+    out = tmp / "export"
+    shutil.copytree(EXPORT, out)
+    f = out / "units" / "prog_EXC01C.json"
+    u = json.loads(f.read_text())
+    r = next(r for r in u["routines"] if r["name"] == "8100-BAD-KEY")
+    r["calls"].append({"target": "prog:EXC02C", "dispatch": "static", "candidates": ["prog:EXC02C"], "how": "parsed",
+                       "expr": "CALL 'EXC02C'", "line": 97, "evidence": []})
+    f.write_text(json.dumps(u))
+    return out
+
+
+def test_link_to_a_callee_also_called_directly_is_a_blocker(tmp_path):
+    """A callee both CALLed and LINKed by one unit cannot be one collaborator (a fresh program per LINK and a plain
+    object): each LINK is a blocker the answer must report, never a plain call; place refuses an answer that writes
+    one."""
+    m = common.load_model(_with_a_plain_call(tmp_path))
+    o = {x["id"]: x for x in obligations(m, m.items[ITEM], {}, "none", T)}
+    for line in (42, 46):
+        x = o[f"cics:{UNIT}#0000-MAIN:{line}"]
+        assert "call" not in x and x["must_report"] is True
+        assert "callee both CALLed and LINKed: not supported" in x["text"] and "`reported`" in x["text"]
+    _, _, p = _place_all(tmp_path / "p", export=_with_a_plain_call(tmp_path / "e"), fill="self.exc02c.run()")
+    assert p.returncode == 1, p.stdout
+    assert f"obligations: cics:{UNIT}#0000-MAIN:42 must be in `reported`, never written" in p.stdout
+
+
+def _answer(repo, bundle, edit=None, fill=None):
     pkg = common.load_state(repo)[0]["package"]
     rtm = f"{pkg}.runtime.cobol"
     name = bundle["item"]["unit"].split(":", 1)[1]
@@ -542,6 +571,8 @@ def _answer(repo, bundle, edit=None):
     for routine, calls in by_routine.items():
         for n, call in enumerate(calls, 1):
             members = members.replace(f"@{routine}:{n}@", call)
+    if fill is not None:                # a command with no exact call written by hand (the test's plain call)
+        members = re.sub(r"@[0-9A-Z-]+:\d+@", fill, members)
     assert "@" not in members, [ln for ln in members.splitlines() if "@" in ln]
     a["members"] = edit(members) if edit else members
     a["imports"] = [f"from {rtm} import dfh", f"from {rtm}.cics import EIB", f"from {rtm}.move import set_text"]
@@ -552,20 +583,21 @@ def _answer(repo, bundle, edit=None):
     return a
 
 
-def _place_all(tmp, edit=None):
+def _place_all(tmp, edit=None, export=EXPORT, fill=None):
     """Plans the fixture with its cases and places each item's hand translation (edit: changes EXC01C's); returns
     (repo, cases, the last place run)."""
     cases = tmp / "cases"
     shutil.copytree(FIX / "cases", cases)
     repo = tmp / "repo"
-    run("plan.py", "--model", EXPORT, "--repo", repo, "--start", "cli", "--mode", "workflow", "--cases", cases, check=0)
+    run("plan.py", "--model", export, "--repo", repo, "--start", "cli", "--mode", "workflow", "--cases", cases, check=0)
     p = None
     while True:
         b = json.loads(run("next.py", "--repo", repo, "--mode", "workflow", check=0).stdout)
         if b["status"] != "ITEM":
             return repo, cases, p
         f = tmp / "answer.json"
-        f.write_text(json.dumps(_answer(repo, b, edit if b["item"]["unit"] == UNIT else None)))
+        mine = b["item"]["unit"] == UNIT
+        f.write_text(json.dumps(_answer(repo, b, edit if mine else None, fill if mine else None)))
         p = run("place.py", "--repo", repo, "-i", f, "--mode", "workflow")
         if p.returncode != 0:
             return repo, cases, p

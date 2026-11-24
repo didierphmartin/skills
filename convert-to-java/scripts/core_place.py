@@ -198,6 +198,10 @@ def check(model, st, repo, item, ans, tgt, obls, done, gen, T):
         if o.get("signature") and not reported and not any(norm(x) == norm(o["signature"]) for x in sigs):
             errs.append(f"{o['id']}: write `{o['signature']}` and list it in `signatures`")
     for o in obls:
+        if o.get("must_report") and not any((r.get("id") or r.get("what")) == o["id"]
+                                            for r in ans.get("reported") or []):
+            errs.append(f"obligations: {o['id']} must be in `reported`, never written ({o['text']})")
+    for o in obls:
         if o.get("call") and not contains(T, main_tokens, o["call"]):
             errs.append(f"obligations: {o['id']} call missing or changed (write exactly `{o['call']}`)")
     binds = common.bindings(repo, model, T)

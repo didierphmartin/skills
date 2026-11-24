@@ -253,6 +253,22 @@ def render_cics(command: dict, names) -> str | None:
     return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args + keywords)})"
 
 
+def cics_call_refusal(model, unit, command: dict) -> str | None:
+    """Why a call command the platform runs (a variant with `program`) cannot be written as its exact call, when the
+    target knows: its callee, a translated program the platform runs, is also called directly by the unit (one
+    collaborator cannot be both a fresh program per platform call and a plain object). None otherwise (a callee not
+    named by a literal or not translated: the command stays the model's call)."""
+    _lang, table = _table_for(command.get("command"))
+    variants = (table or {}).get("commands", {}).get(command.get("command")) or []
+    tgt = command.get("target")
+    if not any(v.get("program") for v in variants) or not tgt or tgt not in model.units:
+        return None
+    if not common.command_unit(model.units[tgt]) or tgt in pygen._factory_callees(unit,
+                                                                                   pygen.platform_collaborator(unit)):
+        return None
+    return (table.get("texts") or {}).get("called_and_run") or "the callee is also called directly: not supported"
+
+
 def cics_names(model, unit):
     """names(id, kind) for render_cics, as the generated code names them: a storage item through `self.ws` (its
     bytes, or its value), an item of a record type through the one storage item of that type, the task's areas
