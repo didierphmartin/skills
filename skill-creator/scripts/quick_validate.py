@@ -41,11 +41,15 @@ def validate_skill(skill_path):
     # Define allowed properties
     # + SynergyAI's dependencies: (Python libraries), requires-skills: (the other skills this one needs, [] = none)
     # context-references: (the skill's own files loaded with it, comma-separated paths inside the skill folder)
-    # and fetches_urls: (true/false, whether the skill fetches web pages)
-    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references', 'fetches_urls'}
+    # fetches_urls: (true/false, whether the skill fetches web pages), execution: (how the skill runs, e.g.
+    # compiled-pyodide) and inject-default-provider: (true/false)
+    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references', 'fetches_urls', 'execution', 'inject-default-provider'}
 
-    if 'fetches_urls' in frontmatter and not isinstance(frontmatter['fetches_urls'], bool):
-        return False, f"fetches_urls must be true or false, got {frontmatter['fetches_urls']!r}"
+    for flag in ('fetches_urls', 'inject-default-provider'):
+        if flag in frontmatter and not isinstance(frontmatter[flag], bool):
+            return False, f"{flag} must be true or false, got {frontmatter[flag]!r}"
+    if 'execution' in frontmatter and not (isinstance(frontmatter['execution'], str) and frontmatter['execution'].strip()):
+        return False, f"execution must be a non-empty string, got {frontmatter['execution']!r}"
 
     # Check for unexpected properties (excluding nested keys under metadata)
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
