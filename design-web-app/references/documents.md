@@ -363,9 +363,13 @@ At approval the operations get this shape (`approve.py`, after the answers):
   program transferred to), both required. A refused sign-on (the program stays on its screen) is `401` with the
   error model, `code` `sign_on_refused` and `message` the program's message.
 - **Cursor:** the query parameter `cursor` (opaque, absent for the first page; it carries the direction).
-- **Errors:** `components.schemas.Error` `{code, message, fields: {name: message}}` (`code` and `message`
-  required) for `400`, `401` and `403` (with a login), `409` (an update with a version token), `501` (an operation
-  that reaches a command the translation refuses, listed in `x-not-available`) and `default`.
+- **Errors:** `components.schemas.Error` `{code, message, fields: {name: message}, abend}` (`code` and `message`
+  required; `abend`, the abend code, with `code` `ABEND` only) for `400`, `401` and `403` (with a login), `409` (an
+  update with a version token), `422` (a runtime refusal: `code` its kind, `RefusedValue`, `RefusedLookup`,
+  `RefusedUnsupported`), `500` (`ABEND` or `internal_error`), `501` (an operation that reaches a command the
+  translation refuses, listed in `x-not-available`) and `default`. Codes: `invalid_request` (400), `unauthenticated`
+  and `sign_on_refused` (401), `forbidden` (403), `stale_version` (409), the refusal's kind (422), `ABEND` and
+  `internal_error` (500), `not_available` (501).
 - **Security:** with a login, `securitySchemes.bearer` (`http`, `bearer`, `JWT`) applied to every operation but the
   sign-on, and `x-roles` (the access roles whose operations hold it). Without a login: no security scheme and no
   `security`; every operation takes the `X-Session-Id` header (the per-tab session id).

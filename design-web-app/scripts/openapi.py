@@ -29,14 +29,19 @@ import validate  # noqa: E402
 
 ERROR = {
     "type": "object",
-    "description": "Every refusal: `code` names its kind (invalid_request, sign_on_refused, unauthenticated, "
-                   "forbidden, stale_version, not_available, program_abend), `message` says it (for a refused "
-                   "sign-on: the program's own message), `fields` gives a message per request field it concerns.",
+    "description": "Every refusal: `code` names its kind: invalid_request (400: the request's shape, a text outside "
+                   "latin-1, a missing session id), unauthenticated (401: no valid JWT), sign_on_refused (401: the "
+                   "sign-on program refused, `message` is its own message), forbidden (403: the role is not offered "
+                   "the operation), stale_version (409), the runtime refusal's kind (422: RefusedValue, "
+                   "RefusedLookup, RefusedUnsupported), ABEND (500: the program abended, `abend` is the abend code), "
+                   "internal_error (500), not_available (501: a command the translation does not run). `message` "
+                   "says it; `fields` gives a message per request field it concerns.",
     "required": ["code", "message"],
     "properties": {
         "code": {"type": "string"},
         "message": {"type": "string"},
         "fields": {"type": "object", "additionalProperties": {"type": "string"}},
+        "abend": {"type": "string", "description": "the abend code (code ABEND only)"},
     },
     "additionalProperties": False,
 }
@@ -363,6 +368,11 @@ class Api:
         blocked = [n for n in self.R["not_available"] if ref in n["operations"]]
         if o.get("uses_version"):
             responses["409"] = dict(err)
+        responses["422"] = {"description": "the runtime refused what the program asked: `code` is the refusal's kind",
+                            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        responses["500"] = {"description": "the program abended (`code` ABEND, `abend` the abend code) or the "
+                                           "server failed (`code` internal_error)",
+                            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         if blocked:
             responses["501"] = dict(err)
         responses["default"] = dict(err)

@@ -675,7 +675,11 @@ def test_openapi_login_app_is_jwt_bearer(approved):
 def test_openapi_error_model_messages_and_list(approved):
     api = api_of(approved["carddemo"])
     err = api["components"]["schemas"]["Error"]
-    assert set(err["properties"]) == {"code", "message", "fields"} and err["required"] == ["code", "message"]
+    assert set(err["properties"]) == {"code", "message", "fields", "abend"} and err["required"] == ["code", "message"]
+    assert all(c in err["description"] for c in ("ABEND", "RefusedValue", "invalid_request", "not_available"))
+    for ops in api["paths"].values():
+        for op in ops.values():
+            assert {"422", "500"} <= set(op["responses"]), op["operationId"]
     lst = api["paths"]["/users"]["get"]
     assert any(p.get("$ref", "").endswith("/cursor") for p in lst["parameters"])
     props = ok_of(lst)["properties"]
