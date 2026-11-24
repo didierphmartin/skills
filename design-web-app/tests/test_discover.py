@@ -114,7 +114,8 @@ def test_every_screen_program_is_accounted_for(app, tmp_path, capsys):
 def test_carddemo_one_users_resource_with_crud(carddemo):
     res = carddemo["resources.json"]["resources"]
     assert [(r["store"], r["record"], r["key"]) for r in res] == [
-        ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
+        ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID"), ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
+    res = [r for r in res if r["store"] == "file:USRSEC"]
     ops = sorted((o["kind"], o["program"]) for o in res[0]["operations"])
     # list: browse + a selection column; update: READ UPDATE + REWRITE; the delete program reads too
     assert ops == [("action", "prog:COSGN00C"), ("create", "prog:COUSR01C"), ("delete", "prog:COUSR03C"),
@@ -151,7 +152,7 @@ def test_carddemo_login_form(carddemo):
     q = question(carddemo, "login_form")
     assert (q["kind"], q["document"], q["path"], q["proposal"]["program"]) == (
         "login", "auth.json", "/login", "prog:COSGN00C")
-    users = carddemo["entities.json"]["entities"][0]
+    users = entity(carddemo, "file:USRSEC")
     assert [c["name"] for c in users["columns"] if c.get("role") == "password_hash"] == ["sec_usr_pwd"]
 
 
@@ -175,17 +176,21 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 def test_carddemo_regular_users_menu(carddemo):
     """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
     user type) lead to programs outside the model (one not_available entry) or to programs of the model that have
-    no form here (left out of the judged slice: one question each)."""
+    no form here (left out of the judged slice: one question each). Options to the judged account programs are
+    menu items."""
     menu = form(carddemo, "comen01c")
-    assert menu["kind"] == "menu" and [n["option"] for n in menu["navigation"]] == [None]
+    assert menu["kind"] == "menu" and [(n["option"], n["label"], n["to"]) for n in menu["navigation"]] == [
+        ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), (None, "Sign on", "cosgn00c")]
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"] in ("menu_option_comen01c_1",
+                                                                              "menu_option_comen01c_2")]
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["reason"].count(" -> ") == 5 and "6 (Transaction List) -> COTRN00C" in na["reason"]
     assert [o["option"] for o in na["options"]] == ["6", "7", "9", "10", "11"]
     assert na["options"][0] == {"option": "6", "label": "Transaction List", "program": "COTRN00C",
                                 "evidence": na["evidence"]}
-    q = question(carddemo, "menu_option_comen01c_1")
+    q = question(carddemo, "menu_option_comen01c_3")
     assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
-    assert "Option 1 (Account View) of the menu of prog:COMEN01C transfers to prog:COACTVWC" in q["question"]
+    assert "Option 3 (Credit Card List) of the menu of prog:COMEN01C transfers to prog:COCRDLIC" in q["question"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -193,7 +198,8 @@ def test_carddemo_access_follows_the_login_branches(carddemo):
     assert access["admin"]["forms"] == ["coadm01c", "cousr00c", "cousr01c", "cousr02c", "cousr03c"]
     assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
                                                      "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
-    assert access["user"]["forms"] == ["comen01c"]       # the regular users' menu
+    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc"]   # the regular users' menu, its pages
+    assert sorted(access["user"]["operations"]) == ["acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.update"]
     assert question(carddemo, "access_roles")["kind"] == "access"
 
 
@@ -243,7 +249,7 @@ def test_carddemo_merge_is_a_question(carddemo):
 
 
 def test_carddemo_entity_from_the_record(carddemo):
-    e = carddemo["entities.json"]["entities"][0]
+    e = entity(carddemo, "file:USRSEC")
     assert (e["table"], e["store"], e["record"], e["recoverable"], e["primary_key"]) == (
         "usrsec", "file:USRSEC", "cpy:CSUSR01Y", False, ["sec_usr_id"])
     assert [(c["name"], c["type"]) for c in e["columns"]] == [
@@ -254,7 +260,8 @@ def test_carddemo_entity_from_the_record(carddemo):
     # (LOW-VALUES) there, which only a bytes column keeps on every database: proposed, with a question (R28)
     q = question(carddemo, "bytes_usrsec_sec_usr_filler")
     assert (q["kind"], q["document"], q["path"], q["proposal"], q["answer"]) == (
-        "other", "entities.json", "/entities/0/columns/5/type", {"sql": "bytes", "length": 23}, None)
+        "other", "entities.json", f"/entities/{carddemo['entities.json']['entities'].index(e)}/columns/5/type",
+        {"sql": "bytes", "length": 23}, None)
     assert {"cpy:CSUSR01Y#SEC-USR-FILLER", "prog:COUSR01C", "file:USRSEC"} <= set(q["model_ids"])
     assert "ev:176710275bd8" in q["evidence"]         # the WRITE
 
@@ -291,7 +298,8 @@ def test_a_group_write_covers_the_records_fields(edit, tmp_path, capsys):
     m = _creating_variant(tmp_path, edit)
     code = discover.main(["--model", str(m), "--project", str(CARDDEMO / "project"), "--design", str(tmp_path / "d")])
     assert code == 0, capsys.readouterr().out
-    e = json.loads((tmp_path / "d" / "draft" / "entities.json").read_text())["entities"][0]
+    e = next(x for x in json.loads((tmp_path / "d" / "draft" / "entities.json").read_text())["entities"]
+             if x["store"] == "file:USRSEC")
     assert next(c["type"] for c in e["columns"] if c["name"] == "sec_usr_filler") == {"sql": "char", "length": 23}
     qs = json.loads((tmp_path / "d" / "decisions.json").read_text())["questions"]
     assert not [q for q in qs if q["id"].startswith("bytes_")]
@@ -396,7 +404,7 @@ def test_program_missing_from_the_converted_project_is_left_out(tmp_path, capsys
     assert code == 0, "\n".join(out)
     assert [(x["program"], x["reason"]) for x in docs["resources.json"]["left_out"]] == [
         (f"prog:{p}", "not in the converted project (handlers.py PROGRAMS)")
-        for p in ("COACTUPC", "COACTVWC", "COCRDLIC", "COCRDSLC", "COCRDUPC", "COTRN02C", "COUSR03C")]
+        for p in ("COCRDLIC", "COCRDSLC", "COCRDUPC", "COTRN02C", "COUSR03C")]
     assert not any(o["kind"] == "delete" for r in docs["resources.json"]["resources"] for o in r["operations"])
 
 
@@ -555,7 +563,8 @@ def test_rewrite_without_read_update_is_a_proposed_update(tmp_path, capsys):
     f.write_text(json.dumps(u))
     code, out, docs = run(CARDDEMO, tmp_path, capsys, model=model)
     assert code == 0, "\n".join(out)
-    upd = next(o for r in docs["resources.json"]["resources"] for o in r["operations"] if o["kind"] == "update")
+    upd = next(o for r in docs["resources.json"]["resources"] for o in r["operations"] if o["kind"] == "update"
+               and o["program"] == "prog:COUSR02C")
     assert upd["decided_by"] == "discovery-proposal"
     assert "READ UPDATE" in question(docs, "kind_usrsec_update")["question"]
 
@@ -777,14 +786,20 @@ def test_a_path_proposed_from_one_record_read_two_ways_is_a_question(carddemo_fu
     stores = {x["store"] for x in docs["entities.json"]["entities"]} | {
         r["store"] for r in docs["resources.json"]["resources"]}
     assert "file:CXACAIX" not in stores
+    # (the account programs' own store is the account file: they reach the cross-reference beside it, through
+    # the path, in their operations' stores[]; COTRN02C keeps its operations on the cross-reference)
     r = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:CCXREF")
-    assert {o["program"] for o in r["operations"]} >= {"prog:COACTVWC", "prog:COACTUPC"}
+    assert {o["program"] for o in r["operations"]} == {"prog:COTRN02C"}
+    acct = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:ACCTDAT")
+    for o in acct["operations"]:
+        if o["program"] in ("prog:COACTVWC", "prog:COACTUPC"):
+            assert ("file:CXACAIX", "read") in {(x["store"], x["access"]) for x in o["stores"]}
     # the card file's account path (COCRDSLC reads CARD-RECORD through CARDDAT and CARDAIX): its key is a working
     # storage field, so the index column is the record's one field of the key's length, said in the question
     c = entity(docs, "file:CARDDAT")
-    assert [(p["store"], p["index"]) for p in c["paths"]] == [("file:CARDAIX", "carddat_cvact02y_cardaix")]
-    assert c["indexes"] == [{"name": "carddat_cvact02y_cardaix", "columns": ["card_acct_id"], "unique": False}]
-    qc = question(docs, "path_carddat_cvact02y_cardaix")
+    assert [(p["store"], p["index"]) for p in c["paths"]] == [("file:CARDAIX", "carddat_cardaix")]
+    assert c["indexes"] == [{"name": "carddat_cardaix", "columns": ["card_acct_id"], "unique": False}]
+    qc = question(docs, "path_carddat_cardaix")
     assert "the record's one field of the key's length" in qc["question"]
 
 
@@ -828,11 +843,15 @@ def test_two_stores_with_different_records_are_never_a_path(carddemo_full, tmp_p
     assert not [q for q in d["decisions.json"]["questions"] if q["id"].startswith("path_")]
 
 
-def test_carddemo_slice_view_has_no_path(carddemo):
-    """With the judged programs only (project/), no kept program reads the card or cross-reference files: no
-    table, no path (the path rule reads every unit, but drafts a path on a table only)."""
-    assert [e["store"] for e in carddemo["entities.json"]["entities"]] == ["file:USRSEC"]
-    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")]
+def test_carddemo_judged_slice_has_the_account_path(carddemo):
+    """With the judged programs only (project/), the account programs reach the cross-reference through its
+    account path beside their own store: a table with the path (no resource), and the path's questions; no card
+    table (the card programs are not judged yet)."""
+    assert [e["store"] for e in carddemo["entities.json"]["entities"]] == [
+        "file:ACCTDAT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
+    assert [p["store"] for p in entity(carddemo, "file:CCXREF")["paths"]] == ["file:CXACAIX"]
+    assert sorted(q["id"] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")) == [
+        "path_ccxref_cxacaix", "path_unique_ccxref_cxacaix"]
 
 
 def test_a_request_field_reaching_a_path_key_is_the_paths_key_field():
@@ -882,3 +901,51 @@ def test_a_path_key_with_no_column_is_no_path(tmp_path, capsys):
     assert not any(e.get("paths") for e in docs["entities.json"]["entities"])
     q = question(docs, "path_orders_ordbycus")
     assert q["proposal"] is None and "drafted as a store of its own" in q["question"]
+
+
+# --------------------------------------------------------------------------- slice 2: a program reaching several stores
+
+def test_a_copybook_in_the_procedure_is_read_at_its_copy_line(carddemo):
+    """COACTUPC's date checks are a copybook COPYed at the end of its PROCEDURE DIVISION: read in place, their
+    lines are the COPY statement's (as the model gives its paragraphs), so their messages are drafted."""
+    import cobol_scan
+    parts = [{"file": "a.cbl", "lines": [10, 11], "text": "       P1.\n           COPY CPY1."},
+             {"file": "c.cpy", "lines": [1, 2], "text": "       P2.\n           MOVE 'X' TO Y."},
+             {"file": "a.cbl", "lines": [12, 12], "text": "       P3."}]
+    assert cobol_scan.code_lines(parts, "fixed", "a.cbl") == [
+        (10, "P1."), (11, "    COPY CPY1."), (11, "P2."), (11, "    MOVE 'X' TO Y."), (12, "P3.")]
+    year = next(m for m in carddemo["resources.json"]["messages"] if m["text"] == " : Year must be supplied.")
+    assert year["program"] == "prog:COACTUPC"
+
+
+def test_set_condition_to_true_moves_its_value_as_a_message(carddemo):
+    """SET PROMPT-FOR-CONFIRMATION TO TRUE moves the 88-level's literal into WS-INFO-MSG, a message field."""
+    m = next(m for m in carddemo["resources.json"]["messages"] if m["text"] == "Changes validated.Press F5 to save")
+    assert (m["program"], m["field"]) == ("prog:COACTUPC", "prog:COACTUPC#WS-INFO-MSG")
+
+
+def test_a_programs_own_store_and_the_stores_it_reaches_beside(carddemo):
+    """The account update reads the account by the number typed (its own store), the cross-reference through the
+    account path and the customer by the id the cross-reference gives: one resource on the account store, the
+    other stores in the operations' stores[] and as tables with no resource (a key question on the table)."""
+    res = {r["store"]: r for r in carddemo["resources.json"]["resources"]}
+    assert set(res) == {"file:ACCTDAT", "file:USRSEC"}
+    acct = res["file:ACCTDAT"]
+    assert sorted((o["name"], o["program"]) for o in acct["operations"]) == [
+        ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"), ("update", "prog:COACTUPC")]
+    # the REWRITE FROM ACCT-UPDATE-RECORD (the program's own area of the record's 300 bytes) writes CVACT01Y
+    assert acct["record"] == "cpy:CVACT01Y"
+    upd = next(o for o in acct["operations"] if o["name"] == "update")
+    assert upd["decided_by"] == "discovery"                 # READ UPDATE then REWRITE: no proposal
+    # the input reaches WS-CARD-RID-ACCT-ID, which the key WS-CARD-RID-ACCT-ID-X REDEFINES: the record's key
+    assert next(q["field"] for q in upd["request"] if q["name"] == "acctsid") == "cpy:CVACT01Y#ACCT-ID"
+    assert {(s["store"], s["access"]) for s in upd["stores"]} == {
+        ("file:ACCTDAT", "read"), ("file:ACCTDAT", "rewrite"), ("file:CUSTDAT", "read"), ("file:CUSTDAT", "rewrite"),
+        ("file:CXACAIX", "read")}
+    assert all(s["evidence"] and s["model_ids"] for s in upd["stores"])
+    custdat = entity(carddemo, "file:CUSTDAT")
+    i = carddemo["entities.json"]["entities"].index(custdat)
+    q = question(carddemo, "key_custdat")
+    assert (q["document"], q["path"], q["proposal"]) == ("entities.json", f"/entities/{i}/primary_key",
+                                                         "cpy:CVCUS01Y#CUST-ID")
+    assert [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COACTUPC" in f["programs"]] == ["coactupc"]

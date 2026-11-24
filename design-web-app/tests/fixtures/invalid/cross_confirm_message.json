@@ -1,0 +1,32 @@
+{
+ "why": "a confirming exchange's message is one of the operation's program, attached to the operation",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/resources/1/operations/3/conversation/exchanges",
+   "value": {
+    "aid": "PF5",
+    "fields_from": [],
+    "state_from": [],
+    "ends_when": "the program saves"
+   }
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirms",
+   "value": true
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirm_message",
+   "value": {
+    "id": "wrong_password",
+    "map_field": "MSG"
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/confirm_message/id: wrong_password is no message of prog:PDUPD attached to parts.update"
+}

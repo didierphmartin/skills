@@ -1,0 +1,5583 @@
+{
+ "program": "prog:COACTUPC",
+ "resources": [
+  {
+   "resource": "acctdat",
+   "name": "accounts",
+   "key": "cpy:CVACT01Y#ACCT-ID",
+   "evidence": [
+    "ev:4929bb313155",
+    "ev:23c7203f368a"
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "operation": "acctdat.read_coactupc",
+   "name": "read_for_update",
+   "kind": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the account through the cross-reference, the account and its customer and shows them for changes, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "ACCTSID",
+       "to": "account_id"
+      },
+      {
+       "map_field": "ACSTTUS",
+       "to": "active_status"
+      },
+      {
+       "map_field": "OPNYEAR",
+       "to": "open_year"
+      },
+      {
+       "map_field": "OPNMON",
+       "to": "open_month"
+      },
+      {
+       "map_field": "OPNDAY",
+       "to": "open_day"
+      },
+      {
+       "map_field": "ACRDLIM",
+       "to": "credit_limit"
+      },
+      {
+       "map_field": "EXPYEAR",
+       "to": "expiry_year"
+      },
+      {
+       "map_field": "EXPMON",
+       "to": "expiry_month"
+      },
+      {
+       "map_field": "EXPDAY",
+       "to": "expiry_day"
+      },
+      {
+       "map_field": "ACSHLIM",
+       "to": "cash_credit_limit"
+      },
+      {
+       "map_field": "RISYEAR",
+       "to": "reissue_year"
+      },
+      {
+       "map_field": "RISMON",
+       "to": "reissue_month"
+      },
+      {
+       "map_field": "RISDAY",
+       "to": "reissue_day"
+      },
+      {
+       "map_field": "ACURBAL",
+       "to": "current_balance"
+      },
+      {
+       "map_field": "ACRCYCR",
+       "to": "current_cycle_credit"
+      },
+      {
+       "map_field": "AADDGRP",
+       "to": "account_group"
+      },
+      {
+       "map_field": "ACRCYDB",
+       "to": "current_cycle_debit"
+      },
+      {
+       "map_field": "ACSTNUM",
+       "to": "customer_id"
+      },
+      {
+       "map_field": "ACTSSN1",
+       "to": "ssn_part_1"
+      },
+      {
+       "map_field": "ACTSSN2",
+       "to": "ssn_part_2"
+      },
+      {
+       "map_field": "ACTSSN3",
+       "to": "ssn_part_3"
+      },
+      {
+       "map_field": "DOBYEAR",
+       "to": "birth_year"
+      },
+      {
+       "map_field": "DOBMON",
+       "to": "birth_month"
+      },
+      {
+       "map_field": "DOBDAY",
+       "to": "birth_day"
+      },
+      {
+       "map_field": "ACSTFCO",
+       "to": "fico_score"
+      },
+      {
+       "map_field": "ACSFNAM",
+       "to": "first_name"
+      },
+      {
+       "map_field": "ACSMNAM",
+       "to": "middle_name"
+      },
+      {
+       "map_field": "ACSLNAM",
+       "to": "last_name"
+      },
+      {
+       "map_field": "ACSADL1",
+       "to": "address_line_1"
+      },
+      {
+       "map_field": "ACSSTTE",
+       "to": "address_state"
+      },
+      {
+       "map_field": "ACSADL2",
+       "to": "address_line_2"
+      },
+      {
+       "map_field": "ACSZIPC",
+       "to": "zip_code"
+      },
+      {
+       "map_field": "ACSCITY",
+       "to": "city"
+      },
+      {
+       "map_field": "ACSCTRY",
+       "to": "country"
+      },
+      {
+       "map_field": "ACSPH1A",
+       "to": "phone_1_area_code"
+      },
+      {
+       "map_field": "ACSPH1B",
+       "to": "phone_1_prefix"
+      },
+      {
+       "map_field": "ACSPH1C",
+       "to": "phone_1_line_number"
+      },
+      {
+       "map_field": "ACSGOVT",
+       "to": "government_id"
+      },
+      {
+       "map_field": "ACSPH2A",
+       "to": "phone_2_area_code"
+      },
+      {
+       "map_field": "ACSPH2B",
+       "to": "phone_2_prefix"
+      },
+      {
+       "map_field": "ACSPH2C",
+       "to": "phone_2_line_number"
+      },
+      {
+       "map_field": "ACSEFTC",
+       "to": "eft_account_id"
+      },
+      {
+       "map_field": "ACSPFLG",
+       "to": "primary_card_holder"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": [
+    {
+     "name": "change_action",
+     "field": "prog:COACTUPC#ACUP-CHANGE-ACTION"
+    },
+    {
+     "name": "customer_key",
+     "field": "cpy:COCOM01Y#CDEMO-CUST-ID"
+    },
+    {
+     "name": "old_acct_id",
+     "field": "prog:COACTUPC#ACUP-OLD-ACCT-ID-X"
+    },
+    {
+     "name": "old_active_status",
+     "field": "prog:COACTUPC#ACUP-OLD-ACTIVE-STATUS"
+    },
+    {
+     "name": "old_curr_bal",
+     "field": "prog:COACTUPC#ACUP-OLD-CURR-BAL"
+    },
+    {
+     "name": "old_credit_limit",
+     "field": "prog:COACTUPC#ACUP-OLD-CREDIT-LIMIT"
+    },
+    {
+     "name": "old_cash_credit_limit",
+     "field": "prog:COACTUPC#ACUP-OLD-CASH-CREDIT-LIMIT"
+    },
+    {
+     "name": "old_open_date",
+     "field": "prog:COACTUPC#ACUP-OLD-OPEN-DATE"
+    },
+    {
+     "name": "old_expiraion_date",
+     "field": "prog:COACTUPC#ACUP-OLD-EXPIRAION-DATE"
+    },
+    {
+     "name": "old_reissue_date",
+     "field": "prog:COACTUPC#ACUP-OLD-REISSUE-DATE"
+    },
+    {
+     "name": "old_curr_cyc_credit",
+     "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-CREDIT"
+    },
+    {
+     "name": "old_curr_cyc_debit",
+     "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-DEBIT"
+    },
+    {
+     "name": "old_group_id",
+     "field": "prog:COACTUPC#ACUP-OLD-GROUP-ID"
+    },
+    {
+     "name": "old_cust_id",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ID-X"
+    },
+    {
+     "name": "old_cust_first_name",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-FIRST-NAME"
+    },
+    {
+     "name": "old_cust_middle_name",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-MIDDLE-NAME"
+    },
+    {
+     "name": "old_cust_last_name",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-LAST-NAME"
+    },
+    {
+     "name": "old_cust_addr_line_1",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-1"
+    },
+    {
+     "name": "old_cust_addr_line_2",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-2"
+    },
+    {
+     "name": "old_cust_addr_line_3",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-3"
+    },
+    {
+     "name": "old_cust_addr_state_cd",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-STATE-CD"
+    },
+    {
+     "name": "old_cust_addr_country_cd",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-COUNTRY-CD"
+    },
+    {
+     "name": "old_cust_addr_zip",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-ZIP"
+    },
+    {
+     "name": "old_cust_phone_num_1",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-1"
+    },
+    {
+     "name": "old_cust_phone_num_2",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-2"
+    },
+    {
+     "name": "old_cust_ssn",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-SSN-X"
+    },
+    {
+     "name": "old_cust_govt_issued_id",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-GOVT-ISSUED-ID"
+    },
+    {
+     "name": "old_cust_dob_yyyy_mm_dd",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-DOB-YYYY-MM-DD"
+    },
+    {
+     "name": "old_cust_eft_account_id",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-EFT-ACCOUNT-ID"
+    },
+    {
+     "name": "old_cust_pri_holder_ind",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-PRI-HOLDER-IND"
+    },
+    {
+     "name": "old_cust_fico_score",
+     "field": "prog:COACTUPC#ACUP-OLD-CUST-FICO-SCORE-X"
+    }
+   ],
+   "evidence": [
+    "ev:2d4a47786013",
+    "ev:d7224c84ae32",
+    "ev:8a9187f4dc49",
+    "ev:c8ba46c16d52",
+    "ev:91c2813bef4a"
+   ]
+  },
+  {
+   "operation": "acctdat.update",
+   "name": "update",
+   "kind": "update",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       },
+       {
+        "map_field": "ACSTTUS",
+        "from": "request.acsttus"
+       },
+       {
+        "map_field": "OPNYEAR",
+        "from": "request.opnyear"
+       },
+       {
+        "map_field": "OPNMON",
+        "from": "request.opnmon"
+       },
+       {
+        "map_field": "OPNDAY",
+        "from": "request.opnday"
+       },
+       {
+        "map_field": "ACRDLIM",
+        "from": "request.acrdlim"
+       },
+       {
+        "map_field": "EXPYEAR",
+        "from": "request.expyear"
+       },
+       {
+        "map_field": "EXPMON",
+        "from": "request.expmon"
+       },
+       {
+        "map_field": "EXPDAY",
+        "from": "request.expday"
+       },
+       {
+        "map_field": "ACSHLIM",
+        "from": "request.acshlim"
+       },
+       {
+        "map_field": "RISYEAR",
+        "from": "request.risyear"
+       },
+       {
+        "map_field": "RISMON",
+        "from": "request.rismon"
+       },
+       {
+        "map_field": "RISDAY",
+        "from": "request.risday"
+       },
+       {
+        "map_field": "ACURBAL",
+        "from": "request.acurbal"
+       },
+       {
+        "map_field": "ACRCYCR",
+        "from": "request.acrcycr"
+       },
+       {
+        "map_field": "AADDGRP",
+        "from": "request.aaddgrp"
+       },
+       {
+        "map_field": "ACRCYDB",
+        "from": "request.acrcydb"
+       },
+       {
+        "map_field": "ACSTNUM",
+        "from": "request.acstnum"
+       },
+       {
+        "map_field": "ACTSSN1",
+        "from": "request.actssn1"
+       },
+       {
+        "map_field": "ACTSSN2",
+        "from": "request.actssn2"
+       },
+       {
+        "map_field": "ACTSSN3",
+        "from": "request.actssn3"
+       },
+       {
+        "map_field": "DOBYEAR",
+        "from": "request.dobyear"
+       },
+       {
+        "map_field": "DOBMON",
+        "from": "request.dobmon"
+       },
+       {
+        "map_field": "DOBDAY",
+        "from": "request.dobday"
+       },
+       {
+        "map_field": "ACSTFCO",
+        "from": "request.acstfco"
+       },
+       {
+        "map_field": "ACSFNAM",
+        "from": "request.acsfnam"
+       },
+       {
+        "map_field": "ACSMNAM",
+        "from": "request.acsmnam"
+       },
+       {
+        "map_field": "ACSLNAM",
+        "from": "request.acslnam"
+       },
+       {
+        "map_field": "ACSADL1",
+        "from": "request.acsadl1"
+       },
+       {
+        "map_field": "ACSSTTE",
+        "from": "request.acsstte"
+       },
+       {
+        "map_field": "ACSADL2",
+        "from": "request.acsadl2"
+       },
+       {
+        "map_field": "ACSZIPC",
+        "from": "request.acszipc"
+       },
+       {
+        "map_field": "ACSCITY",
+        "from": "request.acscity"
+       },
+       {
+        "map_field": "ACSCTRY",
+        "from": "request.acsctry"
+       },
+       {
+        "map_field": "ACSPH1A",
+        "from": "request.acsph1a"
+       },
+       {
+        "map_field": "ACSPH1B",
+        "from": "request.acsph1b"
+       },
+       {
+        "map_field": "ACSPH1C",
+        "from": "request.acsph1c"
+       },
+       {
+        "map_field": "ACSGOVT",
+        "from": "request.acsgovt"
+       },
+       {
+        "map_field": "ACSPH2A",
+        "from": "request.acsph2a"
+       },
+       {
+        "map_field": "ACSPH2B",
+        "from": "request.acsph2b"
+       },
+       {
+        "map_field": "ACSPH2C",
+        "from": "request.acsph2c"
+       },
+       {
+        "map_field": "ACSEFTC",
+        "from": "request.acseftc"
+       },
+       {
+        "map_field": "ACSPFLG",
+        "from": "request.acspflg"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-CHANGE-ACTION",
+        "from": "version.change_action"
+       },
+       {
+        "field": "cpy:COCOM01Y#CDEMO-CUST-ID",
+        "from": "version.customer_key"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-ACCT-ID-X",
+        "from": "version.old_acct_id"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-ACTIVE-STATUS",
+        "from": "version.old_active_status"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CURR-BAL",
+        "from": "version.old_curr_bal"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CREDIT-LIMIT",
+        "from": "version.old_credit_limit"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CASH-CREDIT-LIMIT",
+        "from": "version.old_cash_credit_limit"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-OPEN-DATE",
+        "from": "version.old_open_date"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-EXPIRAION-DATE",
+        "from": "version.old_expiraion_date"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-REISSUE-DATE",
+        "from": "version.old_reissue_date"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-CREDIT",
+        "from": "version.old_curr_cyc_credit"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-DEBIT",
+        "from": "version.old_curr_cyc_debit"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-GROUP-ID",
+        "from": "version.old_group_id"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ID-X",
+        "from": "version.old_cust_id"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-FIRST-NAME",
+        "from": "version.old_cust_first_name"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-MIDDLE-NAME",
+        "from": "version.old_cust_middle_name"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-LAST-NAME",
+        "from": "version.old_cust_last_name"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-1",
+        "from": "version.old_cust_addr_line_1"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-2",
+        "from": "version.old_cust_addr_line_2"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-3",
+        "from": "version.old_cust_addr_line_3"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-STATE-CD",
+        "from": "version.old_cust_addr_state_cd"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-COUNTRY-CD",
+        "from": "version.old_cust_addr_country_cd"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-ZIP",
+        "from": "version.old_cust_addr_zip"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-1",
+        "from": "version.old_cust_phone_num_1"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-2",
+        "from": "version.old_cust_phone_num_2"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-SSN-X",
+        "from": "version.old_cust_ssn"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-GOVT-ISSUED-ID",
+        "from": "version.old_cust_govt_issued_id"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-DOB-YYYY-MM-DD",
+        "from": "version.old_cust_dob_yyyy_mm_dd"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-EFT-ACCOUNT-ID",
+        "from": "version.old_cust_eft_account_id"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-PRI-HOLDER-IND",
+        "from": "version.old_cust_pri_holder_ind"
+       },
+       {
+        "field": "prog:COACTUPC#ACUP-OLD-CUST-FICO-SCORE-X",
+        "from": "version.old_cust_fico_score"
+       }
+      ],
+      "confirms": true,
+      "confirm_message": {
+       "id": "coactupc_29",
+       "map_field": "INFOMSG"
+      },
+      "ends_when": "the program checks the changes and asks to press F5 to save them, or says why not (an input error, or no change)"
+     },
+     {
+      "aid": "PF5",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       },
+       {
+        "map_field": "ACSTTUS",
+        "from": "request.acsttus"
+       },
+       {
+        "map_field": "OPNYEAR",
+        "from": "request.opnyear"
+       },
+       {
+        "map_field": "OPNMON",
+        "from": "request.opnmon"
+       },
+       {
+        "map_field": "OPNDAY",
+        "from": "request.opnday"
+       },
+       {
+        "map_field": "ACRDLIM",
+        "from": "request.acrdlim"
+       },
+       {
+        "map_field": "EXPYEAR",
+        "from": "request.expyear"
+       },
+       {
+        "map_field": "EXPMON",
+        "from": "request.expmon"
+       },
+       {
+        "map_field": "EXPDAY",
+        "from": "request.expday"
+       },
+       {
+        "map_field": "ACSHLIM",
+        "from": "request.acshlim"
+       },
+       {
+        "map_field": "RISYEAR",
+        "from": "request.risyear"
+       },
+       {
+        "map_field": "RISMON",
+        "from": "request.rismon"
+       },
+       {
+        "map_field": "RISDAY",
+        "from": "request.risday"
+       },
+       {
+        "map_field": "ACURBAL",
+        "from": "request.acurbal"
+       },
+       {
+        "map_field": "ACRCYCR",
+        "from": "request.acrcycr"
+       },
+       {
+        "map_field": "AADDGRP",
+        "from": "request.aaddgrp"
+       },
+       {
+        "map_field": "ACRCYDB",
+        "from": "request.acrcydb"
+       },
+       {
+        "map_field": "ACSTNUM",
+        "from": "request.acstnum"
+       },
+       {
+        "map_field": "ACTSSN1",
+        "from": "request.actssn1"
+       },
+       {
+        "map_field": "ACTSSN2",
+        "from": "request.actssn2"
+       },
+       {
+        "map_field": "ACTSSN3",
+        "from": "request.actssn3"
+       },
+       {
+        "map_field": "DOBYEAR",
+        "from": "request.dobyear"
+       },
+       {
+        "map_field": "DOBMON",
+        "from": "request.dobmon"
+       },
+       {
+        "map_field": "DOBDAY",
+        "from": "request.dobday"
+       },
+       {
+        "map_field": "ACSTFCO",
+        "from": "request.acstfco"
+       },
+       {
+        "map_field": "ACSFNAM",
+        "from": "request.acsfnam"
+       },
+       {
+        "map_field": "ACSMNAM",
+        "from": "request.acsmnam"
+       },
+       {
+        "map_field": "ACSLNAM",
+        "from": "request.acslnam"
+       },
+       {
+        "map_field": "ACSADL1",
+        "from": "request.acsadl1"
+       },
+       {
+        "map_field": "ACSSTTE",
+        "from": "request.acsstte"
+       },
+       {
+        "map_field": "ACSADL2",
+        "from": "request.acsadl2"
+       },
+       {
+        "map_field": "ACSZIPC",
+        "from": "request.acszipc"
+       },
+       {
+        "map_field": "ACSCITY",
+        "from": "request.acscity"
+       },
+       {
+        "map_field": "ACSCTRY",
+        "from": "request.acsctry"
+       },
+       {
+        "map_field": "ACSPH1A",
+        "from": "request.acsph1a"
+       },
+       {
+        "map_field": "ACSPH1B",
+        "from": "request.acsph1b"
+       },
+       {
+        "map_field": "ACSPH1C",
+        "from": "request.acsph1c"
+       },
+       {
+        "map_field": "ACSGOVT",
+        "from": "request.acsgovt"
+       },
+       {
+        "map_field": "ACSPH2A",
+        "from": "request.acsph2a"
+       },
+       {
+        "map_field": "ACSPH2B",
+        "from": "request.acsph2b"
+       },
+       {
+        "map_field": "ACSPH2C",
+        "from": "request.acsph2c"
+       },
+       {
+        "map_field": "ACSEFTC",
+        "from": "request.acseftc"
+       },
+       {
+        "map_field": "ACSPFLG",
+        "from": "request.acspflg"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "the program reads the account and the customer for update, rewrites both when nobody changed them since the read and says so, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "uses_version": "acctdat.read_coactupc",
+   "evidence": [
+    "ev:2d4a47786013",
+    "ev:51072e6b89cf",
+    "ev:8a9187f4dc49",
+    "ev:d3e9591fdf22",
+    "ev:23c7203f368a",
+    "ev:f23bbfe1528f"
+   ]
+  }
+ ],
+ "merge": {
+  "question": "merge_acctdat_forms",
+  "merge": true,
+  "name": "accounts",
+  "title": "Accounts",
+  "why": "both programs show one account (and its customer) by the account number typed: the view program reads it, the update program reads it for changes and rewrites it; one web form with a view entry and an edit entry",
+  "evidence": [
+   "ev:c8ba46c16d52",
+   "ev:23c7203f368a"
+  ]
+ },
+ "form": {
+  "name": "accounts",
+  "title": "Accounts",
+  "labels": {
+   "acctsid": "Account Number",
+   "acsttus": "Active (Y/N)",
+   "opnyear": "Opened (year)",
+   "opnmon": "month",
+   "opnday": "day",
+   "acrdlim": "Credit Limit",
+   "expyear": "Expiry (year)",
+   "expmon": "month",
+   "expday": "day",
+   "acshlim": "Cash Credit Limit",
+   "risyear": "Reissue (year)",
+   "rismon": "month",
+   "risday": "day",
+   "acurbal": "Current Balance",
+   "acrcycr": "Current Cycle Credit",
+   "aaddgrp": "Account Group",
+   "acrcydb": "Current Cycle Debit",
+   "acstnum": "Customer Id",
+   "actssn1": "SSN",
+   "actssn2": "SSN (middle)",
+   "actssn3": "SSN (last)",
+   "dobyear": "Date of Birth (year)",
+   "dobmon": "month",
+   "dobday": "day",
+   "acstfco": "FICO Score",
+   "acsfnam": "First Name",
+   "acsmnam": "Middle Name",
+   "acslnam": "Last Name",
+   "acsadl1": "Address",
+   "acsstte": "State",
+   "acsadl2": "Address (line 2)",
+   "acszipc": "Zip",
+   "acscity": "City",
+   "acsctry": "Country",
+   "acsph1a": "Phone 1 (area code)",
+   "acsph1b": "prefix",
+   "acsph1c": "line number",
+   "acsgovt": "Government Issued Id Ref",
+   "acsph2a": "Phone 2 (area code)",
+   "acsph2b": "prefix",
+   "acsph2c": "line number",
+   "acseftc": "EFT Account Id",
+   "acspflg": "Primary Card Holder (Y/N)"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Fetch",
+    "does": "entry",
+    "target": "read_coactupc"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF5": {
+    "label": "Save",
+    "does": "entry",
+    "target": "update"
+   },
+   "PF12": {
+    "label": "Cancel",
+    "does": "entry",
+    "target": "read_coactupc"
+   },
+   "PF15": {
+    "label": "PF15",
+    "does": null,
+    "target": null
+   },
+   "PF17": {
+    "label": "PF17",
+    "does": null,
+    "target": null
+   },
+   "PF24": {
+    "label": "PF24",
+    "does": null,
+    "target": null
+   },
+   "CLEAR": {
+    "label": "CLEAR",
+    "does": null,
+    "target": null
+   },
+   "PA1": {
+    "label": "PA1",
+    "does": null,
+    "target": null
+   },
+   "PA2": {
+    "label": "PA2",
+    "does": null,
+    "target": null
+   },
+   "PF1": {
+    "label": "PF1",
+    "does": null,
+    "target": null
+   },
+   "PF2": {
+    "label": "PF2",
+    "does": null,
+    "target": null
+   },
+   "PF4": {
+    "label": "PF4",
+    "does": null,
+    "target": null
+   },
+   "PF6": {
+    "label": "PF6",
+    "does": null,
+    "target": null
+   },
+   "PF7": {
+    "label": "PF7",
+    "does": null,
+    "target": null
+   },
+   "PF8": {
+    "label": "PF8",
+    "does": null,
+    "target": null
+   },
+   "PF9": {
+    "label": "PF9",
+    "does": null,
+    "target": null
+   },
+   "PF10": {
+    "label": "PF10",
+    "does": null,
+    "target": null
+   },
+   "PF11": {
+    "label": "PF11",
+    "does": null,
+    "target": null
+   },
+   "PF13": {
+    "label": "PF13",
+    "does": null,
+    "target": null
+   },
+   "PF14": {
+    "label": "PF14",
+    "does": null,
+    "target": null
+   },
+   "PF16": {
+    "label": "PF16",
+    "does": null,
+    "target": null
+   },
+   "PF18": {
+    "label": "PF18",
+    "does": null,
+    "target": null
+   },
+   "PF19": {
+    "label": "PF19",
+    "does": null,
+    "target": null
+   },
+   "PF20": {
+    "label": "PF20",
+    "does": null,
+    "target": null
+   },
+   "PF21": {
+    "label": "PF21",
+    "does": null,
+    "target": null
+   },
+   "PF22": {
+    "label": "PF22",
+    "does": null,
+    "target": null
+   },
+   "PF23": {
+    "label": "PF23",
+    "does": null,
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:2d4a47786013",
+   "ev:51072e6b89cf",
+   "ev:9d2a1d2aebd1"
+  ]
+ },
+ "messages": [
+  {
+   "id": "coactupc_1",
+   "keep": true,
+   "condition": "no account number was typed (blank or '*'): the search key is missing",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_2",
+   "keep": false,
+   "why": "set in 1200-EDIT-MAP-INPUTS, but 3250-SETUP-INFOMSG always sets another information message (its EVALUATE covers every state of ACUP-CHANGE-ACTION) before the screen is sent",
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_3",
+   "keep": true,
+   "condition": "the values typed are the ones fetched (1205-COMPARE-OLD-NEW finds no change)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fd36fe4e8de0"
+   ]
+  },
+  {
+   "id": "coactupc_4",
+   "keep": false,
+   "why": "set by 1210-EDIT-ACCOUNT for a blank account number, then replaced by 'No input received' (1200-EDIT-MAP-INPUTS, line 1442) before the screen is sent",
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_5",
+   "keep": true,
+   "condition": "the account number typed is not 11 digits or is zero",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d7224c84ae32"
+   ]
+  },
+  {
+   "id": "coactupc_6",
+   "keep": true,
+   "condition": "a field the program requires is empty (the text follows the field's name)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_7",
+   "keep": true,
+   "condition": "the account status or the primary card holder flag is not Y or N",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_8",
+   "keep": true,
+   "condition": "a name, the state, the city or the country holds other characters than letters and spaces",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_9",
+   "keep": false,
+   "why": "moved only by 1230-EDIT-ALPHANUM-REQD and 1240-EDIT-ALPHANUM-OPT, which no statement performs",
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_10",
+   "keep": true,
+   "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is not all digits",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_11",
+   "keep": true,
+   "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is zero",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_12",
+   "keep": true,
+   "condition": "an amount (credit limit, cash credit limit, balance, cycle credit or debit) is not a number (FUNCTION TEST-NUMVAL-C)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_13",
+   "keep": true,
+   "condition": "a phone number is partly typed and its area code is missing",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_14",
+   "keep": true,
+   "condition": "a phone area code is not a 3 digit number",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_15",
+   "keep": true,
+   "condition": "a phone area code is zero",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_16",
+   "keep": true,
+   "condition": "a phone area code is not a North America general purpose area code",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_17",
+   "keep": true,
+   "condition": "a phone number is partly typed and its prefix is missing",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_18",
+   "keep": true,
+   "condition": "a phone prefix is not a 3 digit number",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_19",
+   "keep": true,
+   "condition": "a phone prefix is zero",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_20",
+   "keep": true,
+   "condition": "a phone number is partly typed and its line number is missing",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_21",
+   "keep": true,
+   "condition": "a phone line number is not a 4 digit number",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_22",
+   "keep": true,
+   "condition": "a phone line number is zero",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_23",
+   "keep": true,
+   "condition": "the SSN's first part is 000, 666 or between 900 and 999",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_24",
+   "keep": true,
+   "condition": "the state is not a US state code",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_25",
+   "keep": true,
+   "condition": "the FICO score is not between 300 and 850",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_26",
+   "keep": true,
+   "condition": "the zip code does not belong to the state (its first two digits)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_27",
+   "keep": true,
+   "condition": "the account is shown for changes: after the read, after an input error, or after the record was changed by someone else",
+   "operations": [
+    "acctdat.read_coactupc",
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_28",
+   "keep": true,
+   "condition": "no account is shown yet (the account number is missing, wrong or not found)",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_29",
+   "keep": true,
+   "condition": "the changes passed every check: the program asks to press F5 to save them",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_30",
+   "keep": true,
+   "condition": "the account and the customer were rewritten",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_31",
+   "keep": true,
+   "condition": "the save failed (the record could not be locked or rewritten)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ]
+  },
+  {
+   "id": "coactupc_32",
+   "keep": true,
+   "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:771db7225631"
+   ]
+  },
+  {
+   "id": "coactupc_33",
+   "keep": true,
+   "condition": "no account record has the account number (READ NOTFND)",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:4929bb313155"
+   ]
+  },
+  {
+   "id": "coactupc_34",
+   "keep": true,
+   "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
+   "operations": [
+    "acctdat.read_coactupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:840647c037f0"
+   ]
+  },
+  {
+   "id": "coactupc_35",
+   "keep": true,
+   "condition": "the account record could not be read for update (READ UPDATE failed)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:23c7203f368a"
+   ]
+  },
+  {
+   "id": "coactupc_36",
+   "keep": true,
+   "condition": "the customer record could not be read for update (READ UPDATE failed)",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:23c7203f368a"
+   ]
+  },
+  {
+   "id": "coactupc_37",
+   "keep": true,
+   "condition": "a REWRITE failed",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:23c7203f368a"
+   ]
+  },
+  {
+   "id": "coactupc_38",
+   "keep": true,
+   "condition": "the account or the customer stored differs from the values fetched before the changes (9700-CHECK-CHANGE-IN-REC): someone else changed it",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f23bbfe1528f"
+   ]
+  },
+  {
+   "id": "coactupc_39",
+   "keep": true,
+   "condition": "a date's year is empty",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_40",
+   "keep": true,
+   "condition": "a date's year is not a 4 digit number",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_41",
+   "keep": true,
+   "condition": "a date's year is not in the 1900s or 2000s",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_42",
+   "keep": true,
+   "condition": "a date's month is empty",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_43",
+   "keep": true,
+   "condition": "a date's month is not a number between 1 and 12",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_44",
+   "keep": true,
+   "condition": "a date's day is empty",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_45",
+   "keep": true,
+   "condition": "a date's day is not a number between 1 and 31",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_46",
+   "keep": true,
+   "condition": "a date has day 31 in a month of 30 days",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_47",
+   "keep": true,
+   "condition": "a date is February 30",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_48",
+   "keep": true,
+   "condition": "a date is February 29 of a year that is no leap year",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ]
+  },
+  {
+   "id": "coactupc_49",
+   "keep": true,
+   "condition": "the date service CSUTLDTC (CEEDAYS) refuses a date: its severity and message code follow",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "coactupc_50",
+   "keep": true,
+   "condition": "the date of birth is not before today",
+   "operations": [
+    "acctdat.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:c553fba33346"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "acctsid",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_1",
+   "lines": {
+    "from": 1435,
+    "to": 1443
+   },
+   "evidence": [
+    "ev:cb70270051a3",
+    "ev:d7224c84ae32"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.read_coactupc",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{11}$)[0-9]{11}$"
+   },
+   "message": "coactupc_5",
+   "lines": {
+    "from": 1802,
+    "to": 1811
+   },
+   "evidence": [
+    "ev:cb70270051a3",
+    "ev:d7224c84ae32"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.read_coactupc",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsttus",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1861,
+    "to": 1875
+   },
+   "evidence": [
+    "ev:29300551d238",
+    "ev:0b1703fa320a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsttus",
+   "kind": "in",
+   "params": {
+    "values": [
+     "Y",
+     "N"
+    ]
+   },
+   "message": "coactupc_7",
+   "lines": {
+    "from": 1878,
+    "to": 1892
+   },
+   "evidence": [
+    "ev:29300551d238",
+    "ev:0b1703fa320a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acspflg",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1861,
+    "to": 1875
+   },
+   "evidence": [
+    "ev:a766b6d9d3b9",
+    "ev:0b1703fa320a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acspflg",
+   "kind": "in",
+   "params": {
+    "values": [
+     "Y",
+     "N"
+    ]
+   },
+   "message": "coactupc_7",
+   "lines": {
+    "from": 1878,
+    "to": 1892
+   },
+   "evidence": [
+    "ev:a766b6d9d3b9",
+    "ev:0b1703fa320a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnyear",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_39",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnyear",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnyear",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4
+   },
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnyear",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(19|20)"
+   },
+   "message": "coactupc_41",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnmon",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_42",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnmon",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 12
+   },
+   "message": "coactupc_43",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnday",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_44",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnday",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 31
+   },
+   "message": "coactupc_45",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "opnyear",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "opnyear",
+     "opnmon",
+     "opnday"
+    ]
+   },
+   "message": "coactupc_49",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_39",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4
+   },
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(19|20)"
+   },
+   "message": "coactupc_41",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expmon",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_42",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expmon",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 12
+   },
+   "message": "coactupc_43",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expday",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_44",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expday",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 31
+   },
+   "message": "coactupc_45",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "expyear",
+     "expmon",
+     "expday"
+    ]
+   },
+   "message": "coactupc_49",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risyear",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_39",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risyear",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risyear",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4
+   },
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risyear",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(19|20)"
+   },
+   "message": "coactupc_41",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "rismon",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_42",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "rismon",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 12
+   },
+   "message": "coactupc_43",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risday",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_44",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risday",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 31
+   },
+   "message": "coactupc_45",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "risyear",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "risyear",
+     "rismon",
+     "risday"
+    ]
+   },
+   "message": "coactupc_49",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_39",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4
+   },
+   "message": "coactupc_40",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(19|20)"
+   },
+   "message": "coactupc_41",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:8c335d82f04e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobmon",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_42",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobmon",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 12
+   },
+   "message": "coactupc_43",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:a61311cc890a"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobday",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_44",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobday",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 31
+   },
+   "message": "coactupc_45",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:99b50d7a5968"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "dobyear",
+     "dobmon",
+     "dobday"
+    ]
+   },
+   "message": "coactupc_49",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrdlim",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2184,
+    "to": 2199
+   },
+   "evidence": [
+    "ev:13497e38e913",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrdlim",
+   "kind": "decimal",
+   "params": {
+    "precision": 12,
+    "scale": 2,
+    "signed": true,
+    "format": "numval-c"
+   },
+   "message": "coactupc_12",
+   "lines": {
+    "from": 2201,
+    "to": 2215
+   },
+   "evidence": [
+    "ev:13497e38e913",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acshlim",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2184,
+    "to": 2199
+   },
+   "evidence": [
+    "ev:267989e6b0ae",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acshlim",
+   "kind": "decimal",
+   "params": {
+    "precision": 12,
+    "scale": 2,
+    "signed": true,
+    "format": "numval-c"
+   },
+   "message": "coactupc_12",
+   "lines": {
+    "from": 2201,
+    "to": 2215
+   },
+   "evidence": [
+    "ev:267989e6b0ae",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acurbal",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2184,
+    "to": 2199
+   },
+   "evidence": [
+    "ev:dbd6a87a81eb",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acurbal",
+   "kind": "decimal",
+   "params": {
+    "precision": 12,
+    "scale": 2,
+    "signed": true,
+    "format": "numval-c"
+   },
+   "message": "coactupc_12",
+   "lines": {
+    "from": 2201,
+    "to": 2215
+   },
+   "evidence": [
+    "ev:dbd6a87a81eb",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrcycr",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2184,
+    "to": 2199
+   },
+   "evidence": [
+    "ev:79524cf7ec5d",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrcycr",
+   "kind": "decimal",
+   "params": {
+    "precision": 12,
+    "scale": 2,
+    "signed": true,
+    "format": "numval-c"
+   },
+   "message": "coactupc_12",
+   "lines": {
+    "from": 2201,
+    "to": 2215
+   },
+   "evidence": [
+    "ev:79524cf7ec5d",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrcydb",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2184,
+    "to": 2199
+   },
+   "evidence": [
+    "ev:eca27f70cc2f",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acrcydb",
+   "kind": "decimal",
+   "params": {
+    "precision": 12,
+    "scale": 2,
+    "signed": true,
+    "format": "numval-c"
+   },
+   "message": "coactupc_12",
+   "lines": {
+    "from": 2201,
+    "to": 2215
+   },
+   "evidence": [
+    "ev:eca27f70cc2f",
+    "ev:314a01e3fe59"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn1",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:4e953d469f26",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn1",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:4e953d469f26",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn1",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:4e953d469f26",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn1",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:4e953d469f26",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn2",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:56431216f660",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn2",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:56431216f660",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn2",
+   "kind": "length",
+   "params": {
+    "max": 2,
+    "min": 2
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:56431216f660",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn2",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 99
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:56431216f660",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn3",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:479d48fde6ab",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn3",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:479d48fde6ab",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn3",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:479d48fde6ab",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn3",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 9999
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334",
+    "ev:479d48fde6ab",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "actssn1",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$"
+   },
+   "message": "coactupc_23",
+   "lines": {
+    "from": 2448,
+    "to": 2464
+   },
+   "evidence": [
+    "ev:e56b93736f5b",
+    "ev:e83cf0a6b334"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acstfco",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:1df2221f5287",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acstfco",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:1df2221f5287",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acstfco",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:1df2221f5287",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acstfco",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:1df2221f5287",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acstfco",
+   "kind": "range",
+   "params": {
+    "min": 300,
+    "max": 850
+   },
+   "message": "coactupc_25",
+   "lines": {
+    "from": 2515,
+    "to": 2529
+   },
+   "evidence": [
+    "ev:30d2419cea8c",
+    "ev:05d4462016ad"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsfnam",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1903,
+    "to": 1922
+   },
+   "evidence": [
+    "ev:fd689be705a7",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsfnam",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$"
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 1930,
+    "to": 1947
+   },
+   "evidence": [
+    "ev:fd689be705a7",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acslnam",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1903,
+    "to": 1922
+   },
+   "evidence": [
+    "ev:3d76ec4991d6",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acslnam",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$"
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 1930,
+    "to": 1947
+   },
+   "evidence": [
+    "ev:3d76ec4991d6",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsstte",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1903,
+    "to": 1922
+   },
+   "evidence": [
+    "ev:dd0dcce8d3f1",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsstte",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$"
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 1930,
+    "to": 1947
+   },
+   "evidence": [
+    "ev:dd0dcce8d3f1",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acscity",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1903,
+    "to": 1922
+   },
+   "evidence": [
+    "ev:e7b0811625e3",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acscity",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$"
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 1930,
+    "to": 1947
+   },
+   "evidence": [
+    "ev:e7b0811625e3",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsctry",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1903,
+    "to": 1922
+   },
+   "evidence": [
+    "ev:f826797c3c48",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsctry",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$"
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 1930,
+    "to": 1947
+   },
+   "evidence": [
+    "ev:f826797c3c48",
+    "ev:6298a623cd4e"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsmnam",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$",
+    "allow_blank": true
+   },
+   "message": "coactupc_8",
+   "lines": {
+    "from": 2036,
+    "to": 2053
+   },
+   "evidence": [
+    "ev:df3ea502c5d0",
+    "ev:55997845ed0d"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsadl1",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 1829,
+    "to": 1848
+   },
+   "evidence": [
+    "ev:4d7502188727",
+    "ev:8a00b1b5d0a7"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsstte",
+   "kind": "in",
+   "params": {
+    "values": [
+     "AL",
+     "AK",
+     "AZ",
+     "AR",
+     "CA",
+     "CO",
+     "CT",
+     "DE",
+     "FL",
+     "GA",
+     "HI",
+     "ID",
+     "IL",
+     "IN",
+     "IA",
+     "KS",
+     "KY",
+     "LA",
+     "ME",
+     "MD",
+     "MA",
+     "MI",
+     "MN",
+     "MS",
+     "MO",
+     "MT",
+     "NE",
+     "NV",
+     "NH",
+     "NJ",
+     "NM",
+     "NY",
+     "NC",
+     "ND",
+     "OH",
+     "OK",
+     "OR",
+     "PA",
+     "RI",
+     "SC",
+     "SD",
+     "TN",
+     "TX",
+     "UT",
+     "VT",
+     "VA",
+     "WA",
+     "WV",
+     "WI",
+     "WY",
+     "DC",
+     "AS",
+     "GU",
+     "MP",
+     "PR",
+     "VI"
+    ]
+   },
+   "message": "coactupc_24",
+   "lines": {
+    "from": 2495,
+    "to": 2509
+   },
+   "evidence": [
+    "ev:e42d09ef7837",
+    "ev:0a9a55acbb79"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acszipc",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:d461d3465938",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acszipc",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:d461d3465938",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acszipc",
+   "kind": "length",
+   "params": {
+    "max": 5,
+    "min": 5
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:d461d3465938",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acszipc",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 99999
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:d461d3465938",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acseftc",
+   "kind": "required",
+   "params": {},
+   "message": "coactupc_6",
+   "lines": {
+    "from": 2114,
+    "to": 2133
+   },
+   "evidence": [
+    "ev:136654d572cc",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acseftc",
+   "kind": "numeric",
+   "params": {},
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:136654d572cc",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acseftc",
+   "kind": "length",
+   "params": {
+    "max": 10,
+    "min": 10
+   },
+   "message": "coactupc_10",
+   "lines": {
+    "from": 2137,
+    "to": 2152
+   },
+   "evidence": [
+    "ev:136654d572cc",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acseftc",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 9999999999
+   },
+   "message": "coactupc_11",
+   "lines": {
+    "from": 2156,
+    "to": 2171
+   },
+   "evidence": [
+    "ev:136654d572cc",
+    "ev:84ebb5718cea"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1a",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_14",
+   "lines": {
+    "from": 2264,
+    "to": 2278
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1a",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3,
+    "allow_blank": true
+   },
+   "message": "coactupc_14",
+   "lines": {
+    "from": 2264,
+    "to": 2278
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1a",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999,
+    "allow_blank": true
+   },
+   "message": "coactupc_15",
+   "lines": {
+    "from": 2280,
+    "to": 2294
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1b",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_18",
+   "lines": {
+    "from": 2335,
+    "to": 2349
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1b",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3,
+    "allow_blank": true
+   },
+   "message": "coactupc_18",
+   "lines": {
+    "from": 2335,
+    "to": 2349
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1b",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999,
+    "allow_blank": true
+   },
+   "message": "coactupc_19",
+   "lines": {
+    "from": 2351,
+    "to": 2365
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1c",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_21",
+   "lines": {
+    "from": 2388,
+    "to": 2402
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1c",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4,
+    "allow_blank": true
+   },
+   "message": "coactupc_21",
+   "lines": {
+    "from": 2388,
+    "to": 2402
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1c",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 9999,
+    "allow_blank": true
+   },
+   "message": "coactupc_22",
+   "lines": {
+    "from": 2404,
+    "to": 2418
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1a",
+   "kind": "in",
+   "params": {
+    "values": [
+     "201",
+     "202",
+     "203",
+     "204",
+     "205",
+     "206",
+     "207",
+     "208",
+     "209",
+     "210",
+     "212",
+     "213",
+     "214",
+     "215",
+     "216",
+     "217",
+     "218",
+     "219",
+     "220",
+     "223",
+     "224",
+     "225",
+     "226",
+     "228",
+     "229",
+     "231",
+     "234",
+     "236",
+     "239",
+     "240",
+     "242",
+     "246",
+     "248",
+     "249",
+     "250",
+     "251",
+     "252",
+     "253",
+     "254",
+     "256",
+     "260",
+     "262",
+     "264",
+     "267",
+     "268",
+     "269",
+     "270",
+     "272",
+     "276",
+     "279",
+     "281",
+     "284",
+     "289",
+     "301",
+     "302",
+     "303",
+     "304",
+     "305",
+     "306",
+     "307",
+     "308",
+     "309",
+     "310",
+     "312",
+     "313",
+     "314",
+     "315",
+     "316",
+     "317",
+     "318",
+     "319",
+     "320",
+     "321",
+     "323",
+     "325",
+     "326",
+     "330",
+     "331",
+     "332",
+     "334",
+     "336",
+     "337",
+     "339",
+     "340",
+     "341",
+     "343",
+     "345",
+     "346",
+     "347",
+     "351",
+     "352",
+     "360",
+     "361",
+     "364",
+     "365",
+     "367",
+     "368",
+     "380",
+     "385",
+     "386",
+     "401",
+     "402",
+     "403",
+     "404",
+     "405",
+     "406",
+     "407",
+     "408",
+     "409",
+     "410",
+     "412",
+     "413",
+     "414",
+     "415",
+     "416",
+     "417",
+     "418",
+     "419",
+     "423",
+     "424",
+     "425",
+     "430",
+     "431",
+     "432",
+     "434",
+     "435",
+     "437",
+     "438",
+     "440",
+     "441",
+     "442",
+     "443",
+     "445",
+     "447",
+     "448",
+     "450",
+     "458",
+     "463",
+     "464",
+     "469",
+     "470",
+     "473",
+     "474",
+     "475",
+     "478",
+     "479",
+     "480",
+     "484",
+     "501",
+     "502",
+     "503",
+     "504",
+     "505",
+     "506",
+     "507",
+     "508",
+     "509",
+     "510",
+     "512",
+     "513",
+     "514",
+     "515",
+     "516",
+     "517",
+     "518",
+     "519",
+     "520",
+     "530",
+     "531",
+     "534",
+     "539",
+     "540",
+     "541",
+     "548",
+     "551",
+     "559",
+     "561",
+     "562",
+     "563",
+     "564",
+     "567",
+     "570",
+     "571",
+     "572",
+     "573",
+     "574",
+     "575",
+     "579",
+     "580",
+     "581",
+     "582",
+     "585",
+     "586",
+     "587",
+     "601",
+     "602",
+     "603",
+     "604",
+     "605",
+     "606",
+     "607",
+     "608",
+     "609",
+     "610",
+     "612",
+     "613",
+     "614",
+     "615",
+     "616",
+     "617",
+     "618",
+     "619",
+     "620",
+     "623",
+     "626",
+     "628",
+     "629",
+     "630",
+     "631",
+     "636",
+     "639",
+     "640",
+     "641",
+     "646",
+     "647",
+     "649",
+     "650",
+     "651",
+     "656",
+     "657",
+     "658",
+     "659",
+     "660",
+     "661",
+     "662",
+     "664",
+     "667",
+     "669",
+     "670",
+     "671",
+     "672",
+     "678",
+     "680",
+     "681",
+     "682",
+     "683",
+     "684",
+     "689",
+     "701",
+     "702",
+     "703",
+     "704",
+     "705",
+     "706",
+     "707",
+     "708",
+     "709",
+     "712",
+     "713",
+     "714",
+     "715",
+     "716",
+     "717",
+     "718",
+     "719",
+     "720",
+     "721",
+     "724",
+     "725",
+     "726",
+     "727",
+     "731",
+     "732",
+     "734",
+     "737",
+     "740",
+     "742",
+     "743",
+     "747",
+     "753",
+     "754",
+     "757",
+     "758",
+     "760",
+     "762",
+     "763",
+     "765",
+     "767",
+     "769",
+     "770",
+     "771",
+     "772",
+     "773",
+     "774",
+     "775",
+     "778",
+     "779",
+     "780",
+     "781",
+     "782",
+     "784",
+     "785",
+     "786",
+     "787",
+     "801",
+     "802",
+     "803",
+     "804",
+     "805",
+     "806",
+     "807",
+     "808",
+     "809",
+     "810",
+     "812",
+     "813",
+     "814",
+     "815",
+     "816",
+     "817",
+     "818",
+     "819",
+     "820",
+     "825",
+     "826",
+     "828",
+     "829",
+     "830",
+     "831",
+     "832",
+     "838",
+     "839",
+     "840",
+     "843",
+     "845",
+     "847",
+     "848",
+     "849",
+     "850",
+     "854",
+     "856",
+     "857",
+     "858",
+     "859",
+     "860",
+     "862",
+     "863",
+     "864",
+     "865",
+     "867",
+     "868",
+     "869",
+     "870",
+     "872",
+     "873",
+     "876",
+     "878",
+     "901",
+     "902",
+     "903",
+     "904",
+     "905",
+     "906",
+     "907",
+     "908",
+     "909",
+     "910",
+     "912",
+     "913",
+     "914",
+     "915",
+     "916",
+     "917",
+     "918",
+     "919",
+     "920",
+     "925",
+     "928",
+     "929",
+     "930",
+     "931",
+     "934",
+     "936",
+     "937",
+     "938",
+     "939",
+     "940",
+     "941",
+     "943",
+     "945",
+     "947",
+     "948",
+     "949",
+     "951",
+     "952",
+     "954",
+     "956",
+     "959",
+     "970",
+     "971",
+     "972",
+     "973",
+     "978",
+     "979",
+     "980",
+     "983",
+     "984",
+     "985",
+     "986",
+     "989"
+    ],
+    "allow_blank": true
+   },
+   "message": "coactupc_16",
+   "lines": {
+    "from": 2298,
+    "to": 2312
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph1a",
+   "kind": "custom",
+   "params": {
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)"
+   },
+   "message": null,
+   "lines": {
+    "from": 2234,
+    "to": 2244
+   },
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:ca3b1c00739f"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2a",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_14",
+   "lines": {
+    "from": 2264,
+    "to": 2278
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2a",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3,
+    "allow_blank": true
+   },
+   "message": "coactupc_14",
+   "lines": {
+    "from": 2264,
+    "to": 2278
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2a",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999,
+    "allow_blank": true
+   },
+   "message": "coactupc_15",
+   "lines": {
+    "from": 2280,
+    "to": 2294
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2b",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_18",
+   "lines": {
+    "from": 2335,
+    "to": 2349
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2b",
+   "kind": "length",
+   "params": {
+    "max": 3,
+    "min": 3,
+    "allow_blank": true
+   },
+   "message": "coactupc_18",
+   "lines": {
+    "from": 2335,
+    "to": 2349
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2b",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 999,
+    "allow_blank": true
+   },
+   "message": "coactupc_19",
+   "lines": {
+    "from": 2351,
+    "to": 2365
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3a2dffc838ef"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2c",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "coactupc_21",
+   "lines": {
+    "from": 2388,
+    "to": 2402
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2c",
+   "kind": "length",
+   "params": {
+    "max": 4,
+    "min": 4,
+    "allow_blank": true
+   },
+   "message": "coactupc_21",
+   "lines": {
+    "from": 2388,
+    "to": 2402
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2c",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 9999,
+    "allow_blank": true
+   },
+   "message": "coactupc_22",
+   "lines": {
+    "from": 2404,
+    "to": 2418
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:3b8b6c7cdd10"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2a",
+   "kind": "in",
+   "params": {
+    "values": [
+     "201",
+     "202",
+     "203",
+     "204",
+     "205",
+     "206",
+     "207",
+     "208",
+     "209",
+     "210",
+     "212",
+     "213",
+     "214",
+     "215",
+     "216",
+     "217",
+     "218",
+     "219",
+     "220",
+     "223",
+     "224",
+     "225",
+     "226",
+     "228",
+     "229",
+     "231",
+     "234",
+     "236",
+     "239",
+     "240",
+     "242",
+     "246",
+     "248",
+     "249",
+     "250",
+     "251",
+     "252",
+     "253",
+     "254",
+     "256",
+     "260",
+     "262",
+     "264",
+     "267",
+     "268",
+     "269",
+     "270",
+     "272",
+     "276",
+     "279",
+     "281",
+     "284",
+     "289",
+     "301",
+     "302",
+     "303",
+     "304",
+     "305",
+     "306",
+     "307",
+     "308",
+     "309",
+     "310",
+     "312",
+     "313",
+     "314",
+     "315",
+     "316",
+     "317",
+     "318",
+     "319",
+     "320",
+     "321",
+     "323",
+     "325",
+     "326",
+     "330",
+     "331",
+     "332",
+     "334",
+     "336",
+     "337",
+     "339",
+     "340",
+     "341",
+     "343",
+     "345",
+     "346",
+     "347",
+     "351",
+     "352",
+     "360",
+     "361",
+     "364",
+     "365",
+     "367",
+     "368",
+     "380",
+     "385",
+     "386",
+     "401",
+     "402",
+     "403",
+     "404",
+     "405",
+     "406",
+     "407",
+     "408",
+     "409",
+     "410",
+     "412",
+     "413",
+     "414",
+     "415",
+     "416",
+     "417",
+     "418",
+     "419",
+     "423",
+     "424",
+     "425",
+     "430",
+     "431",
+     "432",
+     "434",
+     "435",
+     "437",
+     "438",
+     "440",
+     "441",
+     "442",
+     "443",
+     "445",
+     "447",
+     "448",
+     "450",
+     "458",
+     "463",
+     "464",
+     "469",
+     "470",
+     "473",
+     "474",
+     "475",
+     "478",
+     "479",
+     "480",
+     "484",
+     "501",
+     "502",
+     "503",
+     "504",
+     "505",
+     "506",
+     "507",
+     "508",
+     "509",
+     "510",
+     "512",
+     "513",
+     "514",
+     "515",
+     "516",
+     "517",
+     "518",
+     "519",
+     "520",
+     "530",
+     "531",
+     "534",
+     "539",
+     "540",
+     "541",
+     "548",
+     "551",
+     "559",
+     "561",
+     "562",
+     "563",
+     "564",
+     "567",
+     "570",
+     "571",
+     "572",
+     "573",
+     "574",
+     "575",
+     "579",
+     "580",
+     "581",
+     "582",
+     "585",
+     "586",
+     "587",
+     "601",
+     "602",
+     "603",
+     "604",
+     "605",
+     "606",
+     "607",
+     "608",
+     "609",
+     "610",
+     "612",
+     "613",
+     "614",
+     "615",
+     "616",
+     "617",
+     "618",
+     "619",
+     "620",
+     "623",
+     "626",
+     "628",
+     "629",
+     "630",
+     "631",
+     "636",
+     "639",
+     "640",
+     "641",
+     "646",
+     "647",
+     "649",
+     "650",
+     "651",
+     "656",
+     "657",
+     "658",
+     "659",
+     "660",
+     "661",
+     "662",
+     "664",
+     "667",
+     "669",
+     "670",
+     "671",
+     "672",
+     "678",
+     "680",
+     "681",
+     "682",
+     "683",
+     "684",
+     "689",
+     "701",
+     "702",
+     "703",
+     "704",
+     "705",
+     "706",
+     "707",
+     "708",
+     "709",
+     "712",
+     "713",
+     "714",
+     "715",
+     "716",
+     "717",
+     "718",
+     "719",
+     "720",
+     "721",
+     "724",
+     "725",
+     "726",
+     "727",
+     "731",
+     "732",
+     "734",
+     "737",
+     "740",
+     "742",
+     "743",
+     "747",
+     "753",
+     "754",
+     "757",
+     "758",
+     "760",
+     "762",
+     "763",
+     "765",
+     "767",
+     "769",
+     "770",
+     "771",
+     "772",
+     "773",
+     "774",
+     "775",
+     "778",
+     "779",
+     "780",
+     "781",
+     "782",
+     "784",
+     "785",
+     "786",
+     "787",
+     "801",
+     "802",
+     "803",
+     "804",
+     "805",
+     "806",
+     "807",
+     "808",
+     "809",
+     "810",
+     "812",
+     "813",
+     "814",
+     "815",
+     "816",
+     "817",
+     "818",
+     "819",
+     "820",
+     "825",
+     "826",
+     "828",
+     "829",
+     "830",
+     "831",
+     "832",
+     "838",
+     "839",
+     "840",
+     "843",
+     "845",
+     "847",
+     "848",
+     "849",
+     "850",
+     "854",
+     "856",
+     "857",
+     "858",
+     "859",
+     "860",
+     "862",
+     "863",
+     "864",
+     "865",
+     "867",
+     "868",
+     "869",
+     "870",
+     "872",
+     "873",
+     "876",
+     "878",
+     "901",
+     "902",
+     "903",
+     "904",
+     "905",
+     "906",
+     "907",
+     "908",
+     "909",
+     "910",
+     "912",
+     "913",
+     "914",
+     "915",
+     "916",
+     "917",
+     "918",
+     "919",
+     "920",
+     "925",
+     "928",
+     "929",
+     "930",
+     "931",
+     "934",
+     "936",
+     "937",
+     "938",
+     "939",
+     "940",
+     "941",
+     "943",
+     "945",
+     "947",
+     "948",
+     "949",
+     "951",
+     "952",
+     "954",
+     "956",
+     "959",
+     "970",
+     "971",
+     "972",
+     "973",
+     "978",
+     "979",
+     "980",
+     "983",
+     "984",
+     "985",
+     "986",
+     "989"
+    ],
+    "allow_blank": true
+   },
+   "message": "coactupc_16",
+   "lines": {
+    "from": 2298,
+    "to": 2312
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:e4f6b21b7ea4"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acsph2a",
+   "kind": "custom",
+   "params": {
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)"
+   },
+   "message": null,
+   "lines": {
+    "from": 2234,
+    "to": 2244
+   },
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:ca3b1c00739f"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "dobyear",
+   "kind": "custom",
+   "params": {
+    "description": "the date of birth (year, month, day) is before today's date"
+   },
+   "message": "coactupc_50",
+   "lines": {
+    "from": 4232,
+    "to": 4232
+   },
+   "evidence": [
+    "ev:d573c23dab7d",
+    "ev:c553fba33346"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acszipc",
+   "kind": "custom",
+   "params": {
+    "description": "the zip code's first two digits belong to the state typed (a USPS table of state and zip prefixes, 88 VALID-US-STATE-ZIP-CD2-COMBO)"
+   },
+   "message": "coactupc_26",
+   "lines": {
+    "from": 2536,
+    "to": 2557
+   },
+   "evidence": [
+    "ev:692cef88c5f2",
+    "ev:1c48235cb675"
+   ],
+   "operations": [
+    {
+     "operation": "acctdat.update",
+     "evidence": [
+      "ev:2d4a47786013",
+      "ev:821fdb32d6ad",
+      "ev:51072e6b89cf"
+     ]
+    }
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

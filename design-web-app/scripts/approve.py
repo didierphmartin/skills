@@ -88,6 +88,8 @@ def role(q):
         return "column_type"
     if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "paths" and t[4] == "unique":
         return "path_unique"
+    if doc == "entities.json" and len(t) == 3 and t[0] == "entities" and t[2] == "primary_key":
+        return "table_key"
     if doc == "screens.json" and len(t) == 4 and t[0] == "forms" and t[2] == "rules":
         return "rule"
     if kind == "grouping":
@@ -476,6 +478,16 @@ class Approval:
                     self.bad(i, q, f"{value} is no column of the table {e['table']}")
                     return
                 e["primary_key"] = [col]
+
+    def apply_table_key(self, i, q, value, accepted):
+        """The key of a table with no resource (a store operations reach beside their own): a field of its record."""
+        e = self.ancestor("entities")
+        col = next((c["name"] for c in (e or {}).get("columns") or [] if c["field"] == value), None)
+        if col is None:
+            self.bad(i, q, f"the answer is the key field (a field id of the record {e['record'] if e else ''} with a "
+                           f"column)")
+            return
+        e["primary_key"] = [col]
 
     def apply_kind(self, i, q, value, accepted):
         op = self.entry()

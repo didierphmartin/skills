@@ -409,7 +409,10 @@ class Api:
         blocked = [n for n in self.R["not_available"] if ref in n["operations"]]
         if o.get("uses_version"):
             responses["409"] = dict(err)
-        responses["422"] = {"description": "the runtime refused what the program asked: `code` is the refusal's kind",
+        confirm = next((x for x in o["conversation"]["exchanges"] if x.get("confirms")), None)
+        responses["422"] = {"description": "the runtime refused what the program asked: `code` is the refusal's kind"
+                            + ("; or the program did not accept the exchange the user confirms (`code` not_confirmed, "
+                               "`message` the program's message): nothing after it ran" if confirm else ""),
                             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         responses["500"] = {"description": "the program abended (`code` ABEND, `abend` the abend code) or the "
                                            "server failed (`code` internal_error)",
@@ -422,6 +425,12 @@ class Api:
             op["x-roles"] = [a["role"] for a in self.A["access"] if ref in a["operations"]]
         op["x-messages"] = [{"id": m["id"], "text": m["text"], "condition": m["condition"], "field": m["field"]}
                             for m in self.R["messages"] if ref in m["operations"]]
+        if confirm:
+            m = next((m for m in self.R["messages"] if m["id"] == confirm["confirm_message"]["id"]), {})
+            op["x-confirm"] = {"message": confirm["confirm_message"]["id"], "text": m.get("text"),
+                               "map_field": confirm["confirm_message"]["map_field"]}
+        if o.get("stores"):
+            op["x-stores"] = [{"store": x["store"], "access": x["access"]} for x in o["stores"]]
         nxt = res["next"]
         if isinstance(nxt, str):
             op["x-next"] = {"unit": nxt, "form": self.form_of.get(nxt)}

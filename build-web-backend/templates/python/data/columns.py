@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import re
 from typing import NamedTuple
 
 MAX_NAME = 63
@@ -119,8 +120,10 @@ def constraints(p: Plan) -> list[tuple[str, str, tuple[str, ...]]]:
 
 
 def field_name(model_id: str) -> str:
-    """`cpy:REC#FIELD` -> `FIELD` (the name the converted project's RECORDS use)."""
-    return model_id.rsplit("#", 1)[-1]
+    """`cpy:REC#FIELD` -> `FIELD` (the name the converted project's RECORDS use). codemap numbers a record's FILLER
+    items to give each an id (`FILLER-<n>`); the record codec names the item as the source does: `FILLER`."""
+    name = model_id.rsplit("#", 1)[-1]
+    return "FILLER" if re.fullmatch(r"FILLER-\d+", name) else name
 
 
 def _key_length(col: dict) -> int:

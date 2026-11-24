@@ -146,9 +146,14 @@ class ScreenIO:
         self.sessions = Sessions(self.new_ts, getattr(self.handlers, "TD_DEFINITIONS", {}) or {},
                                  idle_seconds=s.SESSION_IDLE_SECONDS, limit=s.SESSION_LIMIT)
         self._layouts: dict = {}
-        for op in self.design.operations.values():      # what cannot be placed or chosen stops the start
+        for op in self.design.operations.values():      # a transaction that cannot be chosen stops the start
             if op.program in self.handlers.PROGRAMS:
-                self.layout(op.program, self._fields(op, op.program))
+                try:
+                    self.layout(op.program, self._fields(op, op.program))
+                except LayoutError as e:
+                    # the operation's COMMAREA cannot be placed: that operation answers 500 naming it (run), the
+                    # others serve
+                    log.error("%s: %s", op.ref, e)
                 try:
                     self.design.transid_of(op.program)
                 except ValueError as e:

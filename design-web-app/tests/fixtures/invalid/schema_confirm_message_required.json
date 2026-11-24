@@ -1,0 +1,12 @@
+{
+ "why": "a confirming exchange names the message the user confirms",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirms",
+   "value": true
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0: missing 'confirm_message'"
+}

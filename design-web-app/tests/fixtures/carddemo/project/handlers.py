@@ -42,6 +42,8 @@ PROFILE: dict[str, str | None] = {'encoding': 'cp037', 'collation': 'cp037'}
 # program name -> its class (design-web-app test fixture: the programs whose saved judgment answers exist, the
 # converted project's other programs taken out; project-full/ is the converted project as it is)
 PROGRAMS: dict[str, type] = {
+    'COACTUPC': Coactupc,
+    'COACTVWC': Coactvwc,
     'COADM01C': Coadm01c,
     'COMEN01C': Comen01c,
     'COSGN00C': Cosgn00c,

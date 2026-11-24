@@ -330,8 +330,11 @@ def test_bad_or_insufficient_token_never_runs_a_program(venv, built):
     """Review focus 4: an expired, tampered, foreign or missing token is 401, a role the menus do not offer the
     operation to is 403, and the adapter is never called."""
     api = yaml.safe_load((DESIGNS["carddemo"] / "openapi.yaml").read_text())
+    # the secured operations the regular users' role is not offered (the admin's user pages): every token below
+    # but a valid admin one is refused before a program runs
     calls = [(m.upper(), path.replace("{key}", "USER0001"), "x-roles" in op)
-             for path, ops in api["paths"].items() for m, op in ops.items() if op.get("security") != []]
+             for path, ops in api["paths"].items() for m, op in ops.items()
+             if op.get("security") != [] and "user" not in op.get("x-roles", [])]
     assert len(calls) == 6
     got = drive(venv, built["carddemo"], f"""
 import jwt

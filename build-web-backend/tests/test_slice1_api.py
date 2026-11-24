@@ -319,3 +319,19 @@ out["r"] = [r.status_code, r.json()]
 """)
     status, body = got["r"]
     assert status == 422 and body["code"].startswith("Refused") and "DUMP TRANSACTION" in body["message"].upper()
+
+
+def test_an_operation_whose_commarea_cannot_be_placed_answers_500_and_the_others_serve(venv, carddemo, tmp_path):
+    """The account update keeps its own COMMAREA area after the shared one (DFHCOMMAREA(LENGTH OF ... + 1:)), which
+    the adapter does not place yet: that operation answers 500 naming the fields, the start is not stopped and the
+    users' operations serve (the adapter on accounts is slice 2's next step)."""
+    c = case("COUSR00C", "first-entry")
+    got = run_api(venv, carddemo, tmp_path, seeded(c) + """
+r = api.get("/accounts/00000000001/read_for_update", headers=U)
+out["update_read"] = [r.status_code, r.json()]
+out["users"] = api.get("/users", headers=A).status_code
+""")
+    status, body = got["update_read"]
+    assert status == 500 and body["code"] == "internal_error" and "COACTUPC" in body["message"], body
+    assert "ACUP-OLD-ACCT-ID-X" in body["message"]
+    assert got["users"] == 200

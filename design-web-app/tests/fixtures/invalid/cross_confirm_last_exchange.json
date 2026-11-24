@@ -1,0 +1,21 @@
+{
+ "why": "the exchange the user confirms comes before another exchange",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirms",
+   "value": true
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirm_message",
+   "value": {
+    "id": "part_changed",
+    "map_field": "MSG"
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/confirms: the last exchange confirms nothing: the user confirms before an exchange that follows it"
+}

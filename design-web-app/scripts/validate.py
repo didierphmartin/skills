@@ -473,6 +473,14 @@ class Cross:
                 if mid in known and mid not in mine:
                     self.bad(f"{op}/model_ids/{k}", f"{mid} is neither the store of resource {r['name']} nor a "
                              f"path of its table")
+            accessed = set()
+            for k, st in enumerate(o.get("stores") or []):
+                sp = f"{op}/stores/{k}"
+                self.store(sp + "/store", st["store"])
+                self.dup(accessed, sp, "store access", f"{st['store']} {st['access']}", where)
+                if st["store"] not in known:
+                    self.bad(sp + "/store", f"{st['store']} has no table and is no path of one: the backend could "
+                                            f"not keep its records")
             request = set()
             for k, q in enumerate(o["request"]):
                 self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)
@@ -547,8 +555,23 @@ class Cross:
         known = program in self.m.units
         fields = self.m.program_fields(program)
         owner = f"the screens of {program}"
-        for k, x in enumerate(o["conversation"]["exchanges"]):
-            self.exchange(f"{cp}/exchanges/{k}", x, ref, o, request, cursor, replayed)
+        exchanges = o["conversation"]["exchanges"]
+        messages = {m["id"]: m for m in self.d["resources.json"]["messages"]}
+        for k, x in enumerate(exchanges):
+            xp = f"{cp}/exchanges/{k}"
+            self.exchange(xp, x, ref, o, request, cursor, replayed)
+            if x.get("confirms"):
+                if k == len(exchanges) - 1:
+                    self.bad(xp + "/confirms", "the last exchange confirms nothing: the user confirms before an "
+                                               "exchange that follows it")
+                cm = x["confirm_message"]
+                m = messages.get(cm["id"])
+                if m is None:
+                    self.bad(xp + "/confirm_message/id", f"no message named {cm['id']}")
+                elif ref not in m["operations"] or m["program"] != program:
+                    self.bad(xp + "/confirm_message/id", f"{cm['id']} is no message of {program} attached to {ref}")
+                if known:
+                    self.map_field(xp + "/confirm_message/map_field", cm["map_field"], fields, owner)
         result = o["conversation"]["result"]
         tos = set()
         secret = self.password_map_field()
@@ -765,6 +788,11 @@ class Cross:
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
+                for k, part in enumerate((r["params"].get("parts") or []) if r["kind"] == "date" else []):
+                    if part not in fields:
+                        self.bad(f"{fp}/rules/{j}/params/parts/{k}", f"no field named {part} in form {f['name']}")
+                    elif k == 0 and part != r["field"]:
+                        self.bad(f"{fp}/rules/{j}/params/parts/0", f"the first part is the rule's field {r['field']}")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
                     if not any(q["document"] == "screens.json" and q["path"] == pointer

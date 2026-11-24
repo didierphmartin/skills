@@ -63,7 +63,7 @@ def decode(token: str) -> Principal:
     except jwt.ExpiredSignatureError:
         raise errors.Unauthenticated("the token has expired: sign on again") from None
     except jwt.InvalidTokenError:
-        raise errors.Unauthenticated("the token is not valid: sign on again") from None
+        raise errors.Unauthenticated("the token is refused: sign on again") from None
     names = [*api.CLAIMS, api.SESSION_CLAIM]
     if any(not isinstance(payload.get(n), str) for n in names):
         raise errors.Unauthenticated("the token lacks a claim: sign on again")

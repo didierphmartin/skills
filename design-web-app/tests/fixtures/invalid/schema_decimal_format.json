@@ -1,0 +1,30 @@
+{
+ "why": "a decimal rule's format is one the program's tests give (numval, numval-c)",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "decimal",
+    "params": {
+     "precision": 5,
+     "scale": 0,
+     "signed": true,
+     "format": "comma"
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params/format: \"comma\" is not one of [\"numval\", \"numval-c\"]"
+}

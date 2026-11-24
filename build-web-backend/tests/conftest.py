@@ -99,7 +99,7 @@ CONVERT = SKILL.parent / "convert-to-python"
 
 
 def data_package(root, collation="cp037", name="conv_data"):
-    """A converted package with real record codecs: tests/fixtures/project/conv_data (handlers.py RECORDS, two
+    """A converted package with real record codecs: tests/fixtures/project/conv_data (handlers.py RECORDS, four
     record types as convert-to-python writes them) plus convert-to-python's runtime and support/keyed_store.py
     (copied from the skill beside this one); PROFILE's collation set to `collation`."""
     import shutil

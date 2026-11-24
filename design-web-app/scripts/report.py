@@ -94,7 +94,9 @@ class Evidence:
         for it in ex.items.values():
             for s in it.get("source") or []:
                 if s.get("file") and isinstance(s.get("lines"), list) and isinstance(s.get("text"), str):
-                    self.text.setdefault(s["file"], []).append((s["lines"][0], s["text"].split("\n")))
+                    # the part's own lines only (a text ending with a newline gives no line past its last)
+                    rows = s["text"].split("\n")[:max(1, s["lines"][1] - s["lines"][0] + 1)]
+                    self.text.setdefault(s["file"], []).append((s["lines"][0], rows))
         self.unit_file = {uid: u.get("file") for uid, u in ex.units.items()}
         for x, (file, node) in self.pending.items():
             if x in self.where:
@@ -180,7 +182,9 @@ class Evidence:
         if len(span) <= EXCERPT_ALL:
             show = span
         else:
-            show = set(range(a, a + EXCERPT_HEAD))
+            # the first lines the export gives text for (an item may hold only the PROCEDURE DIVISION)
+            head = next((n for n in range(a, b + 1) if self.source(file, n) is not None), a)
+            show = set(range(head, min(b, head + EXCERPT_HEAD - 1) + 1))
             for x, y in focus:
                 show |= set(range(max(a, x - 2), min(b, y + 2) + 1)) if y - x < EXCERPT_ALL else set(
                     range(x, x + EXCERPT_ALL))

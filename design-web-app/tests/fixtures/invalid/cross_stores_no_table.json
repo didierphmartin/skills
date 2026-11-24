@@ -1,0 +1,23 @@
+{
+ "why": "every store an operation's stores[] lists has a table or is a path of one (the backend keeps its records)",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/stores",
+   "value": [
+    {
+     "store": "file:PARTNAME",
+     "access": "read",
+     "model_ids": [
+      "file:PARTNAME"
+     ],
+     "evidence": [
+      "ev:a00000000039"
+     ]
+    }
+   ]
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/stores/0/store: file:PARTNAME has no table and is no path of one: the backend could not keep its records"
+}

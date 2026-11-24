@@ -41,6 +41,10 @@ import validate  # noqa: E402
 FILE_COMMANDS = {"READ", "READNEXT", "READPREV", "STARTBR", "RESETBR", "ENDBR", "WRITE", "REWRITE", "DELETE",
                  "UNLOCK"}
 BROWSE = {"STARTBR", "READNEXT", "READPREV", "RESETBR"}
+# a file command's access, for an operation's stores[] (ENDBR, UNLOCK, RESETBR read or write no record)
+ACCESS = {"READ": "read", "READNEXT": "read", "READPREV": "read", "STARTBR": "read", "REWRITE": "rewrite",
+          "WRITE": "write", "DELETE": "delete"}
+ACCESS_ORDER = ["read", "rewrite", "write", "delete"]
 KIND_ORDER = ["action", "list", "create", "read", "update", "delete"]
 ENTRY_KIND = {"list": "list", "create": "add", "read": "view", "update": "edit", "delete": "delete",
               "action": "action"}
@@ -247,7 +251,7 @@ class Program:
         self.ex, self.id, self.u = ex, uid, ex.units[uid]
         self.name = self.u.get("name") or uid.split(":", 1)[-1]
         self._names = ex.names(uid)
-        lines = cobol_scan.code_lines(ex.source(uid), cobol_scan.source_format(self.u))
+        lines = cobol_scan.code_lines(ex.source(uid), cobol_scan.source_format(self.u), self.u.get("file"))
         self.scan = cobol_scan.Scan(cobol_scan.procedure(cobol_scan.tokens(lines)), self.resolve)
         self.into = {}   # target id -> [source ids]
         self.lits = {}   # target id -> [(text, line, explicit)]
@@ -270,6 +274,21 @@ class Program:
                         self.lits.setdefault(t, []).append((text, line, True))
                         self.strings.setdefault(t, set()).add(text)
                     self.into.setdefault(t, []).extend(p[1] for p in src[1] if p[0] == "id" and p[1])
+        # SET <condition name> TO TRUE moves the condition's (first) value into its field: a literal one is a text
+        # the program moves like any other
+        conds = {}
+        for fids in self._names.values():
+            for fid, _ in fids:
+                for c in (ex.fields.get(fid) or {}).get("conditions") or []:
+                    v = (c.get("values") or [{}])[0]
+                    if v.get("kind") == "literal" and c.get("name"):
+                        conds.setdefault(c["name"].upper(), set()).add((fid, v.get("text")))
+        for line, names in self.scan.sets:
+            for n in names:
+                hit = conds.get(n) or set()
+                if len(hit) == 1:
+                    fid, text = next(iter(hit))
+                    self.lits.setdefault(fid, []).append((text, line, True))
         self.commands = [(r, c) for r in self.u.get("routines") or [] for c in r.get("commands") or []]
         self.map_screens = [s["screen"] for s in self.u.get("screens") or []
                             if s.get("layout") == "map" and s.get("screen") in ex.screens]
@@ -507,6 +526,18 @@ class Discovery:
                 known = {x["record"] for x in mine if x["store"] == e["store"] and x["record"]}
                 if len(known) == 1:
                     e["record"] = known.pop()
+        # a WRITE / REWRITE FROM an area of the program's own storage (no record type) writes the record the unit's
+        # reads of that store name, when they name exactly one record type and the area has its length: the same
+        # stored record, laid out in the program's storage (the table keeps the record type's layout)
+        for e in mine:
+            cmd = (e["command"].get("command") or "").upper()
+            if cmd in ("WRITE", "REWRITE") and e["record"] and e["record"] not in self.ex.types:
+                typed = {x["record"] for x in mine if x["store"] == e["store"] and x["record"] in self.ex.types
+                         and (x["command"].get("command") or "").upper() in self.READS}
+                if len(typed) == 1:
+                    t = next(iter(typed))
+                    if (self.ex.fields.get(e["record"]) or {}).get("length") == self.ex.types[t].get("length"):
+                        e["record"] = t
         return mine
 
     def run(self):
@@ -547,14 +578,18 @@ class Discovery:
                                       "evidence": _ev(b.get("evidence"))})
         kept = [u for u in kept if not any(lo["program"] == u for lo in self.left_out)]
         self.paths = self._find_paths()
-        records = {}
+        records, others = {}, {}
+        self.primary = {}
         for uid in kept:
+            own = self._primary(uid, per_program[uid])
+            self.primary[uid] = own
             for e in per_program[uid]:
-                records.setdefault((self.base_of(e["store"], e["record"]), e["record"]), []).append(e)
+                at = (self.base_of(e["store"], e["record"]), e["record"])
+                (records if own is None or at[0] == own else others).setdefault(at, []).append(e)
         self.resources = []
         taken = set()
         stores_count = {}
-        for store, _ in records:
+        for store, _ in [*records, *(k for k in others if k not in records)]:
             stores_count[store] = stores_count.get(store, 0) + 1
         for (store, record), effs in sorted(records.items()):
             base = name_of(store.split(":", 1)[-1])
@@ -562,6 +597,17 @@ class Discovery:
                 base += "_" + name_of(record.split("#")[-1].split(":")[-1])
             self.resources.append({"name": unique(base, taken), "store": store, "record": record, "effects": effs,
                                    "operations": []})
+        # a store a program reaches beside its own store, which is no program's own store: a table with no resource
+        # (the operations of the programs reaching it list it in their stores[])
+        self.table_only = []
+        for (store, record), effs in sorted(others.items()):
+            if (store, record) in records:
+                continue
+            base = name_of(store.split(":", 1)[-1])
+            if stores_count[store] > 1:
+                base += "_" + name_of(record.split("#")[-1].split(":")[-1])
+            self.table_only.append({"name": unique(base, taken), "store": store, "record": record, "effects": effs,
+                                    "operations": [], "table_only": True})
         self._keys()
         self._operations(kept)
         self._forms(kept)
@@ -571,6 +617,59 @@ class Discovery:
         self._project_records()
         self._auth()
         self._grouping()
+
+    # -- a program's own store
+    def aliases(self, fid):
+        """fid and the fields sharing its bytes through a REDEFINES (the one it redefines, those redefining it)."""
+        out = {fid}
+        f = self.ex.fields.get(fid) or {}
+        if f.get("overlays"):
+            out.add(f["overlays"])
+        if not hasattr(self, "_overlaid"):
+            self._overlaid = {}
+            for x, g in self.ex.fields.items():
+                if g.get("overlays"):
+                    self._overlaid.setdefault(g["overlays"], set()).add(x)
+        for x in list(out):
+            out |= self._overlaid.get(x, set())
+        return out
+
+    def typed_keys(self, p):
+        """The fields a map input of p reaches (through MOVEs, and the fields sharing their bytes)."""
+        out = set()
+        for _, fid in p.screen_inputs().values():
+            for x in p.reaches(fid):
+                out |= self.aliases(x)
+        return out
+
+    def _primary(self, uid, effects):
+        """The store a screen program's request is about: the one store (a base store, not through an
+        alternate-index path) some command of the request reads, rewrites or deletes by a key a map input reaches.
+        A store read through a path, or by a key taken from stored data, is a store the request reaches beside it.
+        None when no store or several stores are so keyed (each store is then a resource of the program)."""
+        typed = self.typed_keys(self.progs[uid])
+        keyed = set()
+        for e in effects:
+            base = self.base_of(e["store"], e["record"])
+            if base != e["store"] or not e["key"]:
+                continue
+            if self.aliases(e["key"]) & typed:
+                keyed.add(base)
+        bases = {self.base_of(e["store"], e["record"]) for e in effects}
+        return next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
+
+    def stores_of(self, uid):
+        """An operation's stores[]: every file command of the units one request of uid runs, per (store, access):
+        {store, access, model_ids, evidence} (the store as the command names it: a path's store is the path)."""
+        acc = {}
+        for e in self.effects(uid):
+            a = ACCESS.get((e["command"].get("command") or "").upper())
+            if a:
+                x = acc.setdefault((e["store"], a), {"units": set(), "evidence": []})
+                x["units"].add(e["unit"])
+                x["evidence"] += e["command"].get("evidence") or []
+        return [{"store": store, "access": a, "model_ids": sorted({store, *x["units"]}), "evidence": _ev(x["evidence"])}
+                for (store, a), x in sorted(acc.items(), key=lambda kv: (kv[0][0], ACCESS_ORDER.index(kv[0][1])))]
 
     # -- alternate-index paths: one record stored once, read through several stores by different keys
     READS = {"READ", "READNEXT", "READPREV"}
@@ -667,7 +766,7 @@ class Discovery:
         with the length of the key the commands give (a question), else none (a question). Only the commands on
         the resource's own store count (a path's reads go by another key); a resource read only through paths
         takes the base key the path rule found (a question unless a command names it inside the record)."""
-        for i, r in enumerate(self.resources):
+        for i, r in enumerate(self.resources + self.table_only):
             fields = self.ex.all_fields(r["record"]) | {r["record"]}
             own = [e for e in r["effects"] if e["store"] == r["store"]]
             group = self.path_group(r["store"], r["record"])
@@ -702,7 +801,10 @@ class Discovery:
             effs = self.effects(uid)
             by_res = {}
             for e in effs:
-                r = self._resource(self.base_of(e["store"], e["record"]), e["record"])
+                base = self.base_of(e["store"], e["record"])
+                if self.primary.get(uid) not in (None, base):
+                    continue                        # a store the request reaches beside its own: stores[] only
+                r = self._resource(base, e["record"])
                 if r:
                     by_res.setdefault(r["name"], (r, []))[1].append(e)
             for rname, (r, es) in by_res.items():
@@ -760,7 +862,7 @@ class Discovery:
         op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
               "request": self._request(p, r, ambiguous), "_ambiguous": ambiguous, "conversation": None,
               "model_ids": sorted({uid, r["store"], *units, *(e["store"] for e in es)}), "evidence": _ev(ev),
-              "decided_by": "discovery"}
+              "stores": self.stores_of(uid), "decided_by": "discovery"}
         if kind == "list":
             op["paging"] = None
         return op
@@ -780,6 +882,9 @@ class Discovery:
             for e in path["reads"]:
                 if e["key"]:
                     stands.setdefault(e["key"], set()).add(path["key"])
+        for k in list(stands):
+            for a in self.aliases(k) - {k}:
+                stands.setdefault(a, set()).update(stands[k])
         repeated = self._repeated_names(p)
         out, taken = [], set()
         for name, (sid, fid) in sorted(p.screen_inputs().items(), key=lambda kv: self._pos(kv[1][0], kv[0])):
@@ -1133,7 +1238,7 @@ class Discovery:
     # -- entities
     def _entities(self):
         self.entities = []
-        for r in self.resources:
+        for r in self.resources + self.table_only:
             cols, taken, decisions = [], set(), []
             unwritten = self._unwritten(r)
             asks = []
@@ -1262,7 +1367,7 @@ class Discovery:
         """The converted project's record codec for a store (handlers.py RECORDS) names the record's fields: one that
         names others than the drafted record's is a question (the table maps a layout the backend does not read).
         A store with no codec gets none: the backend then has no row mapping for it."""
-        for i, r in enumerate(self.resources):
+        for i, r in enumerate(self.resources + self.table_only):
             names = [self.ex.fields[fid]["name"] for fid, _, _ in self.ex.leaves(r["record"])]
             have = self.pr.records.get(r["store"])
             if have is None:
@@ -1497,6 +1602,16 @@ class Discovery:
                 inside, lengths, ev = r["key_question"]
                 self.ask(f"key_{r['name']}", "other", "resources.json", f"/resources/{i}/key",
                          f"The commands on {r['store']} name no key field inside the record {r['record']}"
+                         + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
+                         r["key"], [r["store"], r["record"]], ev)
+        for k, r in enumerate(self.table_only):
+            if r["key_question"] is not None:
+                inside, lengths, ev = r["key_question"]
+                i = len(self.resources) + k
+                self.ask(f"key_{r['name']}", "other", "entities.json", f"/entities/{i}/primary_key",
+                         f"The commands on {r['store']} (a store the operations of "
+                         f"{', '.join(sorted({e['unit'] for e in r['effects']}))} reach beside their own, with no "
+                         f"resource of its own) name no key field inside the record {r['record']}"
                          + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
                          r["key"], [r["store"], r["record"]], ev)
         for i, n in enumerate(self.not_available):

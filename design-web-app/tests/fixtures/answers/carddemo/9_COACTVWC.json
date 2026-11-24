@@ -1,0 +1,480 @@
+{
+ "program": "prog:COACTVWC",
+ "operations": [
+  {
+   "operation": "accounts.read_coactvwc",
+   "name": "read",
+   "kind": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the account through the cross-reference, the account and its customer and shows them, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "ACCTSID",
+       "to": "account_id"
+      },
+      {
+       "map_field": "ACSTTUS",
+       "to": "active_status"
+      },
+      {
+       "map_field": "ADTOPEN",
+       "to": "open_date"
+      },
+      {
+       "map_field": "ACRDLIM",
+       "to": "credit_limit"
+      },
+      {
+       "map_field": "AEXPDT",
+       "to": "expiry_date"
+      },
+      {
+       "map_field": "ACSHLIM",
+       "to": "cash_credit_limit"
+      },
+      {
+       "map_field": "AREISDT",
+       "to": "reissue_date"
+      },
+      {
+       "map_field": "ACURBAL",
+       "to": "current_balance"
+      },
+      {
+       "map_field": "ACRCYCR",
+       "to": "current_cycle_credit"
+      },
+      {
+       "map_field": "AADDGRP",
+       "to": "account_group"
+      },
+      {
+       "map_field": "ACRCYDB",
+       "to": "current_cycle_debit"
+      },
+      {
+       "map_field": "ACSTNUM",
+       "to": "customer_id"
+      },
+      {
+       "map_field": "ACSTSSN",
+       "to": "ssn"
+      },
+      {
+       "map_field": "ACSTDOB",
+       "to": "date_of_birth"
+      },
+      {
+       "map_field": "ACSTFCO",
+       "to": "fico_score"
+      },
+      {
+       "map_field": "ACSFNAM",
+       "to": "first_name"
+      },
+      {
+       "map_field": "ACSMNAM",
+       "to": "middle_name"
+      },
+      {
+       "map_field": "ACSLNAM",
+       "to": "last_name"
+      },
+      {
+       "map_field": "ACSADL1",
+       "to": "address_line_1"
+      },
+      {
+       "map_field": "ACSSTTE",
+       "to": "address_state"
+      },
+      {
+       "map_field": "ACSADL2",
+       "to": "address_line_2"
+      },
+      {
+       "map_field": "ACSZIPC",
+       "to": "zip_code"
+      },
+      {
+       "map_field": "ACSCITY",
+       "to": "city"
+      },
+      {
+       "map_field": "ACSCTRY",
+       "to": "country"
+      },
+      {
+       "map_field": "ACSPHN1",
+       "to": "phone_1"
+      },
+      {
+       "map_field": "ACSGOVT",
+       "to": "government_id"
+      },
+      {
+       "map_field": "ACSPHN2",
+       "to": "phone_2"
+      },
+      {
+       "map_field": "ACSEFTC",
+       "to": "eft_account_id"
+      },
+      {
+       "map_field": "ACSPFLG",
+       "to": "primary_card_holder"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": null,
+   "evidence": [
+    "ev:dad94c70d6bf",
+    "ev:dc0f4440ebca",
+    "ev:8975775ccddd",
+    "ev:2d540384166a"
+   ]
+  }
+ ],
+ "form": {
+  "name": "accounts",
+  "title": "Accounts",
+  "labels": {
+   "acctsid": "Account Number",
+   "acsttus": "Active (Y/N)",
+   "adtopen": "Opened",
+   "aexpdt": "Expiry",
+   "areisdt": "Reissue",
+   "acshlim": "Cash Credit Limit",
+   "acrcycr": "Current Cycle Credit",
+   "acrcydb": "Current Cycle Debit",
+   "acstnum": "Customer Id",
+   "acstssn": "SSN",
+   "acstdob": "Date of Birth",
+   "acsfnam": "First Name",
+   "acsmnam": "Middle Name",
+   "acslnam": "Last Name",
+   "acsadl1": "Address",
+   "acsadl2": "Address (line 2)",
+   "acsphn1": "Phone 1",
+   "acsphn2": "Phone 2",
+   "acspflg": "Primary Card Holder (Y/N)"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "View",
+    "does": "entry",
+    "target": "read_coactvwc"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF15": {
+    "label": "PF15",
+    "does": null,
+    "target": null
+   },
+   "CLEAR": {
+    "label": "CLEAR",
+    "does": null,
+    "target": null
+   },
+   "PA1": {
+    "label": "PA1",
+    "does": null,
+    "target": null
+   },
+   "PA2": {
+    "label": "PA2",
+    "does": null,
+    "target": null
+   },
+   "PF1": {
+    "label": "PF1",
+    "does": null,
+    "target": null
+   },
+   "PF2": {
+    "label": "PF2",
+    "does": null,
+    "target": null
+   },
+   "PF4": {
+    "label": "PF4",
+    "does": null,
+    "target": null
+   },
+   "PF5": {
+    "label": "PF5",
+    "does": null,
+    "target": null
+   },
+   "PF6": {
+    "label": "PF6",
+    "does": null,
+    "target": null
+   },
+   "PF7": {
+    "label": "PF7",
+    "does": null,
+    "target": null
+   },
+   "PF8": {
+    "label": "PF8",
+    "does": null,
+    "target": null
+   },
+   "PF9": {
+    "label": "PF9",
+    "does": null,
+    "target": null
+   },
+   "PF10": {
+    "label": "PF10",
+    "does": null,
+    "target": null
+   },
+   "PF11": {
+    "label": "PF11",
+    "does": null,
+    "target": null
+   },
+   "PF12": {
+    "label": "PF12",
+    "does": null,
+    "target": null
+   },
+   "PF13": {
+    "label": "PF13",
+    "does": null,
+    "target": null
+   },
+   "PF14": {
+    "label": "PF14",
+    "does": null,
+    "target": null
+   },
+   "PF16": {
+    "label": "PF16",
+    "does": null,
+    "target": null
+   },
+   "PF17": {
+    "label": "PF17",
+    "does": null,
+    "target": null
+   },
+   "PF18": {
+    "label": "PF18",
+    "does": null,
+    "target": null
+   },
+   "PF19": {
+    "label": "PF19",
+    "does": null,
+    "target": null
+   },
+   "PF20": {
+    "label": "PF20",
+    "does": null,
+    "target": null
+   },
+   "PF21": {
+    "label": "PF21",
+    "does": null,
+    "target": null
+   },
+   "PF22": {
+    "label": "PF22",
+    "does": null,
+    "target": null
+   },
+   "PF23": {
+    "label": "PF23",
+    "does": null,
+    "target": null
+   },
+   "PF24": {
+    "label": "PF24",
+    "does": null,
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:dad94c70d6bf",
+   "ev:06a0dcac81bb"
+  ]
+ },
+ "messages": [
+  {
+   "id": "coactvwc_1",
+   "keep": false,
+   "why": "sent by SEND-PLAIN-TEXT (SEND TEXT) in the WHEN OTHER of 0000-MAIN, for a COMMAREA context the web form never gives: not the form's message",
+   "evidence": [
+    "ev:dad94c70d6bf",
+    "ev:7cebe8615fbc"
+   ]
+  },
+  {
+   "id": "coactvwc_2",
+   "keep": true,
+   "condition": "shown with every answer: 9000-READ-ACCT clears the information message and 1200-SETUP-SCREEN-VARS then prompts for an account number",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2d540384166a",
+    "ev:8975775ccddd"
+   ]
+  },
+  {
+   "id": "coactvwc_3",
+   "keep": true,
+   "condition": "no account number was typed (blank or '*')",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:84cdc1680fad"
+   ]
+  },
+  {
+   "id": "coactvwc_4",
+   "keep": false,
+   "why": "set by 2210-EDIT-ACCOUNT for a blank account number, then replaced by 'No input received' (2200-EDIT-MAP-INPUTS, line 641) before the screen is sent",
+   "evidence": [
+    "ev:84cdc1680fad"
+   ]
+  },
+  {
+   "id": "coactvwc_5",
+   "keep": true,
+   "condition": "the account number typed is not 11 digits or is zero",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:dc0f4440ebca"
+   ]
+  },
+  {
+   "id": "coactvwc_6",
+   "keep": true,
+   "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:32c6adaab06d"
+   ]
+  },
+  {
+   "id": "coactvwc_7",
+   "keep": true,
+   "condition": "no account record has the account number (READ NOTFND)",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ed05ddc77fa2"
+   ]
+  },
+  {
+   "id": "coactvwc_8",
+   "keep": true,
+   "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
+   "operations": [
+    "accounts.read_coactvwc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:e93ba35566f2"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "acctsid",
+   "kind": "required",
+   "params": {},
+   "message": "coactvwc_3",
+   "lines": {
+    "from": 636,
+    "to": 641
+   },
+   "evidence": [
+    "ev:84cdc1680fad",
+    "ev:dc0f4440ebca"
+   ],
+   "operations": [
+    {
+     "operation": "accounts.read_coactvwc",
+     "evidence": [
+      "ev:dad94c70d6bf",
+      "ev:50b45fdbb8ba",
+      "ev:1105c11e546d",
+      "ev:534c79efb149"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{11}$)[0-9]{11}$"
+   },
+   "message": "coactvwc_5",
+   "lines": {
+    "from": 666,
+    "to": 674
+   },
+   "evidence": [
+    "ev:84cdc1680fad",
+    "ev:dc0f4440ebca"
+   ],
+   "operations": [
+    {
+     "operation": "accounts.read_coactvwc",
+     "evidence": [
+      "ev:dad94c70d6bf",
+      "ev:50b45fdbb8ba",
+      "ev:1105c11e546d",
+      "ev:534c79efb149"
+     ]
+    }
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

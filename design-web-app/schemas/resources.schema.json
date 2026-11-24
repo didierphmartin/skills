@@ -420,6 +420,39 @@
                     },
                     "additionalProperties": false
                   }
+                },
+                "stores": {
+                  "description": "every store the units one request of the operation runs read, rewrite, write or delete (the resource's own store, a store reached beside it, an alternate-index path), one entry per store and access",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "store",
+                      "access",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "store": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      },
+                      "access": {
+                        "enum": [
+                          "read",
+                          "rewrite",
+                          "write",
+                          "delete"
+                        ]
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false,
@@ -850,9 +883,57 @@
         "ends_when": {
           "type": "string",
           "minLength": 1
+        },
+        "confirms": {
+          "description": "true: the exchange whose outcome the user confirms before the operation is sent (the program answers it with confirm_message, e.g. 'validated, press F5'); the client shows that message in a confirm dialog first, the backend runs the next exchanges only when the program showed it",
+          "type": "boolean"
+        },
+        "confirm_message": {
+          "description": "with confirms: the message the program shows when the exchange is accepted (a message of the operation) and the map field it shows it in",
+          "type": "object",
+          "required": [
+            "id",
+            "map_field"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "map_field": {
+              "$ref": "common.schema.json#/$defs/mapField"
+            }
+          },
+          "additionalProperties": false
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "confirms": {
+                "const": true
+              }
+            },
+            "required": [
+              "confirms"
+            ]
+          },
+          "then": {
+            "required": [
+              "confirm_message"
+            ]
+          },
+          "else": {
+            "properties": {
+              "confirm_message": {
+                "not": {},
+                "description": "only with confirms: true"
+              }
+            }
+          }
+        }
+      ]
     },
     "nextWhen": {
       "type": "object",

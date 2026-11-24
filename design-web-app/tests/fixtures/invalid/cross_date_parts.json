@@ -1,0 +1,31 @@
+{
+ "why": "a date typed in parts names fields of the form, the rule's field first",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "date",
+    "params": {
+     "format": "YYYYMMDD",
+     "parts": [
+      "quantity",
+      "nowhere"
+     ]
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params/parts/1: no field named nowhere in form parts"
+}

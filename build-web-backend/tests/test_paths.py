@@ -26,7 +26,7 @@ def path_design(root, table="usrsec"):
     shutil.copytree(DESIGNS["carddemo"], design)
     p = design / "entities.json"
     E = json.loads(p.read_text())
-    e = E["entities"][0]
+    e = next(x for x in E["entities"] if x["store"] == "file:USRSEC")
     e["table"] = table
     cite = {"model_ids": ["file:USRSEC"], "evidence": e["evidence"][:1], "decided_by": "review"}
     e["indexes"] = [{"name": f"{table}_usrlnam", "columns": ["sec_usr_lname"], "unique": False},
@@ -111,10 +111,11 @@ out['cols'] = sorted(md.tables['usrsec'].c.keys())
 out['kind'] = {s: type(e).__name__ for s, e in ENTS.items()}
 out['base'] = ENTS['file:USRLNAM'].base.store
 """, f"sqlite:///{tmp_path / 'x.db'}")
-    assert got["tables"] == ["usrsec"]                              # a path has no table
+    assert got["tables"] == ["acctdat", "ccxref", "custdat", "usrsec"]    # a path has no table
     assert {"usrsec_usrlnam_key", "usrsec_usrlnam_seq", "usrsec_usrfnam_key"} <= set(got["cols"])
     assert "usrsec_usrfnam_seq" not in got["cols"]                  # a unique path needs no write order
-    assert got["kind"] == {"file:USRSEC": "Entity", PATH: "PathEntity", UNIQUE: "PathEntity"}
+    assert {s: k for s, k in got["kind"].items() if s in ("file:USRSEC", PATH, UNIQUE)} == {
+        "file:USRSEC": "Entity", PATH: "PathEntity", UNIQUE: "PathEntity"}
     assert got["base"] == "file:USRSEC"
 
 
@@ -288,7 +289,7 @@ with schema.engine().connect() as c:
     out['diff'] = [str(d) for d in compare_metadata(MigrationContext.configure(c), schema.metadata())]
     out['tables'] = sorted(sa.inspect(c).get_table_names())
 """, database)
-    assert got["tables"] == ["alembic_version", "usrsec"]
+    assert got["tables"] == ["acctdat", "alembic_version", "ccxref", "custdat", "usrsec"]
     assert got["diff"] == [], got["diff"]
 
 

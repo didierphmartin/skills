@@ -762,6 +762,17 @@
                           "allow_blank": {
                             "type": "boolean",
                             "description": "a blank value passes (the program checks only a non-blank one)"
+                          },
+                          "signed": {
+                            "type": "boolean",
+                            "description": "a sign may be typed (the program's field is signed)"
+                          },
+                          "format": {
+                            "enum": [
+                              "numval",
+                              "numval-c"
+                            ],
+                            "description": "the text the program tests with FUNCTION TEST-NUMVAL (spaces around, a leading or trailing sign, a decimal point) or TEST-NUMVAL-C (also a currency sign, comma separators, CR / DB); absent: digits with an optional decimal point (and sign when signed)"
                           }
                         },
                         "additionalProperties": false
@@ -792,6 +803,15 @@
                           "allow_blank": {
                             "type": "boolean",
                             "description": "a blank value passes (the program checks only a non-blank one)"
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            },
+                            "minItems": 2,
+                            "uniqueItems": true,
+                            "description": "the form fields typed apart whose values, in this order, make the date (the rule's field is the first)"
                           }
                         },
                         "additionalProperties": false

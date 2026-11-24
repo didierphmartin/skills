@@ -33,6 +33,7 @@ NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 AID = re.compile(r"^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$")
 OP_KINDS = ["list", "create", "read", "update", "delete", "action"]
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
+SERVER_ONLY = "server only, message shown as returned"     # a custom rule: the program's own check, not the client's
 KEY_DOES = ["submit", "entry", "navigate", "back", "exit", "clear", "page_next", "page_previous"]
 QUESTION_KINDS = ["grouping", "name", "login", "rule", "condition", "conversation", "access", "other"]
 ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "questions",
@@ -479,7 +480,7 @@ def stored_data(design, p, lines, message):
             fid = (opts.get(k) or {}).get("field") if isinstance(opts.get(k), dict) else None
             if fid and fid in ex.fields:
                 stored[ex.fields[fid]["name"].upper()] = f"the response of {c['command']}"
-    code = [(n, t) for n, t in cobol_scan.code_lines(ex.source(p), cobol_scan.source_format(u)) if a <= n <= b]
+    code = [(n, t) for n, t in cobol_scan.code_lines(ex.source(p), cobol_scan.source_format(u), u.get("file")) if a <= n <= b]
     named = set()
     for kind, text, n in cobol_scan.tokens(code):
         if kind == "word" and text in stored and text not in named:
@@ -527,7 +528,7 @@ def reached_by(design, p, line, ops):
     target = prog.routine_at(line)
     if target is None:
         return [], []
-    text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u)) if t.strip()]
+    text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u), u.get("file")) if t.strip()]
     code = [n for n, _ in text]
 
     def closure(starts, fall=False):
@@ -887,6 +888,8 @@ class Placement:
             if aid not in keys:
                 self.bad(kw, f"{aid} is no key of {self.p}'s screen")
                 continue
+            if isinstance(k, dict) and "does" in k and k["does"] is None:
+                continue                # the form does not offer the key (e.g. the program treats it as another)
             if not isinstance(k, dict) or k.get("does") not in KEY_DOES:
                 self.bad(kw + "/does", f"{k.get('does') if isinstance(k, dict) else k!r} is not a key action")
                 continue
@@ -1211,7 +1214,7 @@ class Placement:
             return None
         fn = COMPARE_AS[ca["transform"]]
         u = self.d.ex.units[self.p]
-        text = " ".join(t for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u))
+        text = " ".join(t for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u), u.get("file"))
                         if lines["from"] <= n <= lines["to"]).upper()
         if fn and not re.search(r"\bFUNCTION\s+" + re.escape(fn) + r"\b", text):
             self.bad(w + "/lines", f"lines {lines['from']}-{lines['to']} name no FUNCTION {fn}, which "
@@ -1222,7 +1225,7 @@ class Placement:
 
     def _code_lines(self):
         u = self.d.ex.units[self.p]
-        return [n for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u)) if t.strip()]
+        return [n for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u), u.get("file")) if t.strip()]
 
     def _answered_ops(self):
         """[(bundle opRef, the operation as the answer runs it)] of the program."""
@@ -1381,6 +1384,9 @@ class Placement:
                 for c in lst["columns"]:
                     if c["name"] in (x.get("labels") or {}):
                         c["label"] = x["labels"][c["name"]]
+        dropped = [k for k in self.d.keys_of(f, self.p)
+                   if (x.get("keys") or {}).get(k["aid"], {"does": 1}).get("does", 1) is None]
+        f["keys"] = [k for k in f["keys"] if not any(k is d for d in dropped)]
         for k in self.d.keys_of(f, self.p):
             if k["aid"] in (x.get("keys") or {}):
                 given = x["keys"][k["aid"]]
@@ -1539,11 +1545,12 @@ class Placement:
                 taken.add(qid)
                 ln = rule["lines"]
                 q = {"id": qid, "kind": "rule", "document": "screens.json", "path": "",
-                     "question": f"The check of {self.p} at lines {ln['from']}-{ln['to']} is no standard rule: "
-                                 f"{rule['params'].get('description', '')}. Keep it as a custom rule the client "
-                                 f"runs?",
+                     "question": f"The check of {self.p} at lines {ln['from']}-{ln['to']} is no standard rule the "
+                                 f"client can run: {rule['params'].get('description', '')}. Proposed: it stays the "
+                                 f"program's (server only): the program runs unchanged and its message comes back "
+                                 f"as it returns it; the client does not check it. Keep it so?",
                      "proposal": {"keep": True, "description": rule["params"].get("description"),
-                                  "message": rule["message"]},
+                                  "message": rule["message"], "runs": SERVER_ONLY},
                      "answer": None, "model_ids": rule["model_ids"], "evidence": rule["evidence"]}
                 D["questions"].append(q)
                 self.anchors[qid] = ("screens.json", rule, [])
