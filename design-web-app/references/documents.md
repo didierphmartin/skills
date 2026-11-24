@@ -17,7 +17,8 @@ commit; every document refuses keys outside its schema.
   through codemap's `evidence` tool). Both lists are non-empty and must resolve in the model export.
 - **Model references:** a key documented as *unit*, *screen*, *store* or *type* holds a model id of that kind
   (`model.json` → `files.units` / `files.screens` / `files.types`; a store is a `store` id of a unit's store
-  accesses). A key documented as *model id* holds any id of the export (fields included); *field of R* means a
+  accesses). A *record* is a type, or a field of a unit (`prog:X#FIELD`: the area a command reads INTO or writes
+  FROM when no copybook holds the layout); its fields are the field itself and every field under it. A key documented as *model id* holds any id of the export (fields included); *field of R* means a
   field id inside the record type R (nested records and named types followed).
 - **COMMAREA field:** a field inside a record that a command of some unit names in its `COMMAREA` option.
 - **`decided_by`:** `discovery` (written by a script from the model), `judgment` (from a bundle answer),
@@ -43,7 +44,7 @@ commit; every document refuses keys outside its schema.
 
 | key | content |
 |---|---|
-| `resources[]` | `name`; `store` (*store*); `record` (*type*: the record layout stored); `key` (*field of `record`*: the key field); `operations[]`; citations; `decided_by` |
+| `resources[]` | `name`; `store` (*store*); `record` (*record*: the record layout stored); `key` (*field of `record`*: the key field; null in a draft when discovery cannot tell, with a question); `operations[]`; citations; `decided_by` |
 | `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); citations; `decided_by` |
 | `request[]` | the request body's fields: `name`; `field` (*model id* of the record field whose type and length it has, or null) |
 | `conversation` | `exchanges[]` (at least one, in order) and `result` |
@@ -54,12 +55,13 @@ commit; every document refuses keys outside its schema.
 | `uses_version` | on an update: the opRef of the read of the same resource whose version token it sends back; its exchanges take `version.<v>` |
 | `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
 | `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
+| `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
 
 ## `entities.json` — the tables
 
 | key | content |
 |---|---|
-| `entities[]` | `table`; `store` (*store*); `record` (*type*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key); `indexes[]` `{name, columns[], unique}` (alternate indexes); `decisions[]`; citations; `decided_by` |
+| `entities[]` | `table`; `store` (*store*); `record` (*record*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key; null in a draft when the key is not known); `indexes[]` `{name, columns[], unique}` (alternate indexes); `decisions[]`; citations; `decided_by` |
 | `columns[]` | `name`; `type` `{sql, length?, precision?, scale?}`; `nullable`; `field` (*field of the table's `record`*: the record ↔ row mapping); `role` (optional, below); citations |
 | `decisions[]` | `field` (*model id*); `kind` `redefines` or `occurs`; `choice`; `why`; citations; `decided_by` (REDEFINES and OCCURS are never mapped silently) |
 
@@ -107,7 +109,7 @@ A `custom` rule is always a question in `decisions.json` (its `path` is the rule
 
 | key | content |
 |---|---|
-| `login` | `null` when the application has no login form: then no page and no API call is authenticated, and `claims` and `access` are empty. Otherwise: `form` (the form of kind `login`); `operation` (opRef of the sign-on: its program is `program`, its resource's store is `user_store`); `program` (*unit*); `screen` (*screen*); `user_id_field`, `password_field` (field names of the login form); `user_store` (*store*); `user_record` (*type*); `user_key`, `password` (*fields of `user_record`*; the password is stored hashed, see `entities.json` column roles); `role` (*field of `user_record`*: the user type, or null); `roles[]` `{value (as stored), name}` with citations (empty when `role` is null); citations; `decided_by` |
+| `login` | `null` when the application has no login form: then no page and no API call is authenticated, and `claims` and `access` are empty. Otherwise: `form` (the form of kind `login`); `operation` (opRef of the sign-on: its program is `program`, its resource's store is `user_store`); `program` (*unit*); `screen` (*screen*); `user_id_field`, `password_field` (field names of the login form); `user_store` (*store*); `user_record` (*record*); `user_key`, `password` (*fields of `user_record`*; the password is stored hashed, see `entities.json` column roles); `role` (*field of `user_record`*: the user type, or null); `roles[]` `{value (as stored), name}` with citations (empty when `role` is null); citations; `decided_by` |
 | `claims[]` | the JWT's named claims: `name`; `commarea_field` (a COMMAREA field the claim fills for every request); `from` (*model id*: where sign-on takes it); citations |
 | `access[]` | per role: `role` (a role name); `forms[]` (form names); `operations[]` (opRefs); citations; `decided_by`. Empty when `role` is null: every signed-on user may use every page. |
 | `session` | the web session id that stands for the CICS terminal id (per-terminal TS queues, `EIBTRMID`): `{scope, claim}`. With a login: `scope: "login"`, `claim` = the JWT claim holding a random id issued at sign-on (not one of `claims[]`). Without: `scope: "browser_tab"`, `claim: null`: the client makes a random id per browser tab and sends it with every call. The backend reads it as `session.id`. |
@@ -132,20 +134,81 @@ documents hold no NaN or infinity. `validate.py` → `canonical_json` / `documen
 
 Discovery writes `design/draft/{resources,entities,screens,auth}.json` and `design/decisions.json`.
 `validate.py --draft --design design/draft` checks them: `conversation` and `paging` may be null (not judged yet),
-`decisions.json` is read from the folder or its parent, `approved` must be false, and the hashes are not checked;
-everything else is checked as for the final documents.
+a resource's `key` and a table's `primary_key` may be null (not known: there is a question), `decisions.json` is
+read from the folder or its parent, `approved` must be false, and the hashes are not checked; everything else is
+checked as for the final documents.
+
+## Discovery (`discover.py`): what the drafts hold
+
+Deterministic, from the model export and the converted project's `handlers.py` / `screen_layouts.py` (read as
+text). Every entry is `decided_by: discovery`; whatever it cannot decide is a question (`answer: null`).
+
+- **Programs.** Each screen program (a unit with a map screen). One missing from the converted project's
+  `PROGRAMS` is `left_out` (`not in the converted project`); one with an `order.json` blocker and no operation is
+  `left_out` with the blocker's reason.
+- **Operations.** Per screen program, the file commands one request runs: its own, and those of the units it
+  LINKs to (through program definitions) or XCTLs to when they have no screen, transitively; the operation's
+  `program` is the screen program (the one the backend drives), the reached units are in its `model_ids`. Per
+  store: a browse (STARTBR / READNEXT / READPREV) → `list`; WRITE → `create`; REWRITE → `read` (the show step)
+  and `update`; DELETE → `delete`; another READ → `read`; the login program's keyed READ → the action `sign_on`.
+  Names are the kind, or `<kind>_<program>` when two programs of one resource give the same kind. `request` has
+  one field per map input outside the repeated rows (its record field: the field the input is moved to, or the
+  key when it reaches the key a command reads by; else null). `conversation` and `paging` are null.
+- **Resources.** One per (store, record). The record is the effect's record in the model, else the area the
+  command reads INTO / writes FROM; a command naming none (DELETE, ENDBR) takes the record its unit's other
+  commands on the store name. The key is the key field the commands name inside the record; else the record's
+  field at offset 0 with the key's length, and a question; else null and a question.
+- **Tables.** One per resource: one column per elementary field of the record (name from the field, `char(n)`
+  for text, `decimal(p,s)` for zoned and packed numbers, `smallint`/`integer`/`bigint` for binary ones); an
+  OCCURS is one column with an `occurs` decision, a REDEFINES is not stored (a `redefines` decision), each with a
+  question; the primary key is the key's column; `recoverable` from the model's file definition; the login
+  password's column gets `role: password_hash`. Alternate indexes are not drafted.
+- **Forms.** One per screen program, one per resource when its operations span several (with a `grouping`
+  question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
+  protected field, `type` numeric for NUM), the repeated rows as a list (a column on only some of the rows stays
+  separate fields, with a question; a column's label is the text above its first row), `entries` from its
+  operations, `title` from the first bright text in the top quarter of the map (else the map name). `kind` is
+  `login` for the login program, `menu` for a program with a menu table and no operation, else `form`.
+- **Keys.** The keys the program tests (`keys` of the unit, HANDLE AID); ENTER is added when the program receives
+  its map but tests other keys only. `label` from the map's key legend (`F3=Exit`), else the key; `does` is
+  `submit` (the key is sent to the program; judgment refines it).
+- **Navigation.** A menu table (an XCTL whose program is a field of an OCCURS table that REDEFINES a block of VALUE
+  clauses) gives one item per option (`option`, `label`, the target's form); an option whose program has no form
+  is a question. XCTL and RETURN TRANSID targets that have a form are items with `option` null.
+- **Rules.** From the map, per input field and input list column: `length {max}`, `numeric` for NUM, `required`
+  for MUSTENTER / MUSTFILL (`origin: map`, `message` null). Protected fields are `input: false`, not rules.
+- **Messages.** The literals a program MOVEs (or STRINGs, fields written `{NAME}`) into a field whose value reaches
+  a protected map field that receives at least one such literal, and the VALUE literals moved there; a text needs
+  a letter. `field` is the field the text is moved to; `condition` is null (judged later); attached to the
+  program's operations, or to its forms when it has none.
+- **Login.** A screen program is a candidate when it READs a record with a key taken from one map input, compares a
+  field of that record with another map input, XCTLs to another screen program, and moves into the COMMAREA of an
+  XCTL the user id and a field of the record that no input fills (the type). One candidate → `auth.json.login`
+  (user id / password fields, the user store and record, the password field, the type as `role`, `roles` from the
+  type's condition names (88 levels), the claims `user_id` and `role` ↔ the COMMAREA fields, the session claim
+  `session_id`) and a `login` question; two or more → `login` null and a `login` question listing them; none →
+  no login (`session.scope: browser_tab`).
+- **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
+  that role's condition (`IF <condition>` / ELSE), the login form excepted, and their entries' operations; an
+  `access` question.
+- **Not available.** Every `order.json` blocker of a program an operation reaches or a form shows, with the
+  operations and forms it affects, and a question (keep them or not).
+- **Converted project.** A screen program missing from `handlers.py` `PROGRAMS` is left out (above); a map field
+  missing from `screen_layouts.py` `LAYOUTS`, and a store whose record codec (`RECORDS`) is missing or names
+  other fields than the drafted record, are questions.
 
 ## Cross-checks (`validate.py`, after the schemas pass)
 
 1. Every document's `model.index_id` is the model's.
-2. Every `model_ids` and `evidence` entry resolves in the export; unit / screen / store / type keys hold an id of
+2. Every `model_ids` and `evidence` entry resolves in the export; unit / screen / store / record keys hold an id of
    that kind; other model-id keys resolve; a resource's `key`, a column's `field` and the login's `user_key`,
    `password`, `role` are fields of their record.
 3. Every screen program of the model (a unit with a map screen) is an operation's program, a form's program or a
    `left_out` entry.
 4. Every operation is used by a form entry; every entry, message, access and login opRef names an operation; a
    form's entries are operations of its resource.
-5. Every message is attached to at least one operation or form, each of which exists.
+5. Every message is attached to at least one operation or form, each of which exists; every `not_available`
+   entry names a unit and existing operations and forms.
 6. Names are unique: resources, operations within a resource, request fields, cursor keys and version values within
    an operation, response fields (`result.fields`, and `rows.columns` apart), messages, forms, tables, columns
    within a table, roles, claims, questions.

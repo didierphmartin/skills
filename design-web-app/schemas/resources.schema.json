@@ -9,7 +9,8 @@
     "model",
     "resources",
     "messages",
-    "left_out"
+    "left_out",
+    "not_available"
   ],
   "properties": {
     "schema_version": {
@@ -46,7 +47,10 @@
             "$ref": "common.schema.json#/$defs/modelId"
           },
           "key": {
-            "$ref": "common.schema.json#/$defs/modelId"
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+            "description": "a codemap model id: the key field of the record (null in a draft when discovery could not tell)",
+            "x-draft-nullable": true
           },
           "operations": {
             "type": "array",
@@ -604,6 +608,60 @@
           "reason": {
             "type": "string",
             "minLength": 1
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "not_available": {
+      "type": "array",
+      "description": "programs the documents use that hold commands the translation cannot run (order.json blockers): each stands as a refusal at its place",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "commands",
+          "reason",
+          "operations",
+          "forms",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/opRef"
+            },
+            "uniqueItems": true
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "uniqueItems": true
           },
           "model_ids": {
             "$ref": "common.schema.json#/$defs/modelIds"

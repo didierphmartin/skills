@@ -1,0 +1,12 @@
+{
+ "why": "a field inside a type is not a record",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/record",
+   "value": "cpy:PDPART#PART-ID"
+  }
+ ],
+ "expect": "resources.json/resources/1/record: cpy:PDPART#PART-ID is not a record of the model (a type or a field of a unit)"
+}

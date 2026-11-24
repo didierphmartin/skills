@@ -210,3 +210,18 @@ def test_draft_still_runs_the_cross_checks(tmp_path, capsys):
     assert code == 1
     assert out == ["resources.json/left_out: screen program prog:PDRPT is accounted for nowhere "
                    "(no operation, form or left_out entry)"]
+
+
+def test_draft_may_leave_a_key_open(tmp_path, capsys):
+    """Discovery cannot always tell a store's key (no key field inside the record): the draft leaves the resource's
+    key and the table's primary key null, with a decisions.json question; final documents need both."""
+    design, draft = _draft(tmp_path)
+    res = json.loads((draft / "resources.json").read_text())
+    res["resources"][1]["key"] = None
+    (draft / "resources.json").write_text(json.dumps(res))
+    ent = json.loads((draft / "entities.json").read_text())
+    ent["entities"][1]["primary_key"] = None
+    (draft / "entities.json").write_text(json.dumps(ent))
+    code = validate.main(["--design", str(draft), "--model", str(MODEL), "--draft"])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out)

@@ -168,7 +168,8 @@
               "$ref": "common.schema.json#/$defs/name"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-draft-nullable": true
           },
           "indexes": {
             "type": "array",

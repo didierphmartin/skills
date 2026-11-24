@@ -1,0 +1,30 @@
+{
+ "why": "not_available names known forms",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/not_available",
+   "value": {
+    "program": "prog:PDLIST",
+    "commands": [
+     "ENQ"
+    ],
+    "reason": "family not built yet: deferred",
+    "operations": [
+     "parts.list"
+    ],
+    "forms": [
+     "stock"
+    ],
+    "model_ids": [
+     "prog:PDLIST"
+    ],
+    "evidence": [
+     "ev:a00000000039"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/not_available/0/forms/0: no form named stock"
+}

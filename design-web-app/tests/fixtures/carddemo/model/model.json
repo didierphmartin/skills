@@ -1,0 +1,1551 @@
+{
+ "schema_version": "0.7",
+ "generated_by": {
+  "codemap": "codemap",
+  "plugins": {
+   "bms": "0.1.0",
+   "cobol": "0.8.9",
+   "csd": "0.2.0"
+  }
+ },
+ "index_id": "bf611d0f32f9",
+ "index_version": "e7ac2456bb01",
+ "source_root": "../src",
+ "languages": [
+  "cobol"
+ ],
+ "budget_tokens": 30000,
+ "part_source_tokens": 10000,
+ "token_estimate": "ceil(characters / 4) of the item as compact JSON",
+ "counts": {
+  "units": 18,
+  "types": 69,
+  "screens": 17,
+  "items": 28,
+  "routines": 402,
+  "tests": 0,
+  "steps": 5,
+  "blockers": 0
+ },
+ "coverage": {
+  "bms": {
+   "mapped": 931,
+   "total": 953,
+   "unmapped": [
+    {
+     "what": "BMS operand DSATTS",
+     "count": 5,
+     "examples": [
+      "DFHMDI line 25"
+     ]
+    },
+    {
+     "what": "BMS operand EXTATT",
+     "count": 12,
+     "examples": [
+      "DFHMSD line 19"
+     ]
+    },
+    {
+     "what": "BMS operand MAPATTS",
+     "count": 5,
+     "examples": [
+      "DFHMDI line 25"
+     ]
+    },
+    {
+     "what": "BMS operand STORAGE",
+     "count": 17,
+     "examples": [
+      "DFHMSD line 20",
+      "DFHMSD line 19"
+     ]
+    },
+    {
+     "what": "BMS operand TIOAPFX",
+     "count": 17,
+     "examples": [
+      "DFHMSD line 20",
+      "DFHMSD line 19"
+     ]
+    }
+   ]
+  },
+  "cobol": {
+   "mapped": 12747,
+   "total": 12782,
+   "unmapped": [
+    {
+     "what": "procedure code in a copybook (modelled in the programs that copy it)",
+     "count": 35,
+     "examples": [
+      "IF (FLG-(TESTVAR1)-NOT-OK OR FLG-(TESTVAR1)-BLANK) AND CDEMO",
+      "YYYY-STORE-PFKEY",
+      "EVALUATE TRUE WHEN EIBAID IS EQUAL TO DFHENTER SET CCARD-AID"
+     ]
+    }
+   ]
+  },
+  "csd": {
+   "mapped": 31,
+   "total": 84,
+   "unmapped": [
+    {
+     "what": "DEFINE DB2ENTRY",
+     "count": 2,
+     "examples": [
+      "AWS01PLN",
+      "CARDDEMO"
+     ]
+    },
+    {
+     "what": "DEFINE DB2TRAN",
+     "count": 3,
+     "examples": [
+      "CPVDTRAN",
+      "CTLITRAN",
+      "CTTUTRAN"
+     ]
+    },
+    {
+     "what": "DEFINE LIBRARY",
+     "count": 2,
+     "examples": [
+      "CARDDLIB",
+      "COM2DOLL"
+     ]
+    },
+    {
+     "what": "DEFINE MAPSET",
+     "count": 21,
+     "examples": [
+      "COPAU00",
+      "COPAU01",
+      "COTRTLI"
+     ]
+    },
+    {
+     "what": "DEFINE PROGRAM",
+     "count": 24,
+     "examples": [
+      "COPAUA0C",
+      "COPAUS0C",
+      "COPAUS1C"
+     ]
+    },
+    {
+     "what": "DEFINE TDQUEUE",
+     "count": 1,
+     "examples": [
+      "JOBS"
+     ]
+    }
+   ]
+  }
+ },
+ "plugin_kinds": [
+  {
+   "lang_kind": "bms.map",
+   "maps_to": "screen",
+   "guide": "guides/bms.md#bms-map"
+  },
+  {
+   "lang_kind": "cobol.cics-commarea",
+   "maps_to": "field",
+   "guide": "guides/cobol.md#cobol-cics-commarea"
+  },
+  {
+   "lang_kind": "cobol.copybook-fragment",
+   "maps_to": "type",
+   "guide": "guides/cobol.md#cobol-copybook-fragment"
+  },
+  {
+   "lang_kind": "cobol.paragraph",
+   "maps_to": "routine",
+   "guide": "guides/cobol.md#cobol-paragraph"
+  },
+  {
+   "lang_kind": "cobol.program",
+   "maps_to": "module",
+   "guide": "guides/cobol.md#cobol-program"
+  },
+  {
+   "lang_kind": "cobol.record",
+   "maps_to": "type",
+   "guide": "guides/cobol.md#cobol-record"
+  },
+  {
+   "lang_kind": "cobol.redefines",
+   "maps_to": "field",
+   "guide": "guides/cobol.md#cobol-redefines"
+  }
+ ],
+ "files": {
+  "units": {
+   "prog:COADM01C": "units/prog_COADM01C.json",
+   "prog:COSGN00C": "units/prog_COSGN00C.json",
+   "prog:COUSR00C": "units/prog_COUSR00C.json",
+   "prog:COUSR01C": "units/prog_COUSR01C.json",
+   "prog:COUSR02C": "units/prog_COUSR02C.json",
+   "prog:COUSR03C": "units/prog_COUSR03C.json"
+  },
+  "types": {
+   "cpy:COADM01": "types/cpy_COADM01.json",
+   "cpy:COADM01#COADM1AO": "types/cpy_COADM01_COADM1AO.json",
+   "cpy:COADM02Y": "types/cpy_COADM02Y.json",
+   "cpy:COCOM01Y": "types/cpy_COCOM01Y.json",
+   "cpy:COSGN00": "types/cpy_COSGN00.json",
+   "cpy:COSGN00#COSGN0AO": "types/cpy_COSGN00_COSGN0AO.json",
+   "cpy:COTTL01Y": "types/cpy_COTTL01Y.json",
+   "cpy:COUSR00": "types/cpy_COUSR00.json",
+   "cpy:COUSR00#COUSR0AO": "types/cpy_COUSR00_COUSR0AO.json",
+   "cpy:COUSR01": "types/cpy_COUSR01.json",
+   "cpy:COUSR01#COUSR1AO": "types/cpy_COUSR01_COUSR1AO.json",
+   "cpy:COUSR02": "types/cpy_COUSR02.json",
+   "cpy:COUSR02#COUSR2AO": "types/cpy_COUSR02_COUSR2AO.json",
+   "cpy:COUSR03": "types/cpy_COUSR03.json",
+   "cpy:COUSR03#COUSR3AO": "types/cpy_COUSR03_COUSR3AO.json",
+   "cpy:CSDAT01Y": "types/cpy_CSDAT01Y.json",
+   "cpy:CSMSG01Y": "types/cpy_CSMSG01Y.json",
+   "cpy:CSUSR01Y": "types/cpy_CSUSR01Y.json"
+  },
+  "screens": {
+   "screen:COADM01.COADM1A": "screens/screen_COADM01.COADM1A.json",
+   "screen:COSGN00.COSGN0A": "screens/screen_COSGN00.COSGN0A.json",
+   "screen:COUSR00.COUSR0A": "screens/screen_COUSR00.COUSR0A.json",
+   "screen:COUSR01.COUSR1A": "screens/screen_COUSR01.COUSR1A.json",
+   "screen:COUSR02.COUSR2A": "screens/screen_COUSR02.COUSR2A.json",
+   "screen:COUSR03.COUSR3A": "screens/screen_COUSR03.COUSR3A.json"
+  },
+  "items": {
+   "item:prog:COADM01C": "items/item_prog_COADM01C.json",
+   "item:prog:COSGN00C": "items/item_prog_COSGN00C.json",
+   "item:prog:COUSR00C": "items/item_prog_COUSR00C.json",
+   "item:prog:COUSR01C": "items/item_prog_COUSR01C.json",
+   "item:prog:COUSR02C": "items/item_prog_COUSR02C.json",
+   "item:prog:COUSR03C": "items/item_prog_COUSR03C.json"
+  },
+  "order": "order.json"
+ },
+ "guides": {
+  "bms": "guides/bms.md",
+  "cobol": "guides/cobol.md"
+ },
+ "tests": [],
+ "entry_points": [
+  {
+   "unit": "prog:COACTUPC",
+   "runnable": "yes",
+   "run_as": "run by transaction:CAUP",
+   "starts": [
+    {
+     "routine": "prog:COACTUPC#0000-MAIN",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COACTVWC",
+   "runnable": "yes",
+   "run_as": "run by transaction:CAVW",
+   "starts": [
+    {
+     "routine": "prog:COACTVWC#0000-MAIN",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COADM01C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CA00",
+   "starts": [
+    {
+     "routine": "prog:COADM01C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COBIL00C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CB00",
+   "starts": [
+    {
+     "routine": "prog:COBIL00C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COCRDLIC",
+   "runnable": "yes",
+   "run_as": "run by transaction:CCLI",
+   "starts": [
+    {
+     "routine": "prog:COCRDLIC#0000-MAIN",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COCRDSLC",
+   "runnable": "yes",
+   "run_as": "run by transaction:CCDL",
+   "starts": [
+    {
+     "routine": "prog:COCRDSLC#0000-MAIN",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COCRDUPC",
+   "runnable": "yes",
+   "run_as": "run by transaction:CCUP",
+   "starts": [
+    {
+     "routine": "prog:COCRDUPC#0000-MAIN",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COMEN01C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CM00",
+   "starts": [
+    {
+     "routine": "prog:COMEN01C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:CORPT00C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CR00",
+   "starts": [
+    {
+     "routine": "prog:CORPT00C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COSGN00C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CC00",
+   "starts": [
+    {
+     "routine": "prog:COSGN00C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COTRN00C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CT00",
+   "starts": [
+    {
+     "routine": "prog:COTRN00C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COTRN01C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CT01",
+   "starts": [
+    {
+     "routine": "prog:COTRN01C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COTRN02C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CT02",
+   "starts": [
+    {
+     "routine": "prog:COTRN02C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COUSR00C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CU00",
+   "starts": [
+    {
+     "routine": "prog:COUSR00C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COUSR01C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CU01",
+   "starts": [
+    {
+     "routine": "prog:COUSR01C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COUSR02C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CU02",
+   "starts": [
+    {
+     "routine": "prog:COUSR02C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  },
+  {
+   "unit": "prog:COUSR03C",
+   "runnable": "yes",
+   "run_as": "run by transaction:CU03",
+   "starts": [
+    {
+     "routine": "prog:COUSR03C#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  }
+ ],
+ "platform": [
+  {
+   "name": "CEEDAYS",
+   "kind": "routine",
+   "vendor": "ibm",
+   "params": [
+    {
+     "name": "input_char_date",
+     "direction": "in",
+     "picture": "halfword length-prefixed character string (VSTRING), 5 to 255 characters"
+    },
+    {
+     "name": "picture_string",
+     "direction": "in",
+     "picture": "halfword length-prefixed character string (VSTRING)"
+    },
+    {
+     "name": "output_Lilian_date",
+     "direction": "out",
+     "picture": "32-bit binary integer"
+    },
+    {
+     "name": "fc",
+     "direction": "out",
+     "picture": "12-byte feedback code"
+    }
+   ],
+   "behaviour": "Converts the date in input_char_date, laid out as picture_string describes (each picture character stands for a position of the input; delimiters are placeholders; Japanese era symbols change how the year is read), to a Lilian date: the number of days since the start of the Lilian calendar (the Gregorian calendar, October 1582). Valid dates run from 15 October 1582 to 31 December 9999; leading and trailing blanks are allowed. On a bad input output_Lilian_date is 0 and fc says why: CEE000 success; CEE2EB not enough data; CEE2EC date not valid; CEE2ED era not recognized; CEE2EH date out of the supported range; CEE2EL month not recognized; CEE2EM picture string incorrect; CEE2EO non-numeric data in a numeric field or the date does not match the picture; CEE2EP year-within-era is zero.",
+   "returns": null,
+   "source": "https://www.ibm.com/support/knowledgecenter/SSLTBW_2.2.0/com.ibm.zos.v2r2.ceea300/clcdays.htm"
+  },
+  {
+   "name": "DFHAID",
+   "kind": "copybook",
+   "vendor": "ibm",
+   "params": [],
+   "behaviour": "CICS's standard attention identifier list: one constant per 3270 attention key, to compare with the EIBAID field (the key the terminal user pressed) after a terminal control or BMS input operation. In COBOL the copybook is a set of 01-level items for WORKING-STORAGE. The CICS page lists each constant's meaning, not its byte; the byte of each key is the AID byte of IBM's 3270 Data Stream Programmer's Reference (figure \"Attention Identification (AID) Bytes Sent from the Display to the Application Program\"), matched to the constant by the key it names; the CICS API reference confirms ENTER as X'7D'. DFHOPID and DFHMSRE are matched to the magnetic reader AIDs (operator ID reader E6, mag reader number E7) by meaning.",
+   "returns": null,
+   "fields": [
+    {
+     "name": "DFHENTER",
+     "meaning": "ENTER key",
+     "value": "X'7D'"
+    },
+    {
+     "name": "DFHCLEAR",
+     "meaning": "CLEAR key",
+     "value": "X'6D'"
+    },
+    {
+     "name": "DFHPA1",
+     "meaning": "PA1 key",
+     "value": "X'6C'"
+    },
+    {
+     "name": "DFHPA2",
+     "meaning": "PA2 key",
+     "value": "X'6E'"
+    },
+    {
+     "name": "DFHPA3",
+     "meaning": "PA3 key",
+     "value": "X'6B'"
+    },
+    {
+     "name": "DFHPF1",
+     "meaning": "PF1 key",
+     "value": "X'F1'"
+    },
+    {
+     "name": "DFHPF2",
+     "meaning": "PF2 key",
+     "value": "X'F2'"
+    },
+    {
+     "name": "DFHPF3",
+     "meaning": "PF3 key",
+     "value": "X'F3'"
+    },
+    {
+     "name": "DFHPF4",
+     "meaning": "PF4 key",
+     "value": "X'F4'"
+    },
+    {
+     "name": "DFHPF5",
+     "meaning": "PF5 key",
+     "value": "X'F5'"
+    },
+    {
+     "name": "DFHPF6",
+     "meaning": "PF6 key",
+     "value": "X'F6'"
+    },
+    {
+     "name": "DFHPF7",
+     "meaning": "PF7 key",
+     "value": "X'F7'"
+    },
+    {
+     "name": "DFHPF8",
+     "meaning": "PF8 key",
+     "value": "X'F8'"
+    },
+    {
+     "name": "DFHPF9",
+     "meaning": "PF9 key",
+     "value": "X'F9'"
+    },
+    {
+     "name": "DFHPF10",
+     "meaning": "PF10 key",
+     "value": "X'7A'"
+    },
+    {
+     "name": "DFHPF11",
+     "meaning": "PF11 key",
+     "value": "X'7B'"
+    },
+    {
+     "name": "DFHPF12",
+     "meaning": "PF12 key",
+     "value": "X'7C'"
+    },
+    {
+     "name": "DFHPF13",
+     "meaning": "PF13 key",
+     "value": "X'C1'"
+    },
+    {
+     "name": "DFHPF14",
+     "meaning": "PF14 key",
+     "value": "X'C2'"
+    },
+    {
+     "name": "DFHPF15",
+     "meaning": "PF15 key",
+     "value": "X'C3'"
+    },
+    {
+     "name": "DFHPF16",
+     "meaning": "PF16 key",
+     "value": "X'C4'"
+    },
+    {
+     "name": "DFHPF17",
+     "meaning": "PF17 key",
+     "value": "X'C5'"
+    },
+    {
+     "name": "DFHPF18",
+     "meaning": "PF18 key",
+     "value": "X'C6'"
+    },
+    {
+     "name": "DFHPF19",
+     "meaning": "PF19 key",
+     "value": "X'C7'"
+    },
+    {
+     "name": "DFHPF20",
+     "meaning": "PF20 key",
+     "value": "X'C8'"
+    },
+    {
+     "name": "DFHPF21",
+     "meaning": "PF21 key",
+     "value": "X'C9'"
+    },
+    {
+     "name": "DFHPF22",
+     "meaning": "PF22 key",
+     "value": "X'4A'"
+    },
+    {
+     "name": "DFHPF23",
+     "meaning": "PF23 key",
+     "value": "X'4B'"
+    },
+    {
+     "name": "DFHPF24",
+     "meaning": "PF24 key",
+     "value": "X'4C'"
+    },
+    {
+     "name": "DFHOPID",
+     "meaning": "OPERID or MSR",
+     "value": "X'E6'"
+    },
+    {
+     "name": "DFHMSRE",
+     "meaning": "Extended (standard) MSR",
+     "value": "X'E7'"
+    },
+    {
+     "name": "DFHTRIG",
+     "meaning": "Trigger field",
+     "value": "X'7F'"
+    },
+    {
+     "name": "DFHPEN",
+     "meaning": "SELECTOR PEN or CURSOR SELECT key",
+     "value": "X'7E'"
+    },
+    {
+     "name": "DFHCLRP",
+     "meaning": "CLEAR PARTITION key (not applicable to minimum function BMS)",
+     "value": "X'6A'"
+    },
+    {
+     "name": "DFHSTRF",
+     "meaning": "Structured field pseudo-AID (not applicable to minimum function BMS)",
+     "value": "X'88'"
+    }
+   ],
+   "source": "https://www.ibm.com/docs/en/SSGMCP_5.4.0/reference/bms/dfhp401.html https://www.ibm.com/docs/en/SSGMCP_5.4.0/pdf/api-reference_pdf.pdf https://www.bighole.nl/pub/mirror/www.bitsavers.org/pdf/ibm/3270/GA23-0059-0_3270_Data_Stream_Programmers_Reference_Jan1981.pdf"
+  },
+  {
+   "name": "DFHBMSCA",
+   "kind": "copybook",
+   "vendor": "ibm",
+   "params": [],
+   "behaviour": "CICS's standard list of BMS attribute and printer control characters: constants to move into a map field's attribute byte (protection, intensity, MDT), extended attributes (color, highlighting, outlining, transparency, validation) and printer orders, and to test returned field flags. The CICS page lists meanings only (it gives DFHBMPSO X'0E' and DFHBMPSI X'0F' and refers to the 3274 Control Unit Reference Summary for the rest). A `value` is recorded only where IBM documentation fixes it: the field attribute constants whose meaning names a combination of protection, autoskip, numeric, intensity and MDT take that combination's byte from the API reference's \"Bitmap for attributes\" table (EBCDIC column); the color constants and DFHDFCOL take the color identifiers (X'00' default, F1 blue, F2 red, F3 pink, F4 green, F5 turquoise, F6 yellow, F7 neutral) and DFHBLINK, DFHREVRS, DFHUNDLN the highlighting values (F1, F2, F4) of the 3270 Data Stream Programmer's Reference. A constant without a `value` has none stated in the sources consulted: nothing is guessed.",
+   "returns": null,
+   "fields": [
+    {
+     "name": "DFHBMPEM",
+     "meaning": "Printer end-of-message"
+    },
+    {
+     "name": "DFHBMPNL",
+     "meaning": "Printer new-line"
+    },
+    {
+     "name": "DFHBMPFF",
+     "meaning": "Printer form feed"
+    },
+    {
+     "name": "DFHBMPCR",
+     "meaning": "Printer carriage return"
+    },
+    {
+     "name": "DFHBMASK",
+     "meaning": "Autoskip",
+     "value": "X'F0'"
+    },
+    {
+     "name": "DFHBMUNP",
+     "meaning": "Unprotected",
+     "value": "X'40'"
+    },
+    {
+     "name": "DFHBMUNN",
+     "meaning": "Unprotected and numeric",
+     "value": "X'50'"
+    },
+    {
+     "name": "DFHBMPRO",
+     "meaning": "Protected",
+     "value": "X'60'"
+    },
+    {
+     "name": "DFHBMBRY",
+     "meaning": "Bright",
+     "value": "X'C8'"
+    },
+    {
+     "name": "DFHBMDAR",
+     "meaning": "Dark",
+     "value": "X'4C'"
+    },
+    {
+     "name": "DFHBMFSE",
+     "meaning": "MDT set",
+     "value": "X'C1'"
+    },
+    {
+     "name": "DFHBMPRF",
+     "meaning": "Protected and MDT set",
+     "value": "X'61'"
+    },
+    {
+     "name": "DFHBMASF",
+     "meaning": "Autoskip and MDT set",
+     "value": "X'F1'"
+    },
+    {
+     "name": "DFHBMASB",
+     "meaning": "Autoskip and bright",
+     "value": "X'F8'"
+    },
+    {
+     "name": "DFHBMPSO",
+     "meaning": "Shift-out",
+     "value": "X'0E'"
+    },
+    {
+     "name": "DFHBMPSI",
+     "meaning": "Shift-in",
+     "value": "X'0F'"
+    },
+    {
+     "name": "DFHBMEOF",
+     "meaning": "Field erased"
+    },
+    {
+     "name": "DFHBMCUR",
+     "meaning": "Field containing cursor flagged"
+    },
+    {
+     "name": "DFHBMEC",
+     "meaning": "Erased field containing cursor (COBOL only)"
+    },
+    {
+     "name": "DFHBMFLG",
+     "meaning": "Flags (COBOL only)"
+    },
+    {
+     "name": "DFHBMDET",
+     "meaning": "Field detected"
+    },
+    {
+     "name": "DFHVAL",
+     "meaning": "Validation"
+    },
+    {
+     "name": "DFHOUTLN",
+     "meaning": "Field outlining attribute code"
+    },
+    {
+     "name": "DFHBKTRN",
+     "meaning": "Background transparency attribute code"
+    },
+    {
+     "name": "DFHSA",
+     "meaning": "Set attribute (SA) order"
+    },
+    {
+     "name": "DFHERROR",
+     "meaning": "Error code"
+    },
+    {
+     "name": "DFHCOLOR",
+     "meaning": "Color"
+    },
+    {
+     "name": "DFHPS",
+     "meaning": "Programmed symbols"
+    },
+    {
+     "name": "DFHHLT",
+     "meaning": "Highlight"
+    },
+    {
+     "name": "DFH3270",
+     "meaning": "Base 3270 field attribute"
+    },
+    {
+     "name": "DFHALL",
+     "meaning": "Reset all to defaults"
+    },
+    {
+     "name": "DFHDFCOL",
+     "meaning": "Default color",
+     "value": "X'00'"
+    },
+    {
+     "name": "DFHBASE",
+     "meaning": "Base programmed symbols"
+    },
+    {
+     "name": "DFHDFHI",
+     "meaning": "Normal"
+    },
+    {
+     "name": "DFHDFT",
+     "meaning": "Default"
+    },
+    {
+     "name": "DFHBLUE",
+     "meaning": "Blue",
+     "value": "X'F1'"
+    },
+    {
+     "name": "DFHRED",
+     "meaning": "Red",
+     "value": "X'F2'"
+    },
+    {
+     "name": "DFHPINK",
+     "meaning": "Pink",
+     "value": "X'F3'"
+    },
+    {
+     "name": "DFHGREEN",
+     "meaning": "Green",
+     "value": "X'F4'"
+    },
+    {
+     "name": "DFHTURQ",
+     "meaning": "Turquoise",
+     "value": "X'F5'"
+    },
+    {
+     "name": "DFHYELLO",
+     "meaning": "Yellow",
+     "value": "X'F6'"
+    },
+    {
+     "name": "DFHNEUTR",
+     "meaning": "Neutral",
+     "value": "X'F7'"
+    },
+    {
+     "name": "DFHBLINK",
+     "meaning": "Blink",
+     "value": "X'F1'"
+    },
+    {
+     "name": "DFHREVRS",
+     "meaning": "Reverse video",
+     "value": "X'F2'"
+    },
+    {
+     "name": "DFHUNDLN",
+     "meaning": "Underscore",
+     "value": "X'F4'"
+    },
+    {
+     "name": "DFHDFFR",
+     "meaning": "Default outline"
+    },
+    {
+     "name": "DFHUNDER",
+     "meaning": "Underline"
+    },
+    {
+     "name": "DFHRIGHT",
+     "meaning": "Right vertical line"
+    },
+    {
+     "name": "DFHOVER",
+     "meaning": "Overline"
+    },
+    {
+     "name": "DFHLEFT",
+     "meaning": "Left vertical line"
+    },
+    {
+     "name": "DFHBOX",
+     "meaning": "Underline, right and left vertical lines, and overline"
+    },
+    {
+     "name": "DFHSOSI",
+     "meaning": "SOSI=yes"
+    },
+    {
+     "name": "DFHTRANS",
+     "meaning": "Background transparency"
+    },
+    {
+     "name": "DFHOPAQ",
+     "meaning": "No background transparency"
+    },
+    {
+     "name": "DFHMFIL",
+     "meaning": "Mandatory fill (not usable in SA orders)"
+    },
+    {
+     "name": "DFHMENT",
+     "meaning": "Mandatory enter (not usable in SA orders)"
+    },
+    {
+     "name": "DFHMFE",
+     "meaning": "Mandatory fill and mandatory enter"
+    },
+    {
+     "name": "DFHMT",
+     "meaning": "Trigger"
+    },
+    {
+     "name": "DFHMFT",
+     "meaning": "Mandatory fill and trigger"
+    },
+    {
+     "name": "DFHMET",
+     "meaning": "Mandatory enter and trigger"
+    },
+    {
+     "name": "DFHMFET",
+     "meaning": "Mandatory fill, mandatory enter, and trigger"
+    },
+    {
+     "name": "DFHUNNOD",
+     "meaning": "Unprotected, nondisplay, nonprint, nondetectable, MDT",
+     "value": "X'4D'"
+    },
+    {
+     "name": "DFHUNIMD",
+     "meaning": "Unprotected, intensify, light-pen detectable, MDT",
+     "value": "X'C9'"
+    },
+    {
+     "name": "DFHUNNUM",
+     "meaning": "Unprotected, numeric, MDT",
+     "value": "X'D1'"
+    },
+    {
+     "name": "DFHUNNUB",
+     "meaning": "Unprotected, numeric, intensify, light-pen detectable",
+     "value": "X'D8'"
+    },
+    {
+     "name": "DFHUNINT",
+     "meaning": "Unprotected, numeric, intensify, light-pen detectable, MDT",
+     "value": "X'D9'"
+    },
+    {
+     "name": "DFHUNNON",
+     "meaning": "Unprotected, numeric, nondisplay, nonprint, nondetectable, MDT",
+     "value": "X'5D'"
+    },
+    {
+     "name": "DFHPROTI",
+     "meaning": "Protected, intensify, light-pen detectable",
+     "value": "X'E8'"
+    },
+    {
+     "name": "DFHPROTN",
+     "meaning": "Protected, nondisplay, nonprint, nondetectable",
+     "value": "X'6C'"
+    }
+   ],
+   "source": "https://www.ibm.com/docs/SSGMCP_6.1.0/reference-applications/bms/dfhp401.html https://www.ibm.com/docs/en/SSGMCP_5.4.0/pdf/api-reference_pdf.pdf https://www.bighole.nl/pub/mirror/www.bitsavers.org/pdf/ibm/3270/GA23-0059-0_3270_Data_Stream_Programmers_Reference_Jan1981.pdf"
+  },
+  {
+   "name": "DFHRESP",
+   "kind": "values",
+   "vendor": "ibm",
+   "params": [],
+   "behaviour": "The condition numbers of CICS's DFHRESP(name) translator function: DFHRESP(NORMAL) and the name of each condition stand for the number EIBRESP (or a RESP option's field) holds after an EXEC CICS command. Each EIBRESP value relates to one condition whatever command raised it. The numbers are those the API reference gives with each condition (\"<number> <NAME>\") and the response-codes page lists in decimal; NORMAL is 0 (the normal return) per the RESP option's documentation. The names a program uses that are missing here are not guessed: they are reported unresolved.",
+   "returns": null,
+   "values": [
+    {
+     "name": "NORMAL",
+     "value": 0
+    },
+    {
+     "name": "ERROR",
+     "value": 1
+    },
+    {
+     "name": "RDATT",
+     "value": 2
+    },
+    {
+     "name": "WRBRK",
+     "value": 3
+    },
+    {
+     "name": "EOF",
+     "value": 4
+    },
+    {
+     "name": "EODS",
+     "value": 5
+    },
+    {
+     "name": "EOC",
+     "value": 6
+    },
+    {
+     "name": "INBFMH",
+     "value": 7
+    },
+    {
+     "name": "NONVAL",
+     "value": 9
+    },
+    {
+     "name": "NOSTART",
+     "value": 10
+    },
+    {
+     "name": "TERMIDERR",
+     "value": 11
+    },
+    {
+     "name": "FILENOTFOUND",
+     "value": 12
+    },
+    {
+     "name": "NOTFND",
+     "value": 13
+    },
+    {
+     "name": "DUPREC",
+     "value": 14
+    },
+    {
+     "name": "DUPKEY",
+     "value": 15
+    },
+    {
+     "name": "INVREQ",
+     "value": 16
+    },
+    {
+     "name": "IOERR",
+     "value": 17
+    },
+    {
+     "name": "NOSPACE",
+     "value": 18
+    },
+    {
+     "name": "NOTOPEN",
+     "value": 19
+    },
+    {
+     "name": "ENDFILE",
+     "value": 20
+    },
+    {
+     "name": "ILLOGIC",
+     "value": 21
+    },
+    {
+     "name": "LENGERR",
+     "value": 22
+    },
+    {
+     "name": "QZERO",
+     "value": 23
+    },
+    {
+     "name": "SIGNAL",
+     "value": 24
+    },
+    {
+     "name": "QBUSY",
+     "value": 25
+    },
+    {
+     "name": "ITEMERR",
+     "value": 26
+    },
+    {
+     "name": "PGMIDERR",
+     "value": 27
+    },
+    {
+     "name": "TRANSIDERR",
+     "value": 28
+    },
+    {
+     "name": "ENDDATA",
+     "value": 29
+    },
+    {
+     "name": "EXPIRED",
+     "value": 31
+    },
+    {
+     "name": "RETPAGE",
+     "value": 32
+    },
+    {
+     "name": "RTEFAIL",
+     "value": 33
+    },
+    {
+     "name": "RTESOME",
+     "value": 34
+    },
+    {
+     "name": "TSIOERR",
+     "value": 35
+    },
+    {
+     "name": "MAPFAIL",
+     "value": 36
+    },
+    {
+     "name": "INVERRTERM",
+     "value": 37
+    },
+    {
+     "name": "INVMPSZ",
+     "value": 38
+    },
+    {
+     "name": "IGREQID",
+     "value": 39
+    },
+    {
+     "name": "OVERFLOW",
+     "value": 40
+    },
+    {
+     "name": "INVLDC",
+     "value": 41
+    },
+    {
+     "name": "NOSTG",
+     "value": 42
+    },
+    {
+     "name": "JIDERR",
+     "value": 43
+    },
+    {
+     "name": "QIDERR",
+     "value": 44
+    },
+    {
+     "name": "NOJBUFSP",
+     "value": 45
+    },
+    {
+     "name": "DSSTAT",
+     "value": 46
+    },
+    {
+     "name": "SELNERR",
+     "value": 47
+    },
+    {
+     "name": "FUNCERR",
+     "value": 48
+    },
+    {
+     "name": "UNEXPIN",
+     "value": 49
+    },
+    {
+     "name": "NOPASSBKRD",
+     "value": 50
+    },
+    {
+     "name": "NOPASSBKWR",
+     "value": 51
+    },
+    {
+     "name": "SYSIDERR",
+     "value": 53
+    },
+    {
+     "name": "ISCINVREQ",
+     "value": 54
+    },
+    {
+     "name": "ENQBUSY",
+     "value": 55
+    },
+    {
+     "name": "ENVDEFERR",
+     "value": 56
+    },
+    {
+     "name": "IGREQCD",
+     "value": 57
+    },
+    {
+     "name": "SESSIONERR",
+     "value": 58
+    },
+    {
+     "name": "SYSBUSY",
+     "value": 59
+    },
+    {
+     "name": "SESSBUSY",
+     "value": 60
+    },
+    {
+     "name": "NOTALLOC",
+     "value": 61
+    },
+    {
+     "name": "CBIDERR",
+     "value": 62
+    },
+    {
+     "name": "INVPARTNSET",
+     "value": 64
+    },
+    {
+     "name": "INVPARTN",
+     "value": 65
+    },
+    {
+     "name": "PARTNFAIL",
+     "value": 66
+    },
+    {
+     "name": "USERIDERR",
+     "value": 69
+    },
+    {
+     "name": "NOTAUTH",
+     "value": 70
+    },
+    {
+     "name": "VOLIDERR",
+     "value": 71
+    },
+    {
+     "name": "SUPPRESSED",
+     "value": 72
+    },
+    {
+     "name": "NOSPOOL",
+     "value": 80
+    },
+    {
+     "name": "TERMERR",
+     "value": 81
+    },
+    {
+     "name": "ROLLEDBACK",
+     "value": 82
+    },
+    {
+     "name": "END",
+     "value": 83
+    },
+    {
+     "name": "DISABLED",
+     "value": 84
+    },
+    {
+     "name": "ALLOCERR",
+     "value": 85
+    },
+    {
+     "name": "STRELERR",
+     "value": 86
+    },
+    {
+     "name": "OPENERR",
+     "value": 87
+    },
+    {
+     "name": "SPOLBUSY",
+     "value": 88
+    },
+    {
+     "name": "SPOLERR",
+     "value": 89
+    },
+    {
+     "name": "NODEIDERR",
+     "value": 90
+    },
+    {
+     "name": "TASKIDERR",
+     "value": 91
+    },
+    {
+     "name": "TCIDERR",
+     "value": 92
+    },
+    {
+     "name": "DSNNOTFOUND",
+     "value": 93
+    },
+    {
+     "name": "MODELIDERR",
+     "value": 95
+    },
+    {
+     "name": "PARTNERIDERR",
+     "value": 97
+    },
+    {
+     "name": "PROFILEIDERR",
+     "value": 98
+    },
+    {
+     "name": "NETNAMEIDERR",
+     "value": 99
+    },
+    {
+     "name": "LOCKED",
+     "value": 100
+    },
+    {
+     "name": "UOWNOTFOUND",
+     "value": 102
+    },
+    {
+     "name": "CHANGED",
+     "value": 105
+    },
+    {
+     "name": "PROCESSBUSY",
+     "value": 106
+    },
+    {
+     "name": "ACTIVITYBUSY",
+     "value": 107
+    },
+    {
+     "name": "PROCESSERR",
+     "value": 108
+    },
+    {
+     "name": "ACTIVITYERR",
+     "value": 109
+    },
+    {
+     "name": "CONTAINERERR",
+     "value": 110
+    },
+    {
+     "name": "EVENTERR",
+     "value": 111
+    },
+    {
+     "name": "TOKENERR",
+     "value": 112
+    },
+    {
+     "name": "NOTFINISHED",
+     "value": 113
+    },
+    {
+     "name": "TIMERERR",
+     "value": 115
+    },
+    {
+     "name": "SYMBOLERR",
+     "value": 116
+    },
+    {
+     "name": "TEMPLATERR",
+     "value": 117
+    },
+    {
+     "name": "CSDERR",
+     "value": 119
+    },
+    {
+     "name": "DUPRES",
+     "value": 120
+    },
+    {
+     "name": "RESUNAVAIL",
+     "value": 121
+    },
+    {
+     "name": "CHANNELERR",
+     "value": 122
+    },
+    {
+     "name": "CCSIDERR",
+     "value": 123
+    },
+    {
+     "name": "TIMEDOUT",
+     "value": 124
+    },
+    {
+     "name": "CODEPAGEERR",
+     "value": 125
+    },
+    {
+     "name": "INCOMPLETE",
+     "value": 126
+    },
+    {
+     "name": "APPNOTFOUND",
+     "value": 127
+    },
+    {
+     "name": "BUSY",
+     "value": 128
+    }
+   ],
+   "source": "https://www.ibm.com/docs/en/SSGMCP_5.4.0/pdf/api-reference_pdf.pdf https://www.ibm.com/docs/en/SSGMCP_5.6.0/reference-diagnostics/eib/dfha8c0035.html https://www.ibm.com/docs/en/cics-ts/6.1?topic=code-how-use-resp-resp2-options https://www.ibm.com/docs/en/SSGMCP_5.6.0/reference-applications/commands-api/dfhp4_readqtd.html"
+  }
+ ],
+ "transactions": {
+  "CA00": "prog:COADM01C",
+  "CAUP": "prog:COACTUPC",
+  "CAVW": "prog:COACTVWC",
+  "CB00": "prog:COBIL00C",
+  "CC00": "prog:COSGN00C",
+  "CCDL": "prog:COCRDSLC",
+  "CCLI": "prog:COCRDLIC",
+  "CCUP": "prog:COCRDUPC",
+  "CDV1": "prog:COCRDSEC",
+  "CM00": "prog:COMEN01C",
+  "CP00": "prog:COPAUA0C",
+  "CPVD": "prog:COPAUS1C",
+  "CPVS": "prog:COPAUS0C",
+  "CR00": "prog:CORPT00C",
+  "CT00": "prog:COTRN00C",
+  "CT01": "prog:COTRN01C",
+  "CT02": "prog:COTRN02C",
+  "CTLI": "prog:COTRTLIC",
+  "CTTU": "prog:COTRTUPC",
+  "CU00": "prog:COUSR00C",
+  "CU01": "prog:COUSR01C",
+  "CU02": "prog:COUSR02C",
+  "CU03": "prog:COUSR03C"
+ },
+ "definitions": {
+  "file": {
+   "ACCTDAT": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:20efb5749ffa"
+    ]
+   },
+   "CARDAIX": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:a625b4ac5026"
+    ]
+   },
+   "CARDDAT": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:d41a97710ae5"
+    ]
+   },
+   "CCXREF": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:32f1e8e9b4ca"
+    ]
+   },
+   "CUSTDAT": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:0cac2393a965"
+    ]
+   },
+   "CXACAIX": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:f104f413789e"
+    ]
+   },
+   "TRANSACT": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:98e1f97543fe"
+    ]
+   },
+   "USRSEC": {
+    "attributes": {
+     "recovery": "NONE",
+     "dataset": "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS"
+    },
+    "recoverable": false,
+    "evidence": [
+     "ev:28e9ec24d248"
+    ]
+   }
+  }
+ },
+ "platform_profile": {
+  "name": "zos",
+  "source": "default",
+  "encoding": "cp037",
+  "collation": "cp037",
+  "cics": "cics-ts",
+  "definitions": "csd",
+  "dialect": "ibm",
+  "files": "vsam",
+  "numbers": {
+   "sign": "ebcdic",
+   "trunc": "std",
+   "comp5": "big",
+   "binary_size": "ibm"
+  },
+  "locale": "C",
+  "arith": "compat"
+ }
+}

@@ -112,6 +112,19 @@ class Model:
         type_docs = {mid: d for (g, mid), d in docs.items() if g == "types"}
         lazy = {mid: (lambda seen, d=d: _field_ids(d.get("fields"), lazy, seen)) for mid, d in type_docs.items()}
         self.type_fields = {mid: lazy[mid]((mid,)) for mid in type_docs}
+        # a record is a type, or a field of a unit (the record a command reads INTO or writes FROM when no copybook
+        # holds its layout); its fields are the field itself and every field under it
+        def unit_records(fields):
+            for f in fields or []:
+                if f.get("id"):
+                    self.type_fields.setdefault(f["id"], _field_ids([f], lazy))
+                t = f.get("type") or {}
+                unit_records(t.get("fields"))
+                unit_records((t.get("of") or {}).get("fields") if isinstance(t.get("of"), dict) else None)
+        for (g, mid), d in docs.items():
+            if g == "units":
+                unit_records(d.get("fields"))
+        self.records = set(self.type_fields)
 
         self.unit_screens, self.commarea_fields = {}, set()
         for (g, mid), d in docs.items():
@@ -310,9 +323,9 @@ class Cross:
         if v not in self.m.stores:
             self.bad(path, f"{v} is not a store of the model")
 
-    def type(self, path, v):
-        if v not in self.m.types:
-            self.bad(path, f"{v} is not a type of the model")
+    def record(self, path, v):
+        if v not in self.m.records:
+            self.bad(path, f"{v} is not a record of the model (a type or a field of a unit)")
 
     def anyid(self, path, v):
         if v is not None and v not in self.m.ids:
@@ -344,6 +357,7 @@ class Cross:
         self.forms()
         self.operations()
         self.messages()
+        self.not_available()
         self.accounted()
         self.auth()
         self.passwords()
@@ -383,7 +397,7 @@ class Cross:
             rp = f"resources.json/resources/{i}"
             self.dup(names, rp + "/name", "resource name", r["name"])
             self.store(rp + "/store", r["store"])
-            self.type(rp + "/record", r["record"])
+            self.record(rp + "/record", r["record"])
             self.record_field(rp + "/key", r["key"], r["record"])
             if r["store"] not in entity_stores:
                 self.bad(rp + "/store", f"no entity has store {r['store']}")
@@ -395,6 +409,17 @@ class Cross:
                 self.unit(op + "/program", o["program"])
         for i, left in enumerate(R["left_out"]):
             self.unit(f"resources.json/left_out/{i}/program", left["program"])
+
+    def not_available(self):
+        for i, n in enumerate(self.d["resources.json"]["not_available"]):
+            np_ = f"resources.json/not_available/{i}"
+            self.unit(np_ + "/program", n["program"])
+            for k, ref in enumerate(n["operations"]):
+                if ref not in self.ops:
+                    self.bad(f"{np_}/operations/{k}", f"unknown operation {ref}")
+            for k, f in enumerate(n["forms"]):
+                if f not in self.form_names:
+                    self.bad(f"{np_}/forms/{k}", f"no form named {f}")
 
     def operations(self):
         """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
@@ -512,13 +537,13 @@ class Cross:
             ep = f"entities.json/entities/{i}"
             self.dup(tables, ep + "/table", "table name", e["table"])
             self.store(ep + "/store", e["store"])
-            self.type(ep + "/record", e["record"])
+            self.record(ep + "/record", e["record"])
             cols = set()
             for j, c in enumerate(e["columns"]):
                 self.dup(cols, f"{ep}/columns/{j}/name", "column name", c["name"], f" in table {e['table']}")
                 self.record_field(f"{ep}/columns/{j}/field", c["field"], e["record"])
             where = f" in table {e['table']}"
-            for j, c in enumerate(e["primary_key"]):
+            for j, c in enumerate(e["primary_key"] or []):
                 if c not in cols:
                     self.bad(f"{ep}/primary_key/{j}", f"no column named {c}{where}")
             for j, ix in enumerate(e["indexes"]):
@@ -672,7 +697,7 @@ class Cross:
                 if login["screen"] not in form["screens"]:
                     self.bad(lp + "/screen", f"{login['screen']} is not a screen of form {form['name']}")
             self.store(lp + "/user_store", login["user_store"])
-            self.type(lp + "/user_record", login["user_record"])
+            self.record(lp + "/user_record", login["user_record"])
             for key in ("user_key", "password", "role"):
                 self.record_field(f"{lp}/{key}", login[key], login["user_record"])
             for i, role in enumerate(login["roles"]):
