@@ -228,6 +228,172 @@
    "decided_by": "discovery"
   },
   {
+   "table": "carddat",
+   "store": "file:CARDDAT",
+   "record": "cpy:CVACT02Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "card_num",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-NUM",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-NUM"
+     ],
+     "evidence": [
+      "ev:b46db5260105"
+     ]
+    },
+    {
+     "name": "card_acct_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 11,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-ACCT-ID",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-ACCT-ID"
+     ],
+     "evidence": [
+      "ev:1c796db56b0b"
+     ]
+    },
+    {
+     "name": "card_cvv_cd",
+     "type": {
+      "sql": "decimal",
+      "precision": 3,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-CVV-CD",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-CVV-CD"
+     ],
+     "evidence": [
+      "ev:1e1b8b0dcacc"
+     ]
+    },
+    {
+     "name": "card_embossed_name",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-EMBOSSED-NAME",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-EMBOSSED-NAME"
+     ],
+     "evidence": [
+      "ev:d231befbaab6"
+     ]
+    },
+    {
+     "name": "card_expiraion_date",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-EXPIRAION-DATE",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-EXPIRAION-DATE"
+     ],
+     "evidence": [
+      "ev:266dd5705bd7"
+     ]
+    },
+    {
+     "name": "card_active_status",
+     "type": {
+      "sql": "char",
+      "length": 1
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#CARD-ACTIVE-STATUS",
+     "model_ids": [
+      "cpy:CVACT02Y#CARD-ACTIVE-STATUS"
+     ],
+     "evidence": [
+      "ev:daba30dea49c"
+     ]
+    },
+    {
+     "name": "filler",
+     "type": {
+      "sql": "char",
+      "length": 59
+     },
+     "nullable": false,
+     "field": "cpy:CVACT02Y#FILLER-1",
+     "model_ids": [
+      "cpy:CVACT02Y#FILLER-1"
+     ],
+     "evidence": [
+      "ev:d44df7e1a412"
+     ]
+    }
+   ],
+   "primary_key": [
+    "card_num"
+   ],
+   "indexes": [
+    {
+     "name": "carddat_cardaix",
+     "columns": [
+      "card_acct_id"
+     ],
+     "unique": false
+    }
+   ],
+   "decisions": [],
+   "model_ids": [
+    "file:CARDDAT",
+    "cpy:CVACT02Y"
+   ],
+   "evidence": [
+    "ev:d41a97710ae5"
+   ],
+   "decided_by": "discovery",
+   "paths": [
+    {
+     "store": "file:CARDAIX",
+     "index": "carddat_cardaix",
+     "unique": false,
+     "model_ids": [
+      "cpy:CVACT02Y",
+      "cpy:CVACT02Y#CARD-ACCT-ID",
+      "cpy:CVACT02Y#CARD-NUM",
+      "file:CARDAIX",
+      "file:CARDDAT",
+      "prog:COCRDLIC",
+      "prog:COCRDSLC",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:567d2c248ec1",
+      "ev:2b9e715e5a09",
+      "ev:7977c49cb291",
+      "ev:8beefdcc0bd8",
+      "ev:024ab1212f53",
+      "ev:c32b17bce4d9",
+      "ev:5f7e43c93ea8",
+      "ev:af0fcc687436",
+      "ev:d41a97710ae5",
+      "ev:a625b4ac5026"
+     ],
+     "decided_by": "review"
+    }
+   ]
+  },
+  {
    "table": "usrsec",
    "store": "file:USRSEC",
    "record": "cpy:CSUSR01Y",

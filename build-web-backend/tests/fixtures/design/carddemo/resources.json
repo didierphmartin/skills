@@ -1566,6 +1566,881 @@
    "decided_by": "judgment"
   },
   {
+   "name": "cards",
+   "store": "file:CARDDAT",
+   "record": "cpy:CVACT02Y",
+   "key": "cpy:CVACT02Y#CARD-NUM",
+   "operations": [
+    {
+     "name": "list",
+     "kind": "list",
+     "program": "prog:COCRDLIC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+          "from": "literal:COCRDLIC"
+         },
+         {
+          "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+          "from": "literal:9"
+         }
+        ],
+        "ends_when": "the program sends the first 7 cards from the start of the card file, only those of the account and the card number typed when they are, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PAGENO",
+         "to": "page"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": [],
+       "rows": {
+        "list": "rows",
+        "columns": [
+         {
+          "column": "acctno",
+          "to": "account_id"
+         },
+         {
+          "column": "crdnum",
+          "to": "card_number"
+         },
+         {
+          "column": "crdsts",
+          "to": "active"
+         }
+        ]
+       }
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:77251789dd07",
+      "ev:2b9e715e5a09",
+      "ev:7977c49cb291",
+      "ev:9d4b1ada3372",
+      "ev:9835ccb35e82",
+      "ev:8beefdcc0bd8",
+      "ev:024ab1212f53",
+      "ev:d7c95191fdbd",
+      "ev:0a886554bca3",
+      "ev:b545725e0135",
+      "ev:ad6993adc23f",
+      "ev:df82226699f4"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDLIC"
+       ],
+       "evidence": [
+        "ev:77251789dd07",
+        "ev:2b9e715e5a09",
+        "ev:7977c49cb291",
+        "ev:9835ccb35e82",
+        "ev:8beefdcc0bd8",
+        "ev:024ab1212f53"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "paging": {
+      "page_size": 7,
+      "order": [
+       {
+        "field": "cpy:CVACT02Y#CARD-NUM",
+        "direction": "asc"
+       }
+      ],
+      "cursor_keys": [
+       {
+        "name": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "name": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "name": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "name": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "name": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "name": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "name": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "name": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "name": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "next_from": [
+       {
+        "key": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "key": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "key": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "key": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "key": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "key": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "key": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "key": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "key": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "previous_from": [
+       {
+        "key": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "key": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "key": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "key": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "key": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "key": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "key": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "key": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "key": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "next_exchange": {
+       "aid": "PF8",
+       "fields_from": [
+        {
+         "map_field": "ACCTSID",
+         "from": "cursor.account_filter"
+        },
+        {
+         "map_field": "CARDSID",
+         "from": "cursor.card_filter"
+        }
+       ],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+         "from": "literal:COCRDLIC"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+         "from": "cursor.first_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+         "from": "cursor.first_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+         "from": "cursor.last_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+         "from": "cursor.last_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+         "from": "cursor.last_page_shown"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 7 cards (of the filters typed) after the last one shown, or says there are no more pages"
+      },
+      "previous_exchange": {
+       "aid": "PF7",
+       "fields_from": [
+        {
+         "map_field": "ACCTSID",
+         "from": "cursor.account_filter"
+        },
+        {
+         "map_field": "CARDSID",
+         "from": "cursor.card_filter"
+        }
+       ],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+         "from": "literal:COCRDLIC"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+         "from": "cursor.first_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+         "from": "cursor.first_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+         "from": "cursor.last_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+         "from": "cursor.last_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+         "from": "cursor.last_page_shown"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 7 cards (of the filters typed) before the first one shown, or says there are no previous pages"
+      },
+      "end_when": {
+       "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+       "values": [
+        "\u0000"
+       ],
+       "model_ids": [
+        "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+        "prog:COCRDLIC#9000-READ-FORWARD"
+       ],
+       "evidence": [
+        "ev:d431213b2a76",
+        "ev:b545725e0135"
+       ]
+      }
+     }
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:COCRDSLC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDAIX",
+      "file:CARDDAT",
+      "prog:COCRDSLC"
+     ],
+     "evidence": [
+      "ev:c32b17bce4d9",
+      "ev:567d2c248ec1",
+      "ev:d7731e7ed298",
+      "ev:aa753f90e0f1",
+      "ev:b406dff2578f",
+      "ev:4b46e05ea2f8"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CARDAIX",
+        "prog:COCRDSLC"
+       ],
+       "evidence": [
+        "ev:567d2c248ec1"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDSLC"
+       ],
+       "evidence": [
+        "ev:c32b17bce4d9"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "read_for_update",
+     "kind": "read",
+     "program": "prog:COCRDUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      },
+      {
+       "name": "crdname",
+       "field": null
+      },
+      {
+       "name": "crdstcd",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+          "from": "literal: "
+         }
+        ],
+        "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it for changes, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:5f7e43c93ea8",
+      "ev:af0fcc687436",
+      "ev:15264a2c88c4",
+      "ev:2077d4e66b05",
+      "ev:94c1e7647971",
+      "ev:b484d45475f7",
+      "ev:92d7b77c23c0"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:5f7e43c93ea8",
+        "ev:af0fcc687436"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:15264a2c88c4"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "version": [
+      {
+       "name": "change_action",
+       "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION"
+      },
+      {
+       "name": "old_account",
+       "field": "prog:COCRDUPC#CCUP-OLD-ACCTID"
+      },
+      {
+       "name": "old_card",
+       "field": "prog:COCRDUPC#CCUP-OLD-CARDID"
+      },
+      {
+       "name": "old_cvv",
+       "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD"
+      },
+      {
+       "name": "old_name",
+       "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME"
+      },
+      {
+       "name": "old_expiry_year",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR"
+      },
+      {
+       "name": "old_expiry_month",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPMON"
+      },
+      {
+       "name": "old_expiry_day",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY"
+      },
+      {
+       "name": "old_status",
+       "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD"
+      }
+     ]
+    },
+    {
+     "name": "update",
+     "kind": "update",
+     "program": "prog:COCRDUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      },
+      {
+       "name": "crdname",
+       "field": null
+      },
+      {
+       "name": "crdstcd",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "version.old_account"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         },
+         {
+          "map_field": "CRDNAME",
+          "from": "request.crdname"
+         },
+         {
+          "map_field": "CRDSTCD",
+          "from": "request.crdstcd"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "version.old_expiry_day"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+          "from": "version.change_action"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-ACCTID",
+          "from": "version.old_account"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CARDID",
+          "from": "version.old_card"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD",
+          "from": "version.old_cvv"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME",
+          "from": "version.old_name"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR",
+          "from": "version.old_expiry_year"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPMON",
+          "from": "version.old_expiry_month"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY",
+          "from": "version.old_expiry_day"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD",
+          "from": "version.old_status"
+         }
+        ],
+        "ends_when": "the program checks the changes and asks to press F5 to save them, or says why not (an input error, or no change)",
+        "confirms": true,
+        "confirm_message": {
+         "id": "cocrdupc_15",
+         "map_field": "INFOMSG"
+        }
+       },
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "version.old_account"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         },
+         {
+          "map_field": "CRDNAME",
+          "from": "request.crdname"
+         },
+         {
+          "map_field": "CRDSTCD",
+          "from": "request.crdstcd"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "version.old_expiry_day"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program reads the card for update, rewrites it when nobody changed it since the read and says so, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:5f7e43c93ea8",
+      "ev:af0fcc687436",
+      "ev:15264a2c88c4",
+      "ev:2077d4e66b05",
+      "ev:94c1e7647971",
+      "ev:432b7fd26899",
+      "ev:d7df35d5ed70",
+      "ev:b663805eb543"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:5f7e43c93ea8",
+        "ev:af0fcc687436"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:15264a2c88c4"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "uses_version": "cards.read_for_update"
+    }
+   ],
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "file:CARDDAT"
+   ],
+   "evidence": [
+    "ev:77251789dd07",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:9d4b1ada3372",
+    "ev:9835ccb35e82",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:d7c95191fdbd",
+    "ev:c32b17bce4d9",
+    "ev:567d2c248ec1",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:15264a2c88c4"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "name": "users",
    "store": "file:USRSEC",
    "record": "cpy:CSUSR01Y",
@@ -3540,6 +4415,764 @@
    "decided_by": "judgment"
   },
   {
+   "id": "cocrdlic_2",
+   "text": "NO PREVIOUS PAGES TO DISPLAY",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF7 on the first page (CA-FIRST-PAGE): the program shows the first page again",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_3",
+   "text": "NO MORE PAGES TO DISPLAY",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF8 when no next page exists and the last page was already shown",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_4",
+   "text": "TYPE S FOR DETAIL, U TO UPDATE ANY RECORD",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line shown with a page of cards (no filter error)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account filter typed is not an 11-digit number",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:550e2531a429"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_6",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card filter typed is not a 16-digit number (and the account filter was valid)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:f40dc81845b1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_9",
+   "text": "NO MORE RECORDS TO SHOW",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse reaches the end of the card file (READNEXT ENDFILE) while filling the page",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#9000-READ-FORWARD"
+   ],
+   "evidence": [
+    "ev:b545725e0135"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_10",
+   "text": "NO RECORDS FOUND FOR THIS SEARCH CONDITION.",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the first page finds no card for the filters typed (ENDFILE on page 1 with no row)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#9000-READ-FORWARD"
+   ],
+   "evidence": [
+    "ev:b545725e0135"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_2",
+   "text": "Please enter Account and Card Number",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when no card is shown (a key missing or wrong, or no card found)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#1200-SETUP-SCREEN-VARS"
+   ],
+   "evidence": [
+    "ev:e38f2e4ae8a7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_3",
+   "text": "No input received",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:545dd786fc23"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_4",
+   "text": "Account number not provided",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_6",
+   "text": "Card number not provided",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_7",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_8",
+   "text": "   Displaying requested details",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the card is found and shown (READ NORMAL)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_9",
+   "text": "Did not find cards for this search condition",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_1",
+   "text": "No input received",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_2",
+   "text": "Details of selected card shown above",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when the card is shown for changes (fetched, or changed by someone else since)",
+   "operations": [
+    "cards.read_for_update",
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1",
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_3",
+   "text": "No change detected with respect to values fetched.",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the values typed are the ones fetched (1200-EDIT-MAP-INPUTS finds no change)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_4",
+   "text": "Account number not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_6",
+   "text": "Card number not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_7",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_8",
+   "text": "Card name not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the name on the card is blank",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1230-EDIT-NAME"
+   ],
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_9",
+   "text": "Card name can only contain alphabets and spaces",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the name on the card holds other characters than letters and spaces",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1230-EDIT-NAME"
+   ],
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_10",
+   "text": "Card Active Status must be Y or N",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card status is blank or not Y or N",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1240-EDIT-CARDSTATUS"
+   ],
+   "evidence": [
+    "ev:6ab6ba2eecc2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_11",
+   "text": "Card expiry month must be between 1 and 12",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the expiry month is blank or not between 1 and 12",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1250-EDIT-EXPIRY-MON"
+   ],
+   "evidence": [
+    "ev:313d9aaf4be7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_12",
+   "text": "Invalid card expiry year",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the expiry year is blank or not between 1950 and 2099",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1260-EDIT-EXPIRY-YEAR"
+   ],
+   "evidence": [
+    "ev:b7751fddcb67"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_13",
+   "text": "Please enter Account and Card Number",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when no card is fetched (the keys are missing or wrong, or no card found)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_14",
+   "text": "Update card details presented above.",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when a change is refused by a check (CCUP-CHANGES-NOT-OK)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_15",
+   "text": "Changes validated.Press F5 to save",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the changes pass every check: the program asks to press F5 to save them",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_16",
+   "text": "Changes committed to database",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the card is rewritten (F5 after the changes were validated)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_17",
+   "text": "Changes unsuccessful. Please try again",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the save failed: the card could not be locked or the rewrite failed",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_18",
+   "text": "Did not find cards for this search condition",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:567eb9ce5e64"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_19",
+   "text": "Could not lock record for update",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the READ UPDATE of the card fails at save time (e.g. the record is locked)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9200-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_20",
+   "text": "Update of record failed",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the REWRITE of the card fails",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9200-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_21",
+   "text": "Record changed by some one else. Please review",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the stored card differs from the one fetched (9300-CHECK-CHANGE-IN-REC): nothing is written, the stored values are shown",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9300-CHECK-CHANGE-IN-REC"
+   ],
+   "evidence": [
+    "ev:b663805eb543"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "comen01c_2",
    "text": "Please enter a valid option number...",
    "program": "prog:COMEN01C",
@@ -4414,36 +6047,6 @@
   }
  ],
  "left_out": [
-  {
-   "program": "prog:COCRDLIC",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COCRDLIC"
-   ],
-   "evidence": [
-    "ev:abb056e06ae8"
-   ]
-  },
-  {
-   "program": "prog:COCRDSLC",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COCRDSLC"
-   ],
-   "evidence": [
-    "ev:121edc958a32"
-   ]
-  },
-  {
-   "program": "prog:COCRDUPC",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COCRDUPC"
-   ],
-   "evidence": [
-    "ev:dd93eeca3dcc"
-   ]
-  },
   {
    "program": "prog:COTRN02C",
    "reason": "not in the converted project (handlers.py PROGRAMS)",

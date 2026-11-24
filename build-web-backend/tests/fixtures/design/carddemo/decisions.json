@@ -7,51 +7,21 @@
  "approved": true,
  "questions": [
   {
-   "id": "menu_option_comen01c_3",
+   "id": "repeat_cocrdlic_crdstp",
    "kind": "other",
    "document": "screens.json",
    "path": "",
-   "question": "Option 3 (Credit Card List) of the menu of prog:COMEN01C transfers to prog:COCRDLIC, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
+   "question": "The repeated fields CRDSTP of screen:COCRDLI.CCRDLIA stand on rows [12, 13, 14, 15, 16, 17], not on every row of the list ([11, 12, 13, 14, 15, 16, 17]): they are drafted as separate fields. Are they a column of the list?",
+   "proposal": "separate fields",
    "answer": true,
    "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
+    "prog:COCRDLIC",
+    "screen:COCRDLI.CCRDLIA"
    ],
    "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_4",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 4 (Credit Card View) of the menu of prog:COMEN01C transfers to prog:COCRDSLC, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_5",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 5 (Credit Card Update) of the menu of prog:COMEN01C transfers to prog:COCRDUPC, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
+    "ev:04df21421461",
+    "ev:12aa782811e9",
+    "ev:abb056e06ae8"
    ]
   },
   {
@@ -71,10 +41,83 @@
    ]
   },
   {
+   "id": "path_carddat_cardaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/paths/0",
+   "question": "prog:COCRDLIC, prog:COCRDSLC, prog:COCRDUPC READ the one record layout cpy:CVACT02Y INTO through file:CARDDAT (by cpy:CVACT02Y#CARD-NUM) and through file:CARDAIX by cpy:CVACT02Y#CARD-ACCT-ID (its commands give no field of the record as the key: cpy:CVACT02Y#CARD-ACCT-ID is the record's one field of the key's length). Proposed: file:CARDAIX is an alternate-index path over file:CARDDAT: it has no table of its own; its rows are those of carddat, in the order of card_acct_id. The definitions: file:CARDDAT (recovery=NONE, dataset=AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS); file:CARDAIX (recovery=NONE, dataset=AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
+   "proposal": {
+    "store": "file:CARDAIX",
+    "over": "file:CARDDAT",
+    "index": {
+     "name": "carddat_cardaix",
+     "columns": [
+      "card_acct_id"
+     ]
+    }
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "cpy:CVACT02Y#CARD-ACCT-ID",
+    "cpy:CVACT02Y#CARD-NUM",
+    "file:CARDAIX",
+    "file:CARDDAT",
+    "prog:COCRDLIC",
+    "prog:COCRDSLC",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:567d2c248ec1",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:c32b17bce4d9",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:d41a97710ae5",
+    "ev:a625b4ac5026"
+   ]
+  },
+  {
+   "id": "path_unique_carddat_cardaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/paths/0/unique",
+   "question": "Does file:CARDAIX (the index carddat_cardaix of carddat, on card_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
+   "proposal": {
+    "unique": false
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "cpy:CVACT02Y#CARD-ACCT-ID",
+    "cpy:CVACT02Y#CARD-NUM",
+    "file:CARDAIX",
+    "file:CARDDAT",
+    "prog:COCRDLIC",
+    "prog:COCRDSLC",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:567d2c248ec1",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:c32b17bce4d9",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:d41a97710ae5",
+    "ev:a625b4ac5026"
+   ]
+  },
+  {
    "id": "bytes_usrsec_sec_usr_filler",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/1/columns/5/type",
+   "path": "/entities/2/columns/5/type",
    "question": "cpy:CSUSR01Y#SEC-USR-FILLER (sec_usr_filler): prog:COUSR01C WRITEs the record of file:USRSEC and no statement writes this text field (nor a group holding it): the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
    "proposal": {
     "sql": "bytes",
@@ -90,13 +133,13 @@
     "ev:cda2bfad2c22",
     "ev:176710275bd8"
    ],
-   "final_path": "/entities/1/columns/5"
+   "final_path": "/entities/2/columns/5"
   },
   {
    "id": "path_ccxref_cxacaix",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/2/paths/0",
+   "path": "/entities/3/paths/0",
    "question": "prog:COACTUPC, prog:COACTVWC, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
    "proposal": {
     "store": "file:CXACAIX",
@@ -132,7 +175,7 @@
    "id": "path_unique_ccxref_cxacaix",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/2/paths/0/unique",
+   "path": "/entities/3/paths/0/unique",
    "question": "Does file:CXACAIX (the index ccxref_cxacaix of ccxref, on xref_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
    "proposal": {
     "unique": false
@@ -175,7 +218,10 @@
      "role": "user",
      "forms": [
       "main_menu",
-      "accounts"
+      "accounts",
+      "cards",
+      "card_view",
+      "card_update"
      ]
     }
    ],
@@ -237,7 +283,7 @@
    "id": "key_custdat",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/3/primary_key",
+   "path": "/entities/4/primary_key",
    "question": "The commands on file:CUSTDAT (a store the operations of prog:COACTUPC, prog:COACTVWC reach beside their own, with no resource of its own) name no key field inside the record cpy:CVCUS01Y (keys of [9] bytes): which field is the key?",
    "proposal": "cpy:CVCUS01Y#CUST-ID",
    "answer": true,
@@ -321,7 +367,7 @@
    "id": "update_password_not_required",
    "kind": "rule",
    "document": "resources.json",
-   "path": "/resources/1/operations/5",
+   "path": "/resources/2/operations/5",
    "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
    "proposal": {
     "client_rule": null,
@@ -339,7 +385,7 @@
    "id": "update_pf3_save_and_back",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/4",
+   "path": "/forms/7",
    "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
    "proposal": {
     "aid": "PF3",
@@ -539,10 +585,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "5294ad5765cbae86a6392a0ae63778f9abdabb3d710ea323e74f66b1bf268263",
-  "entities.json": "26b7aa998a74667ba1197266640be0f569719db3fc617ad9452151b8b00be5e7",
-  "screens.json": "42660eaedde994172faabaeac0f08b5c06b7722d5e5894bfad0f49e86a4220c3",
-  "auth.json": "a2a23280e81d7efbdd654749d41a78e64d801a2813f3a3edd712af18d42333ab",
-  "openapi.yaml": "c2b28670a81715f1ba6689110daf1160e78fe717640b11c38654a64d75c1a080"
+  "resources.json": "8e92e858054dd6335005b58a4e9f211f677c4a4967c6a0f2e6b7a7fa1282452c",
+  "entities.json": "13a64f94232430a37aadd12d7bd57e7576155537fc9d9e88838fd6a267106dea",
+  "screens.json": "80fbbd45a07577a8f4751f5b4c271a158be0bc17f816ee7a15c6eeb16f0e454a",
+  "auth.json": "76af4bbfe73493e2bcf545cdcc3785b665cb2c26a11be1649fd53307c074ab2f",
+  "openapi.yaml": "0d2ce0fc87a9ff9c2f1282438db38abda8279b738cdc83c9ef2bab5d81d8c3f9"
  }
 }

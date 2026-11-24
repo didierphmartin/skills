@@ -8765,6 +8765,2069 @@
    "decided_by": "judgment"
   },
   {
+   "name": "cards",
+   "title": "List Credit Cards",
+   "kind": "form",
+   "programs": [
+    "prog:COCRDLIC"
+   ],
+   "screens": [
+    "screen:COCRDLI.CCRDLIA"
+   ],
+   "resource": "cards",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:2330cb6cc3c9"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:593b11ba9d7a"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:7980c4086643"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:60445e7e7c7e"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:ed335c2b7df8"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:3c17e385d2bd"
+     ]
+    },
+    {
+     "name": "pageno",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "PAGENO",
+     "label": "Page",
+     "length": 3,
+     "type": "text",
+     "input": false,
+     "row": 4,
+     "col": 76,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:a0fefdd05fa2"
+     ]
+    },
+    {
+     "name": "acctsid",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "ACCTSID",
+     "label": "Account Number",
+     "length": 11,
+     "type": "text",
+     "input": true,
+     "row": 6,
+     "col": 44,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:7f7817c16713"
+     ]
+    },
+    {
+     "name": "cardsid",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CARDSID",
+     "label": "Credit Card Number",
+     "length": 16,
+     "type": "text",
+     "input": true,
+     "row": 7,
+     "col": 44,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:9927d5ac1710"
+     ]
+    },
+    {
+     "name": "crdstp2",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP2",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 12,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:8aff5aa1f0ad"
+     ]
+    },
+    {
+     "name": "crdstp3",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP3",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 13,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:c820540a1f68"
+     ]
+    },
+    {
+     "name": "crdstp4",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP4",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 14,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:040abbe86d67"
+     ]
+    },
+    {
+     "name": "crdstp5",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP5",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 15,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:b87963207325"
+     ]
+    },
+    {
+     "name": "crdstp6",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP6",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 16,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:dfc154744fd7"
+     ]
+    },
+    {
+     "name": "crdstp7",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "CRDSTP7",
+     "label": null,
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 17,
+     "col": 14,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:2f6abfabeee4"
+     ]
+    },
+    {
+     "name": "infomsg",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "INFOMSG",
+     "label": null,
+     "length": 45,
+     "type": "text",
+     "input": false,
+     "row": 20,
+     "col": 19,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:885d401972b3"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:629b4ac45eaf"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "rows",
+     "screen": "screen:COCRDLI.CCRDLIA",
+     "rows": 7,
+     "columns": [
+      {
+       "name": "crdsel",
+       "label": "Select",
+       "length": 1,
+       "type": "text",
+       "input": true,
+       "map_fields": [
+        "CRDSEL1",
+        "CRDSEL2",
+        "CRDSEL3",
+        "CRDSEL4",
+        "CRDSEL5",
+        "CRDSEL6",
+        "CRDSEL7"
+       ]
+      },
+      {
+       "name": "acctno",
+       "label": "Account Number",
+       "length": 11,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "ACCTNO1",
+        "ACCTNO2",
+        "ACCTNO3",
+        "ACCTNO4",
+        "ACCTNO5",
+        "ACCTNO6",
+        "ACCTNO7"
+       ]
+      },
+      {
+       "name": "crdnum",
+       "label": "Card Number",
+       "length": 16,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "CRDNUM1",
+        "CRDNUM2",
+        "CRDNUM3",
+        "CRDNUM4",
+        "CRDNUM5",
+        "CRDNUM6",
+        "CRDNUM7"
+       ]
+      },
+      {
+       "name": "crdsts",
+       "label": "Active",
+       "length": 1,
+       "type": "text",
+       "input": false,
+       "map_fields": [
+        "CRDSTS1",
+        "CRDSTS2",
+        "CRDSTS3",
+        "CRDSTS4",
+        "CRDSTS5",
+        "CRDSTS6",
+        "CRDSTS7"
+       ]
+      }
+     ],
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:04df21421461",
+      "ev:12aa782811e9",
+      "ev:bfe0cba05999"
+     ],
+     "actions": [
+      {
+       "column": "crdsel",
+       "values": [
+        "S"
+       ],
+       "label": "View",
+       "form": "card_view",
+       "entry": "read",
+       "key_from": "crdnum",
+       "fill": [
+        {
+         "column": "acctno",
+         "field": "acctsid"
+        }
+       ],
+       "lines": {
+        "unit": "prog:COCRDLIC",
+        "from": 517,
+        "to": 541
+       },
+       "model_ids": [
+        "prog:COCRDLIC#0000-MAIN",
+        "prog:COCRDSLC"
+       ],
+       "evidence": [
+        "ev:8b8837d3c664"
+       ],
+       "decided_by": "judgment"
+      },
+      {
+       "column": "crdsel",
+       "values": [
+        "U"
+       ],
+       "label": "Update",
+       "form": "card_update",
+       "entry": "read_for_update",
+       "key_from": "crdnum",
+       "fill": [
+        {
+         "column": "acctno",
+         "field": "acctsid"
+        }
+       ],
+       "lines": {
+        "unit": "prog:COCRDLIC",
+        "from": 545,
+        "to": 569
+       },
+       "model_ids": [
+        "prog:COCRDLIC#0000-MAIN",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:baf42021c038"
+       ],
+       "decided_by": "judgment"
+      }
+     ],
+     "filters": [
+      {
+       "field": "acctsid",
+       "query": "acctsid",
+       "lines": {
+        "unit": "prog:COCRDLIC",
+        "from": 1385,
+        "to": 1394
+       },
+       "model_ids": [
+        "prog:COCRDLIC#9500-FILTER-RECORDS"
+       ],
+       "evidence": [
+        "ev:df82226699f4"
+       ],
+       "decided_by": "judgment"
+      },
+      {
+       "field": "cardsid",
+       "query": "cardsid",
+       "lines": {
+        "unit": "prog:COCRDLIC",
+        "from": 1396,
+        "to": 1405
+       },
+       "model_ids": [
+        "prog:COCRDLIC#9500-FILTER-RECORDS"
+       ],
+       "evidence": [
+        "ev:df82226699f4"
+       ],
+       "decided_by": "judgment"
+      }
+     ]
+    }
+   ],
+   "entries": [
+    {
+     "name": "list",
+     "kind": "list",
+     "operation": "cards.list"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Search",
+     "does": "entry",
+     "target": "list",
+     "model_ids": [
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:5a7082871042"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:5a7082871042"
+     ]
+    },
+    {
+     "aid": "PF7",
+     "label": "Previous",
+     "does": "page_previous",
+     "target": null,
+     "model_ids": [
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:5a7082871042"
+     ]
+    },
+    {
+     "aid": "PF8",
+     "label": "Next",
+     "does": "page_next",
+     "target": null,
+     "model_ids": [
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:5a7082871042"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Main Menu",
+     "option": null,
+     "to": "main_menu",
+     "model_ids": [
+      "prog:COCRDLIC",
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:5bea811198c8"
+     ]
+    },
+    {
+     "label": "View Credit Card Detail",
+     "option": null,
+     "to": "card_view",
+     "model_ids": [
+      "prog:COCRDLIC",
+      "prog:COCRDSLC"
+     ],
+     "evidence": [
+      "ev:8b8837d3c664"
+     ]
+    },
+    {
+     "label": "Update Credit Card Details",
+     "option": null,
+     "to": "card_update",
+     "model_ids": [
+      "prog:COCRDLIC",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:8b8837d3c664"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "acctsid",
+     "kind": "length",
+     "params": {
+      "max": 11
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:7f7817c16713"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "cardsid",
+     "kind": "length",
+     "params": {
+      "max": 16
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:9927d5ac1710"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "crdsel",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDLI.CCRDLIA"
+     ],
+     "evidence": [
+      "ev:78ad71837425"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "acctsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{11}$",
+      "allow_blank": true
+     },
+     "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDLIC#2210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:550e2531a429"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDLIC",
+      "from": 1017,
+      "to": 1025
+     },
+     "operations": [
+      "cards.list"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{16}$",
+      "allow_blank": true
+     },
+     "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDLIC#2220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:f40dc81845b1"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDLIC",
+      "from": 1052,
+      "to": 1062
+     },
+     "operations": [
+      "cards.list"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDLIC",
+    "screen:COCRDLI.CCRDLIA"
+   ],
+   "evidence": [
+    "ev:abb056e06ae8",
+    "ev:0a886554bca3",
+    "ev:f40dc81845b1"
+   ],
+   "decided_by": "judgment",
+   "first_failure_only": [
+    "prog:COCRDLIC"
+   ]
+  },
+  {
+   "name": "card_view",
+   "title": "View Credit Card Detail",
+   "kind": "form",
+   "programs": [
+    "prog:COCRDSLC"
+   ],
+   "screens": [
+    "screen:COCRDSL.CCRDSLA"
+   ],
+   "resource": "cards",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:0ca6917ef880"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:1341cf7501ca"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:50bab10b743d"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:4dcb4ec4472b"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:d4e25d6ff24c"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:3b85b946c674"
+     ]
+    },
+    {
+     "name": "acctsid",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "ACCTSID",
+     "label": "Account Number",
+     "length": 11,
+     "type": "text",
+     "input": true,
+     "row": 7,
+     "col": 45,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:8a13f18ea22e"
+     ]
+    },
+    {
+     "name": "cardsid",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "CARDSID",
+     "label": "Card Number",
+     "length": 16,
+     "type": "text",
+     "input": true,
+     "row": 8,
+     "col": 45,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:14cfe72878eb"
+     ]
+    },
+    {
+     "name": "crdname",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "CRDNAME",
+     "label": "Name on card",
+     "length": 50,
+     "type": "text",
+     "input": false,
+     "row": 11,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:7cfe64508d44"
+     ]
+    },
+    {
+     "name": "crdstcd",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "CRDSTCD",
+     "label": "Card Active (Y/N)",
+     "length": 1,
+     "type": "text",
+     "input": false,
+     "row": 13,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:79ecb35233bc"
+     ]
+    },
+    {
+     "name": "expmon",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "EXPMON",
+     "label": "Expiry (month)",
+     "length": 2,
+     "type": "text",
+     "input": false,
+     "row": 15,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:ad97678b7dbd"
+     ]
+    },
+    {
+     "name": "expyear",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "EXPYEAR",
+     "label": "year",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 15,
+     "col": 30,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:4934ae0e350f"
+     ]
+    },
+    {
+     "name": "infomsg",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "INFOMSG",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 20,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:e2ca6df567ee"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 80,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:a4ed7d0e9aae"
+     ]
+    },
+    {
+     "name": "fkeys",
+     "screen": "screen:COCRDSL.CCRDSLA",
+     "map_field": "FKEYS",
+     "label": null,
+     "length": 75,
+     "type": "text",
+     "input": false,
+     "row": 24,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:d3db850a6148"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "read",
+     "kind": "view",
+     "operation": "cards.read"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "View",
+     "does": "entry",
+     "target": "read",
+     "model_ids": [
+      "prog:COCRDSLC"
+     ],
+     "evidence": [
+      "ev:608c8e7b0ad9"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:COCRDSLC"
+     ],
+     "evidence": [
+      "ev:608c8e7b0ad9"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Main Menu",
+     "option": null,
+     "to": "main_menu",
+     "model_ids": [
+      "prog:COCRDSLC",
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:a574735613cc"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "acctsid",
+     "kind": "length",
+     "params": {
+      "max": 11
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:8a13f18ea22e"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "cardsid",
+     "kind": "length",
+     "params": {
+      "max": 16
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDSL.CCRDSLA"
+     ],
+     "evidence": [
+      "ev:14cfe72878eb"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "acctsid",
+     "kind": "required",
+     "params": {},
+     "message": "Account number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:ed7dece2b69d"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 651,
+      "to": 660
+     },
+     "operations": [
+      "cards.read"
+     ]
+    },
+    {
+     "field": "acctsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^(?!0{11}$).*$"
+     },
+     "message": "Account number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:ed7dece2b69d"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 651,
+      "to": 660
+     },
+     "operations": [
+      "cards.read"
+     ]
+    },
+    {
+     "field": "acctsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{11}$"
+     },
+     "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:ed7dece2b69d"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 665,
+      "to": 674
+     },
+     "operations": [
+      "cards.read"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "required",
+     "params": {},
+     "message": "Card number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:a40a26c2eb7f"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 691,
+      "to": 701
+     },
+     "operations": [
+      "cards.read"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^(?!0{16}$).*$"
+     },
+     "message": "Card number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:a40a26c2eb7f"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 691,
+      "to": 701
+     },
+     "operations": [
+      "cards.read"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{16}$"
+     },
+     "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDSLC#2220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:a40a26c2eb7f"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDSLC",
+      "from": 706,
+      "to": 715
+     },
+     "operations": [
+      "cards.read"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDSLC",
+    "screen:COCRDSL.CCRDSLA"
+   ],
+   "evidence": [
+    "ev:121edc958a32",
+    "ev:d7731e7ed298",
+    "ev:a40a26c2eb7f"
+   ],
+   "decided_by": "judgment",
+   "first_failure_only": [
+    "prog:COCRDSLC"
+   ]
+  },
+  {
+   "name": "card_update",
+   "title": "Update Credit Card Details",
+   "kind": "form",
+   "programs": [
+    "prog:COCRDUPC"
+   ],
+   "screens": [
+    "screen:COCRDUP.CCRDUPA"
+   ],
+   "resource": "cards",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:9552bc4512ee"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a435776e3944"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:e557648e717f"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a049fa939a56"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:2eb21aa0c351"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:67ce99053c70"
+     ]
+    },
+    {
+     "name": "acctsid",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "ACCTSID",
+     "label": "Account Number",
+     "length": 11,
+     "type": "text",
+     "input": true,
+     "row": 7,
+     "col": 45,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:b339ab73840f",
+      "ev:42ebe4f17947"
+     ]
+    },
+    {
+     "name": "cardsid",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "CARDSID",
+     "label": "Card Number",
+     "length": 16,
+     "type": "text",
+     "input": true,
+     "row": 8,
+     "col": 45,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:91d3d14ee74c"
+     ]
+    },
+    {
+     "name": "crdname",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "CRDNAME",
+     "label": "Name on card",
+     "length": 50,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a937e11fdd25"
+     ]
+    },
+    {
+     "name": "crdstcd",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "CRDSTCD",
+     "label": "Card Active (Y/N)",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 13,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:507158656840"
+     ]
+    },
+    {
+     "name": "expmon",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "EXPMON",
+     "label": "Expiry (month)",
+     "length": 2,
+     "type": "text",
+     "input": true,
+     "row": 15,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a79458a69c7a"
+     ]
+    },
+    {
+     "name": "expyear",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "EXPYEAR",
+     "label": "year",
+     "length": 4,
+     "type": "text",
+     "input": true,
+     "row": 15,
+     "col": 30,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:c5fb6e4762ce"
+     ]
+    },
+    {
+     "name": "expday",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "EXPDAY",
+     "label": null,
+     "length": 2,
+     "type": "text",
+     "input": false,
+     "row": 15,
+     "col": 36,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:d68ab8bf7e47"
+     ]
+    },
+    {
+     "name": "infomsg",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "INFOMSG",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 20,
+     "col": 25,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:0a0c1bf267d5"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 80,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:82b4d1b05361"
+     ]
+    },
+    {
+     "name": "fkeys",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "FKEYS",
+     "label": null,
+     "length": 21,
+     "type": "text",
+     "input": false,
+     "row": 24,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:ed7a608b5fd9"
+     ]
+    },
+    {
+     "name": "fkeysc",
+     "screen": "screen:COCRDUP.CCRDUPA",
+     "map_field": "FKEYSC",
+     "label": null,
+     "length": 18,
+     "type": "text",
+     "input": false,
+     "row": 24,
+     "col": 23,
+     "section": null,
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:dac37e691b05"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "read_for_update",
+     "kind": "view",
+     "operation": "cards.read_for_update"
+    },
+    {
+     "name": "update",
+     "kind": "edit",
+     "operation": "cards.update"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Fetch",
+     "does": "entry",
+     "target": "read_for_update",
+     "model_ids": [
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:0b5520be4fa4"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:0b5520be4fa4"
+     ]
+    },
+    {
+     "aid": "PF5",
+     "label": "Save",
+     "does": "entry",
+     "target": "update",
+     "model_ids": [
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:0b5520be4fa4"
+     ]
+    },
+    {
+     "aid": "PF12",
+     "label": "Cancel",
+     "does": "entry",
+     "target": "read_for_update",
+     "model_ids": [
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:0b5520be4fa4"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Main Menu",
+     "option": null,
+     "to": "main_menu",
+     "model_ids": [
+      "prog:COCRDUPC",
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:18a8e54d7470"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "acctsid",
+     "kind": "length",
+     "params": {
+      "max": 11
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:b339ab73840f"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "cardsid",
+     "kind": "length",
+     "params": {
+      "max": 16
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:91d3d14ee74c"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "crdname",
+     "kind": "length",
+     "params": {
+      "max": 50
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a937e11fdd25"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "crdstcd",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:507158656840"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "expmon",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:a79458a69c7a"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "expyear",
+     "kind": "length",
+     "params": {
+      "max": 4
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:COCRDUP.CCRDUPA"
+     ],
+     "evidence": [
+      "ev:c5fb6e4762ce"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "acctsid",
+     "kind": "required",
+     "params": {},
+     "message": "Account number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:5ee6108ab7b5"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 725,
+      "to": 735
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "acctsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^(?!0{11}$).*$"
+     },
+     "message": "Account number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:5ee6108ab7b5"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 725,
+      "to": 735
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "acctsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{11}$"
+     },
+     "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+     ],
+     "evidence": [
+      "ev:5ee6108ab7b5"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 740,
+      "to": 750
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "required",
+     "params": {},
+     "message": "Card number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:b2513c3dfaf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 768,
+      "to": 779
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^(?!0{16}$).*$"
+     },
+     "message": "Card number not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:b2513c3dfaf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 768,
+      "to": 779
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "cardsid",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[0-9]{16}$"
+     },
+     "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1220-EDIT-CARD"
+     ],
+     "evidence": [
+      "ev:b2513c3dfaf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 784,
+      "to": 794
+     },
+     "operations": [
+      "cards.read_for_update"
+     ]
+    },
+    {
+     "field": "crdname",
+     "kind": "required",
+     "params": {},
+     "message": "Card name not provided",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1230-EDIT-NAME"
+     ],
+     "evidence": [
+      "ev:84d050099d91"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 811,
+      "to": 819
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "crdname",
+     "kind": "pattern",
+     "params": {
+      "regex": "^[A-Za-z ]*$"
+     },
+     "message": "Card name can only contain alphabets and spaces",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1230-EDIT-NAME"
+     ],
+     "evidence": [
+      "ev:84d050099d91"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 823,
+      "to": 836
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "crdstcd",
+     "kind": "required",
+     "params": {},
+     "message": "Card Active Status must be Y or N",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1240-EDIT-CARDSTATUS"
+     ],
+     "evidence": [
+      "ev:6ab6ba2eecc2"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 850,
+      "to": 858
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "crdstcd",
+     "kind": "in",
+     "params": {
+      "values": [
+       "Y",
+       "N"
+      ]
+     },
+     "message": "Card Active Status must be Y or N",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1240-EDIT-CARDSTATUS"
+     ],
+     "evidence": [
+      "ev:6ab6ba2eecc2"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 861,
+      "to": 871
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "expmon",
+     "kind": "required",
+     "params": {},
+     "message": "Card expiry month must be between 1 and 12",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1250-EDIT-EXPIRY-MON"
+     ],
+     "evidence": [
+      "ev:313d9aaf4be7"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 883,
+      "to": 891
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "expmon",
+     "kind": "range",
+     "params": {
+      "min": 1,
+      "max": 12
+     },
+     "message": "Card expiry month must be between 1 and 12",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1250-EDIT-EXPIRY-MON"
+     ],
+     "evidence": [
+      "ev:313d9aaf4be7"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 896,
+      "to": 906
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "expyear",
+     "kind": "required",
+     "params": {},
+     "message": "Invalid card expiry year",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1260-EDIT-EXPIRY-YEAR"
+     ],
+     "evidence": [
+      "ev:b7751fddcb67"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 916,
+      "to": 924
+     },
+     "operations": [
+      "cards.update"
+     ]
+    },
+    {
+     "field": "expyear",
+     "kind": "range",
+     "params": {
+      "min": 1950,
+      "max": 2099
+     },
+     "message": "Invalid card expiry year",
+     "origin": "program",
+     "model_ids": [
+      "prog:COCRDUPC#1260-EDIT-EXPIRY-YEAR"
+     ],
+     "evidence": [
+      "ev:b7751fddcb67"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COCRDUPC",
+      "from": 932,
+      "to": 943
+     },
+     "operations": [
+      "cards.update"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDUPC",
+    "screen:COCRDUP.CCRDUPA"
+   ],
+   "evidence": [
+    "ev:dd93eeca3dcc",
+    "ev:2077d4e66b05",
+    "ev:5ee6108ab7b5"
+   ],
+   "decided_by": "judgment",
+   "first_failure_only": [
+    "prog:COCRDUPC"
+   ]
+  },
+  {
    "name": "main_menu",
    "title": "Main Menu",
    "kind": "menu",
@@ -9012,6 +11075,42 @@
       "ev:a1954d865245"
      ],
      "entry": "read_for_update"
+    },
+    {
+     "label": "Credit Card List",
+     "option": "3",
+     "to": "cards",
+     "model_ids": [
+      "prog:COMEN01C",
+      "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "label": "Credit Card View",
+     "option": "4",
+     "to": "card_view",
+     "model_ids": [
+      "prog:COMEN01C",
+      "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
+     "label": "Credit Card Update",
+     "option": "5",
+     "to": "card_update",
+     "model_ids": [
+      "prog:COMEN01C",
+      "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:a1954d865245"
+     ]
     },
     {
      "label": "Sign on",
