@@ -365,8 +365,9 @@ class Program:
 # ------------------------------------------------------------------------------------------- discovery
 
 class Discovery:
-    def __init__(self, ex, project):
-        self.ex, self.pr = ex, project
+    def __init__(self, ex, project, force_login=None):
+        """force_login: the program a review chose as the login form (approve.py); None: discovery decides."""
+        self.ex, self.pr, self.force_login = ex, project, force_login
         self.progs = {uid: Program(ex, uid) for uid in ex.units}
         self.outside = {}   # menu program -> the options whose program is not in the model
         self.questions = []
@@ -521,6 +522,8 @@ class Discovery:
             if p.u.get("transactions") or any(s.get("start") == "transaction" for s in p.u.get("starts") or []):
                 kept.append(uid)
         candidates = [c for c in self.login_candidates() if c["program"] in kept]
+        if self.force_login is not None:
+            candidates = [c for c in candidates if c["program"] == self.force_login]
         self.login = candidates[0] if len(candidates) == 1 else None
         self.candidates = candidates
 

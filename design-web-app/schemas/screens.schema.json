@@ -349,6 +349,55 @@
                       "type": "null"
                     }
                   ]
+                },
+                "then": {
+                  "description": "after the entry or submit succeeds, the client goes on (e.g. the terminal key saves, then returns to the caller): back to the calling form, or to the form `target`; null or absent: it stays",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "does",
+                        "target"
+                      ],
+                      "properties": {
+                        "does": {
+                          "enum": [
+                            "back",
+                            "navigate"
+                          ]
+                        },
+                        "target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "does": {
+                                "const": "navigate"
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "target": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               },
               "additionalProperties": false,

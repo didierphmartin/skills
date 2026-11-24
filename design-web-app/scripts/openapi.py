@@ -7,13 +7,14 @@ approve.py writes it at approval; this command writes it again from the approved
 match `approved_hash`). Exit 0 `OPENAPI: <file> (<n> paths)` · 1 the documents do not validate (their `path:
 problem` lines) · 2 unreadable input (`model: ...` / `NEED_SETTINGS: ...`).
 
-What it holds (references/documents.md, "openapi.yaml"): one POST path `/<resource>/<operation>` per operation, the
-request body from the operation's `request` (and the version token of an update), the response from its `result`
-(response fields, the message, the rows and the list's cursors, the version token of a read, the JWT of the
-sign-on, the form opened next when the program transfers by a condition), the error model `{code, message,
-fields}`, JWT bearer security unless there is no login form (then a session id header per browser tab), the roles
-that may call it (`x-roles`), the program's messages with their conditions (`x-messages`) and the commands the
-translation refuses on its way (`x-not-available`); a schema per stored record (`<resource>_record`).
+The API is resource-shaped (references/documents.md, "openapi.yaml"): list `GET /<resource>` (the `cursor` query
+parameter), create `POST /<resource>`, read `GET /<resource>/{key}`, update `PUT /<resource>/{key}`, delete
+`DELETE /<resource>/{key}`, any other action `POST /<resource>[/{key}]/<action>`, the sign-on `POST /session`.
+Bodies of create and update are shaped by the stored record (`<resource>_record`, map lengths as hints);
+responses carry the result's fields, the program's message, the rows and cursors of a list, the version token of a
+read that keeps values between its exchanges, the JWT and next form of the sign-on; the error model `{code,
+message, fields}`; JWT bearer security unless there is no login form (then a session id header per browser tab),
+`x-roles`, `x-messages` and `x-not-available`. COMMAREA values read back (`state_to`) stay on the server.
 """
 import argparse
 import json
@@ -28,9 +29,9 @@ import validate  # noqa: E402
 
 ERROR = {
     "type": "object",
-    "description": "Every refusal: `code` names its kind (e.g. invalid_request, unauthenticated, forbidden, "
-                   "not_available, stale_version, program_abend), `message` says it, `fields` gives a message per "
-                   "request field it concerns.",
+    "description": "Every refusal: `code` names its kind (invalid_request, sign_on_refused, unauthenticated, "
+                   "forbidden, stale_version, not_available, program_abend), `message` says it (for a refused "
+                   "sign-on: the program's own message), `fields` gives a message per request field it concerns.",
     "required": ["code", "message"],
     "properties": {
         "code": {"type": "string"},
@@ -39,16 +40,19 @@ ERROR = {
     },
     "additionalProperties": False,
 }
+KEYED = {"read": "get", "update": "put", "delete": "delete"}
+UNKEYED = {"list": "get", "create": "post"}
 
 
 def sql_schema(t):
     sql = t.get("sql")
     if sql in ("char", "varchar"):
-        return {"type": "string", "maxLength": t.get("length") or 1}
+        return {"type": "string", **({"maxLength": t["length"]} if t.get("length") else {})}
     if sql == "text":
         return {"type": "string"}
     if sql == "bytes":
-        return {"type": "string", "contentEncoding": "base64", "x-max-bytes": t.get("length") or 1}
+        return {"type": "string", "contentEncoding": "base64", **({"x-max-bytes": t["length"]} if t.get("length")
+                                                                   else {})}
     if sql in ("smallint", "integer", "bigint"):
         return {"type": "integer", "format": "int64" if sql == "bigint" else "int32"}
     if sql == "decimal":
@@ -60,38 +64,63 @@ def sql_schema(t):
     return {"type": "string"}
 
 
+def text_schema(length, numeric=False):
+    """A value shown in or typed into a map field: its text; the length when the map gives one."""
+    s = {"type": "string"}
+    if length:
+        s["maxLength"] = length
+    else:
+        s["x-length"] = "unknown"
+    if numeric:
+        s["x-numeric"] = True
+    return s
+
+
+def used_request_fields(o):
+    """The request fields the operation's exchanges (and its paging exchanges) take a value from."""
+    c = o.get("conversation") or {}
+    xs = list(c.get("exchanges") or [])
+    for k in ("next_exchange", "previous_exchange"):
+        if (o.get("paging") or {}).get(k):
+            xs.append(o["paging"][k])
+    out = set()
+    for x in xs:
+        for s in x["fields_from"] + x["state_from"]:
+            if s["from"].startswith("request."):
+                out.add(s["from"].split(".", 1)[1])
+    return out
+
+
 class Api:
     def __init__(self, docs, ex):
         self.docs, self.ex = docs, ex
         self.R, self.E, self.S, self.A = (docs[n] for n in ("resources.json", "entities.json", "screens.json",
                                                             "auth.json"))
         self.login = self.A.get("login")
-        self.columns = {c["field"]: c for e in self.E["entities"] for c in e["columns"]}
         self.form_of = {}
         for f in self.S["forms"]:
             for p in f["programs"]:
                 self.form_of.setdefault(p, f["name"])
+        self.routes = {}
+        self.tables = {}
+        for e in self.E["entities"]:
+            res = next((r for r in self.R["resources"] if r["store"] == e["store"] and r["record"] == e["record"]),
+                       None)
+            self.tables[res["name"] if res else e["table"]] = e
 
     # -- value schemas
-    def field_schema(self, fid):
-        """The schema of a record or COMMAREA field's value (its column's type when it is stored)."""
-        if fid in self.columns:
-            s = sql_schema(self.columns[fid]["type"])
-        elif fid in self.ex.fields:
-            f = self.ex.fields[fid]
-            s = sql_schema(discover._sql(f.get("type") or {}, f, None))
-        else:
-            s = {"type": "string"}
-        return {**s, "x-field": fid}
+    def record_name(self, r):
+        return f"{r['name']}_record"
 
-    def map_schema(self, length, kind, fid=None):
-        """A value typed into or shown in a map field: the text of the field (its length; digits for numeric)."""
-        s = {"type": "string", "maxLength": length}
-        if kind == "numeric":
-            s["x-numeric"] = True
-        if fid:
-            s["x-field"] = fid
-        return s
+    def column(self, r, fid):
+        e = self.tables.get(r["name"])
+        return next((c for c in e["columns"] if c["field"] == fid), None) if e and fid else None
+
+    def field_schema(self, fid):
+        if fid in self.ex.fields:
+            f = self.ex.fields[fid]
+            return {**sql_schema(discover._sql(f.get("type") or {}, f, None)), "x-field": fid}
+        return {"type": "string", "x-field": fid}
 
     def map_field(self, program, map_field):
         for sid in sorted({s.get("screen") for s in self.ex.units[program].get("screens") or []
@@ -102,49 +131,58 @@ class Api:
         return None
 
     def form_field(self, ref, program, name):
+        screens = {s.get("screen") for s in self.ex.units[program].get("screens") or []}
         for f in self.S["forms"]:
             if any(e["operation"] == ref for e in f["entries"]) or program in f["programs"]:
                 for x in f["fields"]:
-                    if x["name"] == name and self.screen_of_program(x["screen"], program):
+                    if x["name"] == name and x["screen"] in screens:
                         return x
         return None
 
-    def screen_of_program(self, sid, program):
-        return any(s.get("screen") == sid for s in self.ex.units[program].get("screens") or [])
+    def is_password(self, o, x):
+        lg = self.login
+        return bool(lg) and (x["field"] == lg["password"] or
+                             (o["program"] == lg["program"] and x["name"] == lg["password_field"]))
 
-    def request_schema(self, ref, o, uses):
-        props, required = {}, []
-        for x in o["request"]:
-            ff = self.form_field(ref, o["program"], x["name"])
-            if ff is not None:
-                s = self.map_schema(ff["length"], ff["type"], x["field"])
-            elif x["field"]:
-                s = self.field_schema(x["field"])
-            else:
-                s = {"type": "string"}
-            if self.login and (x["field"] == self.login["password"] or
-                               (o["program"] == self.login["program"] and x["name"] == self.login["password_field"])):
-                s = {**s, "format": "password", "writeOnly": True}
-            props[x["name"]] = s
-        if uses:
-            props["version"] = {"type": "string", "description": f"the version token {uses} returned"}
-            required.append("version")
-        out = {"type": "object", "properties": props, "additionalProperties": False}
-        if required:
-            out["required"] = required
-        return out
+    def value(self, ref, r, o, x):
+        """(API name, schema) of one request field: its record column when it fills one, else its map text."""
+        ff = self.form_field(ref, o["program"], x["name"])
+        length = ff["length"] if ff else None
+        col = self.column(r, x["field"])
+        if col is not None:
+            s = {"$ref": f"#/components/schemas/{self.record_name(r)}/properties/{col['name']}",
+                 "x-request-field": x["name"]}
+            if length:
+                s["x-map-length"] = length
+            name = col["name"]
+        else:
+            s = {**text_schema(length, bool(ff) and ff["type"] == "numeric"), "x-request-field": x["name"]}
+            if x["field"]:
+                s["x-field"] = x["field"]
+            name = x["name"]
+        if self.is_password(o, x):
+            s.update({"format": "password", "writeOnly": True})
+        return name, s
 
-    def response_schema(self, ref, r, o):
+    def key_field(self, r, o):
+        """The request field that carries the resource's key, or None."""
+        return next((x for x in o["request"] if r["key"] and x["field"] == r["key"]), None)
+
+    def key_parameter(self, r):
+        col = self.column(r, r["key"])
+        schema = ({"$ref": f"#/components/schemas/{self.record_name(r)}/properties/{col['name']}"} if col
+                  else self.field_schema(r["key"]))
+        return {"name": "key", "in": "path", "required": True, "schema": schema,
+                "description": f"the record's key ({r['key']})"}
+
+    def response_schema(self, ref, r, o, sign_on):
         res = o["conversation"]["result"]
-        props = {}
+        props, required = {}, []
         for x in res["fields"]:
             mf = self.map_field(o["program"], x["map_field"])
-            props[x["to"]] = self.map_schema(mf.get("length") or 1,
-                                             "numeric" if "NUM" in (mf.get("attrb") or []) else "text") \
-                if mf else {"type": "string"}
-        for x in res["state_to"]:
-            props[x["to"]] = self.field_schema(x["field"])
-        if res["message"]:
+            props[x["to"]] = text_schema(mf.get("length") if mf else None,
+                                         "NUM" in ((mf or {}).get("attrb") or []))
+        if res["message"] and not sign_on:
             props["message"] = {"type": ["string", "null"], "description": f"the program's message "
                                 f"({res['message']}); null when it sends none"}
         if o["kind"] == "list" and res.get("rows"):
@@ -152,11 +190,11 @@ class Api:
                          and any(e["operation"] == ref for e in f["entries"])), None)
             lst = next(x for x in form["lists"] if x["name"] == res["rows"]["list"]) if form else {"columns": []}
             cols = {c["name"]: c for c in lst["columns"]}
-            row = {c["to"]: (self.map_schema(cols[c["column"]]["length"], cols[c["column"]]["type"])
-                             if c["column"] in cols else {"type": "string"}) for c in res["rows"]["columns"]}
-            props["rows"] = {"type": "array", "maxItems": (o.get("paging") or {}).get("page_size") or lst.get("rows"),
-                             "items": {"type": "object", "properties": row, "required": list(row),
-                                       "additionalProperties": False}}
+            row = {c["to"]: (text_schema(cols[c["column"]]["length"], cols[c["column"]]["type"] == "numeric")
+                             if c["column"] in cols else text_schema(None)) for c in res["rows"]["columns"]}
+            items = {"type": "object", "properties": row, "required": list(row), "additionalProperties": False}
+            size = (o.get("paging") or {}).get("page_size") or lst.get("rows")
+            props["rows"] = {"type": "array", "items": items, **({"maxItems": size} if size else {})}
         if o["kind"] == "list":
             paging = o.get("paging") or {}
             props["next_cursor"] = {"type": ["string", "null"],
@@ -166,9 +204,8 @@ class Api:
                                             "description": "the cursor of the previous page; null at the start"}
         if o["kind"] == "read" and o.get("version"):
             props["version"] = {"type": "string", "description": "the signed version token the update sends back"}
-        if self.login and ref == self.login["operation"]:
-            props["token"] = {"type": ["string", "null"],
-                              "description": "the JWT every other call sends (null when the sign-on fails)"}
+        if sign_on:
+            props["token"] = {"type": "string", "description": "the JWT every other call sends"}
         nxt = res["next"]
         if isinstance(nxt, list):
             forms = [self.form_of.get(x["unit"]) for x in nxt]
@@ -178,7 +215,8 @@ class Api:
                              "enum": enum + ([None] if nullable else []),
                              "description": "the form the program transferred to (by the conditions of "
                                             "x-next-when)"}
-        return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+        required = list(props)
+        return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
     # -- the document
     def generate(self):
@@ -205,61 +243,110 @@ class Api:
             comp["parameters"]["cursor"] = {
                 "name": "cursor", "in": "query", "required": False, "schema": {"type": "string"},
                 "description": "opaque: absent for the first page, else the next_cursor or previous_cursor of the "
-                               "page shown"}
-        for e in self.E["entities"]:
-            res = next((r for r in self.R["resources"] if r["store"] == e["store"] and r["record"] == e["record"]),
-                       None)
-            name = f"{res['name'] if res else e['table']}_record"
+                               "page shown (it carries the direction)"}
+        for name, e in self.tables.items():
             props = {}
             for c in e["columns"]:
                 s = {**sql_schema(c["type"]), "x-field": c["field"]}
                 if c.get("role") == "password_hash":
                     s["writeOnly"] = True
                 props[c["name"]] = s
-            comp["schemas"][name] = {"type": "object", "title": f"{e['record']} stored in {e['store']}",
-                                     "properties": props, "x-primary-key": e["primary_key"]}
+            comp["schemas"][f"{name}_record"] = {"type": "object", "title": f"{e['record']} stored in {e['store']}",
+                                                 "properties": props, "x-primary-key": e["primary_key"]}
         for r in self.R["resources"]:
             for o in r["operations"]:
                 ref = f"{r['name']}.{o['name']}"
-                api["paths"][f"/{r['name']}/{o['name']}"] = {"post": self.operation(ref, r, o)}
+                path, method, keyed = self.route(r, o)
+                if method in api["paths"].get(path, {}):     # two operations on one route: each by its name
+                    path = f"{path}/{o['name']}" if keyed is None and path.count("/") == 1 else \
+                        f"/{r['name']}/{o['name']}" if keyed is None else f"/{r['name']}/{{key}}/{o['name']}"
+                self.routes[ref] = (path, method)
+                api["paths"].setdefault(path, {})[method] = self.operation(ref, r, o, keyed, method)
         if not comp["parameters"]:
             del comp["parameters"]
         return api
 
-    def operation(self, ref, r, o):
+    def route(self, r, o):
+        """(path, method, key request field or None) of an operation (documents.md, "openapi.yaml")."""
+        ref = f"{r['name']}.{o['name']}"
+        if self.login and ref == self.login["operation"]:
+            return "/session", "post", None
+        same = [x for x in r["operations"] if x["kind"] == o["kind"]
+                and not (self.login and f"{r['name']}.{x['name']}" == self.login["operation"])]
+        key = self.key_field(r, o)
+        if o["kind"] in UNKEYED:
+            return (f"/{r['name']}" if len(same) == 1 else f"/{r['name']}/{o['name']}"), UNKEYED[o["kind"]], None
+        if o["kind"] in KEYED and key is not None:
+            base = f"/{r['name']}/{{key}}"
+            return (base if len(same) == 1 else f"{base}/{o['name']}"), KEYED[o["kind"]], key
+        if key is not None:
+            return f"/{r['name']}/{{key}}/{o['name']}", "post", key
+        return f"/{r['name']}/{o['name']}", "post", None
+
+    def operation(self, ref, r, o, keyed, method):
         res = o["conversation"]["result"]
+        sign_on = bool(self.login) and ref == self.login["operation"]
         forms = [f["name"] for f in self.S["forms"] if any(e["operation"] == ref for e in f["entries"])]
         op = {"operationId": f"{r['name']}_{o['name']}", "tags": [r["name"]],
               "summary": f"{o['kind']} {r['name']} ({o['program']})",
-              "x-kind": o["kind"], "x-program": o["program"], "x-forms": forms}
+              "x-kind": o["kind"], "x-operation": ref, "x-program": o["program"], "x-forms": forms}
         params = []
+        if keyed is not None:
+            params.append({**self.key_parameter(r), "x-request-field": keyed["name"]})
         if not self.login:
             params.append({"$ref": "#/components/parameters/session_id"})
         if o["kind"] == "list":
             params.append({"$ref": "#/components/parameters/cursor"})
+        others = [x for x in o["request"] if keyed is None or x is not keyed]
+        props = {}
+        if method in ("get", "delete"):
+            # a read or delete takes the key in the path; a list's (or a read's) other inputs its exchanges use
+            used = used_request_fields(o) if method == "delete" or o["kind"] == "read" else None
+            for x in others:
+                if used is not None and x["name"] not in used:
+                    continue
+                name, s = self.value(ref, r, o, x)
+                params.append({"name": name, "in": "query", "required": False, "schema": s,
+                               "x-request-field": x["name"]})
+        else:
+            for x in others:
+                name, s = self.value(ref, r, o, x)
+                props[name] = s
         if params:
             op["parameters"] = params
-        op["requestBody"] = {"required": True, "content": {"application/json": {
-            "schema": self.request_schema(ref, o, o.get("uses_version"))}}}
-        err = {"$ref": "#/components/responses/Error"}
-        responses = {"200": {"description": "the program ran the conversation (its message, if any, says how)",
-                             "content": {"application/json": {"schema": self.response_schema(ref, r, o)}}},
-                     "400": err}
-        blocked = [n for n in self.R["not_available"] if ref in n["operations"]]
-        if self.login and ref == self.login["operation"]:
-            op["security"] = []
-        elif self.login:
-            responses["401"] = err
-            responses["403"] = err
+        required = []
         if o.get("uses_version"):
-            responses["409"] = err
+            props["version"] = {"type": "string", "description": f"the version token {o['uses_version']} returned"}
+            required.append("version")
+        if props:
+            body = {"type": "object", "properties": props, "additionalProperties": False}
+            if required:
+                body["required"] = required
+            if o["kind"] in ("create", "update"):
+                body["x-record"] = f"#/components/schemas/{self.record_name(r)}"
+            op["requestBody"] = {"required": True, "content": {"application/json": {"schema": body}}}
+        err = {"$ref": "#/components/responses/Error"}
+        responses = {"200": {"description": "the program ran the conversation (its message, if any, says how)"
+                             if not sign_on else "signed on: the JWT and the form the program transferred to",
+                             "content": {"application/json": {"schema": self.response_schema(ref, r, o, sign_on)}}},
+                     "400": dict(err)}
+        if sign_on:
+            op["security"] = []
+            responses["401"] = {"description": "the sign-on is refused: `message` is the program's message (it "
+                                               "stayed on its screen)",
+                                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        elif self.login:
+            responses["401"] = dict(err)
+            responses["403"] = dict(err)
+        blocked = [n for n in self.R["not_available"] if ref in n["operations"]]
+        if o.get("uses_version"):
+            responses["409"] = dict(err)
         if blocked:
-            responses["501"] = err
-        responses["default"] = err
+            responses["501"] = dict(err)
+        responses["default"] = dict(err)
         op["responses"] = responses
-        roles = [a["role"] for a in self.A.get("access") or [] if ref in a["operations"]]
-        if self.login and self.A.get("access") and not (ref == self.login["operation"]):
-            op["x-roles"] = roles
+        if self.login and self.A.get("access") and not sign_on:
+            op["x-roles"] = [a["role"] for a in self.A["access"] if ref in a["operations"]]
         op["x-messages"] = [{"id": m["id"], "text": m["text"], "condition": m["condition"], "field": m["field"]}
                             for m in self.R["messages"] if ref in m["operations"]]
         nxt = res["next"]

@@ -655,6 +655,12 @@ class Cross:
                     self.bad(f"{fp}/keys/{j}/target", f"no entry named {k['target']} in form {f['name']}")
                 if k["does"] == "navigate" and k["target"] not in self.form_names:
                     self.bad(f"{fp}/keys/{j}/target", f"no form named {k['target']}")
+                then = k.get("then")
+                if then is not None:
+                    if k["does"] not in ("entry", "submit"):
+                        self.bad(f"{fp}/keys/{j}/then", "only a key that runs an entry or submits has a then")
+                    if then["does"] == "navigate" and then["target"] not in self.form_names:
+                        self.bad(f"{fp}/keys/{j}/then/target", f"no form named {then['target']}")
             for j, u in enumerate(f.get("first_failure_only") or []):
                 if u not in f["programs"]:
                     self.bad(f"{fp}/first_failure_only/{j}", f"{u} is not one of the form's programs")
@@ -799,8 +805,10 @@ class Cross:
         for i, q in enumerate(D["questions"]):
             qp = f"decisions.json/questions/{i}"
             self.dup(ids, qp + "/id", "question id", q["id"])
-            if not _pointer_exists(self.d[q["document"]], q["path"]):
-                self.bad(qp + "/path", f"{q['path']} does not exist in {q['document']}")
+            # final documents: the entry's final path when approval moved it (`path` stays the draft's)
+            key = "final_path" if not self.draft and q.get("final_path") is not None else "path"
+            if not _pointer_exists(self.d[q["document"]], q[key]):
+                self.bad(f"{qp}/{key}", f"{q[key]} does not exist in {q['document']}")
             if D["approved"] and q["answer"] is None:
                 self.bad(qp + "/answer", f"approved is true but question {q['id']} is unanswered")
         if not self.draft:

@@ -2,14 +2,16 @@
 """Approve the design: apply the review's answers (design/decisions.json) to the drafts, write the final documents,
 record their hashes and generate the API document.
 
-    approve.py --model <export dir> --design <dir>
+    approve.py --model <export dir> --design <dir> [--project <dir>]
 
 It refuses (exit 1, one `path: problem` line per problem, nothing written) while `approved` is false, while any
-question is unanswered, when an answer cannot be applied, when an entry is still `decided_by: discovery-proposal`
-after the answers, or when the final documents do not validate. Otherwise it writes
-<design>/{resources,entities,screens,auth}.json (answers applied, the entries the answers decide `decided_by:
-review`), <design>/decisions.json (`approved_hash`: the sha256 of each document's canonical JSON) and
-<design>/openapi.yaml, and prints `APPROVED: ...`, `VALID: 5 documents` and `OPENAPI: ...`.
+question is unanswered, when an answer cannot be applied (it says what to re-run instead), when an entry is still
+`decided_by: discovery-proposal` after the answers, or when the final documents do not validate. Otherwise it
+writes <design>/{resources,entities,screens,auth}.json (answers applied, the entries the answers decide
+`decided_by: review`), <design>/decisions.json (`approved_hash`: the sha256 of each document's canonical JSON;
+each question keeps its draft `path`, and gets `final_path` when its entry moved) and <design>/openapi.yaml, and
+prints `APPROVED: ...`, `VALID: 5 documents` and `OPENAPI: ...`. `--project` (the converted project) is needed
+only when an answer chooses another program as the login form (its login is drafted again from the model).
 Exit 0 · 1 refused · 2 unreadable or missing input (`design: ...` / `model: ...` / `NEED_SETTINGS: ...`).
 
 How each kind of answer is applied: references/documents.md, "Approval".
@@ -27,7 +29,8 @@ import openapi  # noqa: E402
 import validate  # noqa: E402
 
 DOCS = judgment.DOCS
-KEY_PROPS = {"aid", "screen", "label", "does", "target"}
+KEY_PROPS = {"aid", "screen", "label", "does", "target", "then"}
+RERUN = "re-run discover.py (and the judgment) with this decision as input"
 
 
 class Unreadable(Exception):
@@ -90,12 +93,14 @@ def role(q):
 
 
 class Approval:
-    def __init__(self, drafts, decisions, model):
+    def __init__(self, drafts, decisions, model, ex, project=None):
         self.docs = copy.deepcopy(drafts)
         self.docs["decisions.json"] = copy.deepcopy(decisions)
-        self.model = model
+        self.model, self.ex, self.project = model, ex, project
         self.problems = []
         self.decided = []      # objects the answers decide (decided_by: review)
+        self.pre = []          # per question, resolved before any answer is applied: (tokens, chain of objects)
+        self.cur = None
 
     @property
     def R(self):
@@ -128,13 +133,18 @@ class Approval:
                                      f"{q['document']}{q['path']})")
         if self.problems:
             return self.problems
-        anchors = [self.anchor(q) for q in D["questions"]]
+        self.pre = [self.anchor(q) for q in D["questions"]]
         for i, q in enumerate(D["questions"]):
+            self.cur = i
             self.apply(i, q)
         if self.problems:
             return self.problems
         for i, q in enumerate(D["questions"]):
-            q["path"] = self.repoint(q, anchors[i])
+            final = self.repoint(q, self.pre[i])
+            if final != q["path"]:
+                q["final_path"] = final
+            else:
+                q.pop("final_path", None)
         for obj in self.decided:
             if "decided_by" in obj:
                 obj["decided_by"] = "review"
@@ -151,10 +161,9 @@ class Approval:
             return ["after approval, the documents do not validate:"] + lines
         return []
 
-    # -- question anchors: the entry a question is about, followed through the edits
+    # -- question anchors: the entry a question is about, resolved on the drafts and followed through the edits
     def anchor(self, q):
-        doc = self.docs.get(q["document"])
-        chain, node = [], doc
+        chain, node = [], self.docs.get(q["document"])
         tokens = judgment.tokens_of(q["path"])
         for n, t in enumerate(tokens):
             if isinstance(node, list) and t.isdigit() and int(t) < len(node):
@@ -175,19 +184,36 @@ class Approval:
             if found is not None:
                 tail = tokens[depth:] if depth == chain[-1][0] else []
                 path = found + pointer(tail)
-                if validate._pointer_exists(doc, path):
-                    return path
-                return found
+                return path if validate._pointer_exists(doc, path) else found
         return q["path"] if validate._pointer_exists(doc, q["path"]) else ""
 
-    def target(self, q):
-        return judgment.resolve(self.docs.get(q["document"]), q["path"])
+    def entry(self):
+        """The deepest object on the current question's draft path (resolved before any answer was applied)."""
+        _, chain = self.pre[self.cur]
+        return chain[-1][1] if chain else None
 
-    def owner(self, q):
+    def target(self, q):
+        """The value at the current question's path: the entry, or the entry's key the path ends with."""
+        tokens, chain = self.pre[self.cur]
+        if not chain:
+            return None
+        depth, obj = chain[-1]
+        rest = tokens[depth:]
+        return obj if not rest else judgment.resolve(obj, pointer(rest))
+
+    def owner(self):
         """The nearest object on the question's path that carries decided_by."""
-        _, chain = self.anchor(q)
+        _, chain = self.pre[self.cur]
         for _, obj in reversed(chain):
             if "decided_by" in obj:
+                return obj
+        return None
+
+    def ancestor(self, kind_key):
+        """The object on the current question's path right under the document's `kind_key` list."""
+        tokens, chain = self.pre[self.cur]
+        for depth, obj in chain:
+            if depth == 2 and tokens[0] == kind_key:
                 return obj
         return None
 
@@ -203,16 +229,16 @@ class Approval:
             if r == "messages":
                 ids = set((proposal or {}).get("messages") or []) if isinstance(proposal, dict) else set()
                 self.decided += [m for m in self.R["messages"] if m["id"] in ids]
-            elif r == "access":
-                self.decided += list(self.A.get("access") or [])
+            elif r in ("access", "login"):
+                self.decided += list(self.A.get("access") or []) + ([self.A["login"]] if self.A.get("login") else [])
             else:
-                own = self.owner(q)
+                own = self.owner()
                 if own is not None:
                     self.decided.append(own)
 
     def cannot(self, i, q, why=""):
-        self.bad(i, q, "approve.py cannot apply an answer other than the proposal to this question"
-                 + (f" ({why})" if why else "") + ": answer true to accept the proposal")
+        self.bad(i, q, "approve.py cannot apply this answer" + (f" ({why})" if why else "")
+                 + f": answer true to accept the proposal, or {RERUN}")
 
     def apply_other(self, i, q, value, accepted):
         t = self.target(q)
@@ -240,32 +266,129 @@ class Approval:
         if value["does"] not in judgment.KEY_DOES:
             self.bad(i, q, f"does {value['does']!r} is not one of {judgment.KEY_DOES}")
             return
+        then = value.get("then")
+        if isinstance(then, str):
+            then = {"does": then, "target": None}
+        if then is not None and (not isinstance(then, dict) or then.get("does") not in ("back", "navigate")):
+            self.bad(i, q, "then is {does: back | navigate, target: a form or null}")
+            return
         for k in keys:
             if value.get("label"):
                 k["label"] = value["label"]
             k["does"] = value["does"]
             k["target"] = value.get("target")
+            if then is not None:
+                k["then"] = {"does": then["does"], "target": then.get("target")}
+            else:
+                k.pop("then", None)
 
+    # -- grouping: one form or several
     def apply_merge(self, i, q, value, accepted):
-        if not accepted:
-            self.cannot(i, q, "the forms are merged or kept apart by the judgment, place.py")
+        prop = q.get("proposal") if isinstance(q.get("proposal"), dict) else {}
+        if value is True or (accepted and isinstance(value, dict) and "merge" not in value):
+            value = {"merge": True}
+        elif value is False:
+            value = {"merge": False}
+        if not isinstance(value, dict) or not isinstance(value.get("merge"), bool) \
+                or set(value) - {"merge", "name", "title", "why", "evidence"}:
+            self.bad(i, q, "the answer is true / false or {merge: true | false, name?, title?}")
+            return
+        programs = prop.get("programs") or [m for m in q["model_ids"] if m in self.model.units]
+        named = prop.get("forms") or []
+        forms = [f for f in self.S["forms"] if set(f["programs"]) & set(programs) or f["name"] in named]
+        if value["merge"]:
+            if len(forms) > 1:
+                self.merge_forms(i, q, forms, value)
+            return
+        if len(forms) == 1 and len(set(forms[0]["programs"]) & set(programs)) > 1:
+            self.bad(i, q, f"the programs are one form ({forms[0]['name']}) already: keeping them apart means "
+                           f"judging them again (move their design/judgment records away and place them with "
+                           f"place.py), not approving")
 
+    def merge_forms(self, i, q, forms, value):
+        keep = forms[0]
+        name = value.get("name") or keep["name"]
+        if not judgment.NAME.match(name) or any(f["name"] == name and f not in forms for f in self.S["forms"]):
+            self.bad(i, q, f"{name!r} is no free form name")
+            return
+        entry_of = {f["name"]: (f["entries"][0]["name"] if f["entries"] else None) for f in forms}
+        for f in forms:
+            if len(f["screens"]) == 1:
+                for k in f["keys"] + f["rules"]:
+                    if k.get("screen") is None:
+                        k["screen"] = f["screens"][0]
+        for key in ("programs", "screens", "model_ids", "evidence"):
+            keep[key] = judgment.dedupe([x for f in forms for x in f[key]])
+        for key in ("sections", "fields", "lists", "entries", "keys", "rules", "navigation"):
+            keep[key] = [x for f in forms for x in f[key]]
+        chained = judgment.dedupe(u for f in forms for u in f.get("first_failure_only") or [])
+        if chained:
+            keep["first_failure_only"] = chained
+        keep["resource"] = next((f["resource"] for f in forms if f["resource"]), None)
+        if value.get("title"):
+            keep["title"] = value["title"]
+        old_names = [f["name"] for f in forms]
+        for g in self.S["forms"]:
+            if g not in forms:
+                for n in g["navigation"]:
+                    if n["to"] in old_names and n["to"] != keep["name"] and n.get("entry") is None:
+                        n["entry"] = entry_of[n["to"]]
+        self.S["forms"] = [f for f in self.S["forms"] if f is keep or f not in forms]
+        for old in old_names:
+            if old != name:
+                rename_form(self.docs, old, name)
+        keep["name"] = name
+        nav = []
+        for n in keep["navigation"]:
+            if n["to"] == name or any(n["to"] == x["to"] and n["label"] == x["label"] for x in nav):
+                continue
+            nav.append(n)
+        keep["navigation"] = nav
+        for g in self.S["forms"]:
+            nav, seen = [], set()
+            for n in g["navigation"]:      # one item per target (the merged forms' items lead to one page)
+                if n["to"] == g["name"] or (n["to"], n.get("entry")) in seen:
+                    continue
+                seen.add((n["to"], n.get("entry")))
+                nav.append(n)
+            g["navigation"] = nav
+        for m in self.R["messages"]:
+            m["forms"] = judgment.dedupe(m["forms"])
+        for a in self.A.get("access") or []:
+            a["forms"] = judgment.dedupe(a["forms"])
+
+    # -- blocked commands
     def apply_not_available(self, i, q, value, accepted):
-        if not accepted and not (isinstance(value, dict) and value.get("keep") is True
-                                 and all(value.get(k) == (q["proposal"] or {}).get(k)
-                                         for k in ("operations", "forms") if k in value)):
-            self.cannot(i, q, "removing the operations and forms that reach a blocked command is not done at "
-                              "approval")
+        n = self.entry()
+        if value is True or (isinstance(value, dict) and value.get("keep") is True):
+            if not accepted and any(k in value and value[k] != (q["proposal"] or {}).get(k)
+                                    for k in ("operations", "forms")):
+                self.cannot(i, q, "keep: true keeps the operations and forms the entry lists; to leave some out "
+                                  "answer keep: false")
+            return
+        if not (value is False or (isinstance(value, dict) and value.get("keep") is False)):
+            self.bad(i, q, "the answer is true / {keep: true} (keep them) or false / {keep: false} (leave out the "
+                           "operations and forms that reach the command)")
+            return
+        login = self.A.get("login")
+        if login and (login["operation"] in n["operations"] or login["form"] in n["forms"]):
+            self.bad(i, q, "the login's sign-on or form reaches the command: answer the login question false "
+                           "first, or keep them")
+            return
+        remove_forms(self.docs, set(n["forms"]))
+        remove_operations(self.docs, set(n["operations"]))
+        n["operations"], n["forms"] = [], []
+        account(self.docs, self.model, f"left out at review: {n['reason']}", n["evidence"])
 
     def apply_table_decision(self, i, q, value, accepted):
-        d = self.target(q)
+        d = self.entry()
         if not isinstance(value, str) or not value.strip():
             self.bad(i, q, "the answer is the decision's choice (text)")
             return
         d["choice"] = value
 
     def apply_rule(self, i, q, value, accepted):
-        rule = self.target(q)
+        rule = self.entry()
         if value is False or (isinstance(value, dict) and value.get("keep") is False):
             for f in self.S["forms"]:
                 f["rules"] = [r for r in f["rules"] if r is not rule]
@@ -278,7 +401,7 @@ class Approval:
             self.cannot(i, q, "a rule is kept (true, {keep: true, description?}) or dropped ({keep: false})")
 
     def apply_resource_name(self, i, q, value, accepted):
-        res = judgment.resolve(self.R, "/" + "/".join(judgment.tokens_of(q["path"])[:2]))
+        res = self.entry()
         if not isinstance(value, str) or not judgment.NAME.match(value):
             self.bad(i, q, f"{value!r} is no name (lower case letters, digits, _)")
             return
@@ -289,7 +412,7 @@ class Approval:
             rename_resource(self.docs, res["name"], value)
 
     def apply_key(self, i, q, value, accepted):
-        res = judgment.resolve(self.R, "/" + "/".join(judgment.tokens_of(q["path"])[:2]))
+        res = self.entry()
         if not isinstance(value, str):
             self.bad(i, q, "the answer is the key field (a field id of the record)")
             return
@@ -303,9 +426,8 @@ class Approval:
                 e["primary_key"] = [col]
 
     def apply_kind(self, i, q, value, accepted):
-        t = judgment.tokens_of(q["path"])
-        res = self.R["resources"][int(t[1])]
-        op = res["operations"][int(t[3])]
+        op = self.entry()
+        res = next(r for r in self.R["resources"] if any(o is op for o in r["operations"]))
         if value not in judgment.OP_KINDS:
             self.bad(i, q, f"{value!r} is not one of {judgment.OP_KINDS}")
             return
@@ -317,7 +439,7 @@ class Approval:
                     e["kind"] = discover.ENTRY_KIND[value]
 
     def apply_form(self, i, q, value, accepted):
-        form = self.target(q)
+        form = self.entry()
         if not isinstance(value, dict) or set(value) - {"name", "title", "labels", "keys"}:
             self.bad(i, q, "the answer is {name?, title?, labels?, keys?}")
             return
@@ -338,10 +460,9 @@ class Approval:
                 x["label"] = labels[x["name"]]
         for aid, k in (value.get("keys") or {}).items():
             if not isinstance(k, dict):
-                self.bad(i, q, f"keys: {aid} is {{label, does, target}}")
+                self.bad(i, q, f"keys: {aid} is {{label, does, target, then?}}")
                 continue
-            self.set_key(i, q, form, {"aid": aid, "label": k.get("label"), "does": k.get("does"),
-                                      "target": k.get("target")})
+            self.set_key(i, q, form, {"aid": aid, **{x: k.get(x) for x in ("label", "does", "target", "then")}})
 
     def apply_messages(self, i, q, value, accepted):
         if accepted:
@@ -365,17 +486,81 @@ class Approval:
                     m[k] = x[k]
         self.R["messages"] = [m for m in self.R["messages"] if m["id"] not in drop]
 
+    # -- the login
     def apply_login(self, i, q, value, accepted):
         prop = q.get("proposal")
-        if value is False or (accepted and isinstance(prop, dict) and "login" in prop and prop["login"] is None):
+        if isinstance(value, dict) and set(value) == {"program"}:
+            value = value["program"]
+        if value is False or value == "none" or (accepted and isinstance(prop, dict) and "login" in prop
+                                                 and prop["login"] is None):
             remove_login(self.docs)
             return
         if accepted and isinstance(prop, dict) and "choose_one_of" in prop:
-            self.bad(i, q, "the proposal lists candidates: no login form is chosen by accepting it")
+            self.bad(i, q, "the proposal lists candidates: answer {program: <one of them>} or false (no login)")
             return
-        if not accepted:
-            self.cannot(i, q, "the login form is the drafted one (true) or none (false); another program as the "
-                              "login form is drafted by discover.py, not at approval")
+        if accepted:
+            return
+        if not isinstance(value, str) or value not in self.model.units:
+            self.bad(i, q, "the answer is true (the drafted login), false (none) or {program: <a unit>}")
+            return
+        current = (self.A.get("login") or {}).get("program")
+        if value != current:
+            self.choose_login(i, q, value)
+
+    def choose_login(self, i, q, program):
+        if self.project is None:
+            self.problems.append(f"NEED_SETTINGS: --project (decisions.json/questions/{i}: {q['id']} chooses "
+                                 f"{program} as the login form; its login is drafted from the converted project)")
+            return
+        d = discover.Discovery(self.ex, self.project, force_login=program)
+        try:
+            d.run()
+            fresh = d.documents()
+        except discover.EvidenceError as e:
+            self.bad(i, q, f"evidence: {e}")
+            return
+        login = fresh["auth.json"]["login"]
+        if login is None:
+            miss = next((n["missing"] for n in getattr(d, "near_misses", []) if n["program"] == program), None)
+            self.bad(i, q, f"{program} is no login candidate (" + (miss or "it reads no user record by a typed key "
+                           "and compares no typed field with it") + f"): {RERUN}")
+            return
+        form = next((f for f in self.S["forms"] if program in f["programs"]), None)
+        ops = [(r, o) for r in self.R["resources"] if r["store"] == login["user_store"]
+               for o in r["operations"] if o["program"] == program and o["kind"] in ("action", "read")]
+        ops.sort(key=lambda x: x[1]["kind"] != "action")
+        if form is None or not ops:
+            self.bad(i, q, f"{program} has no form or no read of {login['user_store']} in the documents: {RERUN}")
+            return
+        r, op = ops[0]
+        ref = f"{r['name']}.{op['name']}"
+        fresh_forms = {f["name"]: f for f in fresh["screens.json"]["forms"]}
+
+        def judged_form(name):
+            f = fresh_forms.get(name)
+            return next((g["name"] for g in self.S["forms"] if f and set(f["programs"]) & set(g["programs"])),
+                        None)
+        remove_login(self.docs)
+        op["kind"] = "action"
+        for f in self.S["forms"]:
+            for e in f["entries"]:
+                if e["operation"] == ref:
+                    e["kind"] = "action"
+        form["kind"] = "login"
+        login.update({"form": form["name"], "operation": ref, "decided_by": "review"})
+        A = fresh["auth.json"]
+        forms = {f["name"]: f for f in self.S["forms"]}
+        access = []
+        for a in A["access"]:
+            names = judgment.dedupe(x for x in (judged_form(n) for n in a["forms"]) if x and x != form["name"])
+            access.append({**a, "forms": names, "operations": judgment.dedupe(
+                e["operation"] for n in names for e in forms[n]["entries"]), "decided_by": "review"})
+        self.A.update({"login": login, "claims": A["claims"], "access": access, "session": A["session"]})
+        for e in self.docs["entities.json"]["entities"]:
+            if e["store"] == login["user_store"]:
+                for c in e["columns"]:
+                    if c["field"] == login["password"]:
+                        c["role"] = "password_hash"
 
     def apply_access(self, i, q, value, accepted):
         if accepted:
@@ -454,6 +639,8 @@ def rename_form(docs, old, new):
         for k in f["keys"]:
             if k["does"] == "navigate" and k["target"] == old:
                 k["target"] = new
+            if (k.get("then") or {}).get("does") == "navigate" and k["then"]["target"] == old:
+                k["then"]["target"] = new
         for n in f["navigation"]:
             if n["to"] == old:
                 n["to"] = new
@@ -465,6 +652,84 @@ def rename_form(docs, old, new):
             return [new if x == old else x for x in v]
         return None
     _renamed(docs, fix)
+
+
+def remove_operations(docs, refs):
+    """Leave the operations `refs` out, with what refers to them."""
+    R, S, A = docs["resources.json"], docs["screens.json"], docs["auth.json"]
+    if not refs:
+        return
+    for r in R["resources"]:
+        r["operations"] = [o for o in r["operations"] if f"{r['name']}.{o['name']}" not in refs]
+        for o in r["operations"]:
+            if o.get("uses_version") in refs:
+                o.pop("uses_version")
+                for x in o["conversation"]["exchanges"]:
+                    x["fields_from"] = [s for s in x["fields_from"] if not s["from"].startswith("version.")]
+                    x["state_from"] = [s for s in x["state_from"] if not s["from"].startswith("version.")]
+    gone = {r["name"] for r in R["resources"] if not r["operations"]}
+    R["resources"] = [r for r in R["resources"] if r["operations"]]
+    for f in S["forms"]:
+        dropped = {e["name"] for e in f["entries"] if e["operation"] in refs}
+        f["entries"] = [e for e in f["entries"] if e["operation"] not in refs]
+        f["keys"] = [k for k in f["keys"] if not (k["does"] == "entry" and k["target"] in dropped)]
+        rules = []
+        for x in f["rules"]:
+            if x.get("operations"):
+                kept = [o for o in x["operations"] if o not in refs]
+                if not kept:
+                    continue
+                x["operations"] = kept
+            rules.append(x)
+        f["rules"] = rules
+        if f["resource"] in gone:
+            f["resource"] = None
+    for f in S["forms"]:
+        for n in f["navigation"]:
+            if n.get("entry") is not None and not any(e["name"] == n["entry"] for g in S["forms"]
+                                                      if g["name"] == n["to"] for e in g["entries"]):
+                n["entry"] = None
+    for m in R["messages"]:
+        m["operations"] = [o for o in m["operations"] if o not in refs]
+    R["messages"] = [m for m in R["messages"] if m["operations"] or m["forms"]]
+    for n in R["not_available"]:
+        n["operations"] = [o for o in n["operations"] if o not in refs]
+    for a in A.get("access") or []:
+        a["operations"] = [o for o in a["operations"] if o not in refs]
+
+
+def remove_forms(docs, names):
+    """Leave the forms `names` out, with the operations only their entries offer and what refers to them."""
+    R, S, A = docs["resources.json"], docs["screens.json"], docs["auth.json"]
+    if not names:
+        return
+    offered = {e["operation"] for f in S["forms"] if f["name"] in names for e in f["entries"]}
+    offered -= {e["operation"] for f in S["forms"] if f["name"] not in names for e in f["entries"]}
+    S["forms"] = [f for f in S["forms"] if f["name"] not in names]
+    for f in S["forms"]:
+        f["navigation"] = [n for n in f["navigation"] if n["to"] not in names]
+        f["keys"] = [k for k in f["keys"] if not (k["does"] == "navigate" and k["target"] in names)]
+        for k in f["keys"]:
+            if (k.get("then") or {}).get("target") in names:
+                k.pop("then")
+    for m in R["messages"]:
+        m["forms"] = [x for x in m["forms"] if x not in names]
+    R["messages"] = [m for m in R["messages"] if m["operations"] or m["forms"]]
+    for n in R["not_available"]:
+        n["forms"] = [x for x in n["forms"] if x not in names]
+    for a in A.get("access") or []:
+        a["forms"] = [x for x in a["forms"] if x not in names]
+    remove_operations(docs, offered)
+
+
+def account(docs, model, reason, evidence):
+    """Every screen program no operation or form uses any more is left out, with the reason."""
+    R, S = docs["resources.json"], docs["screens.json"]
+    used = {o["program"] for r in R["resources"] for o in r["operations"]}
+    used |= {p for f in S["forms"] for p in f["programs"]} | {x["program"] for x in R["left_out"]}
+    for p in model.screen_programs:
+        if p not in used:
+            R["left_out"].append({"program": p, "reason": reason, "model_ids": [p], "evidence": list(evidence)})
 
 
 def remove_login(docs):
@@ -493,6 +758,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", help="the codemap model export folder")
     ap.add_argument("--design", help="the design folder (drafts in <design>/draft, decisions.json beside them)")
+    ap.add_argument("--project", help="the converted project's package folder (only for a login choice)")
     a = ap.parse_args(argv)
     missing = [f"--{k}" for k in ("model", "design") if not getattr(a, k)]
     if missing:
@@ -502,8 +768,12 @@ def main(argv=None):
     try:
         model = validate.Model(a.model)
         ex = discover.Export(a.model)
-    except (validate.ModelError, discover.InputError) as e:
+        project = discover.Project(a.project) if a.project else None
+    except validate.ModelError as e:
         print(f"model: {e}")
+        return 2
+    except discover.InputError as e:
+        print(f"{e.what}: {e}")
         return 2
     try:
         drafts = {name: read_json(design / "draft" / name) for name in DOCS}
@@ -520,10 +790,12 @@ def main(argv=None):
         for line in lines:
             print(line)
         return 1
-    ap_ = Approval(drafts, decisions, model)
+    ap_ = Approval(drafts, decisions, model, ex, project)
     problems = ap_.run()
     for line in problems:
         print(line)
+    if any(line.startswith("NEED_SETTINGS") for line in problems):
+        return 2
     if problems:
         return 1
     api = openapi.generate(ap_.docs, ex)

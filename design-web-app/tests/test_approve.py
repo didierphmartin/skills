@@ -3,8 +3,10 @@
 The designs judged by the saved answers (tests/fixtures/answers) are approved with the checked-in decisions
 (tests/fixtures/decisions/<app>.json: a reviewer's answer to every question left for the review, with why).
 """
+import copy
 import json
 from html import escape as html_escape
+from html import unescape as html_unescape
 import re
 import shutil
 import sys
@@ -187,6 +189,64 @@ def test_report_lists_answers_and_where_they_land(approved, tmp_path, capsys):
     assert "update_pf3_save_and_back" in html
 
 
+def question_cards(html):
+    out = {}
+    for part in html.split('<div class="card question')[1:]:
+        qid = re.search(r'id="q-([^"]+)"', part).group(1)
+        out[qid] = part.split("</details></div>")[0]
+    return out
+
+
+def test_report_gives_every_question_its_source_text(judged_dirs, tmp_path, capsys):
+    for design in (discovered("carddemo", tmp_path / "d"), judged_dirs["carddemo"]):
+        cards = question_cards(render("carddemo", design, tmp_path, capsys))
+        assert cards
+        for qid, body in cards.items():
+            assert '<pre class="src">' in body, qid
+
+
+def test_report_evidence_without_lines_falls_back(judged_dirs, tmp_path, capsys):
+    """A key's evidence names no lines in the export: the report shows the line of its test in its routine."""
+    m = tmp_path / "model"
+    shutil.copytree(model("carddemo"), m)
+    uf = m / json.loads((m / "model.json").read_text())["files"]["units"]["prog:COUSR02C"]
+    u = json.loads(uf.read_text())
+    pf3 = next(k for k in u["keys"] if k["aid"] == "PF3")
+    pf3["evidence"] = ["ev:0123456789ab"]
+    uf.write_text(json.dumps(u))
+    design = tmp_path / "design"
+    shutil.copytree(judged_dirs["carddemo"], design)
+    d = json.loads((design / "decisions.json").read_text())
+    q = next(q for q in d["questions"] if q["id"] == "update_pf3_save_and_back")
+    q["evidence"] = ["ev:0123456789ab"]
+    (design / "decisions.json").write_text(json.dumps(d))
+    out = tmp_path / "r.html"
+    assert report.main(["--model", str(m), "--project", str(APPS["carddemo"] / "project"),
+                        "--design", str(design), "-o", str(out)]) == 0
+    body = question_cards(out.read_text())["update_pf3_save_and_back"]
+    assert "no lines in the export" not in body
+    assert html_escape(source_line("prog:COUSR02C", 111).strip()) in body       # WHEN DFHPF3
+
+
+def test_report_shows_the_lines_a_question_cites(judged_dirs, tmp_path, capsys):
+    """The evidence is the whole paragraph (177-249); the question names lines 198-203: they are shown."""
+    body = question_cards(render("carddemo", judged_dirs["carddemo"], tmp_path, capsys))[
+        "update_password_not_required"]
+    for n in range(198, 204):
+        assert f"{n:>5}  " in html_unescape(body), n
+    assert "not shown" in body and "are cut here" not in body
+
+
+def test_report_puts_a_question_of_no_rendered_section_under_other(judged_dirs):
+    docs, decisions, final = report.load(judged_dirs["carddemo"])
+    docs["resources.json"]["not_available"][0]["forms"] = ["ghost"]
+    ex = discover.Export(model("carddemo"))
+    rep = report.Report(ex, {}, docs, decisions, final)
+    q = next(q for q in decisions["questions"] if q["path"] == "/not_available/0")
+    assert rep.where[q["id"]] == ("other", "")
+    assert f'id="q-{q["id"]}"' in rep.html()
+
+
 def test_report_needs_settings(capsys):
     assert report.main([]) == 2
     assert "NEED_SETTINGS" in capsys.readouterr().out
@@ -238,7 +298,9 @@ def test_approval_records_review_decisions(approved):
     users = next(f for f in S["forms"] if f["name"] == "users")
     assert users["decided_by"] == "review"
     pf3 = [k for k in users["keys"] if k["aid"] == "PF3" and k.get("screen") == "screen:COUSR02.COUSR2A"]
-    assert pf3 == [{**pf3[0], "label": "Save", "does": "entry", "target": "update"}]
+    # R19: the key runs the update, then the client goes back to the calling form
+    assert pf3 == [{**pf3[0], "label": "Save and back", "does": "entry", "target": "update",
+                    "then": {"does": "back", "target": None}}]
     R = load(approved["orders-list"], "resources.json")
     assert R["resources"][0]["decided_by"] == "review" and R["resources"][0]["key"] == "cpy:ORDREC#ORD-KEY"
 
@@ -288,12 +350,13 @@ def test_approval_refuses_an_answer_it_cannot_apply(fresh, capsys):
     design = fresh("carddemo")
     answers = dict(json.loads((FIX / "decisions" / "carddemo.json").read_text())["answers"])
     answers["update_password_not_required"] = {"client_rule": "required", "empty_keeps_current": False}
-    answers["update_pf3_save_and_back"] = True     # the proposal's `then` is no key property
+    answers["update_pf3_save_and_back"] = {"aid": "PF3", "does": "entry", "target": "update", "after": "back"}
     decide(design, "carddemo", answers)
     code, out = run_approve("carddemo", design, capsys)
     assert code == 1
-    assert any("update_password_not_required" in line and "cannot apply" in line for line in out)
-    assert any("update_pf3_save_and_back" in line and "then" in line for line in out)
+    assert any("update_password_not_required" in line and "cannot apply" in line
+               and "re-run discover.py" in line for line in out)
+    assert any("update_pf3_save_and_back" in line and "after: no key property" in line for line in out)
     assert not (design / "resources.json").exists()
 
 
@@ -307,6 +370,144 @@ def test_approval_refuses_a_proposal_left_in_the_documents(fresh, capsys):
     code, out = run_approve("carddemo", design, capsys)
     assert code == 1
     assert any(line.startswith("screens.json/forms/0") and "discovery-proposal" in line for line in out)
+
+
+def inject(design, question, answer):
+    """Add a question (and its answer) to a judged design's decisions.json."""
+    d = json.loads((design / "decisions.json").read_text())
+    d["questions"].append({"answer": None, "proposal": None, **question})
+    (design / "decisions.json").write_text(json.dumps(d))
+    return answer
+
+
+def fixture_answers(app):
+    return dict(json.loads((FIX / "decisions" / f"{app}.json").read_text())["answers"])
+
+
+def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
+    """R18: a grouping answered merge: true makes the programs' forms one form; every reference follows."""
+    design = fresh("carddemo")
+    S = load(design / "draft", "screens.json")
+    menus = [f for f in S["forms"] if f["kind"] == "menu"]
+    answers = fixture_answers("carddemo")
+    answers["merge_menus"] = inject(design, {
+        "id": "merge_menus", "kind": "grouping", "document": "screens.json", "path": "/forms/0",
+        "question": "One page?", "proposal": {"programs": [p for f in menus for p in f["programs"]]},
+        "model_ids": [p for f in menus for p in f["programs"]], "evidence": menus[0]["evidence"]},
+        {"merge": True, "name": "menus", "title": "Menus"})
+    decide(design, "carddemo", answers)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    S = load(design, "screens.json")
+    merged = next(f for f in S["forms"] if f["name"] == "menus")
+    assert merged["programs"] == [p for f in menus for p in f["programs"]] and merged["title"] == "Menus"
+    assert not any(f["name"] in ("admin_menu", "main_menu") for f in S["forms"])
+    sign_on = next(f for f in S["forms"] if f["kind"] == "login")
+    assert [n["to"] for n in sign_on["navigation"]] == ["menus"]
+    assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == ["menus"]
+
+
+def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
+    design = fresh("carddemo")
+    S = load(design / "draft", "screens.json")
+    users = next(f for f in S["forms"] if f["name"] == "users")
+    answers = fixture_answers("carddemo")
+    answers["split_users"] = inject(design, {
+        "id": "split_users", "kind": "grouping", "document": "screens.json", "path": "/forms/3",
+        "question": "One page?", "proposal": {"programs": users["programs"]}, "model_ids": users["programs"],
+        "evidence": users["evidence"]}, {"merge": False})
+    decide(design, "carddemo", answers)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 1
+    assert any("split_users" in line and "place.py" in line for line in out)
+
+
+def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
+    """R18: not_available keep: false leaves out its forms and operations; the program is then left out."""
+    design = fresh("carddemo")
+    answers = fixture_answers("carddemo")
+    answers["not_available_comen01c"] = {"keep": False}
+    decide(design, "carddemo", answers)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    S, R, A = (load(design, n) for n in ("screens.json", "resources.json", "auth.json"))
+    assert "main_menu" not in [f["name"] for f in S["forms"]]
+    assert not any(n["to"] == "main_menu" for f in S["forms"] for n in f["navigation"])
+    assert ("prog:COMEN01C", True) in [(x["program"], x["reason"].startswith("left out at review"))
+                                       for x in R["left_out"]]
+    assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
+    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == []
+    validate_openapi(api_of(design))
+
+
+def test_approval_chooses_the_login_program(fresh, capsys):
+    """R18: the login choice names a program: its login is drafted again from the model (discovery forced to
+    that program) and placed on the judged documents."""
+    design = fresh("carddemo")
+    drafts = {n: load(design / "draft", n) for n in DOCS}
+    want = copy.deepcopy(drafts["auth.json"])
+    approve.remove_login({**drafts, "decisions.json": load(design, "decisions.json")})
+    for n in DOCS:
+        (design / "draft" / n).write_text(json.dumps(drafts[n]))
+    answers = fixture_answers("carddemo")
+    answers["login_form"] = {"program": "prog:COSGN00C"}
+    answers["access_roles"] = True
+    decide(design, "carddemo", answers)
+    capsys.readouterr()
+    assert approve.main(["--model", str(model("carddemo")), "--design", str(design)]) == 2   # needs the project
+    assert "NEED_SETTINGS: --project" in capsys.readouterr().out
+    code = approve.main(["--model", str(model("carddemo")), "--design", str(design),
+                         "--project", str(APPS["carddemo"] / "project")])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    A = load(design, "auth.json")
+    assert {k: v for k, v in A["login"].items() if k != "decided_by"} == \
+        {k: v for k, v in want["login"].items() if k != "decided_by"}
+    assert A["login"]["decided_by"] == "review"
+    assert A["claims"] == want["claims"] and A["session"] == want["session"]
+    assert [(a["role"], a["forms"], a["operations"]) for a in A["access"]] == \
+        [(a["role"], a["forms"], a["operations"]) for a in want["access"]]
+    assert next(f for f in load(design, "screens.json")["forms"] if f["name"] == "sign_on")["kind"] == "login"
+    cols = [c for e in load(design, "entities.json")["entities"] for c in e["columns"] if c.get("role")]
+    assert [c["field"] for c in cols] == ["cpy:CSUSR01Y#SEC-USR-PWD"]
+
+
+def test_approval_refuses_a_login_program_that_is_no_candidate(fresh, capsys):
+    design = fresh("carddemo")
+    answers = fixture_answers("carddemo")
+    answers["login_form"] = {"program": "prog:COUSR02C"}
+    decide(design, "carddemo", answers)
+    capsys.readouterr()
+    code = approve.main(["--model", str(model("carddemo")), "--design", str(design),
+                         "--project", str(APPS["carddemo"] / "project")])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "prog:COUSR02C is no login candidate" in out and "re-run discover.py" in out
+
+
+def test_reapproval_after_a_dropped_rule(fresh, tmp_path, capsys):
+    """decisions.json keeps the draft paths (final_path beside them): approving again gives the same files."""
+    design = fresh("carddemo")
+    S = load(design / "draft", "screens.json")
+    fi = next(i for i, f in enumerate(S["forms"]) if f["name"] == "users")
+    ri = next(j for j, r in enumerate(S["forms"][fi]["rules"]) if r["origin"] == "program")
+    rule = S["forms"][fi]["rules"][ri]
+    answers = fixture_answers("carddemo")
+    answers["drop_rule"] = inject(design, {
+        "id": "drop_rule", "kind": "rule", "document": "screens.json", "path": f"/forms/{fi}/rules/{ri}",
+        "question": "Keep it?", "proposal": {"keep": True}, "model_ids": rule["model_ids"],
+        "evidence": rule["evidence"]}, {"keep": False})
+    decide(design, "carddemo", answers)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    q = next(q for q in load(design, "decisions.json")["questions"] if q["id"] == "drop_rule")
+    assert q["path"] == f"/forms/{fi}/rules/{ri}" and q["final_path"] == f"/forms/{fi}"
+    assert len(load(design, "screens.json")["forms"][fi]["rules"]) == len(S["forms"][fi]["rules"]) - 1
+    before = {n: (design / n).read_bytes() for n in [*DOCS, "decisions.json", "openapi.yaml"]}
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    assert {n: (design / n).read_bytes() for n in before} == before
+    assert validate.validate(design, validate.Model(model("carddemo"))) == []
 
 
 def test_approval_needs_settings(capsys):
@@ -331,9 +532,57 @@ def api_of(design):
     return yaml.safe_load((design / "openapi.yaml").read_text())
 
 
+def body_of(op):
+    return op["requestBody"]["content"]["application/json"]["schema"]
+
+
+def ok_of(op):
+    return op["responses"]["200"]["content"]["application/json"]["schema"]
+
+
 def test_openapi_validates(approved):
     for app, design in approved.items():
         validate_openapi(api_of(design))
+
+
+def test_openapi_is_resource_shaped(approved):
+    """R17: list GET /r, create POST /r, read GET /r/{key}, update PUT /r/{key}, delete DELETE /r/{key}, other
+    actions POST /r[/{key}]/<action>, the sign-on POST /session; two operations of one kind by their names."""
+    api = api_of(approved["carddemo"])
+    routes = {(m, p): o["operationId"] for p, item in api["paths"].items() for m, o in item.items()}
+    assert routes == {
+        ("post", "/session"): "users_sign_on",
+        ("get", "/users"): "users_list",
+        ("post", "/users"): "users_create",
+        ("get", "/users/{key}/read_for_update"): "users_read_for_update",
+        ("get", "/users/{key}/read_for_delete"): "users_read_for_delete",
+        ("put", "/users/{key}"): "users_update",
+        ("delete", "/users/{key}"): "users_delete",
+    }
+    read = api["paths"]["/users/{key}/read_for_update"]["get"]
+    assert "requestBody" not in read                         # only the key, in the path
+    assert [p["name"] for p in read["parameters"]] == ["key"]
+    assert read["parameters"][0]["schema"] == {"$ref": "#/components/schemas/users_record/properties/sec_usr_id"}
+    assert "requestBody" not in api["paths"]["/users/{key}"]["delete"]
+    lst = api["paths"]["/users"]["get"]
+    assert "requestBody" not in lst and {p.get("name") for p in lst["parameters"]} >= {"sec_usr_id"}
+    orders = api_of(approved["orders-list"])
+    assert list(orders["paths"]) == ["/orders/count"] and "post" in orders["paths"]["/orders/count"]
+    assert "requestBody" not in orders["paths"]["/orders/count"]["post"]     # no request fields
+
+
+def test_openapi_bodies_are_record_shaped(approved):
+    api = api_of(approved["carddemo"])
+    create = body_of(api["paths"]["/users"]["post"])
+    assert create["x-record"] == "#/components/schemas/users_record"
+    fname = create["properties"]["sec_usr_fname"]
+    assert fname["$ref"] == "#/components/schemas/users_record/properties/sec_usr_fname"
+    assert fname["x-map-length"] == 20 and fname["x-request-field"] == "fname"
+    update = body_of(api["paths"]["/users/{key}"]["put"])
+    assert "sec_usr_id" not in update["properties"]          # the key is in the path
+    rec = api["components"]["schemas"]["users_record"]["properties"]
+    assert rec["sec_usr_fname"]["maxLength"] == 20
+    assert rec["sec_usr_pwd"]["writeOnly"] is True           # the stored password is never sent back
 
 
 def test_openapi_order_app_has_no_security(approved):
@@ -353,40 +602,37 @@ def test_openapi_login_app_is_jwt_bearer(approved):
     assert api["components"]["securitySchemes"]["bearer"] == {"type": "http", "scheme": "bearer",
                                                                "bearerFormat": "JWT"}
     assert api["security"] == [{"bearer": []}]
-    sign_on = api["paths"]["/users/sign_on"]["post"]
+    sign_on = api["paths"]["/session"]["post"]
     assert sign_on["security"] == []
-    body = sign_on["responses"]["200"]["content"]["application/json"]["schema"]
-    assert "token" in body["required"]
-    # the conditional transfer comes back as response data: the form the client opens next
+    body = ok_of(sign_on)
+    # success: the JWT and the form the program transferred to; COMMAREA values read back stay on the server
+    assert set(body["properties"]) == {"token", "next"} and body["required"] == ["token", "next"]
     assert body["properties"]["next"]["enum"] == ["admin_menu", "main_menu"]
-    lst = api["paths"]["/users/list"]["post"]
+    # a refused sign-on is a 401 with the error model (the program's message)
+    assert sign_on["responses"]["401"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Error"}
+    lst = api["paths"]["/users"]["get"]
     assert lst["x-roles"] == ["admin"]
     assert "401" in lst["responses"] and "403" in lst["responses"]
+    assert "state_to" not in json.dumps(api) and "user_type" not in json.dumps(ok_of(sign_on))
 
 
 def test_openapi_error_model_messages_and_list(approved):
     api = api_of(approved["carddemo"])
     err = api["components"]["schemas"]["Error"]
     assert set(err["properties"]) == {"code", "message", "fields"} and err["required"] == ["code", "message"]
-    lst = api["paths"]["/users/list"]["post"]
+    lst = api["paths"]["/users"]["get"]
     assert any(p.get("$ref", "").endswith("/cursor") for p in lst["parameters"])
-    rows = lst["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["rows"]
+    props = ok_of(lst)["properties"]
+    rows = props["rows"]
     assert set(rows["items"]["properties"]) == {"user_id", "first_name", "last_name", "user_type"}
     assert rows["items"]["properties"]["first_name"]["maxLength"] == 20
-    props = lst["responses"]["200"]["content"]["application/json"]["schema"]["properties"]
     assert {"next_cursor", "previous_cursor", "message"} <= set(props)
     R = load(approved["carddemo"], "resources.json")
     texts = {m["text"] for m in R["messages"] if "users.list" in m["operations"]}
     assert texts and {m["text"] for m in lst["x-messages"]} == texts
     assert all("condition" in m for m in lst["x-messages"])
-    create = api["paths"]["/users/create"]["post"]
-    req = create["requestBody"]["content"]["application/json"]["schema"]
-    assert req["properties"]["fname"]["maxLength"] == 20
-    # every record type is a schema
-    assert "users_record" in api["components"]["schemas"]
-    # the stored password is never sent back
-    rec = api["components"]["schemas"]["users_record"]["properties"]
-    assert rec["sec_usr_pwd"]["writeOnly"] is True
+    assert "x-length" not in json.dumps(api)      # every length is the map's or the record's
 
 
 def test_openapi_version_token(approved, fresh, capsys):
@@ -402,10 +648,10 @@ def test_openapi_version_token(approved, fresh, capsys):
     code, out = run_approve("carddemo", design, capsys)
     assert code == 0, out
     api = api_of(design)
-    read = api["paths"]["/users/read_for_update"]["post"]
-    assert "version" in read["responses"]["200"]["content"]["application/json"]["schema"]["required"]
-    upd = api["paths"]["/users/update"]["post"]
-    assert "version" in upd["requestBody"]["content"]["application/json"]["schema"]["required"]
+    read = api["paths"]["/users/{key}/read_for_update"]["get"]
+    assert "version" in ok_of(read)["required"]
+    upd = api["paths"]["/users/{key}"]["put"]
+    assert "version" in body_of(upd)["required"] and "409" in upd["responses"]
     validate_openapi(api)
 
 

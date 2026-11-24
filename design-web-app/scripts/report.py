@@ -18,6 +18,7 @@ forms, <n> questions, <n> open)`. Exit 0 · 2 unreadable input (`model: ...` / `
 import argparse
 import ast
 import json
+import re
 import sys
 from html import escape
 from pathlib import Path
@@ -29,7 +30,8 @@ import judgment  # noqa: E402
 SKILL = Path(__file__).resolve().parents[1]
 TEMPLATE = SKILL / "templates" / "report.html"
 DOCS = judgment.DOCS
-EXCERPT = 16          # at most this many source lines per evidence excerpt
+EXCERPT_ALL = 40      # an evidence range up to this many lines is shown whole
+EXCERPT_HEAD = 6      # else its first lines and the lines a question or rule names
 
 
 class Unreadable(Exception):
@@ -77,10 +79,14 @@ def read_layouts(path):
 
 
 class Evidence:
-    """ev id -> (file, [from, to]) from the export's documents; the source text of those lines from its items."""
+    """ev id -> (file, [from, to]) from the export's documents, and the source text of those lines from its items.
+
+    An evidence id whose node names no lines (e.g. a key a program tests) takes the line of its test in its routine,
+    else its routine's lines; the lines of a statement that only names its first line run to its end (END-EXEC or
+    the period). A question whose evidence still names no lines shows the lines of its model ids."""
 
     def __init__(self, ex):
-        self.where = {}
+        self.where, self.pending, self.id_lines = {}, {}, {}
         for group in (ex.units, ex.screens, ex.types):
             for doc in group.values():
                 self._walk(doc, doc.get("file"))
@@ -90,47 +96,141 @@ class Evidence:
                 if s.get("file") and isinstance(s.get("lines"), list) and isinstance(s.get("text"), str):
                     self.text.setdefault(s["file"], []).append((s["lines"][0], s["text"].split("\n")))
         self.unit_file = {uid: u.get("file") for uid, u in ex.units.items()}
+        for x, (file, node) in self.pending.items():
+            if x in self.where:
+                continue
+            routine = node.get("routine") if isinstance(node.get("routine"), str) else None
+            got = self.id_lines.get(routine)
+            if got and isinstance(node.get("test"), str):
+                line = self.find(got[0], got[1], node["test"])
+                if line:
+                    got = (got[0], [line, line])
+            if got:
+                self.where[x] = got
+        for x, (file, lines) in list(self.where.items()):
+            if lines[0] == lines[1]:
+                self.where[x] = (file, [lines[0], self.statement_end(file, lines[0])])
 
     def _walk(self, node, file):
         if isinstance(node, dict):
             ev = node.get("evidence")
             lines = node.get("lines") if isinstance(node.get("lines"), list) else (
                 [node["line"], node["line"]] if isinstance(node.get("line"), int) else None)
-            if isinstance(ev, list) and lines and len(lines) == 2:
+            if lines and len(lines) == 2 and isinstance(node.get("id"), str):
+                self.id_lines.setdefault(node["id"], (file, lines))
+            if isinstance(ev, list):
                 for x in ev:
-                    if isinstance(x, str) and x not in self.where:
-                        self.where[x] = (file, lines)
+                    if not isinstance(x, str):
+                        continue
+                    if lines and len(lines) == 2:
+                        self.where.setdefault(x, (file, lines))
+                    else:
+                        self.pending.setdefault(x, (file, node))
             for v in node.values():
                 self._walk(v, file)
         elif isinstance(node, list):
             for v in node:
                 self._walk(v, file)
 
-    def lines(self, file, a, b):
+    def source(self, file, n):
         for start, text in self.text.get(file, []):
-            if start <= a < start + len(text):
-                last = min(b, a + EXCERPT - 1, start + len(text) - 1)
-                return [(n, text[n - start]) for n in range(a, last + 1)], b > last
-        return [], False
+            if start <= n < start + len(text):
+                return text[n - start]
+        return None
 
-    def excerpt(self, file, a, b):
-        got, cut = self.lines(file, a, b)
+    def find(self, file, lines, test):
+        words = " ".join(test.split()).upper()
+        for n in range(lines[0], lines[1] + 1):
+            s = self.source(file, n)
+            if s is not None and words in " ".join(s.split()).upper():
+                return n
+        return None
+
+    def statement_end(self, file, n):
+        """The last line of the statement starting at line n: its END-EXEC, its period, at most 15 lines on."""
+        first = self.source(file, n)
+        if first is None:
+            return n
+        code = first[6:72] if len(first) > 6 else first
+        if "EXEC" in code.upper().split():
+            for m in range(n, n + 15):
+                s = self.source(file, m)
+                if s is None:
+                    return m - 1
+                if "END-EXEC" in s.upper():
+                    return m
+            return n
+        # a statement continued on the lines after it (more indented, until its period)
+        indent = len(code) - len(code.lstrip())
+        last = n
+        for m in range(n + 1, n + 15):
+            if (self.source(file, last) or "").rstrip().endswith("."):
+                break
+            s = self.source(file, m)
+            body = (s[6:72] if s and len(s) > 6 else s or "")
+            if not body.strip() or len(body) - len(body.lstrip()) <= indent or (len(s) > 6 and s[6] == "*"):
+                break
+            last = m
+        return last
+
+    def ranges(self, file, a, b, focus=()):
+        """The lines to show of a..b: all of them up to EXCERPT_ALL lines, else the first lines and each focus range
+        (with two lines around); (shown [(n, text)], cited lines hidden [(from, to)])."""
+        span = set(range(a, b + 1))
+        if len(span) <= EXCERPT_ALL:
+            show = span
+        else:
+            show = set(range(a, a + EXCERPT_HEAD))
+            for x, y in focus:
+                show |= set(range(max(a, x - 2), min(b, y + 2) + 1)) if y - x < EXCERPT_ALL else set(
+                    range(x, x + EXCERPT_ALL))
+        hidden = [(x, y) for x, y in focus if any(n in span and n not in show for n in range(x, y + 1))]
+        got = [(n, self.source(file, n)) for n in sorted(show)]
+        return [(n, s) for n, s in got if s is not None], hidden
+
+    def excerpt(self, file, a, b, focus=()):
+        got, hidden = self.ranges(file, a, b, focus)
         if not got:
             return ""
-        body = "\n".join(f"{n:>5}  {t.rstrip()}" for n, t in got) + ("\n  ..." if cut else "")
-        return f'<pre class="src">{e(body)}</pre>'
+        out, prev = [], None
+        for n, s in got:
+            if prev is not None and n != prev + 1:
+                out.append(f"  ... (lines {prev + 1}-{n - 1} not shown)")
+            out.append(f"{n:>5}  {s.rstrip()}")
+            prev = n
+        if prev is not None and prev < b:
+            out.append(f"  ... (lines {prev + 1}-{b} not shown)")
+        flag = "".join(f'<p class="cut">The cited lines {x}-{y} are cut here.</p>' for x, y in hidden)
+        return f'<pre class="src">{e(chr(10).join(out))}</pre>{flag}'
 
-    def render(self, ids):
-        out = []
+    def render(self, ids, focus=(), fallback=()):
+        out, shown = [], False
         for x in ids or []:
             file, lines = self.where.get(x, (None, None))
             if not file:
                 out.append(f'<div class="ev"><code>{e(x)}</code> <span class="muted">(no lines in the export)'
                            f'</span></div>')
                 continue
-            out.append(f'<div class="ev"><code>{e(x)}</code> {e(file)} {lines[0]}-{lines[1]}'
-                       f'{self.excerpt(file, lines[0], lines[1])}</div>')
+            src = self.excerpt(file, lines[0], lines[1], focus)
+            shown = shown or bool(src)
+            out.append(f'<div class="ev"><code>{e(x)}</code> {e(file)} {lines[0]}-{lines[1]}{src}</div>')
+        if not shown:
+            for mid in fallback:
+                file, lines = self.id_lines.get(mid, (None, None))
+                src = self.excerpt(file, lines[0], lines[1], focus) if file else ""
+                if src:
+                    out.append(f'<div class="ev"><code>{e(mid)}</code> {e(file)} {lines[0]}-{lines[1]}{src}</div>')
+                    break
         return "".join(out)
+
+
+def cited(text):
+    """The line ranges a question's text names ("line 112", "lines 198-203")."""
+    out = []
+    for m in re.finditer(r"\blines? (\d+)(?:\s*-\s*(\d+))?", text or ""):
+        a = int(m.group(1))
+        out.append((a, int(m.group(2) or a)))
+    return out
 
 
 # ------------------------------------------------------------------------------------------- the report
@@ -149,9 +249,13 @@ class Report:
 
     # -- which section shows each question
     def place_questions(self):
+        rendered = {("form", f["name"]) for f in self.S["forms"]} | {("resource", r["name"])
+                                                                    for r in self.R["resources"]}
+        rendered |= {("auth", ""), ("other", "")}
         out = {}
         for q in self.D["questions"]:
-            out[q["id"]] = self.section_of(q)
+            where = self.section_of(q)
+            out[q["id"]] = where if where in rendered else ("other", "")
         return out
 
     def section_of(self, q):
@@ -215,7 +319,7 @@ class Report:
                 f'<p class="muted">Lands in <code>{e(self.lands(q))}</code>; about '
                 f'{", ".join(f"<code>{e(m)}</code>" for m in q["model_ids"])}</p>'
                 f'<h4>Proposal</h4><pre>{js(q["proposal"])}</pre>{ans}'
-                f'<details><summary>Evidence ({len(q["evidence"])})</summary>{self.ev.render(q["evidence"])}'
+                f'<details><summary>Evidence ({len(q["evidence"])})</summary>{self.ev.render(q["evidence"], cited(q["question"]), q["model_ids"])}'
                 f'</details></div>')
 
     def questions_of(self, section, name):
@@ -315,7 +419,8 @@ class Report:
             if r["origin"] == "program":
                 ln = r["lines"]
                 unit = ln["unit"].split(":", 1)[-1]
-                src = self.ev.excerpt(self.ev.unit_file.get(ln["unit"]), ln["from"], ln["to"])
+                src = self.ev.excerpt(self.ev.unit_file.get(ln["unit"]), ln["from"], ln["to"],
+                                      [(ln["from"], ln["to"])])
                 where = f'<code>{e(unit)} {ln["from"]}-{ln["to"]}</code>{src}'
                 scope = ", ".join(f"<code>{e(x)}</code>" for x in r["operations"]) or \
                     '<span class="muted">every submit of the screen</span>'

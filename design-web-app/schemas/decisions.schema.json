@@ -77,6 +77,14 @@
           },
           "evidence": {
             "$ref": "common.schema.json#/$defs/evidence"
+          },
+          "final_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(/[^/]*)*$",
+            "description": "written at approval: the path of the entry in the final documents when it differs from `path` (which stays the draft's)"
           }
         },
         "additionalProperties": false

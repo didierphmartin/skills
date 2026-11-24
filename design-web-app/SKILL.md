@@ -95,7 +95,8 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      value shaped like it, see `references/documents.md`, "Approval") and set `approved: true`. Never answer for
      them (rule 6). Exit 2 `model: ...` / `project: ...` / `design: ...`: say which input and stop.
 5. **Approve** (only after the person set `approved: true`).
-   `{"script": "scripts/approve.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}`
+   `{"script": "scripts/approve.py", "argv": ["--model", "<dir>", "--design", "<dir>", "--project", "<dir>"]}`
+     (`--project` is read only when an answer chooses another program as the login form)
    - Exit 0 `APPROVED: ...`, `VALID: 5 documents`, `OPENAPI: <file> (<n> paths)`: the final documents
      (`<design>/{resources,entities,screens,auth}.json`), `decisions.json` with `approved_hash`, and
      `<design>/openapi.yaml` are written; the build skills can run.
@@ -103,7 +104,9 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      unanswered`, an answer approve.py `cannot apply` (it says which shape it takes), an entry still `decided_by
      discovery-proposal`, or the final documents' validator lines. Show them to the person; they fix
      `decisions.json` (rule 7). Never edit the documents by hand.
-   - Exit 2 `model: ...` / `design: ...`: say which input and stop.
+   - An answer approve.py cannot apply says to re-run discover.py (and the judgment) with the decision as input: say
+     so to the person; never edit the drafts by hand.
+   - Exit 2 `model: ...` / `design: ...` / `NEED_SETTINGS: --project`: say which input and stop.
    - `{"script": "scripts/openapi.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}` writes
      `openapi.yaml` again from the approved documents (exit 1 when they do not validate or their hash changed).
 
