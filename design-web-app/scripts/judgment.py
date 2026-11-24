@@ -505,7 +505,7 @@ def reached_by(design, p, line, ops):
     _, routines = file_routines(design, p)
     target = prog.routine_at(line)
     if target is None:
-        return []
+        return [], []
     text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u)) if t.strip()]
     code = [n for n, _ in text]
 
@@ -526,7 +526,7 @@ def reached_by(design, p, line, ops):
         keys = [k for k in u.get("keys") or [] if k.get("aid") == aid and str(k.get("test") or "").startswith("WHEN")]
         if not keys:
             return None
-        found = False
+        found = False   # a key branch the reading could follow
         for k in keys:
             r = routines.get(k.get("routine"))
             if r is None:
@@ -536,11 +536,11 @@ def reached_by(design, p, line, ops):
             at = next((n for n, t in text if lo <= n <= hi and test.search(t.upper())), None)
             if at is None:
                 continue
-            found = True
             body = next((n for n in code if n > at), None)
             branch = (prog.scan.branches.get(body) or ())[-1:] if body else ()
             if not branch:
-                continue
+                continue          # the test line is there but its branch is not read: not derived
+            found = True
             g = branch[0]
             if target is r and g in prog.scan.branches.get(line, ()):
                 return True
@@ -970,11 +970,20 @@ class Placement:
                             "server (" + "; ".join(why) + ")")
                 continue
             ops, unknown = reached_by(self.d, self.p, lines["from"], self._answered_ops())
-            given = x.get("operations")
             refs = {f"{r['name']}.{o['name']}" for r, o in self.own_ops}
-            if given is not None and (not isinstance(given, list) or any(g not in refs for g in given)):
-                self.bad(w + "/operations", f"names operations that are not {self.p}'s ({', '.join(sorted(refs))})")
-                continue
+            given, cited = None, {}
+            if x.get("operations") is not None:
+                items = x["operations"] if isinstance(x["operations"], list) else [None]
+                given = []
+                for g in items:
+                    ref = g.get("operation") if isinstance(g, dict) else g
+                    given.append(ref)
+                    if isinstance(g, dict):
+                        cited[ref] = g.get("evidence")
+                if any(g not in refs for g in given):
+                    self.bad(w + "/operations", f"names operations that are not {self.p}'s ({', '.join(sorted(refs))})")
+                    continue
+                given = dedupe(given)
             if unknown:
                 if given is None:
                     self.bad(w + "/operations", f"the scope of the check at line {lines['from']} cannot be derived: "
@@ -982,10 +991,27 @@ class Placement:
                                                 f"give the operations the rule runs before")
                     continue
                 ops = dedupe(given)
-            elif given is not None and sorted(dedupe(given)) != sorted(ops):
-                self.bad(w + "/operations", f"the program's key branches give {', '.join(ops) or 'none'}: leave "
-                                            f"operations out or give those")
-                continue
+            elif given is not None:
+                missing = [o for o in ops if o not in given]
+                if missing:
+                    self.bad(w + "/operations", f"omits {', '.join(missing)}, which the program's key branches reach: "
+                                                f"give at least {', '.join(ops)}")
+                    continue
+                # more than derived (the reading misses e.g. PERFORM THRU or code shared before the key test):
+                # each extra operation cites the lines that reach the check
+                extra = [o for o in given if o not in ops]
+                bad = False
+                for o in extra:
+                    ev = cited.get(o)
+                    if not ev:
+                        self.bad(w + "/operations", f"{o} is not reached through the program's key branches: give it "
+                                                    f"as {{operation, evidence}} citing the lines that reach the check")
+                        bad = True
+                    else:
+                        self.evidence(f"{w}/operations/{given.index(o)}/evidence", ev, self.p)
+                if bad:
+                    continue
+                ops = given
             if self.own_ops and not ops:
                 self.bad(w + "/lines", f"no operation's exchange of {self.p} reaches the check at line {lines['from']}")
                 continue

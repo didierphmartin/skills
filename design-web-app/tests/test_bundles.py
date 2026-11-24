@@ -693,8 +693,53 @@ def test_a_given_scope_must_match_the_derived_one(before_cousr01c, tmp_path, cap
     ans["rules"][0]["operations"] = []
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1
-    assert ("answer/rules/0/operations: the program's key branches give users.create: leave operations out or give "
-            "those") in out
+    assert ("answer/rules/0/operations: omits users.create, which the program's key branches reach: give at least "
+            "users.create") in out
+
+
+def test_a_rule_in_no_paragraph_is_refused_cleanly(before_cousr01c, tmp_path, capsys):
+    """Lines inside the program but in no paragraph (the identification division): no crash, no scope."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = answer("carddemo", "COUSR01C")
+    ans["rules"].append({"field": "fname", "kind": "length", "params": {"max": 20}, "message": None,
+                         "lines": {"from": 3, "to": 3}, "evidence": ["ev:608f8b1d3ad1"]})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1
+    assert "answer/rules/5/lines: no operation's exchange of prog:COUSR01C reaches the check at line 3" in out
+
+
+def test_more_operations_than_derived_need_their_evidence(tmp_path, capsys):
+    """R16: the derivation may miss a path (PERFORM THRU, code before the key test): an answer may add operations
+    to a rule's scope when each extra one cites the lines that reach the check; it may not drop a derived one."""
+    design, ans = _before_cousr02c_placed(tmp_path, capsys)
+    i = next(k for k, r in enumerate(ans["rules"]) if r["lines"]["from"] == 186)
+    plain = copy.deepcopy(ans)
+    plain["rules"][i]["operations"] = ["users.update", "users.read_cousr02c"]
+    code, out = place(CARDDEMO, design, plain, tmp_path, capsys)
+    assert code == 1
+    assert (f"answer/rules/{i}/operations: users.read_cousr02c is not reached through the program's key branches: "
+            f"give it as {{operation, evidence}} citing the lines that reach the check") in out
+    cited = copy.deepcopy(ans)
+    cited["rules"][i]["operations"] = ["users.update", {"operation": "users.read_cousr02c",
+                                                        "evidence": ["ev:2ac942dbb5c9"]}]
+    code, out = place(CARDDEMO, design, cited, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    rule = next(r for r in form(docs(design), "users")["rules"]
+                if r.get("lines") == {"unit": "prog:COUSR02C", "from": 186, "to": 191})
+    assert rule["operations"] == ["users.update", "users.read_for_update"]
+
+
+def test_a_key_test_without_branch_information_is_not_derived(tmp_path):
+    """A key whose WHEN line is found but whose branch the reading has no record of: unknown, not 'reaches none'."""
+    design = discovered(CARDDEMO, tmp_path)
+    d = judgment.Design(design, CARDDEMO / "model")
+    p = "prog:COUSR01C"
+    _, o = d.ops_of(p)[0]
+    op_ = {"conversation": {"exchanges": [{"aid": "ENTER"}]}}
+    assert judgment.reached_by(d, p, 118, [("usrsec.create", op_)]) == (["usrsec.create"], [])
+    d.program(p).scan.branches.clear()
+    assert judgment.reached_by(d, p, 118, [("usrsec.create", op_)]) == ([], ["ENTER"])
 
 
 def test_rule_needs_an_operation_that_reaches_it(tmp_path, capsys):

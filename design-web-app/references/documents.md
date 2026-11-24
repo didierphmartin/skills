@@ -242,8 +242,8 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   merged form, and `operations`: the program's operations whose exchanges reach the check's paragraph, i.e. for
   each exchange's key the paragraphs performed in the `WHEN DFH<key>` branch that tests it, and those they
   perform; a key the program tests no `WHEN DFH<key>` branch for, e.g. `IF EIBAID = ...`, is not derived: the
-  answer gives the rule's `operations` or the rule is refused, and given operations that differ from derived ones
-  are refused); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
+  answer gives the rule's `operations` or the rule is refused; a given scope must hold every derived operation and
+  may add others only with evidence of the lines that reach the check, since the reading can miss a path); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
   (each program's answer sets its own entry). The rule's
   message must be moved inside its lines or right after them. A check that reads a store or depends on stored data is
   refused: its lines run a file command or perform a paragraph that runs one, or name a field of a record a file
