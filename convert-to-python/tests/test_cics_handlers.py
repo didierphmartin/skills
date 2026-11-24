@@ -69,7 +69,7 @@ def write_cases(root: Path, cases=CASES):
 
 AIX = {"name": "aix", "source": "file", "encoding": "latin-1", "collation": None, "cics": "txseries",
        "definitions": "txseries", "dialect": "mf", "files": "sfs",
-       "numbers": {"sign": "ascii-mf", "trunc": "std", "comp5": "native"}, "locale": "C", "arith": "compat"}
+       "numbers": {"sign": "ascii-mf", "trunc": "std", "comp5": "big", "binary_size": "mf"}, "locale": "C", "arith": "compat"}
 # a 0.7 model: PAYMNT is a program definition naming COACT00C (its PathName), TWO names two indexed programs
 DEFINITIONS = {"PAYMNT": {"unit": "prog:COACT00C", "evidence": []},
                "TWO": {"unit": None, "conflict": ["prog:COACT00C", "prog:COMEN01C"], "evidence": []}}
@@ -240,7 +240,9 @@ def test_batch_cases_unchanged(project, tmp_path):
     and the batch case test is the one batch.py generates (no request case is run by it)."""
     rt = mod(project, "runtime.cobol.oracle_case")
     console = mod(project, "runtime.cobol.console")
-    assert list(inspect.signature(rt.run).parameters) == ["case_dir", "entry"]
+    # profile: optional (keyword, default None), added so a case recorded under another TRUNC is refused
+    assert list(inspect.signature(rt.run).parameters) == ["case_dir", "entry", "profile"]
+    assert inspect.signature(rt.run).parameters["profile"].default is None
     assert list(inspect.signature(rt.compare).parameters) == ["case_dir", "r"]
     d = tmp_path / "PROG" / "hello"
     (d / "out").mkdir(parents=True)

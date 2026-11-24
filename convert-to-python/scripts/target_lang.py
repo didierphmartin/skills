@@ -695,7 +695,8 @@ def test_oracle_case(program, case):
         pytest.skip("no recorded case")
     if program not in batch.PROGRAMS:
         pytest.skip(f"{program}: " + ("no batch entry in the model" if program in NO_ENTRY else "not converted yet"))
-    assert oracle_case.compare(case, oracle_case.run(case, lambda parm: batch.run(program, parm))) == []
+    run = oracle_case.run(case, lambda parm: batch.run(program, parm), profile=batch.PROFILE)
+    assert oracle_case.compare(case, run) == []
 '''
 
 

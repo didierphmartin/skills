@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rt.runtime.cobol import Area, Pic, clock, env, num, strings
+from rt.runtime.cobol import Area, Pic, clock, env, num, profiles, strings
 from rt.runtime.cobol.move import set_text
 
 VECTORS = Path(__file__).resolve().parent / "vectors"
@@ -59,7 +59,12 @@ def test_clock(v):
         env.clear()
 
 
+# display.json was generated as the oracle compiles, on a little-endian host (COMP-5 little-endian)
+ORACLE_NUMBERS = {"sign": "ebcdic", "trunc": "bin", "comp5": "little", "binary_size": "ibm"}
+
+
 @pytest.mark.parametrize("v", DISPLAYS, ids=[f"display#{i}" for i in range(len(DISPLAYS))])
 def test_display(v):
     p, a = Pic.of(v["pic"]), Area.wrap(bytes.fromhex(v["hex"]))
-    assert (num.display(a, p) if p.is_numeric else a.string()) == v["text"]
+    with profiles.use({**profiles.builtin("zos"), "numbers": ORACLE_NUMBERS}):
+        assert (num.display(a, p) if p.is_numeric else a.string()) == v["text"]

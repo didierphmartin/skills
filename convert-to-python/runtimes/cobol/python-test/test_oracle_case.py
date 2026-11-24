@@ -81,6 +81,18 @@ def test_hand_converted_cbact03c_matches_the_oracle():
     assert oracle_case.compare(c, oracle_case.run(c, cbact03c)) == []
 
 
+def test_a_case_recorded_under_another_trunc_is_refused(tmp_path):
+    import json
+    from rt.runtime.cobol import profiles
+    from rt.runtime.cobol.cics import RuntimeRefusal
+    c = case()
+    assert json.loads((c / "case.json").read_text())["trunc"] == "std"      # the zos profile's
+    assert oracle_case.compare(c, oracle_case.run(c, cbact03c, profile="zos")) == []
+    bin_profile = {**profiles.builtin("zos"), "numbers": {**profiles.builtin("zos")["numbers"], "trunc": "bin"}}
+    with pytest.raises(RuntimeRefusal, match="TRUNC 'std'"):
+        oracle_case.run(c, cbact03c, profile=bin_profile)
+
+
 def test_one_changed_expected_byte_is_one_difference(tmp_path):
     c = case()
     copy = tmp_path / "xref"

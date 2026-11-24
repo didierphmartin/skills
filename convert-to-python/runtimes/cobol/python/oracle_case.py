@@ -62,10 +62,18 @@ def _input(case_dir: Path, f: dict) -> bytes:
     return b"".join(r + lf for r in recs)
 
 
-def run(case_dir, entry) -> Result:
-    """Runs entry(parm) -> RETURN-CODE on the case in case_dir, in a fresh work folder."""
+def run(case_dir, entry, profile: dict | None = None) -> Result:
+    """Runs entry(parm) -> RETURN-CODE on the case in case_dir, in a fresh work folder. profile: the platform profile
+    the program runs under (the batch launcher's PROFILE; None: the run's, profiles.current()). A case recorded under
+    another TRUNC (case.json `trunc`, the option the oracle compiled it with) than the profile's numbers.trunc is
+    refused: its binary results are not the application's."""
     case_dir = Path(case_dir)
     c = json.loads((case_dir / "case.json").read_text())
+    trunc = (_profiles.resolve(profile) if profile is not None else _profiles.current())["numbers"]["trunc"]
+    if c.get("trunc") is not None and c["trunc"] != trunc:
+        from .cics import RuntimeRefusal
+        raise RuntimeRefusal(f"{case_dir.name}: recorded under TRUNC {c['trunc']!r}, the platform profile says "
+                             f"{trunc!r}: re-record the case with the profile's trunc")
     work = Path(tempfile.mkdtemp(prefix="oracle-case"))
     values = {}
     for f in c.get("files") or []:

@@ -5,9 +5,10 @@
 Each vector file becomes one COBOL program (cobc -x -free -std=ibm -fsign=EBCDIC, as the oracle compiles), one
 section per vector; the program prints what GnuCOBOL computes and this tool compares it with the vector. GnuCOBOL
 is the authority: --fix rewrites the expected values with GnuCOBOL's (review the diff before committing).
-A vector with "numbers" ({"sign", "trunc"}: a platform profile's number storage) is compiled in GnuCOBOL's matching
-mode instead (MODES: sign ebcdic -std=ibm -fsign=EBCDIC, ascii-ibm -std=ibm -fsign=ASCII, ascii-mf -std=mf
--fsign=ASCII; trunc std -fbinary-truncate, bin -fno-binary-truncate; trunc opt has no GnuCOBOL mode: refused).
+A vector with "numbers" ({"sign", "trunc", "comp5", "binary_size"}: a platform profile's number storage) is compiled
+in GnuCOBOL's matching mode instead, from the oracle's one table of them (ORACLE_ROOT/gnucobol_modes.json, default
+codemap-java's oracle folder): a value GnuCOBOL has no mode for (trunc opt, comp5 big) is refused, and comp5
+"little" needs a little-endian host (GnuCOBOL stores COMP-5 in the host's order).
 Exit 0 all agree · 1 differences · 2 cobc missing or a program does not compile.
 """
 import argparse
@@ -28,19 +29,31 @@ HERE = Path(__file__).resolve().parent
 VECTORS = HERE.parent / "runtimes" / "cobol" / "vectors"
 MARK = b"\x01"
 ORACLE = ["-std=ibm", "-fsign=EBCDIC"]
-SIGN = {"ebcdic": ["-std=ibm", "-fsign=EBCDIC"], "ascii-ibm": ["-std=ibm", "-fsign=ASCII"],
-        "ascii-mf": ["-std=mf", "-fsign=ASCII"]}
-TRUNC = {"std": ["-fbinary-truncate"], "bin": ["-fno-binary-truncate"]}
+ORACLE_ROOT = Path(os.environ.get("ORACLE_ROOT", "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle"))
+
+
+def modes() -> dict:
+    """The oracle's table of GnuCOBOL options per number storage mode (gnucobol_modes.json)."""
+    f = ORACLE_ROOT / "gnucobol_modes.json"
+    if not f.is_file():
+        raise SystemExit(f"{f} not found: set ORACLE_ROOT to codemap-java's oracle folder")
+    return json.loads(f.read_text(encoding="utf-8"))
 
 
 def flags(v) -> list:
-    """GnuCOBOL's options for a vector: the oracle's, or the mode of its "numbers"."""
+    """GnuCOBOL's options for a vector: the oracle's, or the mode of its "numbers" (sign first: it gives -std)."""
     n = v.get("numbers")
     if not n:
         return ORACLE
-    if n["trunc"] not in TRUNC:
-        raise SystemExit(f"trunc {n['trunc']!r}: GnuCOBOL has no matching mode (no vector can be generated)")
-    return SIGN[n["sign"]] + TRUNC[n["trunc"]]
+    m, out = modes(), []
+    for key in ("sign", "trunc", "binary_size", "comp5"):
+        f = m[key][n[key]]
+        if f is None:
+            raise SystemExit(f"{key} {n[key]!r}: GnuCOBOL has no matching mode (no vector can be generated)")
+        out += f
+    if n["comp5"] != sys.byteorder:
+        raise SystemExit(f"comp5 {n['comp5']!r}: GnuCOBOL stores COMP-5 in this host's order ({sys.byteorder})")
+    return out
 
 
 def size(pic: str) -> int:

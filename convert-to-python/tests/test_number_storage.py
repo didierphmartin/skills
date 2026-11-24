@@ -1,4 +1,5 @@
-"""Number storage follows the platform profile (`numbers`: sign, trunc, comp5). The rules and where they come from:
+"""Number storage follows the platform profile (`numbers`: sign, trunc, comp5, binary_size). The rules and where
+they come from:
 
 - sign "ebcdic": the EBCDIC overpunch sign as GnuCOBOL -fsign=EBCDIC stores it (the oracle; unchanged since P1b).
 - sign "ascii-ibm": IBM COBOL for AIX 5.1 Programming Guide SC27-5404-00 ("AIX PG"), "Sign representation of zoned
@@ -8,9 +9,12 @@
 - sign "ascii-mf": Micro Focus' ASCII sign convention as GnuCOBOL -std=mf -fsign=ASCII stores it (X'3n' positive,
   X'7n' negative); Micro Focus' own pages refuse automated reads (HTTP 403), so reading accepts those two zones only.
 - trunc: AIX PG "TRUNC", p. 307-309 (STD: a BINARY receiver keeps the PICTURE's digits; BIN: its halfword, fullword
-  or doubleword; OPT: unpredictable when the value exceeds the PICTURE: refused here). COMP-5 ignores TRUNC (p. 43,
-  p. 308).
-- comp5 "native": COMP-5 in the byte order of the machine the program runs on, as GnuCOBOL stores it.
+  or doubleword; OPT: unpredictable when the value exceeds the PICTURE: refused here, unless ON SIZE ERROR keeps
+  the target as it was, AIX Language Reference SC27-5403-00 p. 295-296). COMP-5 ignores TRUNC (p. 43, p. 308).
+- comp5 "big" | "little": COMP-5's byte order on the original machine (AIX PG Table 5: on AIX, S9999 COMP-5 +12345 is
+  X'3039'; GnuCOBOL on a little-endian host stores X'3930').
+- binary_size "ibm" | "mf": under "mf" (Micro Focus without IBMCOMP) a binary item whose size differs from IBM's
+  2/4/8 bytes is refused (the model gives no layout for it).
 Vectors: runtimes/cobol/vectors/numbers.json, from GnuCOBOL 3.2 in the matching modes (tools/verify_vectors.py)."""
 import hashlib
 import importlib.util
@@ -42,8 +46,8 @@ from num_rt.cics import RuntimeRefusal  # noqa: E402
 from num_rt.pic import Pic  # noqa: E402
 
 
-def prof(sign: str, trunc: str = "std") -> dict:
-    return {**P.builtin("zos"), "numbers": {"sign": sign, "trunc": trunc, "comp5": "native"}}
+def prof(sign: str, trunc: str = "std", comp5: str = "little", binary_size: str = "ibm") -> dict:
+    return {**P.builtin("zos"), "numbers": {"sign": sign, "trunc": trunc, "comp5": comp5, "binary_size": binary_size}}
 
 
 def store_bytes(pic: str, v) -> bytes:
@@ -88,6 +92,10 @@ P1B = {"zoned": "dc01e3c5a166145a77b816febaae3ba0f0ebb2e9f1cbc72c0f86dda7337f56b
        "move": "86d10c86fc91064e28ea0bac13acc5888561e33073b0410c4eae3287d9f10cca"}
 
 
+def _comp5(v) -> bool:
+    return "COMP-5" in (v.get("pic") or "") + (v.get("from_pic") or "") + (v.get("to_pic") or "")
+
+
 def _binary_overflow(v) -> bool:
     """A vector whose binary receiver gets more digits than its PICTURE: TRUNC decides it."""
     pic = v.get("pic") or v.get("to_pic")
@@ -100,12 +108,12 @@ def _binary_overflow(v) -> bool:
 def test_ebcdic_vectors_unchanged():
     for name, digest in P1B.items():
         assert hashlib.sha256((VECTORS / f"{name}.json").read_bytes()).hexdigest() == digest, name
-    assert P.current()["numbers"] == {"sign": "ebcdic", "trunc": "std", "comp5": "native"}
+    assert P.current()["numbers"] == {"sign": "ebcdic", "trunc": "std", "comp5": "big", "binary_size": "ibm"}
     for name in P1B:
         for v in json.loads((VECTORS / f"{name}.json").read_text()):
-            with P.use(prof("ebcdic", "bin")):  # the oracle's mode: every vector
+            with P.use(prof("ebcdic", "bin", "little")):  # the oracle's mode (a little-endian host): every vector
                 replay(v)
-            if not _binary_overflow(v):  # the default profile (zos: TRUNC(STD)) stores the rest the same way
+            if not _binary_overflow(v) and not _comp5(v):  # the default profile (zos: TRUNC(STD), COMP-5 big)
                 replay(v)
 
 
@@ -113,6 +121,7 @@ def test_numbers_vectors_replay_in_their_mode():
     vs = json.loads((VECTORS / "numbers.json").read_text())
     assert {(v["numbers"]["sign"], v["numbers"]["trunc"]) for v in vs} == {
         ("ascii-mf", "std"), ("ascii-ibm", "std"), ("ebcdic", "std"), ("ebcdic", "bin"), ("ascii-mf", "bin")}
+    assert {(v["numbers"]["comp5"], v["numbers"]["binary_size"]) for v in vs} == {("little", "ibm"), ("little", "mf")}
     for v in vs:
         with P.use(prof(**v["numbers"])):
             replay(v)
@@ -181,18 +190,49 @@ def test_trunc_modes():
             store_bytes("PIC S99 BINARY", "123451")
         with pytest.raises(RuntimeRefusal, match="TRUNC\\(OPT\\)"):
             arith.store(Area.of(2), Pic.of("PIC S9(4) COMP"), Decimal(12345))
+        # With ON SIZE ERROR the target keeps its value (AIX LR p. 296): defined, so not refused.
+        a = Area.wrap(bytes.fromhex("0007"))
+        assert arith.store_on_size_error(a, Pic.of("PIC S9(4) COMP"), Decimal(12345)) is True
+        assert a.bytes() == bytes.fromhex("0007")
+        assert arith.store_on_size_error(a, Pic.of("PIC S9(4) COMP"), Decimal(-1234)) is False
+        assert a.bytes() == bytes.fromhex("FB2E")
         assert store_bytes("PIC S9(3)", "1234") == b"23D"  # TRUNC is about binary receivers only
     with P.use(prof("ascii-mf", "std")):
         assert store_bytes("PIC 9(4) COMP", "70000") == bytes.fromhex("0000")
 
 
 def test_comp5_native():
-    order = sys.byteorder
-    for sign, trunc in [("ebcdic", "std"), ("ebcdic", "bin"), ("ascii-mf", "std"), ("ascii-ibm", "std"),
-                        ("ebcdic", "opt")]:
-        with P.use(prof(sign, trunc)):
-            # TRUNC has no effect on COMP-5 (AIX PG p. 43, p. 308): the halfword's capacity, not 4 digits.
-            assert store_bytes("PIC S9(4) COMP-5", "12345") == (12345).to_bytes(2, order)
-            assert store_bytes("PIC 9(4) COMP-5", "60000") == (60000).to_bytes(2, order)
-            assert read("PIC S9(4) COMP-5", (-12345).to_bytes(2, order, signed=True)) == -12345
-            assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP-5"), False) == (Decimal(12345), False)
+    # The byte order is the profile's, never the host's: AIX PG Table 5 gives big-endian (+12345 X'3039', -12345
+    # X'CFC7', 9999 COMP-5 60000 X'EA60'); GnuCOBOL on x86 / ARM gives the little-endian bytes.
+    want = {"big": ("3039", "CFC7", "EA60"), "little": ("3930", "C7CF", "60EA")}
+    for order, (pos, neg, big_unsigned) in want.items():
+        for sign, trunc in [("ebcdic", "std"), ("ebcdic", "bin"), ("ascii-mf", "std"), ("ascii-ibm", "std"),
+                            ("ebcdic", "opt")]:
+            with P.use(prof(sign, trunc, order)):
+                # TRUNC has no effect on COMP-5 (AIX PG p. 43, p. 308): the halfword's capacity, not 4 digits.
+                assert store_bytes("PIC S9(4) COMP-5", "12345").hex().upper() == pos
+                assert store_bytes("PIC S9(4) COMP-5", "-12345").hex().upper() == neg
+                assert store_bytes("PIC 9(4) COMP-5", "60000").hex().upper() == big_unsigned
+                assert read("PIC S9(4) COMP-5", bytes.fromhex(neg)) == -12345
+                assert arith.fit(Decimal(12345), Pic.of("PIC S9(4) COMP-5"), False) == (Decimal(12345), False)
+                assert store_bytes("PIC S9(4) COMP", "1234") == bytes.fromhex("04D2")  # COMP: big-endian always
+    with P.use("aix") as p:
+        assert p["numbers"]["comp5"] == "big" and store_bytes("PIC S9(4) COMP-5", "12345") == bytes.fromhex("3039")
+    assert P.current()["numbers"]["comp5"] == "big" and store_bytes("PIC S9(4) COMP-5", "1") == bytes.fromhex("0001")
+
+
+def test_binary_size_mf_refuses_a_size_the_model_does_not_give():
+    with P.use("aix") as p:
+        assert p["numbers"]["binary_size"] == "mf"
+        # 4, 9 and 18 digits: the same bytes both ways
+        assert store_bytes("PIC S9(4) COMP", "-1234") == bytes.fromhex("FB2E")
+        assert store_bytes("PIC 9(9) COMP", "1") == bytes.fromhex("00000001")
+        for pic in ("PIC 9(5) COMP", "PIC S9(2) COMP-5", "PIC S9(12) BINARY"):
+            with pytest.raises(RuntimeRefusal, match="binary_size mf"):
+                store_bytes(pic, "1")
+            with pytest.raises(RuntimeRefusal, match="binary_size mf"):
+                read(pic, bytes(Pic.of(pic).length))
+    assert [num.mf_length(Pic.of(f"PIC S9({n}) COMP")) for n in range(1, 19)] == [
+        1, 1, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 7, 7, 8, 8]       # GnuCOBOL 3.2 -std=mf, FUNCTION LENGTH
+    assert [num.mf_length(Pic.of(f"PIC 9({n}) COMP")) for n in range(1, 19)] == [
+        1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8]

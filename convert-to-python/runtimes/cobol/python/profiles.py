@@ -2,7 +2,7 @@
 key collation, CICS flavour, COBOL dialect, number storage, locale, ARITH). The built-in profiles `zos` and `aix` and
 the TXSeries command data are profiles.json's (a copy of codemap-java's). The request handlers and the batch launcher
 run each program under their PROFILE (use); the runtime's COBOL rules read current(): intrinsic's locale, arith and
-dialect defaults, num's number storage (numbers: sign, trunc, comp5), and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile,
+dialect defaults, num's number storage (numbers: sign, trunc, comp5, binary_size), and Cics' encoding and CICS flavour. With none set, a run is under the built-in `zos` profile,
 marked `"source": "default"` so a default never passes unnoticed."""
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ DATA: dict = json.loads((Path(__file__).with_name("profiles.json")).read_text(en
 _VALUES = {"name": None, "encoding": "codec", "collation": "codec|null", "cics": ("cics-ts", "txseries"),
            "definitions": ("csd", "txseries"), "dialect": ("ibm", "mf"), "files": ("vsam", "sfs", "db2", "mf-indexed"),
            "numbers": None, "locale": None, "arith": ("compat", "extend")}
-_NUMBERS = {"sign": ("ebcdic", "ascii-mf", "ascii-ibm"), "trunc": ("std", "opt", "bin"), "comp5": ("native",)}
+_NUMBERS = {"sign": ("ebcdic", "ascii-mf", "ascii-ibm"), "trunc": ("std", "opt", "bin"), "comp5": ("big", "little"),
+            "binary_size": ("ibm", "mf")}
 
 
 def builtin(name: str) -> dict:

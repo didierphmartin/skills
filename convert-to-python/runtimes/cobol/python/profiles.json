@@ -12,7 +12,8 @@
    "numbers": {
     "sign": "ebcdic",
     "trunc": "std",
-    "comp5": "native"
+    "comp5": "big",
+    "binary_size": "ibm"
    },
    "locale": "C",
    "arith": "compat"
@@ -28,7 +29,8 @@
    "numbers": {
     "sign": "ascii-mf",
     "trunc": "std",
-    "comp5": "native"
+    "comp5": "big",
+    "binary_size": "mf"
    },
    "locale": "C",
    "arith": "compat"
