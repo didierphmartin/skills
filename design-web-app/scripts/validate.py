@@ -464,8 +464,15 @@ class Cross:
 
     def operations(self):
         """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
+        tables = {e["store"]: e for e in self.d["entities.json"]["entities"]}
+        known = set(tables) | {pa["store"] for e in tables.values() for pa in e.get("paths") or []}
         for ref, (op, o, r) in self.ops.items():
             where = f" in operation {ref}"
+            mine = {r["store"]} | {pa["store"] for pa in (tables.get(r["store"]) or {}).get("paths") or []}
+            for k, mid in enumerate(o["model_ids"]):
+                if mid in known and mid not in mine:
+                    self.bad(f"{op}/model_ids/{k}", f"{mid} is neither the store of resource {r['name']} nor a "
+                             f"path of its table")
             request = set()
             for k, q in enumerate(o["request"]):
                 self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)

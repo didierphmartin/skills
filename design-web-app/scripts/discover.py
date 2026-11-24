@@ -637,11 +637,16 @@ class Discovery:
             at0 = [s for s, k in keyed.items() if k["key"] == first]
             base = at0[0] if at0 else sorted(keyed)[0]
             stated = same_file and bool(at0) and all(k["stated"] for k in keyed.values())
+            columns = {fid for fid, _, special in leaves if special is None}
             paths = []
             for store in sorted(keyed):
                 if store != base:
-                    self.path_base[(store, record)] = base
-                    paths.append({"store": store, "key": keyed[store]["key"], "reads": keyed[store]["reads"]})
+                    # a key field with no column of its own (inside an OCCURS or a REDEFINES) indexes nothing: the
+                    # store stays its own, with a question
+                    if keyed[store]["key"] in columns:
+                        self.path_base[(store, record)] = base
+                    paths.append({"store": store, "key": keyed[store]["key"], "reads": keyed[store]["reads"],
+                                  "column": keyed[store]["key"] in columns})
             groups.append({"record": record, "base": base, "base_key": keyed[base]["key"],
                            "base_reads": keyed[base]["reads"], "paths": paths, "stated": stated,
                            "same_file": same_file, "oriented": bool(at0), "files": files,
@@ -751,19 +756,30 @@ class Discovery:
         ev = []
         for e in es:
             ev += e["command"].get("evidence") or []
+        ambiguous = []
         op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
-              "request": self._request(p, r), "conversation": None,
+              "request": self._request(p, r, ambiguous), "_ambiguous": ambiguous, "conversation": None,
               "model_ids": sorted({uid, r["store"], *units, *(e["store"] for e in es)}), "evidence": _ev(ev),
               "decided_by": "discovery"}
         if kind == "list":
             op["paging"] = None
         return op
 
-    def _request(self, p, r):
+    def _request(self, p, r, ambiguous=None):
         """One request field per map input outside the repeated rows: the record field the input is moved to (or
-        the resource key when it reaches the key a command reads by), else null."""
+        the resource key when it reaches the key a command on the resource's own store reads by, or a path's key
+        field when it reaches the key a command through that path reads by), else null. An input reaching keys
+        that stand for different fields is null and listed in `ambiguous` [(index, name, fields)] (a question)."""
         rfields = self.ex.all_fields(r["record"]) | {r["record"]}
-        keys = {e["key"] for e in r["effects"] if e["key"]}
+        stands = {}         # a key a command reads by -> the record fields it stands for
+        for e in r["effects"]:
+            if e["key"] and e["store"] == r["store"] and r["key"]:
+                stands.setdefault(e["key"], set()).add(r["key"])
+        group = self.path_group(r["store"], r["record"])
+        for path in [x for x in (group or {}).get("paths") or [] if x["column"]]:
+            for e in path["reads"]:
+                if e["key"]:
+                    stands.setdefault(e["key"], set()).add(path["key"])
         repeated = self._repeated_names(p)
         out, taken = [], set()
         for name, (sid, fid) in sorted(p.screen_inputs().items(), key=lambda kv: self._pos(kv[1][0], kv[0])):
@@ -771,8 +787,12 @@ class Discovery:
                 continue
             reached = p.reaches(fid)
             field = sorted(f for f in reached if f in rfields and f != r["record"])
-            if not field and reached & keys and r["key"]:
-                field = [r["key"]]
+            if not field:
+                hits = sorted({f for k in reached if k in stands for f in stands[k]})
+                if len(hits) == 1:
+                    field = hits
+                elif hits and ambiguous is not None:
+                    ambiguous.append((len(out), name, hits))
             out.append({"name": unique(name_of(name), taken), "field": field[0] if field else None})
         return out
 
@@ -1180,10 +1200,12 @@ class Discovery:
                   *(defs[base].get("evidence") or []), *(defs[store].get("evidence") or [])]
             model_ids = [store, base, record, key, group["base_key"], *units]
             col = next((c["name"] for c in entity["columns"] if c["field"] == key), None)
-            if col is None:
+            if col is None or not p["column"]:
                 self.ask(f"path_{table}_{pname}", "other", "entities.json", f"/entities/{i}",
-                         f"{store} reads {record} by {key}, a field the table {table} has no column for (an OCCURS "
-                         f"or a REDEFINES): how is it read?", None, model_ids, ev)
+                         f"{store} reads {record} as {base} does, by {key}, a field the table {table} has no column "
+                         f"for (inside an OCCURS or a REDEFINES): it cannot be an index of {table}, so {store} is "
+                         f"drafted as a store of its own. Is it a path over {base}, and by what?", None, model_ids,
+                         ev)
                 continue
             name = unique(f"{table}_{pname}", taken)
             entity["indexes"].append({"name": name, "columns": [col], "unique": False})
@@ -1207,9 +1229,9 @@ class Discovery:
                          {"store": store, "over": base, "index": {"name": name, "columns": [col]}}, model_ids, ev)
             self.ask(f"path_unique_{table}_{pname}", "other", "entities.json", f"/entities/{i}/paths/{j}/unique",
                      f"Does {store} (the index {name} of {table}, on {col}) allow one record per key only? The model "
-                     f"states no uniqueness for it. Proposed: not unique (duplicate keys allowed: a read through "
-                     f"it gets the first record of the key, in {base}'s key order). Answer {{\"unique\": true}} if "
-                     f"each key names one record.", {"unique": False}, model_ids, ev)
+                     f"states no uniqueness for it. Proposed: not unique (several records may share a key; in which "
+                     f"order a read through it gets them is the data layer's). Answer {{\"unique\": true}} if each "
+                     f"key names one record.", {"unique": False}, model_ids, ev)
 
     def _unwritten(self, r):
         """{field id: (WRITE commands, units)} of the record's text fields that a program creating records (a WRITE
@@ -1460,6 +1482,12 @@ class Discovery:
                      f"The resource on {r['store']} is named from the store: what is its name?", r["name"],
                      [r["store"], r["record"]], evidence)
             for j, o in enumerate(ops):
+                for k, name, fields in o.get("_ambiguous") or []:
+                    self.ask(f"request_{r['name']}_{o['name']}_{name_of(name)}", "other", "resources.json",
+                             f"/resources/{i}/operations/{j}/request/{k}/field",
+                             f"The input {name} of {o['program']} reaches keys the commands read {r['store']} by "
+                             f"(or its paths) that stand for different fields of the record: {', '.join(fields)}. "
+                             f"Which field is it?", None, [o["program"], r["store"], *fields], o["evidence"])
                 if o.get("_why"):
                     self.ask(f"kind_{r['name']}_{o['name']}", "other", "resources.json",
                              f"/resources/{i}/operations/{j}/kind",

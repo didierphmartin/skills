@@ -833,3 +833,52 @@ def test_carddemo_slice_view_has_no_path(carddemo):
     table, no path (the path rule reads every unit, but drafts a path on a table only)."""
     assert [e["store"] for e in carddemo["entities.json"]["entities"]] == ["file:USRSEC"]
     assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")]
+
+
+def test_a_request_field_reaching_a_path_key_is_the_paths_key_field():
+    """A request input reaching the key a command reads a path by is the path's key field (the index column), one
+    reaching the key the resource's own store is read by is the resource key; one reaching both is null, listed
+    for a question. Never the base key for a path's key."""
+    ex = discover.Export(CARDDEMO / "model")
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project-full"))
+    d.run()
+    r = d._resource("file:CARDDAT", "cpy:CVACT02Y")
+    assert any(e["store"] == "file:CARDAIX" for e in r["effects"])           # the path's reads are merged here
+    acct, card = "prog:COCRDSLC#WS-CARD-RID-ACCT-ID", "prog:COCRDSLC#WS-CARD-RID-CARDNUM"   # CARDAIX's, CARDDAT's
+
+    class Inputs:                              # a screen program whose inputs are moved to those keys
+        map_screens = []
+        flows = {"in:acct": {acct}, "in:card": {card}, "in:both": {acct, card}}
+
+        def screen_inputs(self):
+            return {"ACCT": ("screen:COCRDSL.CCRDSLA", "in:acct"), "CARD": ("screen:COCRDSL.CCRDSLA", "in:card"),
+                    "BOTH": ("screen:COCRDSL.CCRDSLA", "in:both")}
+
+        def reaches(self, fid):
+            return {fid} | self.flows[fid]
+    ambiguous = []
+    got = {q["name"]: q["field"] for q in d._request(Inputs(), r, ambiguous)}
+    assert got == {"acct": "cpy:CVACT02Y#CARD-ACCT-ID", "card": "cpy:CVACT02Y#CARD-NUM", "both": None}
+    assert ambiguous == [(2, "BOTH", ["cpy:CVACT02Y#CARD-ACCT-ID", "cpy:CVACT02Y#CARD-NUM"])]
+
+
+def test_a_path_key_with_no_column_is_no_path(tmp_path, capsys):
+    """A path's key inside an OCCURS or a REDEFINES has no column to index: the store stays its own (its own table
+    and resource), with a question; nothing of it is merged into the base."""
+    import shutil
+    m = tmp_path / "model"
+    shutil.copytree(TX_PATHS / "model", m)
+    f = m / "types" / "cpy_ORDREC.json"
+    t = json.loads(f.read_text())
+    cust = next(x for x in t["fields"] if x["name"].upper() == "ORD-CUST")
+    cust["overlays"] = "cpy:ORDREC#ORD-KEY"                 # as if ORD-CUST REDEFINES a field: no column of its own
+    f.write_text(json.dumps(t))
+    code, out, docs = run(TX_PATHS, tmp_path, capsys, model=m)
+    assert code == 0, "\n".join(out)
+    assert sorted(e["store"] for e in docs["entities.json"]["entities"]) == ["file:ORDBYCUS", "file:ORDERS"]
+    assert sorted(r["store"] for r in docs["resources.json"]["resources"]) == ["file:ORDBYCUS", "file:ORDERS"]
+    orders = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:ORDERS")
+    assert all("file:ORDBYCUS" not in o["model_ids"] for o in orders["operations"])
+    assert not any(e.get("paths") for e in docs["entities.json"]["entities"])
+    q = question(docs, "path_orders_ordbycus")
+    assert q["proposal"] is None and "drafted as a store of its own" in q["question"]

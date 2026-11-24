@@ -65,7 +65,7 @@ commit; every document refuses keys outside its schema.
 | key | content |
 |---|---|
 | `entities[]` | `table`; `store` (*store*); `record` (*record*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key; null in a draft when the key is not known); `indexes[]` `{name, columns[], unique}` (alternate indexes); `paths[]` (optional, below); `decisions[]`; citations; `decided_by` |
-| `paths[]` | the stores read through one of the table's indexes (alternate-index paths): `store` (*store*); `index` (the name of one of the table's `indexes[]`); `unique` (the index's: `true` when each key names one record; reads through a non-unique path get the records of a key in the table's key order); citations; `decided_by`. A path's store has no table and no resource of its own: the programs' commands on it read the table's rows in the order of the index |
+| `paths[]` | the stores read through one of the table's indexes (alternate-index paths): `store` (*store*); `index` (the name of one of the table's `indexes[]`); `unique` (the index's: `true` when each key names one record; the design only says whether the key is unique: in which order a read through a non-unique path gets the records sharing a key is the data layer's, documented there); citations; `decided_by`. A path's store has no table and no resource of its own: the programs' commands on it read the table's rows in the order of the index |
 | `columns[]` | `name`; `type` `{sql, length?, precision?, scale?}`; `nullable`; `field` (*field of the table's `record`*: the record ↔ row mapping); `role` (optional, below); citations |
 | `decisions[]` | `field` (*model id*); `kind` `redefines` or `occurs`; `choice`; `why`; citations; `decided_by` (REDEFINES and OCCURS are never mapped silently) |
 
@@ -188,7 +188,10 @@ form), messages (one `condition` question per program), operations whose rule ho
   (KEYLENGTH, else the RIDFLD's length), said in the question; else none). Two or more stores of one record with
   different key fields are one table: the base is the store keyed by the record's first field (else the first by
   name, said in the question), each other store a `paths[]` entry over it, with an index on its key field's column
-  (`<table>_<store>`). Its operations are the base resource's (their `model_ids` cite the path store), and a base
+  (`<table>_<store>`); a key field with no column (inside an OCCURS or a REDEFINES) indexes nothing: that store
+  stays a store of its own, with the question `path_<table>_<store>`. Its operations are the base resource's (their
+  `model_ids` cite the path store; a request field reaching a path's key is that path's key field, never the base
+  key, and one reaching keys of different fields is null with a question `request_<resource>_<op>_<field>`), and a base
   that no kept program reads takes the key the path rule found. The definitions state the path (`decided_by:
   discovery`, no question) when they give every such store one file (TXSeries FD: one `FileServer` and `BaseName`,
   a different `IndexName` each), every key is a field of the record and one is its first field; otherwise it is a
@@ -471,7 +474,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
    resource that has a `version`.
 10. Tables: primary key and index columns exist; a path's `index` is one of its table's indexes, with the same
     `unique`; a path's store is a store of the model, has no table and is no resource's store, and is a path of one
-    table only; every resource's store has a table; with a login, the user table
+    table only; every store an operation's `model_ids` cites is its resource's store or a path of that resource's
+    table; every resource's store has a table; with a login, the user table
     (store = `login.user_store`) has exactly one `password_hash` column, holding `login.password`, and no other
     table has one.
 11. Login: `compare_as.lines` are lines of the login program; at most one form of kind `login`; when there is one, `auth.json` has `login`, naming it, with fields of

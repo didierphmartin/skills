@@ -1,0 +1,12 @@
+{
+ "why": "an operation cites only its resource's store and the paths of its table",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/resources/1/operations/0/model_ids",
+   "value": "file:USERS"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/model_ids/2: file:USERS is neither the store of resource parts nor a path of its table"
+}
