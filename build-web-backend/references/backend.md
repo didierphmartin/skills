@@ -167,11 +167,19 @@ store: numeric columns (decimal, integers) take the field's decimal value (its p
 text columns its characters (latin-1, one per byte; the trailing spaces a CHAR column drops are padded back),
 `bytes` and the key their bytes. Record bytes no column holds are rebuilt blank, as the codec makes them; a column
 whose field the codec does not have, a numeric column for a text field, or a date/time column (no codec yet) stops
-`entities()` naming it. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
+`entities()` naming it. **Generated names** (Ruling S8): every column, index and constraint name the build makes
+(not the design's own table and column names) that is longer than 63 characters (Postgres's limit; MySQL's is 64)
+is shortened, the same on every database, by one rule in one place (`columns.ident`): its first 54 characters, `_`
+and 8 hex characters of the SHA-256 of the full name (e.g. a path's `ix_<table>_<table>_<file>_key`), so a build
+gives the same names each time. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
 Text columns stay text: a text field holding a byte a text column cannot hold on every database (X'00',
 LOW-VALUES: Postgres refuses it) refuses the record on every database (`data.schema.RefusedStore`, a runtime
 refusal by its class ancestry: 422 online; the loader reports it as a refused record, exit 1), naming the table,
-column and field. A field entities.json types `bytes` (a design decision at review) is stored byte for byte.
+column and field. The data layer's refusals (`schema.RuntimeRefusal`: `RefusedStore`, `RefusedPathUpdate`) are
+subclasses of the converted package's own `runtime.cobol.cics.RuntimeRefusal` (resolved through
+`schema.package_module`; `Exception` when the package has no runtime): the runtime's task guard lets that class
+through (`except RuntimeRefusal: raise`), so a program with HANDLE ABEND active gets the named refusal (422), never
+the abend ASRA and its abend routine (Ruling S9). A field entities.json types `bytes` (a design decision at review) is stored byte for byte.
 
 **`SqlKeyedStore(session, entity, collation)`** (`data/keyed_store.py`) is the converted project's `KeyedStore`
 (`<package>/support/keyed_store.py`; it returns that module's `Resp` / `StoreResult`, which the runtime's `Cics` maps
@@ -212,13 +220,27 @@ store through it.
   Programming Guide, https://publib.boulder.ibm.com/epubs/pdf/erzhah00.pdf, pp. 146-148) says for a READ "the
   first record in the file with that key is read, and you get the DUPKEY condition", and that READNEXT "retrieves
   those records in an underlying file manager-dependent order": it states no order (SFS), so the VSAM one is kept
-  on every platform. It
-  is kept portably: each base `write` gives the record the next `<index>_seq` (the highest + 1), and so does a
-  `rewrite` or `put` that changes the record's path key (the alternate index then adds its pointer last); a
-  rewrite that keeps the key keeps the place. The loader writes a file's records in the file's order (a VSAM
-  unload is in base-key order, which is the order a BLDINDEX gives the duplicates too). Two transactions writing
-  records with the same path key at the same moment may get the same number: the base key then decides (the order
-  is always total). The base key's order is the last tie-break.
+  on every platform. It is kept portably: each base `write` gives the record the next `<index>_seq` among the
+  records with the same path key (the highest of that key + 1, read through the (`<index>_key`, `<index>_seq`)
+  index), and so does a `rewrite` or `put` that changes the record's path key (the alternate index then adds its
+  pointer last); a rewrite that keeps the key keeps the place. The base key's order is the last tie-break.
+- **A load is in base-key order** (Ruling S10): the loader writes a file's records in key order (the collation's),
+  whatever the file's order, so the records sharing a path key get their `<index>_seq` in base-key order; records
+  written later come after them. This is how IDCAMS BLDINDEX builds an alternate index (z/OS DFSMS "Building an
+  Alternate Index", https://www.ibm.com/docs/SSLTBW_2.1.0/com.ibm.zos.v2r1.idad400/bldix.htm: "Access method
+  services opens the base cluster to read the data records sequentially", a KSDS's in key order, then "The
+  key-pointer pairs are sorted in ascending alternate-key order"; the page does not state the order within one
+  alternate key: base-key order is the ruling's reading of a sequential read of the base). The backend's test
+  `seed` writes a case's rows in the order given.
+- **The upgrade set.** Every base `write`, `rewrite` and `delete` keeps every path of the table current: each path is
+  taken to be in its base's upgrade set, which is the IDCAMS default (DEFINE ALTERNATEINDEX `UPGRADE`; IBM VSE/VSAM
+  Commands, https://publibfp.dhe.ibm.com/epubs/pdf/iesvoe70.pdf: "Default: UPGRADE"). A path defined NOUPGRADE
+  (its index updated only by a rebuild) is not modelled: its reads here see the base as it is now.
+- **Concurrent writes.** Two transactions writing records with the same path key at the same moment may read the same
+  highest `<index>_seq` and get the same number. How likely that is depends on the database's isolation level:
+  under MySQL's default REPEATABLE READ each reads its own snapshot, so a tie is more likely than under Postgres's
+  default READ COMMITTED (where only truly simultaneous inserts can tie). Either way the order stays total and
+  repeatable: the base key decides between equal numbers.
 - `read(key)`: the first record with that path key (in the order above), NORMAL. **No DUPKEY:** CICS raises DUPKEY
   for a READ through a non-unique path when another record has the key (EXEC CICS READ, CICS TS 6.x,
   https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read: "a record is retrieved by way of an alternate index
@@ -230,8 +252,12 @@ store through it.
 - `startbr` / `readnext` / `readprev` / `endbr`: as the base store's browse (GTEQ, EQUAL, all X'FF', ENDFILE, INVREQ,
   a change of direction returns the record just returned, live), over (path key, write order, base key). The key a
   step returns (RIDFLD) is the record's path key. Backward goes down the path keys but, as IBM says, the records of
-  one key still in the order written: from HIGH-VALUES, READPREV gives the last key's first-written record first;
-  turning back inside a key's records goes on through that key's later ones, then the previous key's.
+  one key still in the order written: from HIGH-VALUES, READPREV gives the last key's first-written record first.
+  **Turning inside a run of duplicates** (our reading: IBM states the order, not the step-by-step turn). Key A holds
+  A1 then A2 (written in that order), key P comes before A. STARTBR at A, READNEXT gives A1, A2; READPREV then gives
+  A2 again (a change of direction returns the record just returned), then A's records written after A2 (none), then
+  P's records in their written order. STARTBR at A, READNEXT gives A1 only; READPREV gives A1 again, then A2, then
+  P's. A key's records never come back in reverse order, in either direction (tests/test_paths.py pins both).
 - `write`, `rewrite`, `delete` and `read_for_update` through a path raise `schema.RefusedPathUpdate` (a runtime
   refusal: 422 `RefusedPathUpdate` online), "`<path store>`: WRITE | REWRITE | DELETE | READ UPDATE through the
   alternate-index path over `<base store>` is not in this slice": the programs change the records through the base
@@ -260,7 +286,7 @@ call it.
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
 with `data/columns.py`, one `create_table` per entity (with its paths' columns, unique constraints and indexes, as
-`schema.constraints` gives them), typed through `data/types.py`; `alembic upgrade head` makes
+`columns.constraints` names them for both, data/schema.py and this migration), typed through `data/types.py`; `alembic upgrade head` makes
 the tables (`compare_metadata` against `data/schema.py` finds no difference: a test checks it). A design change
 after a first load needs a revision of its own (not generated yet).
 

@@ -17,12 +17,19 @@ running backend's tables follow (data/schema.py):
   byte order is the collation's) and, for a path that is not unique, a column `<index>_seq` (BIGINT): the order
   the records sharing a key were written in (IBM: a non-unique alternate index returns them in that order). A
   unique path's key column is unique.
+
+Every name this module makes (a column, index or constraint name the design does not give) longer than 63
+characters, Postgres's limit (MySQL's is 64), is shortened the same way on every database: `ident(name)`, its first
+54 characters, `_` and 8 hex characters of the SHA-256 of the full name. `constraints(plan)` names the table's
+unique constraints and indexes, for data/schema.py and the build's migration alike.
 """
 from __future__ import annotations
 
 import functools
+import hashlib
 from typing import NamedTuple
 
+MAX_NAME = 63
 TEXT = ("char", "varchar", "text")
 INTEGERS = ("smallint", "integer", "bigint")
 KINDS = TEXT + INTEGERS + ("bytes", "decimal", "date", "time", "timestamp")
@@ -91,6 +98,26 @@ def sort_bytes(key: bytes, collation: str | None) -> bytes:
     return key.translate(collation_table(collation)) if needs_sort_key(collation) else key
 
 
+def ident(name: str) -> str:
+    """A generated name as every database takes it: unchanged up to MAX_NAME characters, else its first
+    MAX_NAME - 9, `_` and 8 hex characters of the SHA-256 of the whole name (stable across builds)."""
+    if len(name) <= MAX_NAME:
+        return name
+    return f"{name[:MAX_NAME - 9]}_{hashlib.sha256(name.encode('utf-8')).hexdigest()[:8]}"
+
+
+def constraints(p: Plan) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The table's constraints and indexes as (kind "unique" | "index", name, columns): the sort key unique; per
+    path, its key unique (a unique path) or an index on its key and write order (one that is not)."""
+    out = [("unique", ident(f"uq_{p.table}_{p.sort.name}"), (p.sort.name,))] if p.sort else []
+    for x in p.paths:
+        if x.unique:
+            out.append(("unique", ident(f"uq_{p.table}_{x.key.name}"), (x.key.name,)))
+        else:
+            out.append(("index", ident(f"ix_{p.table}_{x.key.name}"), (x.key.name, x.seq.name)))
+    return out
+
+
 def field_name(model_id: str) -> str:
     """`cpy:REC#FIELD` -> `FIELD` (the name the converted project's RECORDS use)."""
     return model_id.rsplit("#", 1)[-1]
@@ -151,7 +178,7 @@ def plan(entity: dict, collation: str | None, at: str = "entity") -> Plan:
             raise ValueError(f"{where}/role: {role!r} is not a column role of documents.md")
     sort_col = None
     if sort is not None or needs_sort_key(collation):
-        name = sort["name"] if sort is not None else f"{key.name}_sort"
+        name = sort["name"] if sort is not None else ident(f"{key.name}_sort")
         if sort is not None and sort.get("field") and field_name(sort["field"]) != key.field:
             raise ValueError(f"{at}: the sort_key column {name!r} is not taken from the key field {key.field}")
         if sort is None and name in names:
@@ -186,9 +213,10 @@ def _paths(entity: dict, at: str, cols: list, key: Column) -> list[PathPlan]:
             raise ValueError(f"{where}/index: a path's key column ({col['name']!r}) cannot be the primary key or a "
                              "column with a role")
         names = {c.name for c in cols} | set(by_name)
-        k = Column(f"{ix['name']}_key", "sort", length=_key_length(col), field=field_name(col["field"]),
+        k = Column(ident(f"{ix['name']}_key"), "sort", length=_key_length(col), field=field_name(col["field"]),
                    role="path_key")
-        seq = None if p.get("unique") else Column(f"{ix['name']}_seq", "bigint", role="path_seq")
+        seq = None if p.get("unique") else Column(ident(f"{ix['name']}_seq"), "bigint",
+                                                          role="path_seq")
         for c in (k, seq):
             if c is not None and c.name in names:
                 raise ValueError(f"{where}: its column {c.name!r} would be a second column of that name")

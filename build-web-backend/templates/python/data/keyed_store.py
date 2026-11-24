@@ -31,7 +31,8 @@ INVREQ, ENDFILE, INVREQ):
 An alternate-index path's store (data/schema.py `PathEntity`) is a `SqlPathStore` (`open_store` gives the right
 class): READ, STARTBR, READNEXT, READPREV and ENDBR on the base table in the order of the path's key, the records
 sharing a key in the order they were written (each base `write`, and each `rewrite` / `put` that changes the
-path's key, gives the record the next `<index>_seq`: IBM's order for a non-unique alternate index, both
+path's key, gives the record the next `<index>_seq` among the records with that key; the loader writes a file in
+base-key order, as IDCAMS BLDINDEX builds an alternate index from the base cluster: IBM's order for a non-unique alternate index, both
 directions), the base key last; a browse returns the path's key as the record's key (RIDFLD). The runtime's store
 protocol has no duplicate-key condition (no DUPKEY in its `Resp`): a READ of a key several records share gives the
 first, NORMAL. WRITE, REWRITE, DELETE and READ UPDATE through a path are refused (`schema.RefusedPathUpdate`: not
@@ -119,11 +120,12 @@ class SqlKeyedStore:
         return self._ok(self._record(row))
 
     def _ordered(self, values: dict, old=None) -> dict:
-        """values with each non-unique path's write order: the next one when the record is new or its path key
-        changes (the alternate index then adds its pointer last), else as stored."""
+        """values with each non-unique path's write order: the next one among the records with the same path key
+        (the (key, seq) index serves it) when the record is new or its path key changes (the alternate index then
+        adds its pointer last), else as stored."""
         for x in self.entity.paths:
             if x.seq is not None and (old is None or bytes(old[x.key.name]) != values[x.key.name]):
-                last = self.session.execute(sa.select(sa.func.max(x.seq))).scalar()
+                last = self.session.execute(sa.select(sa.func.max(x.seq)).where(x.key == values[x.key.name])).scalar()
                 values[x.seq.name] = (last or 0) + 1
         return values
 

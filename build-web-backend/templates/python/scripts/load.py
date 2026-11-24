@@ -10,7 +10,9 @@ The records are the bytes the converted programs read (the runtime's form: one l
 as the record's pictures store them), each the record codec's length: `fixed` back to back, `lines` one per line
 (a CR before LF dropped, a short line padded with spaces), `unloaded` each followed by a LF (the converted
 runtime's oracle_case.records forms). Each record's key is its key field; each goes through the store's
-`write` (data/keyed_store.py), so the password field is hashed (Argon2id) as it is loaded. One transaction: a
+`write` (data/keyed_store.py), so the password field is hashed (Argon2id) as it is loaded; they are written in
+key order (the profile's collation), so that the records sharing an alternate key are in base-key order on each of
+the table's paths, as IDCAMS BLDINDEX builds an alternate index (records written later come after them). One transaction: a
 record that cannot be loaded (a key already loaded, a short record, X'00' in a text field) loads
 nothing.
 
@@ -74,18 +76,23 @@ def key_of(entity: schema.Entity, record: bytes) -> bytes:
 
 
 def load(session, entity, records: list[bytes]) -> list[str]:
+    """Writes the records in their key order (the collation's), whatever the file's: the records sharing an
+    alternate key then get their write order (a path's `<index>_seq`) in base-key order, as IDCAMS BLDINDEX builds
+    an alternate index by reading the base cluster in key order. The problems name the records by their place in
+    the file."""
     store = SqlKeyedStore(session, entity)
     problems = []
-    for n, r in enumerate(records, 1):
+    numbered = sorted(enumerate(records, 1), key=lambda nr: entity.order(key_of(entity, nr[1])))
+    for n, r in numbered:
         key = key_of(entity, r)
         try:
             res = store.write(key, r)
         except schema.RefusedStore as e:
-            problems.append(f"record {n}: key {key.decode('latin-1')!r}: {e}")
+            problems.append((n, f"record {n}: key {key.decode('latin-1')!r}: {e}"))
             continue
         if not res.normal:
-            problems.append(f"record {n}: key {key.decode('latin-1')!r}: {res.resp.name}")
-    return problems
+            problems.append((n, f"record {n}: key {key.decode('latin-1')!r}: {res.resp.name}"))
+    return [text for _, text in sorted(problems)]
 
 
 def export(session, entity) -> list[bytes]:

@@ -27,8 +27,25 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTITIES = ROOT / "design" / "entities.json"
 
 
-class RuntimeRefusal(Exception):
-    """Named as the converted runtime's refusals are, so app/errors.py answers it 422 (its class ancestry)."""
+def _runtime_refusal() -> type:
+    """The converted package's runtime RuntimeRefusal (runtime/cobol/cics.py), which the runtime's task guard lets
+    through by class (`except RuntimeRefusal: raise`) where any other error becomes the abend ASRA under HANDLE
+    ABEND; Exception when the package has no runtime (nothing then runs a program)."""
+    try:
+        return package_module("runtime.cobol.cics").RuntimeRefusal
+    except ImportError:
+        return Exception
+
+
+def package_module(name: str):
+    """`<package>.<name>` of the converted project copied beside data/."""
+    return importlib.import_module(f"{config.PACKAGE}.{name}")
+
+
+class RuntimeRefusal(_runtime_refusal()):
+    """The data layer's refusals: a subclass of the converted runtime's RuntimeRefusal, so a program's HANDLE ABEND
+    never turns one into ASRA (the task ends and the refusal reaches the caller), and app/errors.py answers it 422
+    (its class ancestry, by name)."""
 
 
 class RefusedStore(RuntimeRefusal, ValueError):
@@ -59,15 +76,9 @@ def _table(md: sa.MetaData, p: columns.Plan) -> sa.Table:
 
 
 def constraints(p: columns.Plan) -> list:
-    """The sort key's unique constraint; per path, a unique constraint on its key column (a unique path) or an
-    index on its key and write order (one that is not)."""
-    out = [sa.UniqueConstraint(p.sort.name, name=f"uq_{p.table}_{p.sort.name}")] if p.sort else []
-    for x in p.paths:
-        if x.unique:
-            out.append(sa.UniqueConstraint(x.key.name, name=f"uq_{p.table}_{x.key.name}"))
-        else:
-            out.append(sa.Index(f"ix_{p.table}_{x.key.name}", x.key.name, x.seq.name))
-    return out
+    """The table's unique constraints and indexes (data/columns.py `constraints`, which the migration uses too)."""
+    return [sa.UniqueConstraint(*cols, name=name) if kind == "unique" else sa.Index(name, *cols)
+            for kind, name, cols in columns.constraints(p)]
 
 
 def engine(url: str | None = None) -> sa.engine.Engine:
@@ -92,11 +103,6 @@ def _sqlite_transactions(eng: sa.engine.Engine) -> None:
     @sa.event.listens_for(eng, "begin")
     def _begin(conn):
         conn.exec_driver_sql("BEGIN")
-
-
-def package_module(name: str):
-    """`<package>.<name>` of the converted project copied beside data/."""
-    return importlib.import_module(f"{config.PACKAGE}.{name}")
 
 
 def _walk(obj, path: str):

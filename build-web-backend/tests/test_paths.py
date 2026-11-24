@@ -19,18 +19,20 @@ PATH = "file:USRLNAM"
 UNIQUE = "file:USRFNAM"
 
 
-def path_design(root):
-    """The approved login design plus two paths over usrsec (its approval hash renewed)."""
+def path_design(root, table="usrsec"):
+    """The approved login design plus two paths over usrsec (its approval hash renewed); `table` renames the
+    table (the indexes are named `<table>_<file>`, as design-web-app names them)."""
     design = root / "design"
     shutil.copytree(DESIGNS["carddemo"], design)
     p = design / "entities.json"
     E = json.loads(p.read_text())
     e = E["entities"][0]
+    e["table"] = table
     cite = {"model_ids": ["file:USRSEC"], "evidence": e["evidence"][:1], "decided_by": "review"}
-    e["indexes"] = [{"name": "usrsec_usrlnam", "columns": ["sec_usr_lname"], "unique": False},
-                    {"name": "usrsec_usrfnam", "columns": ["sec_usr_fname"], "unique": True}]
-    e["paths"] = [{"store": PATH, "index": "usrsec_usrlnam", "unique": False, **cite},
-                  {"store": UNIQUE, "index": "usrsec_usrfnam", "unique": True, **cite}]
+    e["indexes"] = [{"name": f"{table}_usrlnam", "columns": ["sec_usr_lname"], "unique": False},
+                    {"name": f"{table}_usrfnam", "columns": ["sec_usr_fname"], "unique": True}]
+    e["paths"] = [{"store": PATH, "index": f"{table}_usrlnam", "unique": False, **cite},
+                  {"store": UNIQUE, "index": f"{table}_usrfnam", "unique": True, **cite}]
     p.write_text(json.dumps(E))
     D = json.loads((design / "decisions.json").read_text())
     D["approved_hash"]["entities.json"] = build.document_hash(E)
@@ -174,6 +176,13 @@ with Session(eng) as s:
     out['turn'] = [step(p.readnext()), step(p.readnext()), step(p.readprev()), step(p.readprev()),
                    step(p.readprev()), step(p.readprev())]
     p.endbr()
+    p.startbr(ln('DOE'), True)
+    out['turn_first'] = [step(p.readnext()), step(p.readprev()), step(p.readprev()), step(p.readprev()),
+                         step(p.readprev())]
+    p.endbr()
+    p.startbr(ln('DOE'), True)
+    out['turn_last'] = [step(p.readnext()) for _ in range(3)] + [step(p.readprev()), step(p.readprev())]
+    p.endbr()
     out['gteq'] = [p.startbr(ln('B'), True).resp.name, step(p.readnext())]
     p.endbr()
     out['equal'] = [p.startbr(ln('B'), False).resp.name, p.startbr(ln('DOE'), False).resp.name]
@@ -196,6 +205,11 @@ def test_path_browse_follows_the_alternate_key_order(venv, path_built, database)
     # a change of direction returns the record just returned again; backward, a key's records still go as written
     assert got["turn"] == [["DOE", "USER0003"], ["DOE", "USER0001"], ["DOE", "USER0001"], ["DOE", "USER0002"],
                            ["ADA", "USER0005"], "ENDFILE"]
+    # backend.md's A1/A2 example: turning after the first of a key's records, and after the last
+    assert got["turn_first"] == [["DOE", "USER0003"], ["DOE", "USER0003"], ["DOE", "USER0001"], ["DOE", "USER0002"],
+                                 ["ADA", "USER0005"]]
+    assert got["turn_last"] == [["DOE", "USER0003"], ["DOE", "USER0001"], ["DOE", "USER0002"], ["DOE", "USER0002"],
+                                ["ADA", "USER0005"]]
     assert got["gteq"] == ["NORMAL", ["DOE", "USER0003"]]
     assert got["equal"] == ["NOT_FOUND", "NORMAL"]
     assert got["second"] == "INVREQ"                    # one browse at a time
@@ -329,3 +343,132 @@ except AssertionError as e:
     assert got["rows"] == ["USER0001"]
     assert got["bad"].startswith("file:USRLNAM: record 1: key 'USER0001': differs from file:USRSEC's record"), \
         got["bad"]
+
+
+def test_each_keys_write_order_is_its_own(venv, path_built, database):
+    """The write order is allocated per path key (the (key, seq) index serves it), not over the table."""
+    got = run(venv, path_built["zos"], """
+eng = fresh(None)
+with Session(eng) as s:
+    base = SqlKeyedStore(s, E)
+    for uid, lname in [('USER0001', 'DOE'), ('USER0002', 'ZED'), ('USER0003', 'DOE'), ('USER0004', 'ZED'),
+                       ('USER0005', 'ADA')]:
+        base.write(k(uid), user(uid, lname))
+    base.read_for_update(k('USER0001'))
+    base.rewrite(k('USER0001'), user('USER0001', 'ZED'))             # a new key: last among ZED's
+    base.read_for_update(k('USER0003'))
+    base.rewrite(k('USER0003'), user('USER0003', 'DOE', fname='X'))  # the same key: its place kept
+    s.commit()
+    t = E.table
+    out['seq'] = {r[0].decode('latin-1').rstrip(): r[1] for r in s.execute(sa.select(t.c.sec_usr_id,
+                                                                                      t.c.usrsec_usrlnam_seq))}
+""", database)
+    assert got["seq"] == {"USER0001": 3, "USER0002": 1, "USER0003": 2, "USER0004": 2, "USER0005": 1}
+
+
+def test_the_loader_writes_duplicates_in_base_key_order(venv, path_built, database, tmp_path):
+    """IDCAMS BLDINDEX builds the alternate index from the base cluster in key order: a loaded file's records
+    sharing a path key come in base-key order, whatever the file's order; a record written later comes after."""
+    project = path_built["zos"]
+    f = tmp_path / "users.dat"
+    run(venv, project, f"""
+fresh(None)
+open({str(f)!r}, 'wb').write(b''.join(user(u, n) for u, n in [('USER0003', 'DOE'), ('USER0001', 'DOE'),
+                                                              ('USER0004', 'ZED'), ('USER0002', 'DOE')]))
+""", database)
+    p = subprocess.run([str(venv), "scripts/load.py", "load", "--store", "file:USRSEC", "--file", str(f)],
+                       cwd=project, capture_output=True, text=True, env={"DATABASE_URL": database, "PATH": "/usr/bin:/bin"})
+    assert p.returncode == 0, p.stdout + p.stderr
+    got = run(venv, project, """
+with Session(schema.engine()) as s:
+    SqlKeyedStore(s, E).write(k('USER0000'), user('USER0000', 'DOE'))
+    p = open_store(s, ENTS['file:USRLNAM'])
+    p.startbr(ln('DOE'), False)
+    out['doe'] = [step(p.readnext())[1] for _ in range(4)]
+""", database)
+    assert got["doe"] == ["USER0001", "USER0002", "USER0003", "USER0000"]
+
+
+LONG = "customer_account_cross_ref_xyz"           # 30 characters
+
+
+def test_generated_names_fit_every_database(venv, tmp_path_factory):
+    """Ruling S8: a generated name over 63 characters is shortened to a prefix, `_` and 8 hex characters of its
+    hash: the same names on every build; the migration and data/schema.py agree."""
+    names, projects = [], []
+    for i in range(2):
+        root = tmp_path_factory.mktemp(f"long-{i}")
+        pkg = data_package(root / "src", "cp037")
+        assert build.main(["--design", str(path_design(root, LONG)), "--project", str(pkg), "--out",
+                           str(root / "backend")]) == 0
+        projects.append(root / "backend")
+    db = tmp_path_factory.mktemp("long-db") / "x.db"
+    url = f"sqlite:///{db}"
+    for project in projects:
+        got = drive(venv, project, """
+from data import schema
+import sqlalchemy as sa
+t = schema.metadata().tables[%r]
+out['names'] = sorted([c.name for c in t.columns] + [c.name for c in t.constraints if c.name] +
+                      [i.name for i in t.indexes])
+""" % LONG, env={"DATABASE_URL": url})
+        names.append(got["names"])
+    assert names[0] == names[1]
+    assert all(len(n) <= 63 for n in names[0]), [n for n in names[0] if len(n) > 63]
+    long_ones = [n for n in names[0] if n.startswith(f"ix_{LONG}")]
+    assert len(long_ones) == 1 and len(long_ones[0]) == 63 and long_ones[0][-9] == "_", long_ones
+    p = subprocess.run([str(venv.parent / "alembic"), "upgrade", "head"], cwd=projects[0], capture_output=True,
+                       text=True, env={"DATABASE_URL": url, "PATH": "/usr/bin:/bin"})
+    assert p.returncode == 0, p.stderr
+    got = drive(venv, projects[0], """
+import sqlalchemy as sa
+from data import schema
+from alembic.migration import MigrationContext
+from alembic.autogenerate import compare_metadata
+with schema.engine().connect() as c:
+    out['diff'] = [str(d) for d in compare_metadata(MigrationContext.configure(c), schema.metadata())]
+""", env={"DATABASE_URL": url})
+    assert got["diff"] == [], got["diff"]
+
+
+def test_a_refusal_is_not_an_abend_under_handle_abend(venv, path_built, tmp_path):
+    """Ruling S9: the data layer's refusals are the converted runtime's RuntimeRefusal, which its task guard lets
+    through: a program with HANDLE ABEND active that reaches a refused path write (or a record a table cannot hold)
+    gets the named refusal, not ASRA; any other Python error there is ASRA."""
+    got = run(venv, path_built["zos"], """
+from importlib import import_module
+cics_mod = import_module(schema.config.PACKAGE + '.runtime.cobol.cics')
+Area = import_module(schema.config.PACKAGE + '.runtime.cobol').Area
+eng = fresh(None)
+out['subclass'] = issubclass(schema.RefusedPathUpdate, cics_mod.RuntimeRefusal)
+class Prog:
+    def __init__(self, c, act):
+        self.c, self.act = c, act
+    def run(self):
+        self.c.handle_abend(lambda: seen.append('handler ran'))
+        self.act(self.c)
+seen = []
+def task(act):
+    seen.clear()
+    c = cics_mod.Cics(commarea=b'', aid='ENTER', map_input={}, transid='TEST', layouts={})
+    try:
+        r = cics_mod.run_task(lambda cc: Prog(cc, act), c)
+        return ['ended', r.abend] + seen
+    except Exception as e:
+        return ['raised', type(e).__name__] + seen
+with Session(eng) as s:
+    path = open_store(s, ENTS['file:USRLNAM'])
+    base = SqlKeyedStore(s, E)
+    rec = Area.of(80)
+    rec.set_bytes(user('USER0001', 'DOE'))
+    nul = Area.of(80)
+    nul.set_bytes(b'USER0009Ad\\x00' + b' ' * 69)
+    out['path'] = task(lambda c: c.write(path, from_=rec, ridfld=Area.of(20)))
+    out['nul'] = task(lambda c: c.write(base, from_=nul, ridfld=Area.of(8)))
+    out['other'] = task(lambda c: 1 / 0)
+""", f"sqlite:///{tmp_path / 'g.db'}")
+    assert got["subclass"] is True
+    assert got["path"] == ["raised", "RefusedPathUpdate"]
+    assert got["nul"] == ["raised", "RefusedStore"]
+    # any other error is ASRA, which runs the program's abend routine (here it ends the task normally)
+    assert got["other"] == ["ended", None, "handler ran"]
