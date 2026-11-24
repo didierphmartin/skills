@@ -234,17 +234,31 @@ _command.upgrade(_Config("alembic.ini"), "head")
 import sqlalchemy as _sa
 from sqlalchemy.orm import Session as _Session
 from data import schema as _schema, passwords as _passwords
-from data.keyed_store import SqlKeyedStore as _Store
+from data.keyed_store import SqlKeyedStore as _Store, open_store as _open
 _h = _schema.package_module("handlers")
 _ents = _schema.entities()
 
 
 def seed(store, key, rows):
+    '''Writes a case's rows into the store's table; for an alternate-index path (no rows of its own) the rows are
+    checked against its base table instead (AssertionError naming each that disagrees).'''
+    e = _ents[store]
     with _Session(_schema.engine()) as s:
-        st, rec = _Store(s, _ents[store]), _h.RECORDS[store]
+        if isinstance(e, _schema.PathEntity):
+            problems = _open(s, e).check([e.codec.to_bytes(r) for r in rows])
+            assert not problems, f"{store}: " + "; ".join(problems)
+            return
+        st, rec = _Store(s, e), _h.RECORDS[store]
         for r in rows:
             st.write(rec.key(r, key), rec.to_bytes(r))
         s.commit()
+
+
+def seed_case(stores):
+    '''A written case's `stores` ({store: {key, before: [rows]}}): the tables' rows first, then the paths' checked.'''
+    paths = {s for s in stores if isinstance(_ents.get(s), _schema.PathEntity)}
+    for store in sorted(stores, key=lambda s: s in paths):
+        seed(store, stores[store]["key"], stores[store].get("before") or [])
 
 
 def rows(store):

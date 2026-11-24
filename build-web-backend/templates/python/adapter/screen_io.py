@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session
 
 from app import errors, settings
 from data import config, schema
-from data.keyed_store import SqlKeyedStore
+from data.keyed_store import open_store
 
 from .commarea import Layout, LayoutError
 from .design import Design, Operation, field_name
@@ -301,7 +301,7 @@ class ScreenIO:
         with self.sessions.use(call.session_id) as state, Session(self.engine) as db:
             uow = UnitOfWork(db, self.entities, self.design.recoverable, state, self.design.queue_recoverable,
                              self.new_ts)
-            stores = {sid: Journaled(SqlKeyedStore(db, e, config.COLLATION), sid, uow)
+            stores = {sid: Journaled(open_store(db, e, config.COLLATION), sid, uow)
                       for sid, e in self.entities.items()}
             if op.sign_on:
                 user = self.design.login["user_store"]

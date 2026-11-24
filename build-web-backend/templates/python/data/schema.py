@@ -2,7 +2,8 @@
 edit).
 
     metadata()          the tables (SQLAlchemy MetaData), as data/columns.py stores them; Alembic's target
-    entities()          store id (e.g. "file:XYZ") -> Entity: its table and record <-> row conversion
+    entities()          store id (e.g. "file:XYZ") -> Entity: its table and record <-> row conversion; an
+                        alternate-index path's store -> PathEntity (the base table read through its index)
     engine()            the engine of the DATABASE_URL setting
 
 A record is the bytes the converted programs read and write; a row holds one value per column of entities.json,
@@ -34,6 +35,11 @@ class RefusedStore(RuntimeRefusal, ValueError):
     """A record a table cannot hold the same way on every database (e.g. X'00' in a text field)."""
 
 
+class RefusedPathUpdate(RuntimeRefusal, NotImplementedError):
+    """A WRITE, REWRITE, DELETE or READ UPDATE through an alternate-index path: not in this slice (the programs
+    change the records through the base store)."""
+
+
 def entities_doc() -> dict:
     return json.loads(ENTITIES.read_text(encoding="utf-8"))
 
@@ -49,8 +55,19 @@ def metadata(doc: dict | None = None, collation: str | None = config.COLLATION) 
 def _table(md: sa.MetaData, p: columns.Plan) -> sa.Table:
     cols = [sa.Column(c.name, types.sql_type(c), primary_key=c.role == "key",
                       nullable=c.nullable and c.role is None) for c in p.columns]
-    extra = [sa.UniqueConstraint(p.sort.name, name=f"uq_{p.table}_{p.sort.name}")] if p.sort else []
-    return sa.Table(p.table, md, *cols, *extra)
+    return sa.Table(p.table, md, *cols, *constraints(p))
+
+
+def constraints(p: columns.Plan) -> list:
+    """The sort key's unique constraint; per path, a unique constraint on its key column (a unique path) or an
+    index on its key and write order (one that is not)."""
+    out = [sa.UniqueConstraint(p.sort.name, name=f"uq_{p.table}_{p.sort.name}")] if p.sort else []
+    for x in p.paths:
+        if x.unique:
+            out.append(sa.UniqueConstraint(x.key.name, name=f"uq_{p.table}_{x.key.name}"))
+        else:
+            out.append(sa.Index(f"ix_{p.table}_{x.key.name}", x.key.name, x.seq.name))
+    return out
 
 
 def engine(url: str | None = None) -> sa.engine.Engine:
@@ -112,7 +129,7 @@ class Entity:
         self.length = len(blank.to_bytes())
         self._fields = []
         for c in plan.columns:
-            if c.role == "sort_key":
+            if c.role in ("sort_key", "path_key", "path_seq"):
                 continue
             if c.field not in codec.fields:
                 raise ValueError(f"{plan.table}.{c.name}: the record codec of {plan.store} has no field {c.field} "
@@ -127,6 +144,12 @@ class Entity:
             self._fields.append((c, value, area, number))
         # the password field's length in the record (its column holds a hash)
         self.password_length = len(_walk(blank, codec.fields[plan.password.field][1])) if plan.password else None
+        self.paths: list[PathEntity] = []
+        for x in plan.paths:
+            if x.field not in codec.fields:
+                raise ValueError(f"{plan.table}: the record codec of {plan.store} has no field {x.field} (the key of "
+                                 f"the path {x.store})")
+            self.paths.append(PathEntity(self, x))
 
     def order(self, key: bytes) -> bytes:
         """The value of the order column for `key`."""
@@ -155,6 +178,8 @@ class Entity:
                 out[c.name] = text
         if self.sort is not None:
             out[self.sort.name] = self.order(bytes(key))
+        for x in self.paths:
+            out[x.key.name] = x.order(x.key_of(record))
         return out
 
     def record(self, row, password: str | None = None) -> bytes:
@@ -183,10 +208,36 @@ class Entity:
         return _walk(rec, self.codec.fields[field][1]).string()
 
 
+class PathEntity:
+    """An alternate-index path: no table of its own; the base Entity's table read in the order of its index column
+    `key` (the path's key field's bytes, translated as the base's sort key is), then, when the path is not unique,
+    `seq` (the order the records sharing a key were written in), then the base key's order."""
+
+    def __init__(self, base: Entity, plan: columns.PathPlan):
+        self.base, self.plan, self.store = base, plan, plan.store
+        self.table, self.codec, self.collation, self.length = base.table, base.codec, base.collation, base.length
+        self.unique = plan.unique
+        self.key = base.table.c[plan.key.name]
+        self.seq = base.table.c[plan.seq.name] if plan.seq is not None else None
+        self.order_columns = [self.key] + ([self.seq] if self.seq is not None else []) + [base.order_column]
+        self._area = base.codec.fields[plan.field][1]
+
+    def key_of(self, record: bytes) -> bytes:
+        """The path's key: its field's bytes in the record."""
+        rec = self.codec.make()
+        rec.from_bytes(record)
+        return _walk(rec, self._area).bytes()
+
+    def order(self, key: bytes) -> bytes:
+        """The key column's value for the path key `key`."""
+        return columns.sort_bytes(bytes(key), self.collation)
+
+
 def entities(doc: dict | None = None, collation: str | None = config.COLLATION, records: dict | None = None,
              md: sa.MetaData | None = None) -> dict[str, Entity]:
     """store id -> Entity for every entity of entities.json whose store has a record codec in RECORDS (default:
-    the converted project's handlers.RECORDS)."""
+    the converted project's handlers.RECORDS), and -> PathEntity for each of its paths (read with the base's codec;
+    a codec of the path's own, when RECORDS has one, must be as long)."""
     if records is None:
         records = package_module("handlers").RECORDS
     md = md if md is not None else sa.MetaData()
@@ -197,5 +248,11 @@ def entities(doc: dict | None = None, collation: str | None = config.COLLATION, 
             table = _table(md, p)
         if p.store not in records:
             raise ValueError(f"{p.table}: the converted project has no record codec for {p.store} (RECORDS)")
-        out[p.store] = Entity(p, table, records[p.store], collation)
+        e = out[p.store] = Entity(p, table, records[p.store], collation)
+        for x in e.paths:
+            own = records.get(x.store)
+            if own is not None and len(own.new().to_bytes()) != e.length:
+                raise ValueError(f"{p.table}: the path {x.store}'s record ({len(own.new().to_bytes())} bytes) is not "
+                                 f"{p.store}'s ({e.length} bytes): a path reads the base table's records")
+            out[x.store] = x
     return out

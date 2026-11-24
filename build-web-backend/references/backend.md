@@ -191,6 +191,53 @@ to RESP conditions):
 the caller's session is the request's unit of work. Also `put` / `get` (cases, loader), `is_locked`, `any_locked`,
 `end_of_task`. Database errors (a lock wait timeout) are raised, not turned into a RESP code.
 
+**Alternate-index paths** (entities.json `paths[]`, design-web-app documents.md): a path's store (e.g. a CICS file
+defined over a VSAM alternate index path, or a TXSeries FD with the base's `BaseName` and another `IndexName`) has
+no table and no rows. `schema.entities()` maps it to a `PathEntity` over the base `Entity`; `open_store(session,
+entity, collation)` gives a `SqlPathStore` for it (a `SqlKeyedStore` for a table), and the adapter opens every
+store through it.
+- Columns on the base table, per path (`data/columns.py`): `<index>_key`, the path's key field's bytes as the
+  record holds them (translated into the collation's order as the sort key is: a key of letters and digits browses
+  in EBCDIC order on zos, byte order on aix); a unique path's is a unique column (a base `write` / `rewrite` giving a
+  second record that key is DUPLICATE: DUPREC, as CICS answers for a unique alternate index in the upgrade set). A
+  path that is not unique gets `<index>_seq` (BIGINT) and an index on (`<index>_key`, `<index>_seq`).
+- **The order of records sharing a key is the order they were written.** IBM, CICS TS "Sequential reading
+  (browsing)", CICS TS 5.3
+  (https://www.ibm.com/support/knowledgecenter/SSGMCP_5.3.0/com.ibm.cics.ts.applicationprogramming.doc/topics/dfhp3u7.html):
+  "If you use an alternate key for browsing, the records are retrieved in alternate key order. If the alternate
+  key is not unique, the DUPKEY condition is raised for each retrieval operation except the last occurrence of the
+  duplicate key. ... The order in which records with duplicate alternate keys are returned is the order in which
+  they were written to the data set. This is true whether you are using a READNEXT or a READPREV command. For this
+  reason, you cannot retrieve records with the same alternate key in reverse order." TXSeries (CICS Application
+  Programming Guide, https://publib.boulder.ibm.com/epubs/pdf/erzhah00.pdf, pp. 146-148) says for a READ "the
+  first record in the file with that key is read, and you get the DUPKEY condition", and that READNEXT "retrieves
+  those records in an underlying file manager-dependent order": it states no order (SFS), so the VSAM one is kept
+  on every platform. It
+  is kept portably: each base `write` gives the record the next `<index>_seq` (the highest + 1), and so does a
+  `rewrite` or `put` that changes the record's path key (the alternate index then adds its pointer last); a
+  rewrite that keeps the key keeps the place. The loader writes a file's records in the file's order (a VSAM
+  unload is in base-key order, which is the order a BLDINDEX gives the duplicates too). Two transactions writing
+  records with the same path key at the same moment may get the same number: the base key then decides (the order
+  is always total). The base key's order is the last tie-break.
+- `read(key)`: the first record with that path key (in the order above), NORMAL. **No DUPKEY:** CICS raises DUPKEY
+  for a READ through a non-unique path when another record has the key (EXEC CICS READ, CICS TS 6.x,
+  https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read: "a record is retrieved by way of an alternate index
+  with the NONUNIQUEKEY attribute, and another alternate index record with the same key follows"),
+  but the converted runtime's store protocol has no such condition (`support/keyed_store.py` `Resp`: NORMAL,
+  NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR, ENDFILE, INVREQ, LENGERR; `Cics._STORE_RESP` maps none to DUPKEY,
+  though `dfh.py` and the abend codes know the condition): a program testing DUPKEY never sees it. Adding it is a
+  convert-to-python change (a `Resp` member and its mapping).
+- `startbr` / `readnext` / `readprev` / `endbr`: as the base store's browse (GTEQ, EQUAL, all X'FF', ENDFILE, INVREQ,
+  a change of direction returns the record just returned, live), over (path key, write order, base key). The key a
+  step returns (RIDFLD) is the record's path key. Backward goes down the path keys but, as IBM says, the records of
+  one key still in the order written: from HIGH-VALUES, READPREV gives the last key's first-written record first;
+  turning back inside a key's records goes on through that key's later ones, then the previous key's.
+- `write`, `rewrite`, `delete` and `read_for_update` through a path raise `schema.RefusedPathUpdate` (a runtime
+  refusal: 422 `RefusedPathUpdate` online), "`<path store>`: WRITE | REWRITE | DELETE | READ UPDATE through the
+  alternate-index path over `<base store>` is not in this slice": the programs change the records through the base
+  store. `check(records)` gives one problem per record a file or a case holds for the path that the base table does
+  not hold the same (the password field aside).
+
 **Passwords** (declared exception, `data/passwords.py`): the column holds an Argon2id hash (argon2-cffi defaults) of
 the field's text cut to its length, trailing spaces dropped. A read gives the program the **placeholder** in the
 field (`store.placeholder`: X'FF' in every byte). `store.sign_on(key, typed) -> bool` verifies the typed password:
@@ -212,7 +259,8 @@ behaviour, kept as it is, and only the roles the update is offered to (`auth.jso
 call it.
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
-with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
+with `data/columns.py`, one `create_table` per entity (with its paths' columns, unique constraints and indexes, as
+`schema.constraints` gives them), typed through `data/types.py`; `alembic upgrade head` makes
 the tables (`compare_metadata` against `data/schema.py` finds no difference: a test checks it). A design change
 after a first load needs a revision of its own (not generated yet).
 
@@ -224,7 +272,14 @@ key is its key field; each goes through the store's `write`, so passwords are ha
 refused record (a key already loaded: `record <n>: key '<key>': DUPLICATE`, or a length that is not whole records)
 loads nothing (exit 1). `export` writes the table back in key order: the records loaded, byte for byte, except the
 password field (the placeholder). Exit 0 `LOADED: <store> <n> records into <table>` / `EXPORTED: <store> <n>
-records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` first). An export in another code page
+records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` first). A path store gets no rows:
+`load --store <path store>` checks the file's records against the base table (load the base first) and loads
+nothing: exit 0 `CHECKED: <path store> <n> records agree with <base store> (an alternate-index path: its rows are
+the base table's, nothing loaded)`, else exit 1 with one line per record, `record <n>: key '<base key>': not in
+<base store> (...)` or `...: differs from <base store>'s record (...)`. `export --store <path store>` writes the
+base's records in the path's order. The backend's tests seed a written case's rows for a path store (e.g. a case's
+`stores` entry for a file defined over an alternate index) the same way: checked against the base rows, never
+written (`tests/conftest.py` `seed` / `seed_case`). An export in another code page
 (e.g. the EBCDIC files of a zos region) is converted to the runtime's form first (field by field: text and zoned
 digits translate, packed and binary fields do not); the loader does not do it yet.
 

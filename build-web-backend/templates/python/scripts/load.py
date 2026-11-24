@@ -14,10 +14,17 @@ runtime's oracle_case.records forms). Each record's key is its key field; each g
 record that cannot be loaded (a key already loaded, a short record, X'00' in a text field) loads
 nothing.
 
+An alternate-index path's store (entities.json `paths[]`) has no table: its records are the base store's.
+`load` of a path store loads nothing: it checks each record against the base table (loaded first), which must hold
+the same record under its key (the password field aside), and refuses the file otherwise (exit 1, one line per
+record that disagrees: not in the base, or different). `export` of a path store writes the base's records in the
+path's order.
+
 `export` writes the table's records in key order (the profile's collation): byte for byte the records loaded,
 except the password field, which holds the placeholder (the clear passwords are not kept).
 
-Exit 0 `LOADED: <store> <n> records into <table>` / `EXPORTED: <store> <n> records to <file>` · 1 a record refused
+Exit 0 `LOADED: <store> <n> records into <table>` / `CHECKED: <path store> <n> records agree with <base store> (...)`
+/ `EXPORTED: <store> <n> records to <file>` · 1 a record refused
 (one line each, nothing loaded) · 2 a setting or input missing.
 """
 import argparse
@@ -31,7 +38,7 @@ import sqlalchemy as sa  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from data import schema  # noqa: E402
-from data.keyed_store import SqlKeyedStore  # noqa: E402
+from data.keyed_store import SqlKeyedStore, open_store  # noqa: E402
 
 
 def split(data: bytes, length: int, form: str) -> list[bytes]:
@@ -82,7 +89,7 @@ def load(session, entity, records: list[bytes]) -> list[str]:
 
 
 def export(session, entity) -> list[bytes]:
-    store = SqlKeyedStore(session, entity)
+    store = open_store(session, entity)
     out = []
     if store.startbr(b"", True).normal:
         while True:
@@ -133,6 +140,16 @@ def main(argv=None, url=None) -> int:
     except ValueError as e:
         print(f"{path}: {e}")
         return 1
+    if isinstance(entity, schema.PathEntity):
+        with Session(engine) as session:
+            problems = open_store(session, entity).check(records)
+        for p in problems:
+            print(p)
+        if problems:
+            return 1
+        print(f"CHECKED: {a.store} {len(records)} records agree with {entity.base.store} (an alternate-index path: "
+              "its rows are the base table's, nothing loaded)")
+        return 0
     with Session(engine) as session:
         problems = load(session, entity, records)
         if problems:
