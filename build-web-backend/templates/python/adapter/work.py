@@ -11,19 +11,24 @@ error of the task) follows each resource's recoverability, as CICS backs out onl
   store are kept (each record it wrote, rewrote or deleted is put back as the task left it once the transaction is
   rolled back) and committed;
 - the session's queues (resources.json `queues`, as the model states them): a recoverable TS or TD queue goes back
-  to what it held at the last commit; a TS queue whose recoverability is not stated is not recoverable (IBM's
-  default, TSD RecoverFlag no); a TD queue's unstated recoverability is its TDD default (RecoveryType none: not
-  recoverable); an extrapartition queue never is.
+  to what it held at the last commit. The model states every defined queue's recoverability, an attribute left out
+  being IBM's documented default (TSD RecoverFlag no: not recoverable; TDD RecoveryType logical: recoverable); a
+  queue whose recoverability is null (no definition, or a value the model could not read) is treated as not
+  recoverable, with a warning at the start (adapter/design.py); an extrapartition queue never is.
 
-`Sessions` keeps, per web session id (the terminal the session stands for), its temporary storage and transient
-data queues across requests, as a region keeps its queues: in this process's memory (one backend process; a
-restart empties them), each session evicted once idle for SESSION_IDLE_SECONDS, at most SESSION_LIMIT sessions (the
-least recently used goes first); a request with no session id gets a session of its own, dropped after it.
+`Sessions` keeps, per web session id (the terminal the session stands for), its terminal id, temporary storage and
+transient data queues across requests, as a region keeps its queues: in this process's memory (one backend process;
+a restart empties them), each session evicted once idle for SESSION_IDLE_SECONDS, at most SESSION_LIMIT sessions (the
+least recently used goes first); a request with no session id gets a session of its own, dropped after it. The
+terminal id (EIBTRMID) is allocated when a session starts: 4 characters, unique among the live sessions (R39), freed
+when the session goes.
 """
 from __future__ import annotations
 
 import copy
 import logging
+import secrets
+import string
 import threading
 import time
 from contextlib import contextmanager
@@ -168,43 +173,75 @@ class SignOn:
         return self._store.read_for_update(key)
 
 
+TERMID_CHARS = string.ascii_uppercase + string.digits
+TERMID_LENGTH = 4
+
+
+def random_termid() -> str:
+    return "".join(secrets.choice(TERMID_CHARS) for _ in range(TERMID_LENGTH))
+
+
 class Sessions:
-    """Per web session id: {"ts": the temporary storage queues (the runtime's TsQueues), "td": the transient data
-    queues (name -> records), "written": the records written to the other TD queues}. `use(session_id)` holds the
-    session for one request (one request of a session at a time); idle sessions are evicted."""
+    """Per web session id: {"termid": its terminal id (EIBTRMID), "ts": the temporary storage queues (the runtime's
+    TsQueues), "td": the transient data queues (name -> records), "written": the records written to the other TD
+    queues}. `use(session_id)` holds the session for one request (one request of a session at a time); idle sessions
+    are evicted."""
 
     def __init__(self, new_ts, td_defined: dict[str, str | None], idle_seconds: int = 3600, limit: int = 10000,
-                 clock=time.monotonic):
+                 clock=time.monotonic, new_termid=random_termid):
         self._new_ts, self._td = new_ts, td_defined
         self.idle_seconds, self.limit, self._clock = idle_seconds, limit, clock
+        self._new_termid = new_termid
         self._by_id: dict[str, dict] = {}      # id -> {"state", "lock", "used", "busy"}
+        self._termids: set[str] = set()        # the terminal ids of the live sessions (and of requests in flight)
         self._lock = threading.Lock()
 
-    def new_state(self) -> dict:
-        return {"ts": self._new_ts() if self._new_ts else None,
+    def _termid(self) -> str:
+        """A terminal id no live session holds (under self._lock)."""
+        if len(self._termids) >= len(TERMID_CHARS) ** TERMID_LENGTH // 2:
+            raise RuntimeError("no free terminal id: too many live sessions (lower SESSION_LIMIT)")
+        while True:
+            t = self._new_termid()
+            if t not in self._termids:
+                self._termids.add(t)
+                return t
+
+    def new_state(self, termid: str = "") -> dict:
+        return {"termid": termid, "ts": self._new_ts() if self._new_ts else None,
                 "td": {n: [] for n, kind in self._td.items() if kind == "intrapartition"}, "written": {}}
+
+    def _drop(self, k) -> None:
+        self._termids.discard(self._by_id.pop(k)["state"]["termid"])
 
     def _evict(self, now) -> None:
         idle = [k for k, s in self._by_id.items() if not s["busy"] and now - s["used"] > self.idle_seconds]
         for k in idle:
-            del self._by_id[k]
+            self._drop(k)
         over = len(self._by_id) - self.limit
         if over > 0:
             for k, _ in sorted(((k, s["used"]) for k, s in self._by_id.items() if not s["busy"]),
                                key=lambda x: x[1])[:over]:
-                del self._by_id[k]
+                self._drop(k)
 
     @contextmanager
     def use(self, session_id: str | None):
         if not session_id:
-            yield self.new_state()            # no session (the sign-on): its own, dropped after the request
+            # no session: a state of its own, dropped after the request (its terminal id is held meanwhile)
+            with self._lock:
+                term = self._termid()
+            try:
+                yield self.new_state(term)
+            finally:
+                with self._lock:
+                    self._termids.discard(term)
             return
         with self._lock:
             now = self._clock()
             s = self._by_id.get(session_id)
             if s is None:
-                s = self._by_id[session_id] = {"state": self.new_state(), "lock": threading.Lock(), "used": now,
-                                               "busy": 0}
+                self._evict(now)              # the idle ones go first: their terminal ids are free again
+                s = self._by_id[session_id] = {"state": self.new_state(self._termid()), "lock": threading.Lock(),
+                                               "used": now, "busy": 0}
             s["busy"] += 1
             s["used"] = now
             self._evict(now)                  # the session in use is never evicted

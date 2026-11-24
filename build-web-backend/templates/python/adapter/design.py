@@ -85,6 +85,11 @@ class Design:
         self.transactions = {t["transid"]: unit_name(t["program"])
                              for t in self.resources.get("transactions") or []}
         self.queues = {(q["kind"], q["name"].rstrip(" ")): q for q in self.resources.get("queues") or []}
+        for (kind, name), q in sorted(self.queues.items()):
+            if q.get("recoverable") is None and not (kind == "td" and q.get("dest_type") not in (None,
+                                                                                                "intrapartition")):
+                log.warning("%s queue %s: its recoverability is not stated (resources.json queues recoverable "
+                            "null): treated as not recoverable (kept on an abend)", kind.upper(), name)
         self.recoverable = {}
         for e in self.entities["entities"]:
             if e.get("recoverable") is None:
@@ -119,9 +124,11 @@ class Design:
         return ts[0] if ts else ""
 
     def queue_recoverable(self, kind: str, name: str) -> bool:
-        """Whether a TS or TD queue is rolled back with an abended task: as resources.json queues states it; not
-        stated, a TS queue is not (IBM's default: TSD RecoverFlag no) and a TD queue follows its TDD default
-        (RecoveryType none); an extrapartition (or other non-intrapartition) TD queue never is."""
+        """Whether a TS or TD queue is rolled back with an abended task: as resources.json queues states it. The
+        model states every defined queue's recoverability, an attribute left out being IBM's documented default
+        (TSD RecoverFlag no; TDD RecoveryType logical: recoverable), so a null (no definition, or a value the model
+        could not read) is not known: treated as not recoverable, logged at the start; an extrapartition (or other
+        non-intrapartition) TD queue never is."""
         q = self.queues.get((kind, name.rstrip(" ")))
         if q is None or q.get("recoverable") is None:
             return False

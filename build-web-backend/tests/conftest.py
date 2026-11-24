@@ -156,6 +156,7 @@ def database(request, tmp_path):
 
 PROJECTS = FIX / "project"
 KEEPER = FIX / "design" / "keeper"
+GATE = FIX / "design" / "gate"
 CARDDEMO_PY = Path(os.environ.get("CARDDEMO_PY") or
                    "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-screens-py/src/carddemo_screens")
 CARDDEMO_CASES = Path(os.environ.get("CARDDEMO_CASES") or
@@ -194,6 +195,12 @@ def build_backend(tmp_path_factory, name, src, design):
 def keeper(tmp_path_factory):
     """The fictional keeper application's backend (tests/fixtures/project/keep_app, design/keeper)."""
     return build_backend(tmp_path_factory, "keeper", PROJECTS / "keep_app", KEEPER)
+
+
+@pytest.fixture(scope="session")
+def gate(tmp_path_factory):
+    """The fictional gate application's backend: a sign-on (tests/fixtures/project/gate_app, design/gate)."""
+    return build_backend(tmp_path_factory, "gate", PROJECTS / "gate_app", GATE)
 
 
 @pytest.fixture(scope="session")

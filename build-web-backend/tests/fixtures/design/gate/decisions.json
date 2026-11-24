@@ -1,0 +1,16 @@
+{
+ "schema_version": "0.1",
+ "document": "decisions",
+ "model": {
+  "index_id": "gate"
+ },
+ "approved": true,
+ "questions": [],
+ "approved_hash": {
+  "resources.json": "0ae86c10be0bf3e0a08e2e46094e4d9b806dcf9ee926b03bd6c2249f04b6234d",
+  "entities.json": "02ef9da3786d90659ae65f8850e74ce1ce6b9de07f1201c6fa9e0708bb230e95",
+  "screens.json": "35f4aa058fa4d9991daf0fa8a71690e3629498e4d5b2f84d3dd2d47a6941b180",
+  "auth.json": "ddd5f80eee535743362c6c997f001d3687dcdb2ed5c97281c9434843ebdfaea6",
+  "openapi.yaml": "eedf7ffd8613166ae036dee67e7095a719c70d3e1897393b95a6ec6277807885"
+ }
+}

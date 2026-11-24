@@ -57,7 +57,24 @@ def engine(url: str | None = None) -> sa.engine.Engine:
     if url is None:
         from app import settings
         url = settings.load().DATABASE_URL
-    return sa.create_engine(url, future=True)
+    eng = sa.create_engine(url, future=True)
+    if eng.dialect.name == "sqlite" and eng.dialect.driver == "pysqlite":
+        _sqlite_transactions(eng)
+    return eng
+
+
+def _sqlite_transactions(eng: sa.engine.Engine) -> None:
+    """pysqlite begins a transaction only before a DML statement, so a SAVEPOINT (a WRITE's begin_nested) opened
+    first is the outermost transaction and its RELEASE commits the write at once: a later rollback (an abend) could
+    not undo it. SQLAlchemy's documented remedy: the driver's own transaction handling off, BEGIN emitted when a
+    transaction begins."""
+    @sa.event.listens_for(eng, "connect")
+    def _connect(dbapi_connection, _record):
+        dbapi_connection.isolation_level = None
+
+    @sa.event.listens_for(eng, "begin")
+    def _begin(conn):
+        conn.exec_driver_sql("BEGIN")
 
 
 def package_module(name: str):

@@ -3,17 +3,19 @@
 For an operation (design/resources.json) the adapter runs its conversation: each exchange is one CICS task of the
 converted project's `handlers.run` with
 - the COMMAREA the program reads, rebuilt for every request "as if the user had come through the menus": the
-  program's COMMAREA group (adapter/commarea.py) fresh, every claim's COMMAREA field from the JWT (auth.json
-  claims), then the exchange's `state_from` (a literal, a request field, a cursor or version value, a claim, the
-  session id); a later exchange starts from the COMMAREA the previous one returned;
+  program's COMMAREA group (adapter/commarea.py) fresh, then the exchange's `state_from` (a literal, a request
+  field, a cursor or version value, a claim, the session id), then every claim's COMMAREA field from the JWT
+  (auth.json claims, padded to the field again: R37), last, so that nothing the request gives overwrites who the
+  user is (R38); a later exchange starts from the COMMAREA the previous one returned;
 - the map input `fields_from` gives (a request field absent from the request is not sent, as a field the user did
   not type); an update's empty password field (the login's password, on its user store) is sent as the stored
   placeholder, so the current password is kept; an update's password given is verified against the stored hash
   before the program reads the user, so the program finds it unchanged when it is the current one (its own "no
   change" outcome) and changed otherwise (the rewrite hashes it);
 - the attention key, the transaction id (the one that starts the program, resources.json transactions; a later
-  exchange the RETURN TRANSID of the previous one, whose program it names), the session's terminal id (EIBTRMID,
-  from the session id), its temporary storage and transient data queues (kept per session across requests),
+  exchange the RETURN TRANSID of the previous one, whose program it names), the session's terminal id (EIBTRMID:
+  4 characters allocated when the session starts, unique among the live sessions: adapter/work.py Sessions, R39),
+  its temporary storage and transient data queues (kept per session across requests),
   APPLID / SYSID (settings), and the unit of work as the task's commit collaborator.
 An XCTL to a program of the converted project runs it in the same task and unit of work (same transaction id and
 key, no screen input); an XCTL to a program the converted project does not hold ends the task there (logged).
@@ -26,7 +28,9 @@ API document's response), its message (trailing spaces dropped, null when not se
 list's rows that hold a value) and its cursors, a read's version token, the form of a conditional transfer.
 The sign-on (auth.json login): the typed password is verified against the stored hash before the program reads
 the user (as the program compares it: compare_as), the program's transfer to another program is a sign-on (the
-JWT's claims are read from the COMMAREA it passed), staying on its screen is a refusal with its message.
+JWT's claims are read from the COMMAREA it passed, trailing spaces dropped: R37), staying on its screen is a
+refusal with its message (401). A refused sign-on ended normally on its own screen: its task's work (a failed
+attempt it records, ...) is committed before the 401, as CICS commits at a task's normal end (R35).
 
 Errors: an abend is ProgramAbend (500, its code), after the unit of work rolled back the recoverable stores; a
 runtime refusal goes through as raised (422); a program or store the converted project lacks is NotAvailable
@@ -35,9 +39,7 @@ documents do not say how to read is an internal error naming it (500). Nothing i
 """
 from __future__ import annotations
 
-import base64
 import contextvars
-import hashlib
 import inspect
 import logging
 from dataclasses import dataclass, field
@@ -90,11 +92,6 @@ def install(handlers) -> None:
 
     Task.__name__ = base.__name__
     handlers.Cics = Task
-
-
-def termid(session_id: str) -> str:
-    """A stable 4-character terminal id for the session (EIBTRMID)."""
-    return base64.b32encode(hashlib.sha256(session_id.encode("utf-8")).digest())[:4].decode("ascii")
 
 
 def _text(v) -> str | None:
@@ -199,10 +196,6 @@ class ScreenIO:
         buf = bytearray(base if base else lay.initial)
         if len(buf) < lay.length:
             buf.extend(b"\0" * (lay.length - len(buf)))
-        for c in self.design.claims:
-            v = call.claims.get(c["name"])
-            if v is not None:
-                lay.put_bytes(buf, c["commarea_field"], v.encode("latin-1"))
         for s in exchange.get("state_from") or []:
             text, raw = self._source(s["from"], call, ctx)
             if text is None:
@@ -214,13 +207,17 @@ class ScreenIO:
                     lay.put_value(buf, s["field"], text, s["from"])
                 except ValueError as e:
                     raise errors.InvalidRequest(str(e), {s["from"].partition(".")[2] or s["from"]: str(e)}) from None
+        # the claims last (R38): who the user is comes from the JWT only; put_bytes pads each to its field (R37)
+        for c in self.design.claims:
+            v = call.claims.get(c["name"])
+            if v is not None:
+                lay.put_bytes(buf, c["commarea_field"], v.encode("latin-1"))
         return bytes(buf)
 
     # ---- running -------------------------------------------------------------------------------------------
     def task(self, program, commarea, aid, map_input, transid, stores, uow, state, call) -> Chain:
         chain = Chain()
-        term = termid(call.session_id or "")
-        extra = {"commit": uow, "applid": self.applid, "sysid": self.sysid, "termid": term,
+        extra = {"commit": uow, "applid": self.applid, "sysid": self.sysid, "termid": state["termid"],
                  "ts": state.get("ts")}
         if state.get("td") or getattr(self.handlers, "TD_DEFINITIONS", None):
             extra["td"] = state["td"]
@@ -311,15 +308,23 @@ class ScreenIO:
                 stores[user] = SignOn(stores[user], self._typed_password(op, call))
             elif self._new_password(op, call):
                 # an update giving a password: the program compares it with the stored one, so the read shows it
-                # when it is the current password (no change) and the placeholder otherwise (a change, hashed)
-                stores[op.store] = SignOn(stores[op.store], self._new_password(op, call))
+                # (as the sign-on compares it: compare_as) when it is the current password (no change) and the
+                # placeholder otherwise (a change, hashed). Which of the two the program answers is its own outcome,
+                # kept as it is (only the roles the update is offered to can call it: auth.json access)
+                stores[op.store] = SignOn(stores[op.store], self._compare_as(op, self._new_password(op, call)))
             # the last task's response is read before it commits: a response that cannot be read rolls it back
             try:
                 chain = self._conversation(op, call, ctx, stores, uow, state)
                 if chain.abend:
                     raise errors.ProgramAbend(chain.abend)
-                body = self.respond(op, call, ctx, chain)
+                try:
+                    body = self.respond(op, call, ctx, chain)
+                except errors.SignOnRefused:
+                    uow.finish()    # R35: the sign-on ended normally on its own screen: its work is committed
+                    raise
                 uow.finish()
+            except errors.SignOnRefused:
+                raise
             except LayoutError as e:
                 uow.rollback()
                 raise errors.ApiError(str(e)) from None
@@ -394,8 +399,11 @@ class ScreenIO:
             raise errors.ApiError(f"{op.ref}: no exchange types the password field {login['password_field']} "
                                   "(design/resources.json)")
         typed, _ = self._source(src, call, {"cursor": {}, "version": {}})
-        typed = typed or ""
-        ca = login.get("compare_as")
+        return self._compare_as(op, typed or "")
+
+    def _compare_as(self, op, typed: str) -> str:
+        """The typed password as the login program compares it (auth.json login.compare_as)."""
+        ca = self.design.login.get("compare_as")
         if not ca:
             raise errors.ApiError(f"{op.ref}: auth.json login.compare_as does not say how the program compares the "
                                   "typed password")
@@ -520,7 +528,8 @@ class ScreenIO:
         if went is None or went == program:
             text = _shown(out_map.get(msg_field)) if msg_field else None
             raise errors.SignOnRefused(text or f"{program} did not sign the user on")
-        claims = {c["name"]: self._read_back(op, program, res.commarea, c["commarea_field"])
+        # trailing spaces dropped (R37): a claim is compared as the value it holds; the COMMAREA build pads it again
+        claims = {c["name"]: self._read_back(op, program, res.commarea, c["commarea_field"]).rstrip(" ")
                   for c in self.design.claims}
         unit = self._next_unit(op, program, res, claims)
         if unit is not None and unit != went:
