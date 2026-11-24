@@ -141,6 +141,8 @@ def _operand(val, kind: str, names):
         return None
     if kind == "bool":
         return "True" if val is True else None
+    if kind == "label?" and val is True:
+        return "None"                               # the option given bare: no label
     if not isinstance(val, dict):
         return None
     if "field" in val and "(" in str(val.get("text") or ""):
@@ -157,7 +159,7 @@ def _operand(val, kind: str, names):
         if "literal" in val:
             return str(val["literal"]) if re.fullmatch(r"-?\d+", str(val["literal"])) else None
         return names(val["field"], "value") if "field" in val else None
-    if kind == "label":
+    if kind in ("label", "label?"):
         return names(val["label"], "label") if "label" in val else None
     return None
 
@@ -166,7 +168,8 @@ def render_cics(command: dict, names) -> str | None:
     """The exact call of one platform command on the runtime's collaborator, e.g. `self.<collaborator>.read(
     self.acctdat, into=self.ws.acct_record.area(), ridfld=self.ws.ws_acct_id_area(), update=True, resp=...)`, from
     the runtime pack's commands table; None when an operand or option cannot be written (unresolved, a subscript,
-    an option with no parameter that is not a derived length, a store or label with no name). names(id, kind):
+    an option with no parameter that is not a derived length, a store or label with no name; a label? option given
+    bare is written None, a name option as its own name, positional). names(id, kind):
     the Python text of a model id: kind "area" (an item's bytes), "value" (an elementary item's value), "label" (a
     routine: its bound method), "named" (a storage item given by its name: an option the command leaves out
     that the platform defaults to an item, the variant's `defaults`); a store id (kind "area") gives its
@@ -193,6 +196,7 @@ def render_cics(command: dict, names) -> str | None:
             return None
         args.append(x)
         used.add(opt)
+    keywords = []
     for opt, pattern in (v.get("defaults") or {}).items():
         if opt in opts:
             continue                                # given: written below like any option
@@ -204,7 +208,7 @@ def render_cics(command: dict, names) -> str | None:
         x = names(item, "named")
         if x is None:
             return None
-        args.append(f"{v['options'][opt][0]}={x}")
+        keywords.append(f"{v['options'][opt][0]}={x}")
     for opt, val in opts.items():
         if opt in used:
             continue
@@ -212,6 +216,11 @@ def render_cics(command: dict, names) -> str | None:
         if spec is None:
             return None
         param, kind = spec
+        if kind == "name":                          # the option's own name, positional (IGNORE CONDITION NOTFND)
+            if val is not True:
+                return None
+            args.append(json.dumps(opt))
+            continue
         if kind == "derived":
             if isinstance(val, dict) and "length_of" in val:
                 continue
@@ -219,8 +228,8 @@ def render_cics(command: dict, names) -> str | None:
         x = _operand(val, kind, names)
         if x is None:
             return None
-        args.append(f"{param}={x}")
-    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args)})"
+        keywords.append(f"{param}={x}")
+    return f"self.{table['collaborator']['name']}.{v['method']}({', '.join(args + keywords)})"
 
 
 def cics_names(model, unit):

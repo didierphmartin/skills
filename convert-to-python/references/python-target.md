@@ -181,6 +181,18 @@ when the bundle has `runtime`:
   task. A condition goes to the command's response field when the command names one (the code then tests that
   field where the source does); without one the runtime abends or branches as the platform does: never test for it
   yourself.
+- **Handler commands** (the commands that register a handler routine for a condition or an attention key, ignore
+  a condition, or save and restore the handlers in effect). Exact calls like the others: a condition or key named
+  with a handler routine is its bound method (`notfnd=self.not_found`), one named without one is `None` (its default
+  action; for a key: control returns to the program), a condition to ignore is its name as a string. The runtime
+  decides what a later command does (a response field or the no-handle option takes no handler; the catch-all
+  condition takes the others whose default is an abend; a key's handler is taken after the input command, before
+  its condition's; what the platform never raises is inert): never test for it yourself. A handler routine runs in
+  place of the rest of the routine that issued the command (a branch, not a call): write its method as the source
+  routine and its continuation (its `fallthrough` obligation). Handlers belong to a call level of the platform: a
+  program the platform calls in the same task runs through the platform object's `link(<its run>)` (API.md), so
+  the caller's handlers never reach it; a transfer or a return with data from such a program is refused by the
+  runtime (not implemented).
 - **Platform values.** The bundle's `platform_values` lists each platform value the routines compare against, with
   the runtime constant to write for it (`write`): write the constant, never its number or character; a value with
   `write: null` has no constant: report it.

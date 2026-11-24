@@ -1,0 +1,67 @@
+
+def run(self) -> None:
+    self.main()
+
+
+def main(self) -> None:
+    @0000-MAIN:21@
+    @0000-MAIN:25@
+    self.ws.ws_message = ""
+    if EIB["EIBCALEN"].int_value(self.cics.eib) == 0:
+        self.send_screen()
+    self.ws.ws_commarea_area().move_from(self.cics.commarea)
+    @0000-MAIN:35@
+    self.ws.ws_acct_id = self.ws.excai.acctidi
+    if self.ws.ws_acct_id == "99999999999":
+        @0000-MAIN:41@
+    self.read_ignored()
+    if self.ws.ws_resp == dfh.RESP["NOTFND"]:
+        @0000-MAIN:45@
+    self.ws.excao.stato = self.ws.acct_record.acct_status
+    self.ws.ws_message = "Account found"
+    self.send_screen()
+
+
+def send_screen(self) -> None:
+    self.ws.excao.errmsgo = self.ws.ws_message
+    @1000-SEND-SCREEN:55@
+    @1000-SEND-SCREEN:60@
+
+
+def read_ignored(self) -> None:
+    @2000-READ-IGNORED:65@
+    @2000-READ-IGNORED:66@
+    @2000-READ-IGNORED:67@
+    self.ws.ws_resp = EIB["EIBRESP"].int_value(self.cics.eib)
+    @2000-READ-IGNORED:72@
+
+
+def no_input(self) -> None:
+    self.ws.ws_message = "Please enter an account"
+    self.send_screen()
+
+
+def not_found(self) -> None:
+    self.ws.ws_message = "Account not found"
+    self.ws.excai.filler_2.acctida = dfh.BMPRF
+    self.send_screen()
+
+
+def exit(self) -> None:
+    @8000-EXIT:81@
+    @8000-EXIT:82@
+
+
+def bad_key(self) -> None:
+    self.ws.ws_message = "Invalid key"
+    self.send_screen()
+
+
+def error(self) -> None:
+    self.ws.ws_message = "Unexpected condition"
+    self.send_screen()
+
+
+def end_of_file(self) -> None:
+    self.ws.ws_message = "End of file"
+    self.send_screen()

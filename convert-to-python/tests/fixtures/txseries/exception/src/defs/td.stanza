@@ -1,0 +1,6 @@
+* Transaction definitions (TD) of the exception control fixture, stanza form, written from IBM's TXSeries 9.1
+* TD attribute list (r_trans_defns). The stanza layout is not shown by IBM (unverified).
+EX01:
+	ResourceDescription="Exception control"
+	ActivateOnStartup=yes
+	ProgName=EXC01C

@@ -1,14 +1,16 @@
-"""EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens
-(RECEIVE MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition
-(EIBRESP not NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the
-condition, as CICS abends a task that does not handle it. Python errors are never turned into conditions. Text is
-stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds dfh.AID's
-character). Result.attributes give the code of each attribute and colour character on the application's platform:
-its byte in the task's encoding (the platform profile's: code page 037, the IBM EBCDIC one, under zos) in hex, e.g.
-DFHRED "2" -> "F2", DFHBMPRF "/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00' (LOW-VALUES)
-is left out. The profile's `cics` flavour decides what the platform does: under "txseries" the conditions TXSeries
-never raises are inert in HANDLE CONDITION, the options it ignores are ignored, and ASSIGN gives its fixed values
-(profiles.json, from TXSeries 9.1's command reference); under "cics-ts" those options are refused (not implemented)."""
+"""EXEC CICS for a translated CICS program run once per request: the task context (EIB, commarea), BMS screens (RECEIVE
+MAP, SEND MAP, SEND TEXT, plain SEND), navigation (XCTL, RETURN) and the Result of the run. A condition (EIBRESP not
+NORMAL) goes to the command's RESP field when one is given; without RESP it is an Abend named after the condition,
+as CICS abends a task that does not handle it, unless exception control says otherwise (HANDLE CONDITION, IGNORE
+CONDITION, HANDLE AID, PUSH HANDLE / POP HANDLE, per link level: Cics.link). Python errors are never turned into
+conditions. Text is stored as the runtime stores it (latin-1 characters, the ones the source declares; EIBAID holds
+dfh.AID's character). Result.attributes give the code of each attribute and colour character on the application's
+platform: its byte in the task's encoding (the platform profile's: code page 037, the IBM EBCDIC one, under zos) in
+hex, e.g. DFHRED "2" -> "F2", DFHBMPRF "/" -> "61" (with encoding "latin-1", an ASCII platform: "32", "2F"); X'00'
+(LOW-VALUES) is left out. The profile's `cics` flavour decides what the platform does: under "txseries" the
+conditions TXSeries never raises are inert in HANDLE CONDITION, the options it ignores are ignored, and ASSIGN gives
+its fixed values (profiles.json, from TXSeries 9.1's command reference); under "cics-ts" those options are refused
+(not implemented)."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -107,6 +109,46 @@ class _Branch(Exception):
         self.label = label
 
 
+# Exception control (TXSeries 9.1 HANDLE CONDITION, IGNORE CONDITION, HANDLE AID, PUSH HANDLE, POP HANDLE pages;
+# https://www.ibm.com/docs/en/SSAL2T_9.1.0/com.ibm.cics.tx.doc/reference/r_handle_condition.html and its siblings
+# r_ignore_condition, r_handle_aid, r_push_handle, r_pop_handle, r_push_handle_pop_handle_cmd). What a condition
+# entry holds: a label (a routine), _IGNORE (IGNORE CONDITION) or _DEFAULT (named without a label: the default
+# action, never ERROR's). NOHANDLE and RESP (it implies NOHANDLE) override HANDLE CONDITION and HANDLE AID (r_nohandle,
+# r_resp_resp2). CICS TS: a HANDLE AID label is taken before MAPFAIL's ("MAPFAIL and other exception conditions",
+# https://ibm.com/support/knowledgecenter/SSGMCP_5.3.0/com.ibm.cics.ts.applicationprogramming.doc/topics/dfhp31o.html);
+# LINK deactivates the caller's HANDLE CONDITIONs and the return reactivates them ("Using the HANDLE CONDITION
+# command", https://www.ibm.com/support/knowledgecenter/SSGMCP_5.4.0/applications/designing/dfhp3_exc_handlecondition.html).
+_IGNORE = "IGNORE"
+_DEFAULT = "DEFAULT"
+_MAX_PER_COMMAND = 16       # "No more than 16 conditions [options] are allowed in the same ... command"
+# HANDLE AID options -> the attention key (dfh.AID name, the DFHAID constant without DFH) they stand for; PA1-PA3
+# and PF1-PF24 are their own names. ANYKEY: "Any PA key, any PF key, or the CLEAR key, but not ENTER".
+_AID_OPTIONS = {"CLEAR": "CLEAR", "CLRPARTN": "CLRP", "ENTER": "ENTER", "LIGHTPEN": "PEN", "OPERID": "OPID",
+                "TRIGGER": "TRIG", **{f"PA{n}": f"PA{n}" for n in range(1, 4)},
+                **{f"PF{n}": f"PF{n}" for n in range(1, 25)}}
+
+
+def _anykey(aid: str) -> bool:
+    return aid == "CLEAR" or (aid[:2] in ("PA", "PF") and aid[2:].isdigit())
+
+
+class _Handles:
+    """The HANDLE CONDITION / IGNORE CONDITION, HANDLE AID and HANDLE ABEND in effect: the set PUSH HANDLE stacks."""
+
+    def __init__(self):
+        self.conditions: dict[str, object] = {}      # condition -> label | _IGNORE | _DEFAULT
+        self.aids: dict[str, object] = {}            # attention key or "ANYKEY" -> label | None (taken out)
+        self.abend: Callable[[], None] | None = None
+
+
+class _Level:
+    """One link level: the handles in effect and the sets PUSH HANDLE stacked at this level."""
+
+    def __init__(self):
+        self.handles = _Handles()
+        self.pushed: list[_Handles] = []
+
+
 class MapField(NamedTuple):
     """A field of a BMS map, as byte offsets in its symbolic records: NAMEL (halfword length), NAMEA (attribute,
     redefining NAMEF), NAMEI (input data) in the input record; NAMEO and NAMEC (colour, when the map has it) in the
@@ -192,13 +234,12 @@ class Cics:
         self.encoding = encoding
         self._txseries = _profiles.txseries() if self.profile["cics"] == "txseries" else None
         self.definitions = dict(definitions or {})
-        self._handlers: dict[str, Callable[[], None]] = {}
+        self._levels: list[_Level] = [_Level()]
         if aid not in dfh.AID:
             raise RefusedValue(f"unknown attention key {aid!r}")
         self.aid, self.map_input, self.transid, self.layouts = aid, dict(map_input), transid, layouts
         self.applid, self.sysid, self.programs, self._commit = applid, sysid, programs, commit
         self._clock = clock or _clock.now
-        self._abend_handler: Callable[[], None] | None = None
         self._browsing: dict[int, object] = {}     # id(store) -> store, with a browse open
         self._locked: dict[int, tuple[object, object]] = {}    # id(store) -> (store, key) read for update
         if len(transid) > 4:
@@ -216,8 +257,7 @@ class Cics:
         set_text(EIB["EIBAID"].area(e), dfh.AID[aid])
 
     # -- conditions --------------------------------------------------------------------------------------------
-    def _respond(self, condition: str, resp: Area | None = None, resp2: Area | None = None, code2: int = 0) -> None:
-        """Sets EIBRESP/EIBRESP2 and the RESP/RESP2 fields given; a condition other than NORMAL without RESP abends."""
+    def _set_resp(self, condition: str, resp: Area | None, resp2: Area | None, code2: int) -> None:
         if not self.raises(condition):
             raise RefusedUnsupported(f"{condition}: the platform never raises it ({self.profile['cics']})")
         value = dfh.RESP[condition]
@@ -227,12 +267,33 @@ class Cics:
             _FULLWORD.set(resp, value)
         if resp2 is not None:
             _FULLWORD.set(resp2, code2)
-        if condition != "NORMAL" and resp is None:
-            if condition in self._handlers:
-                raise _Branch(self._handlers[condition])
-            if condition not in ABEND_CODES:
-                raise RefusedUnsupported(f"no abend code known for the unhandled condition {condition}")
-            raise Abend(ABEND_CODES[condition])
+
+    def _respond(self, condition: str, resp: Area | None = None, resp2: Area | None = None, code2: int = 0,
+                 nohandle: bool = False) -> None:
+        """Sets EIBRESP/EIBRESP2 and the RESP/RESP2 fields given, then, for a condition other than NORMAL on a
+        command with neither RESP nor NOHANDLE (RESP implies NOHANDLE: both deactivate the HANDLE commands for that
+        command), what the program said for it: its HANDLE CONDITION label (control goes there), IGNORE CONDITION
+        (control returns after the command), or else the default action. The default action is an abend (its AEI
+        code); then ERROR's label or IGNORE, when ERROR has one, is taken instead ("unless that action is to
+        terminate the task abnormally, in which case the ERROR condition occurs"), except for a condition named
+        without a label. A condition whose default action is not known here is refused."""
+        self._set_resp(condition, resp, resp2, code2)
+        if condition == "NORMAL" or resp is not None or nohandle:
+            return
+        conds = self._handles.conditions
+        action = conds.get(condition)
+        if action is _IGNORE:
+            return
+        if action is not None and action is not _DEFAULT:
+            raise _Branch(action)
+        if condition not in ABEND_CODES:
+            raise RefusedUnsupported(f"no default action (abend code) known for the unhandled condition {condition}")
+        error = conds.get("ERROR") if action is None else None
+        if error is _IGNORE:
+            return
+        if error is not None and error is not _DEFAULT:
+            raise _Branch(error)
+        raise Abend(ABEND_CODES[condition])
 
     # -- the platform ------------------------------------------------------------------------------------------
     def raises(self, condition: str) -> bool:
@@ -243,9 +304,25 @@ class Cics:
         """True for an option the platform ignores on that command form (TXSeries' pages, under "txseries")."""
         return self._txseries is not None and option in (self._txseries["forms"].get(form) or {}).get("ignored", ())
 
+    @property
+    def _handles(self) -> _Handles:
+        return self._levels[-1].handles
+
+    @property
+    def _abend_handler(self) -> Callable[[], None] | None:
+        return self._handles.abend
+
     def handled(self) -> frozenset[str]:
-        """The conditions HANDLE CONDITION has a label for."""
-        return frozenset(self._handlers)
+        """The conditions HANDLE CONDITION has a label for, in effect at this link level."""
+        return frozenset(c for c, a in self._handles.conditions.items() if a is not _IGNORE and a is not _DEFAULT)
+
+    def ignored_conditions(self) -> frozenset[str]:
+        """The conditions IGNORE CONDITION ignores, in effect at this link level."""
+        return frozenset(c for c, a in self._handles.conditions.items() if a is _IGNORE)
+
+    def handled_aids(self) -> frozenset[str]:
+        """The attention keys (dfh.AID names, or ANYKEY) HANDLE AID has a label for, at this link level."""
+        return frozenset(k for k, a in self._handles.aids.items() if a is not None)
 
     def program_for(self, name: str) -> str | None:
         """The program an XCTL or INQUIRE PROGRAM of `name` reaches: the one its program definition names; None for a
@@ -270,17 +347,19 @@ class Cics:
 
     # -- screens -----------------------------------------------------------------------------------------------
     def receive_map(self, map: str, mapset: str, into: Area, resp: Area | None = None,
-                    resp2: Area | None = None) -> None:
+                    resp2: Area | None = None, nohandle: bool = False) -> None:
         """RECEIVE MAP INTO: the input record from map_input. A field sent gets its text (cut or padded with spaces
         to the field), its length without trailing spaces and a X'00' flag; a field not sent gets length 0 and
-        LOW-VALUES. MAPFAIL (INTO unchanged) when CLEAR or a PA key was pressed, or no field was sent."""
+        LOW-VALUES. MAPFAIL (INTO unchanged) when CLEAR or a PA key was pressed, or no field was sent. Then, without
+        RESP or NOHANDLE, a HANDLE AID label for the key pressed is taken (before MAPFAIL's handling: CICS TS, "MAPFAIL
+        and other exception conditions"), else the condition's."""
         lay = self._layout(map, mapset)
         known = {f.name for f in lay.fields}
         unknown = sorted(set(self.map_input) - known)
         if unknown:
             raise RefusedValue(f"map {lay.mapset}.{lay.map} has no field {', '.join(unknown)}")
         if self.aid == "CLEAR" or self.aid.startswith("PA") or not self.map_input:
-            return self._respond("MAPFAIL", resp, resp2)
+            return self._input_done("MAPFAIL", resp, resp2, nohandle)
         rec = into.slice(0, lay.input_record_length)
         rec.fill(0)
         for f in lay.fields:
@@ -288,7 +367,24 @@ class Cics:
                 data = rec.slice(f.data_at, f.length)
                 set_text(data, self.map_input[f.name])
                 rec.slice(f.length_at, 2).set_bytes(struct.pack(">h", len(data.string().rstrip(" "))))
-        self._respond("NORMAL", resp, resp2)
+        self._input_done("NORMAL", resp, resp2, nohandle)
+
+    def _input_done(self, condition: str, resp, resp2, nohandle: bool) -> None:
+        """The end of an input command: the EIB set, then the HANDLE AID label of the key pressed (NOHANDLE, and
+        RESP which implies it, override HANDLE AID too: the TXSeries NOHANDLE and RESP pages), else the condition's
+        handling."""
+        if resp is None and not nohandle:
+            label = self._aid_label()
+            if label is not None:
+                self._set_resp(condition, resp, resp2, 0)
+                raise _Branch(label)
+        self._respond(condition, resp, resp2, nohandle=nohandle)
+
+    def _aid_label(self):
+        aids = self._handles.aids
+        if self.aid in aids:
+            return aids[self.aid]               # its own option (None: taken out, also from ANYKEY)
+        return aids.get("ANYKEY") if _anykey(self.aid) else None
 
     def send_map(self, map: str, mapset: str, from_: Area | None = None, *, erase=False, freekb=False,
                  cursor: int | bool | None = None, maponly=False, dataonly=False, eraseaup=False, alarm=False,
@@ -441,26 +537,121 @@ class Cics:
     # -- abends ------------------------------------------------------------------------------------------------
     def handle_abend(self, label: Callable[[], None]) -> None:
         """HANDLE ABEND LABEL: label runs, once, when the task abends."""
-        self._abend_handler = label
+        self._handles.abend = label
 
     def handle_abend_cancel(self) -> None:
         """HANDLE ABEND CANCEL."""
-        self._abend_handler = None
+        self._handles.abend = None
 
     def abend(self, abcode: str) -> None:
         """ABEND ABCODE: raises Abend."""
         raise Abend(abcode)
 
-    def handle_condition(self, **labels: Callable[[], None]) -> None:
-        """HANDLE CONDITION cond(label) ...: a condition without RESP continues at its label instead of abending; the
-        keywords are condition names in lower case (pgmiderr=, notfnd=). A condition the platform never raises
-        (TXSeries' list) is accepted and inert: no label is registered. An unknown condition is refused."""
+    # -- exception control -------------------------------------------------------------------------------------
+    def _condition_name(self, name: str, command: str) -> str | None:
+        """The condition a keyword names; None for one the platform accepts and never raises (inert); an unknown
+        name is refused."""
+        cond = name.upper()
+        if not self.raises(cond):
+            return None
+        if cond not in dfh.RESP:
+            raise RefusedValue(f"{command}: unknown condition {cond} (no DFHRESP number known for it)")
+        return cond
+
+    @staticmethod
+    def _at_most_16(command: str, n: int) -> None:
+        if n > _MAX_PER_COMMAND:
+            raise RefusedValue(f"{command}: {n} options; IBM allows no more than 16 in one command")
+
+    def handle_condition(self, **labels: Callable[[], None] | None) -> None:
+        """HANDLE CONDITION cond(label) ... cond ...: keywords are condition names in lower case (notfnd=, error=);
+        a label is the routine control goes to when the condition occurs on a later command without RESP or
+        NOHANDLE; None (the condition named without a label) deactivates its HANDLE and the default action is taken
+        (ERROR's label is not). It overrides an IGNORE CONDITION of the condition; ERROR(label) takes every other
+        condition whose default action is an abend. A condition the platform never raises (TXSeries' list) is
+        accepted and inert: nothing is registered. An unknown condition is refused; so are more than 16."""
+        self._at_most_16("HANDLE CONDITION", len(labels))
         for name, label in labels.items():
-            cond = name.upper()
-            if cond not in dfh.RESP:
-                raise RefusedValue(f"HANDLE CONDITION: unknown condition {cond}")
-            if self.raises(cond):
-                self._handlers[cond] = label
+            cond = self._condition_name(name, "HANDLE CONDITION")
+            if cond is not None:
+                self._handles.conditions[cond] = _DEFAULT if label is None else label
+
+    def ignore_condition(self, *conditions: str) -> None:
+        """IGNORE CONDITION cond ...: when one of them occurs, control returns after the command (the EIB set). It
+        overrides a HANDLE CONDITION of the condition until the next one; IGNORE of ERROR ignores every condition
+        whose default action is an abend. Never-raised conditions are inert; unknown ones and more than 16 are
+        refused."""
+        self._at_most_16("IGNORE CONDITION", len(conditions))
+        for name in conditions:
+            cond = self._condition_name(name, "IGNORE CONDITION")
+            if cond is not None:
+                self._handles.conditions[cond] = _IGNORE
+
+    def handle_aid(self, **labels: Callable[[], None] | None) -> None:
+        """HANDLE AID key(label) ... key ...: keywords anykey=, clear=, clrpartn=, enter=, lightpen=, operid=,
+        trigger=, pa1=..pa3=, pf1=..pf24=; after an input command (RECEIVE MAP) without RESP or NOHANDLE completes,
+        control goes to the label of the key pressed, its own option before ANYKEY (any PA or PF key or CLEAR, not
+        ENTER); None (the key named without a label) takes the key out, ANYKEY's too, and control returns after the
+        input command. Keys the platform never raises (TXSeries: LIGHTPEN, OPERID, TRIGGER) are inert."""
+        self._at_most_16("HANDLE AID", len(labels))
+        never = set((self._txseries or {}).get("forms", {}).get("HANDLE AID", {}).get("never_raised", ()))
+        for name, label in labels.items():
+            opt = name.upper()
+            if opt != "ANYKEY" and opt not in _AID_OPTIONS:
+                raise RefusedValue(f"HANDLE AID: unknown option {opt}")
+            if opt in never:
+                continue
+            key = "ANYKEY" if opt == "ANYKEY" else _AID_OPTIONS[opt]
+            if label is None and key == "ANYKEY":
+                self._handles.aids.pop(key, None)
+            else:
+                self._handles.aids[key] = label
+
+    def push_handle(self) -> None:
+        """PUSH HANDLE: suspends the HANDLE CONDITION, IGNORE CONDITION, HANDLE AID and HANDLE ABEND in effect (the
+        default actions are in effect) until the matching POP HANDLE at this link level."""
+        lvl = self._levels[-1]
+        lvl.pushed.append(lvl.handles)
+        lvl.handles = _Handles()
+        self._respond("NORMAL")
+
+    def pop_handle(self) -> None:
+        """POP HANDLE: restores the set the last PUSH HANDLE at this link level suspended; INVREQ (default: abend
+        AEIP) when there is none (a PUSH made before a LINK is not this level's)."""
+        lvl = self._levels[-1]
+        if not lvl.pushed:
+            return self._respond("INVREQ")
+        lvl.handles = lvl.pushed.pop()
+        self._respond("NORMAL")
+
+    def link(self, run: Callable[[], None]) -> None:
+        """Runs a LINKed program (run: its entry, e.g. the linked program object's bound run) at a new link level:
+        "when you link to another program, an EXEC CICS PUSH HANDLE is implied" and the return pops it (TXSeries,
+        "The PUSH HANDLE and POP HANDLE commands"; CICS TS: the caller's HANDLE CONDITIONs are deactivated and
+        reactivated on return). A HANDLE CONDITION / HANDLE AID branch of the linked program runs its label at its
+        level; a plain RETURN ends the linked program and control comes back here. Its abend goes up to the caller
+        (and the task's HANDLE ABEND). Not implemented, so refused: XCTL or RETURN TRANSID / COMMAREA from the linked
+        program, and an abend in it while it has its own HANDLE ABEND exit."""
+        self._levels.append(_Level())
+        try:
+            body = run
+            while True:
+                try:
+                    body()
+                    return
+                except _Branch as b:
+                    body = b.label
+                except Transfer as t:
+                    if t.program or t.transid or t.commarea:
+                        raise RefusedUnsupported(f"{t} from a LINKed program: not implemented") from None
+                    return
+                except Abend:
+                    if self._handles.abend is not None:
+                        raise RefusedUnsupported("an abend in a LINKed program with its own HANDLE ABEND exit: "
+                                                 "not implemented") from None
+                    raise
+        finally:
+            self._levels.pop()
 
     # -- system, time, queues, syncpoint -----------------------------------------------------------------------
     def assign(self, *, applid: Area | None = None, sysid: Area | None = None, **fixed: Area) -> None:

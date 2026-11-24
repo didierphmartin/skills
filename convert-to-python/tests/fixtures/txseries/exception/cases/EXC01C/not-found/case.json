@@ -1,0 +1,51 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "EXC01C",
+ "source": "EXC01C.cbl",
+ "transid": "EX01",
+ "request": {
+  "commarea": "4141414141414141414141414141414141414141",
+  "aid": "ENTER",
+  "map_input": {
+   "ACCTID": "00000000009"
+  }
+ },
+ "clock": "2026-11-23T10:00:00",
+ "stores": {
+  "file:ACCTDAT": {
+   "key": "ACCT-ID",
+   "before": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ],
+   "after": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "next": {
+   "transid": "EX01"
+  },
+  "abend": null,
+  "commarea": "4141414141414141414141414141414141414141",
+  "screen": "EXCMAP.EXCA",
+  "map_output": {
+   "ERRMSG": "Account not found"
+  },
+  "attributes": {
+   "ACCTID": {
+    "attr": "2F"
+   }
+  }
+ },
+ "notes": "lines 64-72 then 44-48, 76-79: the READ under IGNORE CONDITION NOTFND returns (EIBRESP NOTFND); after POP HANDLE the same READ without RESP goes to NOTFND's label"
+}

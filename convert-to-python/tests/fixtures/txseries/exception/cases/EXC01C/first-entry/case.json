@@ -1,0 +1,40 @@
+{
+ "kind": "cics",
+ "origin": "written",
+ "program": "EXC01C",
+ "source": "EXC01C.cbl",
+ "transid": "EX01",
+ "request": {
+  "commarea": "",
+  "aid": "ENTER",
+  "map_input": {}
+ },
+ "clock": "2026-11-23T10:00:00",
+ "stores": {
+  "file:ACCTDAT": {
+   "key": "ACCT-ID",
+   "before": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ],
+   "after": [
+    {
+     "ACCT-ID": "00000000001",
+     "ACCT-BALANCE": "100.00",
+     "ACCT-STATUS": "Y"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "screen": "EXCMAP.EXCA",
+  "next": {
+   "transid": "EX01"
+  },
+  "abend": null
+ },
+ "notes": "lines 21-33, 53-63: EIBCALEN 0 sends the map and returns to EX01 (the commarea's bytes are WS-COMMAREA's, which has no VALUE: not compared)"
+}

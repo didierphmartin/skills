@@ -1,0 +1,25 @@
+***********************************************************************
+*    Fixture - the account screen EXC01C sends and receives
+***********************************************************************
+EXCMAP   DFHMSD LANG=COBOL,                                            -
+               MODE=INOUT,                                             -
+               STORAGE=AUTO,                                           -
+               TIOAPFX=YES,                                            -
+               TYPE=&&SYSPARM
+EXCA     DFHMDI SIZE=(24,80)
+         DFHMDF ATTRB=(ASKIP,NORM),                                    -
+               LENGTH=11,                                              -
+               POS=(3,1),                                              -
+               INITIAL='Account Id:'
+ACCTID   DFHMDF ATTRB=(FSET,IC,NORM,UNPROT),                           -
+               LENGTH=11,                                              -
+               POS=(3,13)
+STAT     DFHMDF ATTRB=(ASKIP,NORM),                                    -
+               LENGTH=1,                                               -
+               POS=(5,13)
+ERRMSG   DFHMDF ATTRB=(ASKIP,BRT),                                     -
+               COLOR=RED,                                              -
+               LENGTH=40,                                              -
+               POS=(23,1)
+         DFHMSD TYPE=FINAL
+         END
