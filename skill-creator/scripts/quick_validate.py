@@ -39,8 +39,9 @@ def validate_skill(skill_path):
         return False, f"Invalid YAML in frontmatter: {e}"
 
     # Define allowed properties
-    # + SynergyAI's dependencies: (Python libraries) and requires-skills: (the other skills this one needs, [] = none)
-    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills'}
+    # + SynergyAI's dependencies: (Python libraries), requires-skills: (the other skills this one needs, [] = none)
+    # and context-references: (the skill's own files loaded with it, comma-separated paths inside the skill folder)
+    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references'}
 
     # Check for unexpected properties (excluding nested keys under metadata)
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
@@ -91,6 +92,21 @@ def validate_skill(skill_path):
             return False, f"Compatibility must be a string, got {type(compatibility).__name__}"
         if len(compatibility) > 500:
             return False, f"Compatibility is too long ({len(compatibility)} characters). Maximum is 500 characters."
+
+    # Validate context-references if present (optional): each path is a file inside the skill folder
+    references = frontmatter.get('context-references')
+    if references is not None:
+        if not isinstance(references, str):
+            return False, f"context-references must be a comma-separated string, got {type(references).__name__}"
+        root = skill_path.resolve()
+        for ref in (r.strip() for r in references.split(',')):
+            if not ref:
+                return False, "context-references has an empty entry"
+            target = (skill_path / ref).resolve()
+            if root not in target.parents:
+                return False, f"context-references entry '{ref}' is outside the skill folder"
+            if not target.is_file():
+                return False, f"context-references entry '{ref}' does not exist"
 
     return True, "Skill is valid!"
 
