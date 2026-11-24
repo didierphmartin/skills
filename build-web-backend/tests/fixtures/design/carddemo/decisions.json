@@ -2,10 +2,106 @@
  "schema_version": "0.1",
  "document": "decisions",
  "model": {
-  "index_id": "bf611d0f32f9"
+  "index_id": "d0d6a2d847a2"
  },
  "approved": true,
  "questions": [
+  {
+   "id": "menu_option_comen01c_1",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 1 (Account View) of the menu of prog:COMEN01C transfers to prog:COACTVWC, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_2",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 2 (Account Update) of the menu of prog:COMEN01C transfers to prog:COACTUPC, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_3",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 3 (Credit Card List) of the menu of prog:COMEN01C transfers to prog:COCRDLIC, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_4",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 4 (Credit Card View) of the menu of prog:COMEN01C transfers to prog:COCRDSLC, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_5",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 5 (Credit Card Update) of the menu of prog:COMEN01C transfers to prog:COCRDUPC, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_8",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
   {
    "id": "bytes_usrsec_sec_usr_filler",
    "kind": "other",
@@ -62,7 +158,7 @@
    "kind": "login",
    "document": "auth.json",
    "path": "/login",
-   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
+   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COTRN02C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
    "proposal": {
     "program": "prog:COSGN00C",
     "screen": "screen:COSGN00.COSGN0A",
@@ -82,6 +178,7 @@
     "entered_from": [
      "prog:COADM01C",
      "prog:COMEN01C",
+     "prog:COTRN02C",
      "prog:COUSR00C",
      "prog:COUSR01C",
      "prog:COUSR02C",
@@ -135,7 +232,7 @@
    "kind": "other",
    "document": "resources.json",
    "path": "/not_available/1",
-   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
    "proposal": {
     "keep": true,
     "operations": [],
@@ -217,10 +314,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "a4a3c631e3fdbbdc24e2dd07249a205134acf074e3eb8ff74e1499be18f18c37",
-  "entities.json": "e9b660f6dd00af1e16c4c6a67f21c9e05392ff09c8ff6479d8186a4b254e3491",
-  "screens.json": "126bfb0bafef266edea177b39958f07594075d5c841073b714086a53ff58ec55",
-  "auth.json": "e2ef8e7bafd611b547528abf44a9fdc0a47d95f215507bbd9960f78193adb9c2",
-  "openapi.yaml": "47ec4d8b3ce10a9abe930cf382c465297e49f6bbfad3484519bc4866f4deb2d9"
+  "resources.json": "b623e75c9afeb98bf4d5a6b514e4d9737e901dfa8e8b86ea2cbf087beaff6bdd",
+  "entities.json": "43a6be07a30401c2326050e1aa4c5684bc9b2631810499584462e38c3f7f18fd",
+  "screens.json": "1306d1dc4d3a59647e55049cdabe8a8f2ec3672cd3b43a6fff01ddceb38e821a",
+  "auth.json": "12786e1e75555528c1056b28c47a67640499feb6c18d0533baf4ec98cc89f546",
+  "openapi.yaml": "130f18506851d4e9e87a4a493f680b86dbcc98a644080d8d1e855c5e46761e72"
  }
 }

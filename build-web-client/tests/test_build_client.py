@@ -259,8 +259,9 @@ def test_menus_and_not_available_options(built):
         ("4", "users", "read_for_delete")]
     assert [(u["option"], u["label"]) for u in admin["unavailable"]] == [
         ("5", "Transaction Type List/Update (Db2)"), ("6", "Transaction Type Maintenance (Db2)")]
-    assert [u["option"] for u in main["unavailable"]] == [str(i) for i in range(1, 12)]
-    assert main["unavailable"][0]["label"] == "Account View"
+    # options 1-5 and 8 lead to programs of the model left out of the approved slice (no form, not offered)
+    assert [u["option"] for u in main["unavailable"]] == ["6", "7", "9", "10", "11"]
+    assert main["unavailable"][0]["label"] == "Transaction List"
     assert admin["screens"][0]["lists"] == []          # the option table is the navigation, not a list
     assert all(set(u) == {"option", "label"} for f in m["forms"] for u in f["unavailable"])
     R = json.loads((DESIGNS["carddemo"] / "resources.json").read_text())

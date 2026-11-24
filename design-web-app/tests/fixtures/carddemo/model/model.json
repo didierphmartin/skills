@@ -8,7 +8,7 @@
    "csd": "0.2.0"
   }
  },
- "index_id": "bf611d0f32f9",
+ "index_id": "d0d6a2d847a2",
  "index_version": "e7ac2456bb01",
  "source_root": "../src",
  "languages": [
@@ -182,24 +182,43 @@
  ],
  "files": {
   "units": {
+   "prog:COACTUPC": "units/prog_COACTUPC.json",
+   "prog:COACTVWC": "units/prog_COACTVWC.json",
    "prog:COADM01C": "units/prog_COADM01C.json",
+   "prog:COCRDLIC": "units/prog_COCRDLIC.json",
+   "prog:COCRDSLC": "units/prog_COCRDSLC.json",
+   "prog:COCRDUPC": "units/prog_COCRDUPC.json",
    "prog:COMEN01C": "units/prog_COMEN01C.json",
    "prog:COSGN00C": "units/prog_COSGN00C.json",
+   "prog:COTRN02C": "units/prog_COTRN02C.json",
    "prog:COUSR00C": "units/prog_COUSR00C.json",
    "prog:COUSR01C": "units/prog_COUSR01C.json",
    "prog:COUSR02C": "units/prog_COUSR02C.json",
-   "prog:COUSR03C": "units/prog_COUSR03C.json"
+   "prog:COUSR03C": "units/prog_COUSR03C.json",
+   "prog:CSUTLDTC": "units/prog_CSUTLDTC.json"
   },
   "types": {
+   "cpy:COACTUP": "types/cpy_COACTUP.json",
+   "cpy:COACTUP#CACTUPAO": "types/cpy_COACTUP_CACTUPAO.json",
+   "cpy:COACTVW": "types/cpy_COACTVW.json",
+   "cpy:COACTVW#CACTVWAO": "types/cpy_COACTVW_CACTVWAO.json",
    "cpy:COADM01": "types/cpy_COADM01.json",
    "cpy:COADM01#COADM1AO": "types/cpy_COADM01_COADM1AO.json",
    "cpy:COADM02Y": "types/cpy_COADM02Y.json",
    "cpy:COCOM01Y": "types/cpy_COCOM01Y.json",
+   "cpy:COCRDLI": "types/cpy_COCRDLI.json",
+   "cpy:COCRDLI#CCRDLIAO": "types/cpy_COCRDLI_CCRDLIAO.json",
+   "cpy:COCRDSL": "types/cpy_COCRDSL.json",
+   "cpy:COCRDSL#CCRDSLAO": "types/cpy_COCRDSL_CCRDSLAO.json",
+   "cpy:COCRDUP": "types/cpy_COCRDUP.json",
+   "cpy:COCRDUP#CCRDUPAO": "types/cpy_COCRDUP_CCRDUPAO.json",
    "cpy:COMEN01": "types/cpy_COMEN01.json",
    "cpy:COMEN01#COMEN1AO": "types/cpy_COMEN01_COMEN1AO.json",
    "cpy:COMEN02Y": "types/cpy_COMEN02Y.json",
    "cpy:COSGN00": "types/cpy_COSGN00.json",
    "cpy:COSGN00#COSGN0AO": "types/cpy_COSGN00_COSGN0AO.json",
+   "cpy:COTRN02": "types/cpy_COTRN02.json",
+   "cpy:COTRN02#COTRN2AO": "types/cpy_COTRN02_COTRN2AO.json",
    "cpy:COTTL01Y": "types/cpy_COTTL01Y.json",
    "cpy:COUSR00": "types/cpy_COUSR00.json",
    "cpy:COUSR00#COUSR0AO": "types/cpy_COUSR00_COUSR0AO.json",
@@ -210,26 +229,60 @@
    "cpy:COUSR03": "types/cpy_COUSR03.json",
    "cpy:COUSR03#COUSR3AO": "types/cpy_COUSR03_COUSR3AO.json",
    "cpy:CSDAT01Y": "types/cpy_CSDAT01Y.json",
+   "cpy:CSLKPCDY": "types/cpy_CSLKPCDY.json",
+   "cpy:CSLKPCDY#US-STATE-CODE-TO-EDIT": "types/cpy_CSLKPCDY_US-STATE-CODE-TO-EDIT.json",
+   "cpy:CSLKPCDY#US-STATE-ZIPCODE-TO-EDIT": "types/cpy_CSLKPCDY_US-STATE-ZIPCODE-TO-EDIT.json",
    "cpy:CSMSG01Y": "types/cpy_CSMSG01Y.json",
-   "cpy:CSUSR01Y": "types/cpy_CSUSR01Y.json"
+   "cpy:CSMSG02Y": "types/cpy_CSMSG02Y.json",
+   "cpy:CSUSR01Y": "types/cpy_CSUSR01Y.json",
+   "cpy:CSUTLDWY": "types/cpy_CSUTLDWY.json",
+   "cpy:CVACT01Y": "types/cpy_CVACT01Y.json",
+   "cpy:CVACT02Y": "types/cpy_CVACT02Y.json",
+   "cpy:CVACT03Y": "types/cpy_CVACT03Y.json",
+   "cpy:CVCRD01Y": "types/cpy_CVCRD01Y.json",
+   "cpy:CVCUS01Y": "types/cpy_CVCUS01Y.json",
+   "cpy:CVTRA05Y": "types/cpy_CVTRA05Y.json"
   },
   "screens": {
+   "screen:COACTUP.CACTUPA": "screens/screen_COACTUP.CACTUPA.json",
+   "screen:COACTVW.CACTVWA": "screens/screen_COACTVW.CACTVWA.json",
    "screen:COADM01.COADM1A": "screens/screen_COADM01.COADM1A.json",
+   "screen:COCRDLI.CCRDLIA": "screens/screen_COCRDLI.CCRDLIA.json",
+   "screen:COCRDSL.CCRDSLA": "screens/screen_COCRDSL.CCRDSLA.json",
+   "screen:COCRDUP.CCRDUPA": "screens/screen_COCRDUP.CCRDUPA.json",
    "screen:COMEN01.COMEN1A": "screens/screen_COMEN01.COMEN1A.json",
    "screen:COSGN00.COSGN0A": "screens/screen_COSGN00.COSGN0A.json",
+   "screen:COTRN02.COTRN2A": "screens/screen_COTRN02.COTRN2A.json",
    "screen:COUSR00.COUSR0A": "screens/screen_COUSR00.COUSR0A.json",
    "screen:COUSR01.COUSR1A": "screens/screen_COUSR01.COUSR1A.json",
    "screen:COUSR02.COUSR2A": "screens/screen_COUSR02.COUSR2A.json",
    "screen:COUSR03.COUSR3A": "screens/screen_COUSR03.COUSR3A.json"
   },
   "items": {
+   "item:prog:COACTUPC#1": "items/item_prog_COACTUPC_1.json",
+   "item:prog:COACTUPC#2": "items/item_prog_COACTUPC_2.json",
+   "item:prog:COACTUPC#3": "items/item_prog_COACTUPC_3.json",
+   "item:prog:COACTUPC#4": "items/item_prog_COACTUPC_4.json",
+   "item:prog:COACTUPC#5": "items/item_prog_COACTUPC_5.json",
+   "item:prog:COACTVWC#1": "items/item_prog_COACTVWC_1.json",
+   "item:prog:COACTVWC#2": "items/item_prog_COACTVWC_2.json",
    "item:prog:COADM01C": "items/item_prog_COADM01C.json",
+   "item:prog:COCRDLIC#1": "items/item_prog_COCRDLIC_1.json",
+   "item:prog:COCRDLIC#2": "items/item_prog_COCRDLIC_2.json",
+   "item:prog:COCRDLIC#3": "items/item_prog_COCRDLIC_3.json",
+   "item:prog:COCRDSLC#1": "items/item_prog_COCRDSLC_1.json",
+   "item:prog:COCRDSLC#2": "items/item_prog_COCRDSLC_2.json",
+   "item:prog:COCRDUPC#1": "items/item_prog_COCRDUPC_1.json",
+   "item:prog:COCRDUPC#2": "items/item_prog_COCRDUPC_2.json",
+   "item:prog:COCRDUPC#3": "items/item_prog_COCRDUPC_3.json",
    "item:prog:COMEN01C": "items/item_prog_COMEN01C.json",
    "item:prog:COSGN00C": "items/item_prog_COSGN00C.json",
+   "item:prog:COTRN02C": "items/item_prog_COTRN02C.json",
    "item:prog:COUSR00C": "items/item_prog_COUSR00C.json",
    "item:prog:COUSR01C": "items/item_prog_COUSR01C.json",
    "item:prog:COUSR02C": "items/item_prog_COUSR02C.json",
-   "item:prog:COUSR03C": "items/item_prog_COUSR03C.json"
+   "item:prog:COUSR03C": "items/item_prog_COUSR03C.json",
+   "item:prog:CSUTLDTC": "items/item_prog_CSUTLDTC.json"
   },
   "order": "order.json"
  },
@@ -1487,6 +1540,7 @@
    "CCXREF": {
     "attributes": {
      "recovery": "NONE",
+     "description": "CARD TO ACCOUNT XREF",
      "dataset": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
     },
     "recoverable": false,
@@ -1497,6 +1551,7 @@
    "CUSTDAT": {
     "attributes": {
      "recovery": "NONE",
+     "description": "CARDDEMO CUSTOMER DATA",
      "dataset": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
     },
     "recoverable": false,
@@ -1507,6 +1562,7 @@
    "CXACAIX": {
     "attributes": {
      "recovery": "NONE",
+     "description": "ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY",
      "dataset": "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH"
     },
     "recoverable": false,

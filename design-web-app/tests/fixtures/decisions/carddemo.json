@@ -25,7 +25,13 @@
    }
   },
   "application_name": "CardDemo",
-  "bytes_usrsec_sec_usr_filler": true
+  "bytes_usrsec_sec_usr_filler": true,
+  "menu_option_comen01c_1": true,
+  "menu_option_comen01c_2": true,
+  "menu_option_comen01c_3": true,
+  "menu_option_comen01c_4": true,
+  "menu_option_comen01c_5": true,
+  "menu_option_comen01c_8": true
  },
  "why": {
   "access_roles": {
@@ -59,6 +65,30 @@
   "bytes_usrsec_sec_usr_filler": {
    "judgment": false,
    "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
+  },
+  "menu_option_comen01c_1": {
+   "judgment": false,
+   "text": "Option 1 (Account View) transfers to COACTVWC, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_2": {
+   "judgment": false,
+   "text": "Option 2 (Account Update) transfers to COACTUPC, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_3": {
+   "judgment": false,
+   "text": "Option 3 (Credit Card List) transfers to COCRDLIC, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_4": {
+   "judgment": false,
+   "text": "Option 4 (Credit Card View) transfers to COCRDSLC, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_5": {
+   "judgment": false,
+   "text": "Option 5 (Credit Card Update) transfers to COCRDUPC, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_8": {
+   "judgment": false,
+   "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only): it has no form, so the main menu does not offer it until its program is judged."
   }
  }
 }

@@ -2,7 +2,7 @@
  "schema_version": "0.1",
  "document": "resources",
  "model": {
-  "index_id": "bf611d0f32f9"
+  "index_id": "d0d6a2d847a2"
  },
  "resources": [
   {
@@ -1438,7 +1438,68 @@
    "decided_by": "judgment"
   }
  ],
- "left_out": [],
+ "left_out": [
+  {
+   "program": "prog:COACTUPC",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COACTUPC"
+   ],
+   "evidence": [
+    "ev:5c21ace74502"
+   ]
+  },
+  {
+   "program": "prog:COACTVWC",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COACTVWC"
+   ],
+   "evidence": [
+    "ev:81e6a1f9e10a"
+   ]
+  },
+  {
+   "program": "prog:COCRDLIC",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COCRDLIC"
+   ],
+   "evidence": [
+    "ev:abb056e06ae8"
+   ]
+  },
+  {
+   "program": "prog:COCRDSLC",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COCRDSLC"
+   ],
+   "evidence": [
+    "ev:121edc958a32"
+   ]
+  },
+  {
+   "program": "prog:COCRDUPC",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:dd93eeca3dcc"
+   ]
+  },
+  {
+   "program": "prog:COTRN02C",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:a2ec90c16cd6"
+   ]
+  }
+ ],
  "not_available": [
   {
    "program": "prog:COADM01C",
@@ -1481,52 +1542,12 @@
    "commands": [
     "XCTL"
    ],
-   "reason": "menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C",
+   "reason": "menu options transfer to programs that are not in this model: 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C",
    "operations": [],
    "forms": [
     "main_menu"
    ],
    "options": [
-    {
-     "option": "1",
-     "label": "Account View",
-     "program": "COACTVWC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "2",
-     "label": "Account Update",
-     "program": "COACTUPC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "3",
-     "label": "Credit Card List",
-     "program": "COCRDLIC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "4",
-     "label": "Credit Card View",
-     "program": "COCRDSLC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "5",
-     "label": "Credit Card Update",
-     "program": "COCRDUPC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
     {
      "option": "6",
      "label": "Transaction List",
@@ -1539,14 +1560,6 @@
      "option": "7",
      "label": "Transaction View",
      "program": "COTRN01C",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "8",
-     "label": "Transaction Add",
-     "program": "COTRN02C",
      "evidence": [
       "ev:a1954d865245"
      ]
@@ -1599,6 +1612,28 @@
    ]
   },
   {
+   "transid": "CAUP",
+   "program": "prog:COACTUPC",
+   "model_ids": [
+    "transaction:CAUP",
+    "prog:COACTUPC"
+   ],
+   "evidence": [
+    "ev:3954c3d5a17e"
+   ]
+  },
+  {
+   "transid": "CAVW",
+   "program": "prog:COACTVWC",
+   "model_ids": [
+    "transaction:CAVW",
+    "prog:COACTVWC"
+   ],
+   "evidence": [
+    "ev:5c1a1d2fbde3"
+   ]
+  },
+  {
    "transid": "CC00",
    "program": "prog:COSGN00C",
    "model_ids": [
@@ -1610,6 +1645,39 @@
    ]
   },
   {
+   "transid": "CCDL",
+   "program": "prog:COCRDSLC",
+   "model_ids": [
+    "transaction:CCDL",
+    "prog:COCRDSLC"
+   ],
+   "evidence": [
+    "ev:550157d05727"
+   ]
+  },
+  {
+   "transid": "CCLI",
+   "program": "prog:COCRDLIC",
+   "model_ids": [
+    "transaction:CCLI",
+    "prog:COCRDLIC"
+   ],
+   "evidence": [
+    "ev:0d482b1487fb"
+   ]
+  },
+  {
+   "transid": "CCUP",
+   "program": "prog:COCRDUPC",
+   "model_ids": [
+    "transaction:CCUP",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:32a218fd9a2c"
+   ]
+  },
+  {
    "transid": "CM00",
    "program": "prog:COMEN01C",
    "model_ids": [
@@ -1618,6 +1686,18 @@
    ],
    "evidence": [
     "ev:8e8eb9db3ed8"
+   ]
+  },
+  {
+   "transid": "CT02",
+   "program": "prog:COTRN02C",
+   "model_ids": [
+    "transaction:CT02",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:b7c21bd099e8",
+    "ev:06a26d1aee5e"
    ]
   },
   {
