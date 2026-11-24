@@ -6,6 +6,228 @@
  },
  "entities": [
   {
+   "table": "acctdat",
+   "store": "file:ACCTDAT",
+   "record": "cpy:CVACT01Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "acct_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 11,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-ID",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-ID"
+     ],
+     "evidence": [
+      "ev:6378f50f8434"
+     ]
+    },
+    {
+     "name": "acct_active_status",
+     "type": {
+      "sql": "char",
+      "length": 1
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-ACTIVE-STATUS",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-ACTIVE-STATUS"
+     ],
+     "evidence": [
+      "ev:ee6a1969de90"
+     ]
+    },
+    {
+     "name": "acct_curr_bal",
+     "type": {
+      "sql": "decimal",
+      "precision": 12,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-CURR-BAL",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-CURR-BAL"
+     ],
+     "evidence": [
+      "ev:c73364f52e84"
+     ]
+    },
+    {
+     "name": "acct_credit_limit",
+     "type": {
+      "sql": "decimal",
+      "precision": 12,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-CREDIT-LIMIT",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-CREDIT-LIMIT"
+     ],
+     "evidence": [
+      "ev:0fcb217477b5"
+     ]
+    },
+    {
+     "name": "acct_cash_credit_limit",
+     "type": {
+      "sql": "decimal",
+      "precision": 12,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-CASH-CREDIT-LIMIT",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-CASH-CREDIT-LIMIT"
+     ],
+     "evidence": [
+      "ev:fa1d46f52e75"
+     ]
+    },
+    {
+     "name": "acct_open_date",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-OPEN-DATE",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-OPEN-DATE"
+     ],
+     "evidence": [
+      "ev:66db5aaf5ca0"
+     ]
+    },
+    {
+     "name": "acct_expiraion_date",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-EXPIRAION-DATE",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-EXPIRAION-DATE"
+     ],
+     "evidence": [
+      "ev:8008c87c20cc"
+     ]
+    },
+    {
+     "name": "acct_reissue_date",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-REISSUE-DATE",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-REISSUE-DATE"
+     ],
+     "evidence": [
+      "ev:007ef7c7769f"
+     ]
+    },
+    {
+     "name": "acct_curr_cyc_credit",
+     "type": {
+      "sql": "decimal",
+      "precision": 12,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-CURR-CYC-CREDIT",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-CURR-CYC-CREDIT"
+     ],
+     "evidence": [
+      "ev:fb9591931f35"
+     ]
+    },
+    {
+     "name": "acct_curr_cyc_debit",
+     "type": {
+      "sql": "decimal",
+      "precision": 12,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-CURR-CYC-DEBIT",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-CURR-CYC-DEBIT"
+     ],
+     "evidence": [
+      "ev:9c5af870fe1f"
+     ]
+    },
+    {
+     "name": "acct_addr_zip",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-ADDR-ZIP",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-ADDR-ZIP"
+     ],
+     "evidence": [
+      "ev:fbe20c4dec07"
+     ]
+    },
+    {
+     "name": "acct_group_id",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#ACCT-GROUP-ID",
+     "model_ids": [
+      "cpy:CVACT01Y#ACCT-GROUP-ID"
+     ],
+     "evidence": [
+      "ev:dbffe489fd32"
+     ]
+    },
+    {
+     "name": "filler",
+     "type": {
+      "sql": "char",
+      "length": 178
+     },
+     "nullable": false,
+     "field": "cpy:CVACT01Y#FILLER-1",
+     "model_ids": [
+      "cpy:CVACT01Y#FILLER-1"
+     ],
+     "evidence": [
+      "ev:0d6eebe8123c"
+     ]
+    }
+   ],
+   "primary_key": [
+    "acct_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:ACCTDAT",
+    "cpy:CVACT01Y"
+   ],
+   "evidence": [
+    "ev:20efb5749ffa"
+   ],
+   "decided_by": "discovery"
+  },
+  {
    "table": "usrsec",
    "store": "file:USRSEC",
    "record": "cpy:CSUSR01Y",
@@ -114,6 +336,432 @@
    ],
    "evidence": [
     "ev:28e9ec24d248"
+   ],
+   "decided_by": "review"
+  },
+  {
+   "table": "ccxref",
+   "store": "file:CCXREF",
+   "record": "cpy:CVACT03Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "xref_card_num",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:CVACT03Y#XREF-CARD-NUM",
+     "model_ids": [
+      "cpy:CVACT03Y#XREF-CARD-NUM"
+     ],
+     "evidence": [
+      "ev:bc6948f6910d"
+     ]
+    },
+    {
+     "name": "xref_cust_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 9,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVACT03Y#XREF-CUST-ID",
+     "model_ids": [
+      "cpy:CVACT03Y#XREF-CUST-ID"
+     ],
+     "evidence": [
+      "ev:566dba3068b1"
+     ]
+    },
+    {
+     "name": "xref_acct_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 11,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVACT03Y#XREF-ACCT-ID",
+     "model_ids": [
+      "cpy:CVACT03Y#XREF-ACCT-ID"
+     ],
+     "evidence": [
+      "ev:695748ef46f6"
+     ]
+    },
+    {
+     "name": "filler",
+     "type": {
+      "sql": "char",
+      "length": 14
+     },
+     "nullable": false,
+     "field": "cpy:CVACT03Y#FILLER-1",
+     "model_ids": [
+      "cpy:CVACT03Y#FILLER-1"
+     ],
+     "evidence": [
+      "ev:21fa57e1c8d7"
+     ]
+    }
+   ],
+   "primary_key": [
+    "xref_card_num"
+   ],
+   "indexes": [
+    {
+     "name": "ccxref_cxacaix",
+     "columns": [
+      "xref_acct_id"
+     ],
+     "unique": false
+    }
+   ],
+   "decisions": [],
+   "model_ids": [
+    "file:CCXREF",
+    "cpy:CVACT03Y"
+   ],
+   "evidence": [
+    "ev:32f1e8e9b4ca"
+   ],
+   "decided_by": "discovery",
+   "paths": [
+    {
+     "store": "file:CXACAIX",
+     "index": "ccxref_cxacaix",
+     "unique": false,
+     "model_ids": [
+      "cpy:CVACT03Y",
+      "cpy:CVACT03Y#XREF-ACCT-ID",
+      "cpy:CVACT03Y#XREF-CARD-NUM",
+      "file:CCXREF",
+      "file:CXACAIX",
+      "prog:COACTUPC",
+      "prog:COACTVWC",
+      "prog:COTRN02C"
+     ],
+     "evidence": [
+      "ev:188b8f6b5837",
+      "ev:664717fab385",
+      "ev:da4c7fbbb71b",
+      "ev:515d4bdb96ed",
+      "ev:32f1e8e9b4ca",
+      "ev:f104f413789e"
+     ],
+     "decided_by": "review"
+    }
+   ]
+  },
+  {
+   "table": "custdat",
+   "store": "file:CUSTDAT",
+   "record": "cpy:CVCUS01Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "cust_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 9,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ID",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ID"
+     ],
+     "evidence": [
+      "ev:a10da81894f4"
+     ]
+    },
+    {
+     "name": "cust_first_name",
+     "type": {
+      "sql": "char",
+      "length": 25
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-FIRST-NAME",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-FIRST-NAME"
+     ],
+     "evidence": [
+      "ev:47781af68765"
+     ]
+    },
+    {
+     "name": "cust_middle_name",
+     "type": {
+      "sql": "char",
+      "length": 25
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-MIDDLE-NAME",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-MIDDLE-NAME"
+     ],
+     "evidence": [
+      "ev:80fb47a20805"
+     ]
+    },
+    {
+     "name": "cust_last_name",
+     "type": {
+      "sql": "char",
+      "length": 25
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-LAST-NAME",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-LAST-NAME"
+     ],
+     "evidence": [
+      "ev:ba7e47029a65"
+     ]
+    },
+    {
+     "name": "cust_addr_line_1",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-LINE-1",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-LINE-1"
+     ],
+     "evidence": [
+      "ev:7910cb3a2568"
+     ]
+    },
+    {
+     "name": "cust_addr_line_2",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-LINE-2",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-LINE-2"
+     ],
+     "evidence": [
+      "ev:b1bbbedb0b19"
+     ]
+    },
+    {
+     "name": "cust_addr_line_3",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-LINE-3",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-LINE-3"
+     ],
+     "evidence": [
+      "ev:9c27e046712e"
+     ]
+    },
+    {
+     "name": "cust_addr_state_cd",
+     "type": {
+      "sql": "char",
+      "length": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-STATE-CD",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-STATE-CD"
+     ],
+     "evidence": [
+      "ev:6e2b23a74e7a"
+     ]
+    },
+    {
+     "name": "cust_addr_country_cd",
+     "type": {
+      "sql": "char",
+      "length": 3
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-COUNTRY-CD",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-COUNTRY-CD"
+     ],
+     "evidence": [
+      "ev:05a8f95c70e3"
+     ]
+    },
+    {
+     "name": "cust_addr_zip",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-ADDR-ZIP",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-ADDR-ZIP"
+     ],
+     "evidence": [
+      "ev:86ca6a571cc5"
+     ]
+    },
+    {
+     "name": "cust_phone_num_1",
+     "type": {
+      "sql": "char",
+      "length": 15
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-PHONE-NUM-1",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-PHONE-NUM-1"
+     ],
+     "evidence": [
+      "ev:002d8f1aca0b"
+     ]
+    },
+    {
+     "name": "cust_phone_num_2",
+     "type": {
+      "sql": "char",
+      "length": 15
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-PHONE-NUM-2",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-PHONE-NUM-2"
+     ],
+     "evidence": [
+      "ev:c0c2a0224a4a"
+     ]
+    },
+    {
+     "name": "cust_ssn",
+     "type": {
+      "sql": "decimal",
+      "precision": 9,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-SSN",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-SSN"
+     ],
+     "evidence": [
+      "ev:c885ea450e68"
+     ]
+    },
+    {
+     "name": "cust_govt_issued_id",
+     "type": {
+      "sql": "char",
+      "length": 20
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-GOVT-ISSUED-ID",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-GOVT-ISSUED-ID"
+     ],
+     "evidence": [
+      "ev:ce66e630bc5b"
+     ]
+    },
+    {
+     "name": "cust_dob_yyyy_mm_dd",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-DOB-YYYY-MM-DD",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-DOB-YYYY-MM-DD"
+     ],
+     "evidence": [
+      "ev:88ba056ba9c6"
+     ]
+    },
+    {
+     "name": "cust_eft_account_id",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-EFT-ACCOUNT-ID",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-EFT-ACCOUNT-ID"
+     ],
+     "evidence": [
+      "ev:5effb96be822"
+     ]
+    },
+    {
+     "name": "cust_pri_card_holder_ind",
+     "type": {
+      "sql": "char",
+      "length": 1
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-PRI-CARD-HOLDER-IND",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-PRI-CARD-HOLDER-IND"
+     ],
+     "evidence": [
+      "ev:c6dd456acf5c"
+     ]
+    },
+    {
+     "name": "cust_fico_credit_score",
+     "type": {
+      "sql": "decimal",
+      "precision": 3,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#CUST-FICO-CREDIT-SCORE",
+     "model_ids": [
+      "cpy:CVCUS01Y#CUST-FICO-CREDIT-SCORE"
+     ],
+     "evidence": [
+      "ev:6f8e59950441"
+     ]
+    },
+    {
+     "name": "filler",
+     "type": {
+      "sql": "char",
+      "length": 168
+     },
+     "nullable": false,
+     "field": "cpy:CVCUS01Y#FILLER-1",
+     "model_ids": [
+      "cpy:CVCUS01Y#FILLER-1"
+     ],
+     "evidence": [
+      "ev:de9ca0be54a1"
+     ]
+    }
+   ],
+   "primary_key": [
+    "cust_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:CUSTDAT",
+    "cpy:CVCUS01Y"
+   ],
+   "evidence": [
+    "ev:0cac2393a965"
    ],
    "decided_by": "review"
   }

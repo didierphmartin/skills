@@ -7,38 +7,6 @@
  "approved": true,
  "questions": [
   {
-   "id": "menu_option_comen01c_1",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 1 (Account View) of the menu of prog:COMEN01C transfers to prog:COACTVWC, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_2",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 2 (Account Update) of the menu of prog:COMEN01C transfers to prog:COACTUPC, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
    "id": "menu_option_comen01c_3",
    "kind": "other",
    "document": "screens.json",
@@ -106,7 +74,7 @@
    "id": "bytes_usrsec_sec_usr_filler",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/0/columns/5/type",
+   "path": "/entities/1/columns/5/type",
    "question": "cpy:CSUSR01Y#SEC-USR-FILLER (sec_usr_filler): prog:COUSR01C WRITEs the record of file:USRSEC and no statement writes this text field (nor a group holding it): the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
    "proposal": {
     "sql": "bytes",
@@ -122,7 +90,72 @@
     "ev:cda2bfad2c22",
     "ev:176710275bd8"
    ],
-   "final_path": "/entities/0/columns/5"
+   "final_path": "/entities/1/columns/5"
+  },
+  {
+   "id": "path_ccxref_cxacaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/2/paths/0",
+   "question": "prog:COACTUPC, prog:COACTVWC, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
+   "proposal": {
+    "store": "file:CXACAIX",
+    "over": "file:CCXREF",
+    "index": {
+     "name": "ccxref_cxacaix",
+     "columns": [
+      "xref_acct_id"
+     ]
+    }
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT03Y",
+    "cpy:CVACT03Y#XREF-ACCT-ID",
+    "cpy:CVACT03Y#XREF-CARD-NUM",
+    "file:CCXREF",
+    "file:CXACAIX",
+    "prog:COACTUPC",
+    "prog:COACTVWC",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:188b8f6b5837",
+    "ev:664717fab385",
+    "ev:da4c7fbbb71b",
+    "ev:515d4bdb96ed",
+    "ev:32f1e8e9b4ca",
+    "ev:f104f413789e"
+   ]
+  },
+  {
+   "id": "path_unique_ccxref_cxacaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/2/paths/0/unique",
+   "question": "Does file:CXACAIX (the index ccxref_cxacaix of ccxref, on xref_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
+   "proposal": {
+    "unique": false
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT03Y",
+    "cpy:CVACT03Y#XREF-ACCT-ID",
+    "cpy:CVACT03Y#XREF-CARD-NUM",
+    "file:CCXREF",
+    "file:CXACAIX",
+    "prog:COACTUPC",
+    "prog:COACTVWC",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:188b8f6b5837",
+    "ev:664717fab385",
+    "ev:da4c7fbbb71b",
+    "ev:515d4bdb96ed",
+    "ev:32f1e8e9b4ca",
+    "ev:f104f413789e"
+   ]
   },
   {
    "id": "access_roles",
@@ -141,7 +174,8 @@
     {
      "role": "user",
      "forms": [
-      "main_menu"
+      "main_menu",
+      "accounts"
      ]
     }
    ],
@@ -197,6 +231,25 @@
     "ev:b6131e7c61ca",
     "ev:5885093373ec",
     "ev:4443f5533fa5"
+   ]
+  },
+  {
+   "id": "key_custdat",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/3/primary_key",
+   "question": "The commands on file:CUSTDAT (a store the operations of prog:COACTUPC, prog:COACTVWC reach beside their own, with no resource of its own) name no key field inside the record cpy:CVCUS01Y (keys of [9] bytes): which field is the key?",
+   "proposal": "cpy:CVCUS01Y#CUST-ID",
+   "answer": true,
+   "model_ids": [
+    "cpy:CVCUS01Y",
+    "file:CUSTDAT"
+   ],
+   "evidence": [
+    "ev:3ee0ae3a5923",
+    "ev:dabc80a63279",
+    "ev:e49e0c6c39e2",
+    "ev:97bc8cef8fd1"
    ]
   },
   {
@@ -258,17 +311,17 @@
    "proposal": "carddemo",
    "answer": "CardDemo",
    "model_ids": [
-    "screen:COADM01.COADM1A"
+    "screen:COACTUP.CACTUPA"
    ],
    "evidence": [
-    "ev:28ce23dcc80d"
+    "ev:5c21ace74502"
    ]
   },
   {
    "id": "update_password_not_required",
    "kind": "rule",
    "document": "resources.json",
-   "path": "/resources/0/operations/5",
+   "path": "/resources/1/operations/5",
    "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
    "proposal": {
     "client_rule": null,
@@ -286,7 +339,7 @@
    "id": "update_pf3_save_and_back",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/3",
+   "path": "/forms/4",
    "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
    "proposal": {
     "aid": "PF3",
@@ -311,13 +364,97 @@
    "evidence": [
     "ev:13f634dd8460"
    ]
+  },
+  {
+   "id": "rule_accounts_acsph1a",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/146",
+   "question": "The check of prog:COACTUPC at lines 2234-2244 is no standard rule the client can run: when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)",
+    "message": null,
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1260-EDIT-US-PHONE-NUM"
+   ],
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:ca3b1c00739f"
+   ]
+  },
+  {
+   "id": "rule_accounts_acsph2a",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/157",
+   "question": "The check of prog:COACTUPC at lines 2234-2244 is no standard rule the client can run: when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)",
+    "message": null,
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1260-EDIT-US-PHONE-NUM"
+   ],
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:ca3b1c00739f"
+   ]
+  },
+  {
+   "id": "rule_accounts_dobyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/158",
+   "question": "The check of prog:COACTUPC at lines 4232-4232 is no standard rule the client can run: the date of birth (year, month, day) is before today's date. Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "the date of birth (year, month, day) is before today's date",
+    "message": ":cannot be in the future ",
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:d573c23dab7d",
+    "ev:c553fba33346"
+   ]
+  },
+  {
+   "id": "rule_accounts_acszipc",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/159",
+   "question": "The check of prog:COACTUPC at lines 2536-2557 is no standard rule the client can run: the zip code's first two digits belong to the state typed (a USPS table of state and zip prefixes, 88 VALID-US-STATE-ZIP-CD2-COMBO). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "the zip code's first two digits belong to the state typed (a USPS table of state and zip prefixes, 88 VALID-US-STATE-ZIP-CD2-COMBO)",
+    "message": "Invalid zip code for state",
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1280-EDIT-US-STATE-ZIP-CD"
+   ],
+   "evidence": [
+    "ev:692cef88c5f2",
+    "ev:1c48235cb675"
+   ]
   }
  ],
  "approved_hash": {
-  "resources.json": "b623e75c9afeb98bf4d5a6b514e4d9737e901dfa8e8b86ea2cbf087beaff6bdd",
-  "entities.json": "43a6be07a30401c2326050e1aa4c5684bc9b2631810499584462e38c3f7f18fd",
-  "screens.json": "1306d1dc4d3a59647e55049cdabe8a8f2ec3672cd3b43a6fff01ddceb38e821a",
-  "auth.json": "12786e1e75555528c1056b28c47a67640499feb6c18d0533baf4ec98cc89f546",
-  "openapi.yaml": "130f18506851d4e9e87a4a493f680b86dbcc98a644080d8d1e855c5e46761e72"
+  "resources.json": "28cf848ef318aebb91a5a0de37abd5f7cc563fb5227e53b5da9df15b10ae52c6",
+  "entities.json": "26b7aa998a74667ba1197266640be0f569719db3fc617ad9452151b8b00be5e7",
+  "screens.json": "bba861ddeb79ad4a57d5481a33f928c3bc8114885d05800ed23500cec41d651a",
+  "auth.json": "a2a23280e81d7efbdd654749d41a78e64d801a2813f3a3edd712af18d42333ab",
+  "openapi.yaml": "0efcde05f1dd61e9514dba0284abb78f98c0a6ea864c897c20e5ee6d8b2b8a61"
  }
 }
