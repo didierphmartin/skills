@@ -99,7 +99,8 @@
         "resources.json",
         "entities.json",
         "screens.json",
-        "auth.json"
+        "auth.json",
+        "openapi.yaml"
       ],
       "properties": {
         "resources.json": {
@@ -113,6 +114,10 @@
         },
         "auth.json": {
           "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "openapi.yaml": {
+          "$ref": "common.schema.json#/$defs/sha256",
+          "description": "the hash of openapi.yaml read as data (R41: the API document is part of the approval)"
         }
       },
       "additionalProperties": false

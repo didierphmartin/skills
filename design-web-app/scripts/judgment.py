@@ -89,6 +89,16 @@ def find_path(node, target, path=""):
     return None
 
 
+def retitle(forms, form, title):
+    """The form's new title; the navigation items to it that show its old title (a transfer's item, which discovery
+    labels with the title of the form it opens) follow it (R33)."""
+    for g in forms:
+        for n in g.get("navigation") or []:
+            if n["to"] == form["name"] and n.get("option") is None and n["label"] == form["title"]:
+                n["label"] = title
+    form["title"] = title
+
+
 def dedupe(xs):
     out = []
     for x in xs:
@@ -1007,6 +1017,8 @@ class Placement:
                                                 f"{self.p} tests no WHEN DFH<key> branch for {', '.join(unknown)}; "
                                                 f"give the operations the rule runs before")
                     continue
+                for o, ev in cited.items():       # an operation given with evidence: the evidence is the program's
+                    self.evidence(f"{w}/operations/{given.index(o)}/evidence", ev, self.p)
                 ops = dedupe(given)
             elif given is not None:
                 missing = [o for o in ops if o not in given]
@@ -1138,12 +1150,28 @@ class Placement:
                 rules = [r for r in f["rules"] if r["field"] == col["name"] and r["kind"] == "in"
                          and r["origin"] == "program" and (r.get("lines") or {}).get("unit") == self.p]
                 left = dedupe(v for r in rules for v in r["params"]["values"] if v not in mapped)
-                if not left:
-                    continue
                 qid = f"row_action_{discover.name_of(self.p.split(':', 1)[1])}_{col['name']}"
                 if qid in taken:
                     continue
                 fi = self.d.S["forms"].index(f)
+                if not rules and not mapped:
+                    # R31: an input column no action maps and no rule names the values of: what selecting a row does
+                    # is not known
+                    q = {"id": qid, "kind": "other", "document": "screens.json",
+                         "path": f"/forms/{fi}/lists/{f['lists'].index(li)}",
+                         "question": f"The list {li['name']} of {self.p} has the input column {col['name']}, but no row "
+                                     f"action maps a value typed there to a transfer and no rule of the program names "
+                                     f"the values it accepts: what selecting a row does is not known. The row offers "
+                                     f"no action unless the answer gives the values and the transfer (re-run the "
+                                     f"judgment of {self.p} with its row_actions). Agree?",
+                         "proposal": {"values": [], "action": None}, "answer": None,
+                         "model_ids": [self.p, li["screen"]], "evidence": dedupe(li["evidence"])}
+                    self.d.D["questions"].append(q)
+                    self.anchors[qid] = ("screens.json", li, [])
+                    self.new_questions.append(qid)
+                    continue
+                if not left:
+                    continue
                 q = {"id": qid, "kind": "other", "document": "screens.json",
                      "path": f"/forms/{fi}/lists/{f['lists'].index(li)}",
                      "question": f"{self.p} accepts {', '.join(left)} in the selection column {col['name']} of the "
@@ -1332,10 +1360,10 @@ class Placement:
 
     def apply_form(self, x):
         f = self.form
+        if "title" in x:                  # before a new name: the navigation items still name the form as drafted
+            retitle(self.d.S["forms"], f, x["title"])
         if "name" in x:
             f["name"] = x["name"]
-        if "title" in x:
-            f["title"] = x["title"]
         if x.get("first_failure_only") is not None:
             chained = [u for u in f.get("first_failure_only") or [] if u != self.p]
             if x["first_failure_only"]:

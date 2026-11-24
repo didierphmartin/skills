@@ -1,0 +1,10 @@
+{
+ "why": "approved documents come with their API document (R41)",
+ "edits": [
+  {
+   "doc": "openapi.yaml",
+   "op": "remove_file"
+  }
+ ],
+ "expect": "openapi.yaml: missing (approve.py writes it with the approval)"
+}

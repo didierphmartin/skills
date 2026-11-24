@@ -283,6 +283,8 @@ def test_approved_documents_and_hashes(approved):
         assert d["approved"] is True
         for name in DOCS:
             assert d["approved_hash"][name] == validate.document_hash(load(design, name)), (app, name)
+        # R41: the API document is part of the approval
+        assert d["approved_hash"]["openapi.yaml"] == validate.document_hash(api_of(design)), app
         assert all(q["answer"] is not None for q in d["questions"])
         assert validate.validate(design, validate.Model(model(app))) == []
         text = "".join((design / n).read_text() for n in DOCS)
@@ -457,6 +459,9 @@ def test_leaving_out_an_operation_drops_the_row_actions_opening_it(approved):
     approve.remove_operations(docs, {"users.read"})
     rows = next(li for f in docs["screens.json"]["forms"] if f["name"] == "users" for li in f["lists"]
                 if li["name"] == "rows")
+    # R36: the delete program's read is an operation of its own: only the action opening the update read goes
+    assert [a["entry"] for a in rows["actions"]] == ["read_for_delete"]
+    approve.remove_operations(docs, {"users.read_for_delete"})
     assert rows["actions"] == []
 
 
@@ -487,7 +492,7 @@ def test_approval_chooses_the_login_program(fresh, capsys):
     assert A["claims"] == want["claims"] and A["session"] == want["session"]
     assert [(a["role"], a["forms"]) for a in A["access"]] == [(a["role"], a["forms"]) for a in want["access"]]
     assert A["access"][0]["operations"] == ["users.list", "users.create", "users.read", "users.update",
-                                            "users.delete"]     # the two reads are one (R20)
+                                            "users.read_for_delete", "users.delete"]   # two programs' reads (R36)
     assert next(f for f in load(design, "screens.json")["forms"] if f["name"] == "sign_on")["kind"] == "login"
     cols = [c for e in load(design, "entities.json")["entities"] for c in e["columns"] if c.get("role")]
     assert [c["field"] for c in cols] == ["cpy:CSUSR01Y#SEC-USR-PWD"]
@@ -578,6 +583,7 @@ def test_openapi_is_resource_shaped(approved):
         ("get", "/users/{key}"): "users_read",
         ("put", "/users/{key}"): "users_update",
         ("delete", "/users/{key}"): "users_delete",
+        ("get", "/users/{key}/read_for_delete"): "users_read_for_delete",     # R36: the delete program's own read
     }
     read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
@@ -591,18 +597,40 @@ def test_openapi_is_resource_shaped(approved):
     assert "requestBody" not in orders["paths"]["/orders/count"]["post"]     # no request fields
 
 
-def test_reads_with_one_key_and_response_are_one_read(approved):
-    """R20: the update and the delete programs' show steps read the same record and show the same fields: one
-    read, GET /users/{key}; the merge is recorded with the other program's evidence."""
+def test_reads_by_different_programs_never_merge(approved):
+    """R36: the update and the delete programs' show steps read the same record and show the same fields, but each
+    runs its own program, whose messages are its own: two reads; the first by program has the plain route, the
+    other its named one, and the delete entry runs the delete program's read (its x-messages are that program's)."""
     R = load(approved["carddemo"], "resources.json")
     reads = [o for o in R["resources"][0]["operations"] if o["kind"] == "read"]
-    assert [(o["name"], o["program"]) for o in reads] == [("read", "prog:COUSR02C")]
-    m = reads[0]["merged"]
-    assert [(x["operation"], x["program"]) for x in m] == [("read_for_delete", "prog:COUSR03C")] and m[0]["evidence"]
+    assert [(o["name"], o["program"]) for o in reads] == [("read", "prog:COUSR02C"),
+                                                          ("read_for_delete", "prog:COUSR03C")]
+    assert not any(o.get("merged") for o in reads)
     S = load(approved["carddemo"], "screens.json")
     users = next(f for f in S["forms"] if f["name"] == "users")
     assert [(e["name"], e["operation"]) for e in users["entries"] if e["kind"] == "view"] == [
-        ("read_for_update", "users.read"), ("read_for_delete", "users.read")]
+        ("read_for_update", "users.read"), ("read_for_delete", "users.read_for_delete")]
+    api = api_of(approved["carddemo"])
+    mine = {m["id"] for m in R["messages"] if "users.read_for_delete" in m["operations"]}
+    got = api["paths"]["/users/{key}/read_for_delete"]["get"]["x-messages"]
+    assert got and {m["id"] for m in got} == mine
+    assert all(m["id"].split("_")[0] == "cousr03c" or "cousr03c" in m["id"] for m in got), got
+
+
+def test_reads_by_one_program_with_one_key_and_response_are_one_read(approved):
+    """R20 as R36 keeps it: two reads by the same program with the same key and response are one read (the first
+    by name keeps its conversation, the other is recorded in its `merged`), every reference following."""
+    docs = {n: load(approved["carddemo"], n) for n in [*DOCS, "decisions.json"]}
+    r = docs["resources.json"]["resources"][0]
+    first = next(o for o in r["operations"] if o["name"] == "read")
+    r["operations"].append({**copy.deepcopy(first), "name": "read_again"})
+    users = next(f for f in docs["screens.json"]["forms"] if f["name"] == "users")
+    users["entries"].append({"name": "again", "kind": "view", "operation": "users.read_again"})
+    approve.normalize_operations(docs)
+    reads = [o for o in r["operations"] if o["kind"] == "read"]
+    assert [o["name"] for o in reads] == ["read", "read_for_delete"]
+    assert [x["operation"] for x in reads[0]["merged"]] == ["read_again"]
+    assert users["entries"][-1]["operation"] == "users.read"
 
 
 def test_routes_do_not_depend_on_other_operations(approved, fresh, capsys):
@@ -750,3 +778,59 @@ def test_openapi_cli_regenerates_and_refuses_changed_documents(approved, tmp_pat
     capsys.readouterr()
     assert openapi.main(["--model", str(model("carddemo")), "--design", str(design)]) == 1
     assert "approved_hash" in capsys.readouterr().out
+
+
+def test_a_changed_openapi_is_refused(approved, tmp_path, capsys):
+    """R41: openapi.yaml joins approved_hash: validate.py refuses an API document changed after the approval, and
+    openapi.py refuses to write one that is not the approved one (approve again)."""
+    design = tmp_path / "design"
+    shutil.copytree(approved["carddemo"], design)
+    api = api_of(design)
+    api["info"]["title"] = "Another API"
+    (design / "openapi.yaml").write_text(openapi.dump(api))
+    capsys.readouterr()
+    assert validate.main(["--design", str(design), "--model", str(model("carddemo"))]) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "decisions.json/approved_hash/openapi.yaml: does not match openapi.yaml (changed since approval: approve again)"]
+    D = load(design, "decisions.json")
+    D["approved_hash"]["openapi.yaml"] = "0" * 64        # as if approved with another generator
+    (design / "decisions.json").write_text(json.dumps(D))
+    assert openapi.main(["--model", str(model("carddemo")), "--design", str(design)]) == 1
+    assert "not the approved API document" in capsys.readouterr().out
+    assert api_of(design)["info"]["title"] == "Another API"        # nothing written
+
+
+def test_record_values_are_strings_with_their_cobol_type(approved):
+    """R40: every value is a string on the wire; a number's column says its digits, scale and sign
+    (x-cobol-type), a bytes column is base64."""
+    def strings(node):
+        if isinstance(node, dict):
+            t = node.get("type")
+            if t is not None and "properties" not in node and "items" not in node:
+                assert [x for x in (t if isinstance(t, list) else [t]) if x != "null"] == ["string"], node
+            for v in node.values():
+                strings(v)
+        elif isinstance(node, list):
+            for v in node:
+                strings(v)
+    for design in approved.values():
+        api = api_of(design)
+        strings({k: v for k, v in api["components"]["schemas"].items() if k != "Error"})
+        strings(api["paths"])
+    # the slice-1 records hold no number: validate.py's hand-written application has one (PART-QTY, PIC 9(5))
+    parts = api_of(FIX / "design")["components"]["schemas"]
+    qty = next(p for r in parts.values() for n, p in (r.get("properties") or {}).items() if n == "part_qty")
+    assert qty == {"type": "string", "x-cobol-type": {"numeric": True, "digits": 5, "scale": 0, "signed": False},
+                   "x-field": "cpy:PDPART#PART-QTY"}
+    users = api_of(approved["carddemo"])["components"]["schemas"]["users_record"]["properties"]
+    assert users["sec_usr_filler"]["contentEncoding"] == "base64"
+
+
+def test_approval_notes_each_rename_to_the_kind(fresh, capsys):
+    """Task 5: the kind-rename replaces the judgment's or the review's name: approve.py says so."""
+    design = fresh("carddemo")
+    decide(design, "carddemo")
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    notes = [x for x in out if x.startswith("NOTE: ")]
+    assert any(x.startswith("NOTE: users.read_for_update (prog:COUSR02C) is renamed users.read") for x in notes), out

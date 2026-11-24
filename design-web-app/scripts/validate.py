@@ -7,6 +7,9 @@
 `VALID: 5 documents`; exit 1 prints one `path: problem` line per problem (path = document name + JSON pointer);
 exit 2 prints `model: <problem>` when the model export cannot be read.
 
+Approved documents: decisions.json `approved_hash` holds the hash of each of the four documents and of
+<dir>/openapi.yaml (R41: the API document is part of the approval), which must be there and match.
+
 `--draft` checks the drafts discovery writes (`design/draft/`): an operation's `conversation` and `paging` may be
 null (not judged yet), `decisions.json` is read from <dir> or, when it is not there, from its parent, the drafts
 cannot be approved, and the approval hashes are not checked. Every other check runs.
@@ -22,6 +25,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+import yaml
 
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -311,8 +316,11 @@ def _pointer_exists(doc, pointer):
 
 
 class Cross:
-    def __init__(self, docs, model, draft=False):
+    def __init__(self, docs, model, draft=False, api=False):
+        """api: the API document (openapi.yaml) to check against approved_hash, None when it is missing, False
+        when it is not checked."""
         self.d, self.m, self.draft, self.problems = docs, model, draft, []
+        self.api = api
 
     def bad(self, path, problem):
         self.problems.append(f"{path}: {problem}")
@@ -354,6 +362,8 @@ class Cross:
 
     def run(self):
         for name, doc in self.d.items():
+            if name not in DOCUMENTS:
+                continue
             got = doc["model"]["index_id"]
             if got != self.m.index_id:
                 self.bad(f"{name}/model/index_id", f"{got} is not the model's index_id {self.m.index_id}")
@@ -517,8 +527,12 @@ class Cross:
             if program in self.m.units:
                 self.map_field(f"{xp}/fields_from/{n}/map_field", f["map_field"], fields, f"the screens of {program}")
             self.source(f"{xp}/fields_from/{n}/from", f["from"], ref, o, request, cursor, replayed)
+        claimed = {c["commarea_field"]: c["name"] for c in self.d["auth.json"]["claims"]}
         for n, s in enumerate(x["state_from"]):
             self.anyid(f"{xp}/state_from/{n}/field", s["field"])
+            if s["field"] in claimed:
+                self.bad(f"{xp}/state_from/{n}/field", f"{s['field']} is the COMMAREA field of the claim "
+                                                       f"{claimed[s['field']]}: who the user is comes from the JWT only")
             self.source(f"{xp}/state_from/{n}/from", s["from"], ref, o, request, cursor, replayed)
 
     def conversation(self, cp, ref, o, request, cursor, replayed, paging):
@@ -530,9 +544,13 @@ class Cross:
             self.exchange(f"{cp}/exchanges/{k}", x, ref, o, request, cursor, replayed)
         result = o["conversation"]["result"]
         tos = set()
+        secret = self.password_map_field()
         for n, f in enumerate(result["fields"]):
             if known:
                 self.map_field(f"{cp}/result/fields/{n}/map_field", f["map_field"], fields, owner)
+            if secret == (program, f["map_field"]):
+                self.bad(f"{cp}/result/fields/{n}/map_field", f"{f['map_field']} is the login's password field: a "
+                                                              "response never carries it")
             self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
         if known and result["message"] is not None:
             self.map_field(f"{cp}/result/message", result["message"], fields, owner)
@@ -776,6 +794,14 @@ class Cross:
                          f"screen program {p} is accounted for nowhere (no operation, form or left_out entry)")
 
     # ---- auth.json
+    def password_map_field(self):
+        """(login program, map field) of the login form's password field, or None."""
+        login = self.d["auth.json"]["login"]
+        form = self.form_names.get(login["form"]) if login else None
+        mf = next((f["map_field"] for f in (form or {}).get("fields") or [] if f["name"] == login["password_field"]),
+                  None)
+        return (login["program"], mf) if mf else None
+
     def auth(self):
         A = self.d["auth.json"]
         login = A["login"]
@@ -887,27 +913,52 @@ class Cross:
             for name in APPROVED:
                 if document_hash(self.d[name]) != D["approved_hash"][name]:
                     self.bad(f"decisions.json/approved_hash/{name}", f"does not match {name} (changed since approval)")
+            if self.api is not False:           # R41: the API document is part of the approval
+                if self.api is None:
+                    self.bad("openapi.yaml", "missing (approve.py writes it with the approval)")
+                elif document_hash(self.api) != D["approved_hash"]["openapi.yaml"]:
+                    self.bad("decisions.json/approved_hash/openapi.yaml",
+                             "does not match openapi.yaml (changed since approval: approve again)")
 
 
 # ---------------------------------------------------------------- entry
 
-def validate(design, model, draft=False):
-    """Every problem line (empty when the documents are valid)."""
+def read_api(design):
+    """<design>/openapi.yaml as data, None when it is not there; ValueError when it cannot be read."""
+    p = Path(design) / "openapi.yaml"
+    if not p.exists():
+        return None
+    try:
+        return yaml.safe_load(p.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        raise ValueError(f"openapi.yaml: cannot be read ({e})") from None
+
+
+def validate(design, model, draft=False, api=True):
+    """Every problem line (empty when the documents are valid). api=False: openapi.yaml is not checked against
+    approved_hash (openapi.py writing it again)."""
     docs, problems = check_schemas(design, draft)
     if problems:
         return problems
-    return Cross(docs, model, draft).run()
+    doc = False
+    if api and not draft:
+        try:
+            doc = read_api(design)
+        except ValueError as e:
+            return [str(e)]
+    return Cross(docs, model, draft, doc).run()
 
 
-def validate_documents(docs, model, draft=False):
-    """Every problem line of the five documents given in memory ({name: document}), as validate() reads them."""
+def validate_documents(docs, model, draft=False, api=False):
+    """Every problem line of the five documents given in memory ({name: document}), as validate() reads them; `api`
+    the API document to check against approved_hash (False: not checked)."""
     validators = _schemas(draft)
     problems = []
     for name in DOCUMENTS:
         problems += _schema_lines(validators[name], name, docs[name])
     if problems:
         return problems
-    return Cross(docs, model, draft).run()
+    return Cross(docs, model, draft, api).run()
 
 
 def main(argv=None):

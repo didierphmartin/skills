@@ -362,7 +362,7 @@
           "from": "version.old_qty"
          },
          {
-          "field": "cpy:PDCOMM#CM-USER",
+          "field": "cpy:PDCOMM#CM-FIRST",
           "from": "claim.user_id"
          }
         ],

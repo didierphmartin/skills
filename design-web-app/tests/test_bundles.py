@@ -678,6 +678,12 @@ def test_a_scope_the_program_does_not_give_comes_from_the_answer(tmp_path, capsy
         r["operations"] = ["users.nosuch"]
     code, out = place(app, design, bad, tmp_path, capsys)
     assert code == 1 and any(x.startswith("answer/rules/0/operations: names operations that are not") for x in out)
+    # an operation given as {operation, evidence}: its evidence is checked here too (membership in the program)
+    cited = copy.deepcopy(ans)
+    for r in cited["rules"]:
+        r["operations"] = [{"operation": "users.create", "evidence": ["ev:000000000000"]}]
+    code, out = place(app, design, cited, tmp_path, capsys)
+    assert code == 1 and "answer/rules/0/operations/0/evidence/0: unknown evidence id ev:000000000000" in out, out
     for r in ans["rules"]:
         r["operations"] = ["users.create"]
     code, out = place(app, design, ans, tmp_path, capsys)
@@ -822,6 +828,21 @@ def test_a_selection_value_with_no_row_action_is_a_question(tmp_path, capsys):
     q = next(q for q in docs(design)["decisions.json"]["questions"] if q["id"] == "row_action_cousr00c_sel")
     assert q["kind"] == "other" and q["document"] == "screens.json" and q["proposal"] == {"values": ["D", "d"],
                                                                                           "action": None}
+    assert judgment.resolve(docs(design)["screens.json"], q["path"])["name"] == "rows"
+
+
+def test_a_selection_column_with_no_action_and_no_in_rule_is_a_question(tmp_path, capsys):
+    """R31: an input column no row action maps, when no `in` rule of the program names its values: what selecting
+    a row does is not known, a question (values [], no action) at the list."""
+    design = _cousr00c_up_to(tmp_path, capsys)
+    ans = copy.deepcopy(answer("carddemo", "COUSR00C"))
+    ans["row_actions"] = []
+    ans["rules"] = [r for r in ans["rules"] if not (r["field"] == "sel" and r["kind"] == "in")]
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    q = next(q for q in docs(design)["decisions.json"]["questions"] if q["id"] == "row_action_cousr00c_sel")
+    assert q["proposal"] == {"values": [], "action": None} and q["evidence"]
+    assert "what selecting a row does is not known" in q["question"]
     assert judgment.resolve(docs(design)["screens.json"], q["path"])["name"] == "rows"
 
 

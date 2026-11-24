@@ -1,0 +1,11 @@
+{
+ "why": "approved_hash holds the API document's hash too (R41)",
+ "edits": [
+  {
+   "doc": "decisions.json",
+   "op": "delete",
+   "path": "/approved_hash/openapi.yaml"
+  }
+ ],
+ "expect": "decisions.json/approved_hash: missing 'openapi.yaml'"
+}

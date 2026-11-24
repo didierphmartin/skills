@@ -1,0 +1,12 @@
+{
+ "why": "who the user is comes from the JWT only: no state_from targets a claim's COMMAREA field (R38)",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/state_from/2/field",
+   "value": "cpy:PDCOMM#CM-USER"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/state_from/2/field: cpy:PDCOMM#CM-USER is the COMMAREA field of the claim user_id: who the user is comes from the JWT only"
+}

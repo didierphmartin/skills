@@ -3,14 +3,19 @@
 
     openapi.py --model <export dir> --design <dir>
 
-approve.py writes it at approval; this command writes it again from the approved documents (they must validate and
-match `approved_hash`). Exit 0 `OPENAPI: <file> (<n> paths)` · 1 the documents do not validate (their `path:
-problem` lines) · 2 unreadable input (`model: ...` / `NEED_SETTINGS: ...`).
+approve.py writes it at approval, and its hash joins `approved_hash` (R41); this command writes it again from the
+approved documents (they must validate and match `approved_hash`) when what it generates is the approved API
+document; one that differs (the generator changed, or the file was edited) is refused: approve again. Exit 0
+`OPENAPI: <file> (<n> paths)` · 1 the documents do not validate, or the API document is not the approved one
+(their `path: problem` lines) · 2 unreadable input (`model: ...` / `NEED_SETTINGS: ...`).
 
 The API is resource-shaped (references/documents.md, "openapi.yaml"): list `GET /<resource>` (the `cursor` query
 parameter), create `POST /<resource>`, read `GET /<resource>/{key}`, update `PUT /<resource>/{key}`, delete
 `DELETE /<resource>/{key}`, any other action `POST /<resource>[/{key}]/<action>`, the sign-on `POST /session`.
-Bodies of create and update are shaped by the stored record (`<resource>_record`, map lengths as hints);
+Bodies of create and update are shaped by the stored record (`<resource>_record`, map lengths as hints); every
+value is a JSON string (R40): a number is its text as typed (leading zeros kept; the program checks it), described
+by `x-cobol-type` {numeric, digits, scale, signed} for the client; a bytes value is the base64 of its bytes
+(`contentEncoding: base64`) both ways;
 responses carry the result's fields, the program's message, the rows and cursors of a list, the version token of a
 read that keeps values between its exchanges, the JWT and next form of the sign-on; the error model `{code,
 message, fields}`; JWT bearer security unless there is no login form (then a session id header per browser tab),
@@ -18,6 +23,7 @@ message, fields}`; JWT bearer security unless there is no login form (then a ses
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,7 +55,22 @@ KEYED = {"read": "get", "update": "put", "delete": "delete"}
 UNKEYED = {"list": "get", "create": "post"}
 
 
-def sql_schema(t):
+def cobol_type(t, model_type=None):
+    """x-cobol-type of a numeric column (R40): its digits, scale and sign, as the model's field type gives them."""
+    m = model_type or {}
+    if t.get("sql") == "decimal":
+        digits, scale = t.get("precision"), t.get("scale") or 0
+    else:
+        pic = re.findall(r"9\((\d+)\)|(9+)", str(m.get("source_type") or "").split("V")[0].upper())
+        digits = sum(int(a) if a else len(b) for a, b in pic) or None
+        scale = 0
+    return {"numeric": True, "digits": digits, "scale": scale,
+            "signed": m["signed"] if isinstance(m.get("signed"), bool) else None}
+
+
+def sql_schema(t, model_type=None):
+    """A stored value's schema. Every value is a string on the wire (R40): a number keeps the text typed or shown
+    (leading zeros, the program's own checks), `x-cobol-type` tells the client its digits, scale and sign."""
     sql = t.get("sql")
     if sql in ("char", "varchar"):
         return {"type": "string", **({"maxLength": t["length"]} if t.get("length") else {})}
@@ -58,10 +79,8 @@ def sql_schema(t):
     if sql == "bytes":
         return {"type": "string", "contentEncoding": "base64", **({"x-max-bytes": t["length"]} if t.get("length")
                                                                    else {})}
-    if sql in ("smallint", "integer", "bigint"):
-        return {"type": "integer", "format": "int64" if sql == "bigint" else "int32"}
-    if sql == "decimal":
-        return {"type": "number", "x-precision": t.get("precision"), "x-scale": t.get("scale")}
+    if sql in ("smallint", "integer", "bigint", "decimal"):
+        return {"type": "string", "x-cobol-type": cobol_type(t, model_type)}
     if sql in ("date", "time"):
         return {"type": "string", "format": sql}
     if sql == "timestamp":
@@ -124,7 +143,7 @@ class Api:
     def field_schema(self, fid):
         if fid in self.ex.fields:
             f = self.ex.fields[fid]
-            return {**sql_schema(discover._sql(f.get("type") or {}, f, None)), "x-field": fid}
+            return {**sql_schema(discover._sql(f.get("type") or {}, f, None), f.get("type")), "x-field": fid}
         return {"type": "string", "x-field": fid}
 
     def paging_state(self, o):
@@ -274,7 +293,8 @@ class Api:
         for name, e in self.tables.items():
             props = {}
             for c in e["columns"]:
-                s = {**sql_schema(c["type"]), "x-field": c["field"]}
+                s = {**sql_schema(c["type"], (self.ex.fields.get(c["field"]) or {}).get("type")),
+                     "x-field": c["field"]}
                 if c.get("role") == "password_hash":
                     s["writeOnly"] = True
                 props[c["name"]] = s
@@ -453,13 +473,18 @@ def main(argv=None):
         print(f"model: {e}")
         return 2
     design = Path(a.design)
-    lines = validate.validate(design, model)
+    lines = validate.validate(design, model, api=False)
     if lines:
         for line in lines:
             print(line)
         return 1
     docs = {n: json.loads((design / n).read_text(encoding="utf-8")) for n in validate.DOCUMENTS}
     api = generate(docs, ex)
+    approved = (docs["decisions.json"].get("approved_hash") or {}).get("openapi.yaml")
+    if validate.document_hash(yaml.safe_load(dump(api))) != approved:
+        print("openapi.yaml: what the approved documents give is not the approved API document (decisions.json "
+              "approved_hash/openapi.yaml): approve again (approve.py), which writes it and its hash")
+        return 1
     (design / "openapi.yaml").write_text(dump(api), encoding="utf-8")
     print(f"OPENAPI: {design / 'openapi.yaml'} ({len(api['paths'])} paths)")
     return 0

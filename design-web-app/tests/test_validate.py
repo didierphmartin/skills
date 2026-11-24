@@ -146,7 +146,8 @@ def test_canonical_json_and_hash():
 def test_valid_set_is_the_approved_one():
     hashes = json.loads((DESIGN / "decisions.json").read_text())["approved_hash"]
     for name, digest in hashes.items():
-        assert validate.document_hash(json.loads((DESIGN / name).read_text())) == digest, name
+        doc = validate.read_api(DESIGN) if name == "openapi.yaml" else json.loads((DESIGN / name).read_text())
+        assert validate.document_hash(doc) == digest, name
 
 
 def _draft(tmp_path):

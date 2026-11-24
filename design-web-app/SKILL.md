@@ -99,8 +99,9 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
    `{"script": "scripts/approve.py", "argv": ["--model", "<dir>", "--design", "<dir>", "--project", "<dir>"]}`
      (`--project` is read only when an answer chooses another program as the login form)
    - Exit 0 `APPROVED: ...`, `VALID: 5 documents`, `OPENAPI: <file> (<n> paths)`: the final documents
-     (`<design>/{resources,entities,screens,auth}.json`), `decisions.json` with `approved_hash`, and
-     `<design>/openapi.yaml` are written; the build skills can run.
+     (`<design>/{resources,entities,screens,auth}.json`), `decisions.json` with `approved_hash` (the four documents'
+     and openapi.yaml's hashes), and `<design>/openapi.yaml` are written; the build skills can run. A `NOTE: ...`
+     line says each operation the approval renamed to its kind (its plain route): show it to the person.
    - Exit 1: one `path: problem` line per problem, nothing written: `approved is false`, a question `is
      unanswered`, an answer approve.py `cannot apply` (it says which shape it takes), an entry still `decided_by
      discovery-proposal`, or the final documents' validator lines. Show them to the person; they fix
@@ -109,7 +110,9 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      so to the person; never edit the drafts by hand.
    - Exit 2 `model: ...` / `design: ...` / `NEED_SETTINGS: --project`: say which input and stop.
    - `{"script": "scripts/openapi.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}` writes
-     `openapi.yaml` again from the approved documents (exit 1 when they do not validate or their hash changed).
+     `openapi.yaml` again from the approved documents (exit 1 when they do not validate or their hash changed, or
+     when what it would write is not the approved API document: openapi.yaml's hash is in `approved_hash`, so a
+     different one needs a new approval).
 
 ## The documents
 

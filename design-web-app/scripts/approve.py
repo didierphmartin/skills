@@ -8,9 +8,10 @@ It refuses (exit 1, one `path: problem` line per problem, nothing written) while
 question is unanswered, when an answer cannot be applied (it says what to re-run instead), when an entry is still
 `decided_by: discovery-proposal` after the answers, or when the final documents do not validate. Otherwise it
 writes <design>/{resources,entities,screens,auth}.json (answers applied, the entries the answers decide
-`decided_by: review`), <design>/decisions.json (`approved_hash`: the sha256 of each document's canonical JSON;
-each question keeps its draft `path`, and gets `final_path` when its entry moved) and <design>/openapi.yaml, and
-prints `APPROVED: ...`, `VALID: 5 documents` and `OPENAPI: ...`. `--project` (the converted project) is needed
+`decided_by: review`), <design>/decisions.json (`approved_hash`: the sha256 of each document's canonical JSON,
+openapi.yaml's included (read as data: R41); each question keeps its draft `path`, and gets `final_path` when its
+entry moved) and <design>/openapi.yaml, and prints `APPROVED: ...`, `VALID: 5 documents` and `OPENAPI: ...` (and
+a `NOTE: ...` line for each operation the approval renames to its kind). `--project` (the converted project) is needed
 only when an answer chooses another program as the login form (its login is drafted again from the model).
 Exit 0 · 1 refused · 2 unreadable or missing input (`design: ...` / `model: ...` / `NEED_SETTINGS: ...`).
 
@@ -21,6 +22,8 @@ import copy
 import json
 import sys
 from pathlib import Path
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import discover  # noqa: E402
@@ -105,6 +108,8 @@ class Approval:
         self.docs["decisions.json"] = copy.deepcopy(decisions)
         self.model, self.ex, self.project = model, ex, project
         self.problems = []
+        self.notes = []        # what the approval did that no answer said (NOTE lines)
+        self.api = None        # the API document (openapi.yaml), once approved
         self.decided = []      # objects the answers decide (decided_by: review)
         self.pre = []          # per question, resolved before any answer is applied: (tokens, chain of objects)
         self.cur = None
@@ -146,7 +151,7 @@ class Approval:
             self.apply(i, q)
         if self.problems:
             return self.problems
-        normalize_operations(self.docs)
+        self.notes = normalize_operations(self.docs)
         for i, q in enumerate(D["questions"]):
             final = self.repoint(q, self.pre[i])
             if final != q["path"]:
@@ -164,7 +169,11 @@ class Approval:
         if self.problems:
             return self.problems
         D["approved_hash"] = {name: validate.document_hash(self.docs[name]) for name in DOCS}
-        lines = validate.validate_documents(self.docs, self.model)
+        # R41: the API document joins the approval, hashed as it is read back from openapi.yaml
+        self.api = openapi.generate(self.docs, self.ex)
+        api = yaml.safe_load(openapi.dump(self.api))
+        D["approved_hash"]["openapi.yaml"] = validate.document_hash(api)
+        lines = validate.validate_documents(self.docs, self.model, api=api)
         if lines:
             return ["after approval, the documents do not validate:"] + lines
         return []
@@ -473,7 +482,7 @@ class Approval:
                 return
             rename_form(self.docs, form["name"], value["name"])
         if value.get("title"):
-            form["title"] = value["title"]
+            judgment.retitle(self.S["forms"], form, value["title"])
         labels = value.get("labels") or {}
         known = {x["name"] for x in form["fields"]} | {c["name"] for x in form["lists"] for c in x["columns"]}
         for name in sorted(set(labels) - known):
@@ -651,19 +660,22 @@ def read_signature(r, o):
 
 
 def normalize_operations(docs):
-    """Reads of one resource with the same key and response become one read (the first by program, then name,
-    keeps its conversation; the others are recorded in its `merged`); then, per resource and kind (list, create,
-    read, update, delete), when no operation is named the kind, the first by program, then name, is renamed to it
-    (its route is then the plain one: documents.md, "openapi.yaml")."""
+    """Reads of one resource by the same program with the same key and response become one read (the first by name
+    keeps its conversation; the others are recorded in its `merged`); reads by different programs never merge (R36:
+    each runs its own program, whose messages are its own). Then, per resource and kind (list, create, read, update,
+    delete), when no operation is named the kind, the first by program, then name, is renamed to it (its route is
+    then the plain one: documents.md, "openapi.yaml"); the others keep their named routes. Returns a note per
+    rename."""
     R = docs["resources.json"]
     login = docs["auth.json"].get("login")
+    notes = []
     for r in R["resources"]:
         reads = sorted((o for o in r["operations"] if o["kind"] == "read"), key=lambda o: (o["program"], o["name"]))
         groups = {}
         for o in reads:
             sig = read_signature(r, o)
             if sig[0]:
-                groups.setdefault(json.dumps(sig), []).append(o)
+                groups.setdefault(json.dumps([o["program"], *sig]), []).append(o)
         for same in groups.values():
             keep, rest = same[0], same[1:]
             for o in rest:
@@ -685,6 +697,10 @@ def normalize_operations(docs):
                 old = ops[0]["name"]
                 ops[0]["name"] = kind
                 redirect_operation(docs, f"{r['name']}.{old}", f"{r['name']}.{kind}")
+                notes.append(f"NOTE: {r['name']}.{old} ({ops[0]['program']}) is renamed {r['name']}.{kind}: the "
+                             f"first {kind} of {r['name']} takes its kind's name and plain route (a name the judgment "
+                             f"or the review gave it is replaced; the form entries keep theirs)")
+    return notes
 
 
 def redirect_operation(docs, old, new):
@@ -916,10 +932,12 @@ def main(argv=None):
         return 2
     if problems:
         return 1
-    api = openapi.generate(ap_.docs, ex)
+    api = ap_.api
     for name in [*DOCS, "decisions.json"]:
         (design / name).write_text(dump(ap_.docs[name]), encoding="utf-8")
     (design / "openapi.yaml").write_text(openapi.dump(api), encoding="utf-8")
+    for note in ap_.notes:
+        print(note)
     answered = len(ap_.D["questions"])
     print(f"APPROVED: {len(DOCS)} documents, {answered} answers applied, "
           f"{len({id(x) for x in ap_.decided})} entries decided by review")

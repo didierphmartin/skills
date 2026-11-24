@@ -621,3 +621,52 @@ def test_queues_with_their_recoverability(carddemo, orders):
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
             for q in orders["resources.json"]["queues"]] == [
         ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]
+
+
+# --------------------------------------------------------------------------- R33: a map name is never a label
+
+
+def _map_names(*apps):
+    out = set()
+    for app in apps:
+        for f in sorted((app / "model" / "screens").glob("*.json")):
+            s = json.loads(f.read_text())
+            out |= {s.get("map"), s.get("mapset")}
+    return {n for n in out if n}
+
+
+def test_a_form_whose_screens_show_no_title_gets_a_readable_one_and_a_question(carddemo, orders):
+    """The sign-on map shows no title: the form's title is proposed from what it is (the login form: Sign on), the
+    form's name question says so; no title or navigation label of any form is a map name."""
+    maps = _map_names(CARDDEMO, ORDERS)
+    for docs in (carddemo, orders):
+        for f in docs["screens.json"]["forms"]:
+            assert f["title"] not in maps, f["name"]
+            assert not [n["label"] for n in f["navigation"] if n["label"] in maps], f["name"]
+    sign_on = next(f for f in carddemo["screens.json"]["forms"] if f["kind"] == "login")
+    assert sign_on["title"] == "Sign on"
+    assert {n["label"] for f in carddemo["screens.json"]["forms"] for n in f["navigation"]
+            if n["to"] == sign_on["name"]} == {"Sign on"}
+    q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == f"name_form_{sign_on['name']}")
+    assert "its screens show no title, so the title 'Sign on' is proposed" in q["question"]
+    assert q["proposal"]["title"] == "Sign on"
+    titled = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "name_form_cousr00c")
+    assert "its title is the screen's" in titled["question"]
+
+
+def test_the_title_is_looked_for_on_every_screen_of_the_form():
+    """_title returned inside its loop (the first screen only): a form whose second screen shows the title gets it."""
+    ex = discover.Export(CARDDEMO / "model")
+    d = discover.Discovery.__new__(discover.Discovery)
+    d.ex = ex
+    sign_on = next(s for s, x in ex.screens.items() if x.get("map") == "COSGN0A")
+    listed = next(s for s, x in ex.screens.items() if x.get("map") == "COUSR0A")
+    assert d._title([sign_on]) is None
+    assert d._title([sign_on, listed]) == "List Users"
+
+
+def test_readable_titles():
+    assert discover.readable_title("login", None, "x") == "Sign on"
+    assert discover.readable_title("menu", None, "x") == "Menu"
+    assert discover.readable_title("form", {"name": "stock_items"}, "x") == "Stock items"
+    assert discover.readable_title("form", None, "ordlist") == "Ordlist"

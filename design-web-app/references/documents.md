@@ -46,7 +46,7 @@ commit; every document refuses keys outside its schema.
 | key | content |
 |---|---|
 | `resources[]` | `name`; `store` (*store*); `record` (*record*: the record layout stored); `key` (*field of `record`*: the key field; null in a draft when discovery cannot tell, with a question); `operations[]`; citations; `decided_by` |
-| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource with the same key and response merged into this one; their entries now run it); citations; `decided_by` |
+| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource by the same program with the same key and response merged into this one; their entries now run it. Reads by different programs never merge: each runs its own program, whose messages are its own); citations; `decided_by` |
 | `request[]` | the request body's fields: `name`; `field` (*model id* of the record field whose type and length it has, or null) |
 | `conversation` | `exchanges[]` (at least one, in order) and `result` |
 | `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step) |
@@ -98,7 +98,7 @@ Column `role`:
 | `forms[]` | `name`; `title`; `kind`: `form`, `menu` (navigation only) or `login`; `first_failure_only` (optional: the form's programs, *units*, that check their inputs in one chain, e.g. EVALUATE TRUE, and show only the first failing check's message: for the program rules of those programs, `lines.unit`, the client shows the first failure only, in the rules' order; per program, so the programs of a merged form keep their own behaviour); `programs[]` (*units*); `screens[]` (*screens*: the BMS maps merged into this form; empty for a program with no screen); `resource` (resource name or null); `sections[]` `{name, title}`; `fields[]`; `lists[]`; `entries[]`; `keys[]`; `navigation[]`; `rules[]`; citations; `decided_by` |
 | `fields[]` | `name`; `screen` (one of the form's screens); `map_field`; `label` (or null); `length`; `type`: `text`, `numeric`, `decimal`, `date`; `input` (false = protected, shown only); `row`, `col` (the 3270 position); `section` (or null); citations. The same `name` on two screens of a merged form is one web field. |
 | `lists[]` | repeated rows shown as a table: `name`; `screen`; `rows` (the screen's page size); `columns[]` `{name, label, length, type, input, map_fields[] (one per row, in row order)}`; `actions[]` (optional, row actions); citations |
-| `actions[]` | the values of a selection column the list program maps to a transfer (an `EVALUATE` / `IF` on the selection leading to an XCTL with the row's key in the COMMAREA): `column` (an input column of the list); `values[]` (the selection values leading to it, e.g. `U` and `u`); `label`; `form` and `entry` (the entry of that form the target program's first show runs, a read of the selected key); `key_from` (the list column whose row value is the key); `lines` `{unit, from, to}` (the list program's test and XCTL); citations; `decided_by`. The client shows each as a button on every row (the selection column turns into these buttons) opening `entry` with the row's key filled in, and runs it. Judged (the list program's answer); a value the program's `in` rule on the column accepts but no action maps is a `decisions.json` question |
+| `actions[]` | the values of a selection column the list program maps to a transfer (an `EVALUATE` / `IF` on the selection leading to an XCTL with the row's key in the COMMAREA): `column` (an input column of the list); `values[]` (the selection values leading to it, e.g. `U` and `u`); `label`; `form` and `entry` (the entry of that form the target program's first show runs, a read of the selected key); `key_from` (the list column whose row value is the key); `lines` `{unit, from, to}` (the list program's test and XCTL); citations; `decided_by`. The client shows each as a button on every row (the selection column turns into these buttons) opening `entry` with the row's key filled in, and runs it. Judged (the list program's answer); a value the program's `in` rule on the column accepts but no action maps is a `decisions.json` question, and so is an input column no action maps when no `in` rule of the program names its values |
 | `entries[]` | what the form offers: `name`; `kind`: `list`, `add`, `edit`, `delete`, `view`, `action`; `operation` (opRef of an operation of the form's `resource`) |
 | `keys[]` | `aid`; `screen` (optional: one of the form's screens, the screen of a merged form the key belongs to; null or absent: every screen); `label` (the button text); `does`: `submit`, `entry` (runs the entry named in `target`), `navigate` (to the form named in `target`), `back`, `exit`, `clear`, `page_next`, `page_previous`; `target` (required for `entry` and `navigate`, else null); `then` (optional, only on a key that runs an entry or submits: what the client does once that succeeds, `{does: back}` (back to the calling form) or `{does: navigate, target: <form>}`, e.g. a terminal key that saves and then returns to its caller; null or absent: it stays); citations |
 | `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
@@ -127,7 +127,7 @@ A form of kind `login` means `login` is set: every other page and API call needs
 | key | content |
 |---|---|
 | `approved` | `false` until a person approves; `true` only with every question answered |
-| `approved_hash` | required when `approved` is true (else null or absent): `{"resources.json", "entities.json", "screens.json", "auth.json"}`, each the sha256 (lower-case hex) of that document's canonical JSON at approval. The build skills refuse documents whose hash differs. |
+| `approved_hash` | required when `approved` is true (else null or absent): `{"resources.json", "entities.json", "screens.json", "auth.json", "openapi.yaml"}`, each the sha256 (lower-case hex) of that document's canonical JSON at approval (`openapi.yaml` read as data). The build skills refuse documents whose hash differs, the API document included: a regenerated openapi.yaml that differs needs a new approval. |
 | `questions[]` | `id`; `kind`: `grouping`, `name`, `login`, `rule`, `condition`, `conversation`, `access`, `other`; `document` (one of the four other documents); `path` (JSON pointer into it: the entry the question is about, `""` for the whole document); `question`; `proposal` (the proposed answer, any JSON); `answer` (null while open); `final_path` (written at approval when the entry's pointer in the final documents differs from `path`, which stays the draft's; the validator checks it against the final documents); citations |
 
 **Canonical JSON** (what the hash is taken over), the same in every language: the document's JSON value written
@@ -185,7 +185,11 @@ form), messages (one `condition` question per program), operations whose rule ho
   question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
   protected field, `type` numeric for NUM; the label without its trailing `:` and runs of spaces), the repeated rows as a list (a column on only some of the rows stays
   separate fields, with a question; a column's label is the text above its first row), `entries` from its
-  operations, `title` from the first bright text in the top quarter of the map (else the map name). `kind` is
+  operations, `title` from the first bright text in the top quarter of the form's maps (the first map showing one).
+  A map name is never a label: when no map shows a title, the title proposed is what the form is (`Sign on` for
+  the login form, `Menu` for a menu, else the resource's or the form's name in words), and the form's `name`
+  question says it was proposed so; a navigation item a transfer adds is labelled with its target's title and
+  follows that title when the judgment or the review changes it. `kind` is
   `login` for the login program, `menu` for a program with a menu table and no operation, else `form`.
 - **Keys.** The keys the program tests (`keys` of the unit, HANDLE AID); ENTER is added when the program receives
   its map but tests other keys only. `label` from the map's key legend (`F3=Exit` → PF3, `PA1=…` → PA1), else the
@@ -257,7 +261,10 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   each exchange's key the paragraphs performed in the `WHEN DFH<key>` branch that tests it, and those they
   perform; a key the program tests no `WHEN DFH<key>` branch for, e.g. `IF EIBAID = ...`, is not derived: the
   answer gives the rule's `operations` or the rule is refused; a given scope must hold every derived operation and
-  may add others only with evidence of the lines that reach the check, since the reading can miss a path); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
+  may add others only with evidence, since the reading can miss a path. That evidence is checked for membership
+  only: its ids must be the program's, not that the cited lines reach the check; the review report shows every
+  scope a judgment added, with its evidence, for the person approving. When the scope cannot be derived, an
+  operation the answer gives as `{operation, evidence}` has its evidence checked the same way); a `custom` one gets a `rule` question. `first_failure_only` lists the programs whose answer says so
   (each program's answer sets its own entry). The rule's
   message must be moved inside its lines or right after them. A check that reads a store or depends on stored data is
   refused: its lines run a file command or perform a paragraph that runs one, or name a field of a record a file
@@ -270,7 +277,8 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   the names follow later renames like every entry reference). The evidence must cite an XCTL of the program to the
   target inside the action's lines. A value the program's `in` rule on the selection column accepts but no action
   maps becomes a question `row_action_<program>_<column>` (kind `other`, at the list: proposal `{values, action:
-  null}`, no row action for those values).
+  null}`, no row action for those values). An input column no action maps, when no `in` rule of the program names
+  the values it accepts, is the same question with `values: []`: what selecting a row does is not known.
 - **Login:** the login program's answer gives `login.compare_as` (`{transform, lines {from, to}, evidence}`):
   how the program transforms the typed password before comparing it; its lines must be the program's and, for a
   transform other than `as_is`, name the transform's intrinsic function (`UPPER-CASE`, `LOWER-CASE`, `TRIM`). Placed
@@ -330,7 +338,7 @@ question each of its messages, for the access or the login question the login an
 Answers are applied to the entries the questions point at in the drafts (resolved before any answer changes them).
 Questions keep their answers and their draft `path`; `final_path` gives the entry's place in the final documents
 when it moved (an entry removed: its nearest remaining parent), and `approved_hash` holds the hash of each final document
-(canonical JSON, above). The final documents are `<design>/{resources,entities,screens,auth}.json`, beside
+and of the API document written with them (canonical JSON, above; openapi.yaml as read back from its file). The final documents are `<design>/{resources,entities,screens,auth}.json`, beside
 `decisions.json` and `openapi.yaml`. Approving the same decisions again writes the same files.
 
 ## `openapi.yaml` — the API document
@@ -359,19 +367,25 @@ program names only in the `x-` keys). `info.title` is the application's name (th
 answer) followed by `API`.
 
 At approval the operations get this shape (`approve.py`, after the answers):
-1. Reads of one resource with the same key (a request field on the resource's key) and the same response (result
-   fields, rows, message, version values) are one read: the first in the order (program id, then operation name)
-   keeps its name and conversation (the backend runs it for all of them); each other is removed and recorded in
-   its `merged` with its program and evidence, and every reference to it (entries, rules, messages, access,
-   `uses_version`, blocked commands) names the kept read. Reads that differ (another key or response) stay apart.
-2. Per resource and kind, when no operation is named the kind, the first in the same order is renamed to it (and
-   every reference follows): that one has the plain route.
+1. Reads of one resource by the same program with the same key (a request field on the resource's key) and the
+   same response (result fields, rows, message, version values) are one read: the first by operation name keeps
+   its name and conversation (the backend runs it for all of them); each other is removed and recorded in its
+   `merged` with its program and evidence, and every reference to it (entries, rules, messages, access,
+   `uses_version`, blocked commands) names the kept read. Reads by different programs never merge (each runs its
+   own program, whose messages are its own: the delete screen's read is the delete program's), nor do reads that
+   differ (another key or response): they keep their named routes (`GET /<resource>/{key}/<operation>`).
+2. Per resource and kind, when no operation is named the kind, the first in the order (program id, then operation
+   name) is renamed to it (and every reference follows): that one has the plain route. approve.py prints a `NOTE`
+   line for each such rename (it replaces the name the judgment or the review gave; the form entries keep theirs).
 
 - **Inputs:** a read or delete takes only the key (and, as query parameters, any other request field its
   exchanges take a value from); a list's request fields are query parameters. A create or update body is shaped by
   the stored record (`x-record`): each request field that fills a record field is the record column (`$ref` to
   `<resource>_record/properties/<column>`, `x-request-field` its request name, `x-map-length` the map field's
-  length); others keep their request name as map text. An update's key is in the path; an update with
+  length); others keep their request name as map text. Every value is a JSON string, in requests and responses:
+  the programs check what is typed (no server-side data-entry validation), so a number is its text (leading zeros
+  kept, an empty or wrong value reaches the program and its own message answers); a bytes value is the base64 of its
+  bytes both ways (`contentEncoding: base64`). An update's key is in the path; an update with
   `uses_version` requires `version` (the token its read returned). There is no body when nothing goes in it.
   Password fields are `format: password`, `writeOnly`.
 - **Response (200):** the result's response fields (`to`, the text of their map fields; for a list, a field the
@@ -399,8 +413,10 @@ At approval the operations get this shape (`approve.py`, after the answers):
   `security`; every operation takes the `X-Session-Id` header (the per-tab session id).
 - **Messages:** `x-messages` `[{id, text, condition, field}]`, the messages attached to the operation.
 - **Records:** `components.schemas.<resource>_record`, one per table, referenced by the bodies and the key: its
-  columns with their types (`char` → string `maxLength`, `decimal` → number with `x-precision` / `x-scale`,
-  integers, dates), `x-field`, the `password_hash` column `writeOnly`, `x-primary-key`.
+  columns with their types (`char` → string `maxLength`; `decimal` and the integers → string with `x-cobol-type`
+  `{numeric: true, digits, scale, signed}`, the field's picture as the model gives it, for the client's own
+  formatting and checks; `bytes` → string, `contentEncoding: base64`, `x-max-bytes`; dates), `x-field`, the
+  `password_hash` column `writeOnly`, `x-primary-key`.
 
 ## Cross-checks (`validate.py`, after the schemas pass)
 
@@ -429,7 +445,9 @@ At approval the operations get this shape (`approve.py`, after the answers):
    each conditional `next` names a unit, its `when` field resolves or its claim is a claim, only the last has no
    condition; `next` is a unit; every value source resolves
    (`request.*` in `request`, `cursor.*` in `paging.cursor_keys`, `version.*` in the version of `uses_version`,
-   `claim.*` in `auth.json` claims).
+   `claim.*` in `auth.json` claims); no `state_from` targets a claim's `commarea_field` (who the user is comes
+   from the JWT only; the backend also puts the claims last); no result field of the login program is the login
+   form's password field (a response never carries it).
 9. Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the
    list's `rows`; `next_from` / `previous_from` keys are cursor keys. `uses_version` names a read of the same
    resource that has a `version`.
@@ -441,5 +459,6 @@ At approval the operations get this shape (`approve.py`, after the answers):
     claims fill COMMAREA fields; the session claim is not a `claims[]` name; access roles are login roles; access
     forms exist.
 12. Decisions: each `path` exists in its document; `approved: true` with an unanswered question is refused;
-    `approved_hash` matches every document (not for drafts; a draft cannot be approved). Final documents hold no
+    `approved_hash` matches every document and openapi.yaml, which must be there (not for drafts; a draft cannot
+    be approved). Final documents hold no
     `decided_by: discovery-proposal`.

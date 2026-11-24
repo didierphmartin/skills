@@ -761,11 +761,12 @@ class Discovery:
                               "model_ids": [sid], "evidence": _ev(s.get("evidence"))})
         entries = [{"name": o["name"], "kind": ENTRY_KIND[o["kind"]], "operation": f"{r['name']}.{o['name']}"}
                    for o in ops] if r else []
-        return {"name": name, "title": self._title(screens) or name, "kind": kind, "programs": [p.id],
+        title = self._title(screens)
+        return {"name": name, "title": title or readable_title(kind, r, name), "kind": kind, "programs": [p.id],
                 "screens": list(screens), "resource": r["name"] if r else None, "sections": [], "fields": fields,
                 "lists": lists, "entries": entries, "keys": self._form_keys(p, screens), "navigation": [],
                 "rules": rules, "model_ids": [p.id, *screens], "evidence": _ev(p.u.get("evidence")),
-                "decided_by": "discovery-proposal", "_menu": menu}
+                "decided_by": "discovery-proposal", "_menu": menu, "_untitled": title is None}
 
     def _layout(self, sid):
         s = self.ex.screens[sid]
@@ -797,13 +798,14 @@ class Discovery:
         return None
 
     def _title(self, screens):
+        """The title literal of the form's screens (a bright text in the top quarter that is no label), the first
+        screen showing one; None when none does (a map name is never a label: R33)."""
         for sid in screens:
             s = self.ex.screens[sid]
             top = (s.get("size") or {}).get("rows", 24) // 4
             for t in sorted(self._texts(s), key=lambda t: (t["row"], t["col"])):
                 if t["row"] <= top and "BRT" in (t.get("attrb") or []) and not t["initial"].strip().endswith(":"):
                     return t["initial"].strip()
-            return s.get("map")
         return None
 
     def _map_rules(self, field_name, f, sid, s):
@@ -1350,10 +1352,13 @@ class Discovery:
                      self.application_name(), *about)
         for i, f in enumerate(self.forms):
             f.pop("_menu", None)
+            untitled = f.pop("_untitled", False)
+            title_from = (f"its screens show no title, so the title {f['title']!r} is proposed from what the form is "
+                          f"(a map name is never shown to users)" if untitled else "its title is the screen's")
             self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
-                     f"Form {f['name']} ({', '.join(f['programs'])}): its name, title and field labels are taken from "
-                     f"the program and the map (labels without their trailing ':'), and every key only submits the "
-                     f"form: confirm or correct them.",
+                     f"Form {f['name']} ({', '.join(f['programs'])}): its name and field labels are taken from the "
+                     f"program and the map (labels without their trailing ':'), {title_from}, and every key only "
+                     f"submits the form: confirm or correct them.",
                      {"name": f["name"], "title": f["title"],
                       "labels": {x["name"]: x["label"] for x in f["fields"]},
                       "keys": {k["aid"]: {"label": k["label"], "does": k["does"]} for k in f["keys"]}},
@@ -1388,6 +1393,18 @@ def key_legend(text):
             aid = "P" + aid
         out.append((aid, label.strip()))
     return out
+
+
+def readable_title(kind, resource, name):
+    """A readable title for a form whose screens show none (R33: a map name is never a label): what the form is
+    (the sign-on, a menu, the form of a resource), else its name in words. Only a proposal: the form's name question
+    asks the review to confirm it."""
+    if kind == "login":
+        return "Sign on"
+    if kind == "menu":
+        return "Menu"
+    words = (resource["name"] if resource else name).replace("_", " ").strip()
+    return words[:1].upper() + words[1:] if words else "Form"
 
 
 def clean_label(text):
