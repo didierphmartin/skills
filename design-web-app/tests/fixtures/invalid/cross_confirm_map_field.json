@@ -1,0 +1,40 @@
+{
+ "why": "a confirming exchange reads its message where the message's field shows it",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "append",
+   "path": "/resources/1/operations/3/conversation/exchanges",
+   "value": {
+    "aid": "PF5",
+    "fields_from": [],
+    "state_from": [],
+    "ends_when": "the program saves"
+   }
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirms",
+   "value": true
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/exchanges/0/confirm_message",
+   "value": {
+    "id": "part_changed",
+    "map_field": "PNAME"
+   }
+  },
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/messages/3/map_fields",
+   "value": [
+    "MSG"
+   ]
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/exchanges/0/confirm_message/map_field: PNAME is not where part_changed is shown (its field reaches MSG)"
+}

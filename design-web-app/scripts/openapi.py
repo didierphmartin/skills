@@ -251,6 +251,9 @@ class Api:
         if res["message"] and not sign_on:
             props["message"] = {"type": ["string", "null"], "description": f"the program's message "
                                 f"({res['message']}); null when it sends none"}
+        if res.get("info_message") and not sign_on:
+            props["info_message"] = {"type": ["string", "null"], "description": f"the program's information line "
+                                     f"({res['info_message']}); null when it shows none"}
         if o["kind"] == "list" and res.get("rows"):
             form = next((f for f in self.S["forms"] for lst in f["lists"] if lst["name"] == res["rows"]["list"]
                          and any(e["operation"] == ref for e in f["entries"])), None)

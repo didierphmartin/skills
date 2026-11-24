@@ -274,6 +274,15 @@ DEFAULT_MESSAGE = {
 }
 
 
+def with_values(text, values):
+    """A rule message with each {NAME} replaced by the literal the design gives it (`message_values`)."""
+    if text is None:
+        return None
+    for v in values or []:
+        text = text.replace("{" + v["name"] + "}", v["value"].strip())
+    return text
+
+
 def form_rules(form, ops):
     """The form's data-entry rules as the client runs them: each distinct (field, screen, kind, params, message)
     once, a program rule with the operations it runs before (R13: the union of its copies' operations; a copy with
@@ -281,6 +290,11 @@ def form_rules(form, ops):
     chains = set(form.get("first_failure_only") or [])
     seen, rules = {}, []
     for r in form["rules"]:
+        # the literal the program moves into each {NAME} of its message on the path to the check (S12)
+        r = {**r, "message": with_values(r["message"], r.get("message_values")),
+             "params": {**r["params"], **({"messages": {k: with_values(t, r.get("message_values"))
+                                                       for k, t in r["params"]["messages"].items()}}
+                                          if isinstance(r["params"].get("messages"), dict) else {})}}
         key = json.dumps([r["field"], r.get("screen"), r["kind"], r["params"], r["message"]], sort_keys=True)
         program = r["origin"] == "program"
         operations = [o for o in r.get("operations") or [] if o in ops] if program else None

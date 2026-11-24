@@ -36,7 +36,11 @@
   "rule_accounts_acsph1a": true,
   "rule_accounts_acsph2a": true,
   "rule_accounts_dobyear": true,
-  "rule_accounts_acszipc": true
+  "rule_accounts_acszipc": true,
+  "message_accounts_opnyear": true,
+  "message_accounts_expyear": true,
+  "message_accounts_risyear": true,
+  "message_accounts_dobyear": true
  },
  "why": {
   "access_roles": {
@@ -93,7 +97,7 @@
   },
   "path_unique_ccxref_cxacaix": {
    "judgment": false,
-   "text": "Nothing in the export or the source folder states the alternate index's uniqueness (no IDCAMS DEFINE ALTERNATEINDEX, the CSD FILE definition says nothing about it): kept not unique, as proposed (an account may have several cards)."
+   "text": "Not unique, as proposed. The model export carries no JCL evidence, so it is cited here: CardDemo's app/jcl/XREFFILE.jcl lines 72-75 (sources/carddemo, outside the converted folder the model was made from) define the alternate index AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX over the CARDXREF KSDS with KEYS(11,25) (XREF-ACCT-ID) and NONUNIQUEKEY: an account may have several cards."
   },
   "key_custdat": {
    "judgment": false,
@@ -114,6 +118,22 @@
   "rule_accounts_acszipc": {
    "judgment": false,
    "text": "COACTUPC 1280-EDIT-US-STATE-ZIP-CD checks the state with the zip code's first two digits (88 VALID-US-STATE-ZIP-CD2-COMBO): a cross-field check, server only, message shown as returned."
+  },
+  "message_accounts_opnyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_expyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_risyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_dobyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
   }
  }
 }

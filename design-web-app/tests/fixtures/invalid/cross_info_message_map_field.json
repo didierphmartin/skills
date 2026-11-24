@@ -1,0 +1,12 @@
+{
+ "why": "the information line is a field of the program's screens",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/3/conversation/result/info_message",
+   "value": "NOSUCH"
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/3/conversation/result/info_message: NOSUCH is not a field of the screens of prog:PDUPD"
+}

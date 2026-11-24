@@ -324,7 +324,9 @@ def test_validators_are_the_design_rules_with_their_messages(built):
         want = [r["message"] if r["message"] is not None else build.DEFAULT_MESSAGE[r["kind"]](r["params"])
                 for r in build.form_rules(f, app_model(built["carddemo"])["operations"])]
         assert got == want, f["name"]
-        assert {r["message"] for r in f["rules"] if r["message"]} <= set(got)
+        # the design's message, each {NAME} replaced by the literal the program moves there (S12)
+        assert {build.with_values(r["message"], r.get("message_values")) for r in f["rules"] if r["message"]} <= set(got)
+        assert not any("{" in m for m in got if m)
     others = {m["text"] for m in R["messages"]} - rule_texts
     assert "User not found. Try again ..." in others and "User ID already exist..." in others
     every = "\n".join(p.read_text() for p in (built["carddemo"] / "src" / "validation").glob("*.ts"))
@@ -422,7 +424,8 @@ def fixture_names():
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
-               "read_for_update"}                  # the converted runtime's KeyedStore call
+               "read_for_update",                  # the converted runtime's KeyedStore call
+               "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)
     names, texts, maps = set(), set(), set()
     for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
@@ -478,3 +481,15 @@ def test_no_fixture_name_in_the_three_skills():
             hits += [f"{where} names {n}" for n in sorted(names) if names[n].search(text)]
             hits += [f"{where} holds the message {t!r}" for t in sorted(texts) if len(t) >= 8 and t in text]
     assert not hits, "\n".join(hits)
+
+
+def test_a_rule_message_takes_the_values_the_program_moves():
+    """S12: a message the program builds with STRING over a field ({NAME}) shows the literal the design cites for
+    it: the client's message reads as the program's."""
+    f = {"name": "x", "rules": [
+        {"field": "a", "kind": "required", "params": {}, "message": "{VAR-NAME} must be supplied.", "origin": "program",
+         "lines": {"unit": "u", "from": 5, "to": 6}, "operations": ["r.x"],
+         "message_values": [{"name": "VAR-NAME", "value": "Account Status", "lines": {"unit": "u", "from": 4, "to": 4},
+                             "model_ids": ["u#VAR-NAME"], "evidence": ["ev:000000000001"]}]}]}
+    (rule,) = build.form_rules(f, {"r.x": {}})
+    assert rule["message"] == "Account Status must be supplied."

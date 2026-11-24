@@ -477,3 +477,21 @@ def test_a_numbered_filler_is_the_codecs_filler():
     assert columns.field_name("cpy:CVACT01Y#FILLER-1") == "FILLER"
     assert columns.field_name("cpy:CSUSR01Y#SEC-USR-FILLER") == "SEC-USR-FILLER"
     assert columns.field_name("cpy:REC#FILLER-OF-X") == "FILLER-OF-X"
+
+
+def test_two_columns_on_one_codec_field_are_refused(venv, data_built, database):
+    """S15: a second FILLER item (FILLER-2) resolves to the codec's FILLER as the first does: the data plan refuses
+    it, naming the record and both columns, instead of binding two columns to one field."""
+    got = run(venv, data_built["zos"], """
+doc = schema.entities_doc()
+acct = next(e for e in doc['entities'] if e['store'] == 'file:ACCTDAT')
+filler = next(c for c in acct['columns'] if c['field'].endswith('#FILLER-1'))
+acct['columns'].append({**filler, 'name': 'filler_2', 'field': filler['field'][:-1] + '2'})
+try:
+    schema.entities(doc)
+    out['got'] = 'built'
+except ValueError as e:
+    out['got'] = str(e)
+""", database)
+    assert "acctdat" in got["got"] and "filler" in got["got"] and "filler_2" in got["got"], got
+    assert "FILLER" in got["got"] and "file:ACCTDAT" in got["got"]

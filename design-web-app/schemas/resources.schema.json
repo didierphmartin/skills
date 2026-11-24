@@ -227,6 +227,17 @@
                             }
                           },
                           "additionalProperties": false
+                        },
+                        "info_message": {
+                          "description": "optional: the map field of the program's information line (e.g. a success or 'presented above' text), returned as info_message beside message",
+                          "anyOf": [
+                            {
+                              "$ref": "common.schema.json#/$defs/mapField"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -422,7 +433,7 @@
                   }
                 },
                 "stores": {
-                  "description": "every store the units one request of the operation runs read, rewrite, write or delete (the resource's own store, a store reached beside it, an alternate-index path), one entry per store and access",
+                  "description": "the stores the operation's program and the units it reaches may touch (read, rewrite, write, delete), one entry per store and access; consumers must not infer read-only access or a transaction's scope from it",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -632,6 +643,13 @@
           },
           "decided_by": {
             "$ref": "common.schema.json#/$defs/decidedBy"
+          },
+          "map_fields": {
+            "description": "the map fields the message's field reaches (where the program shows it); drafted by discovery",
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/mapField"
+            }
           }
         },
         "additionalProperties": false

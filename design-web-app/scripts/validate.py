@@ -572,6 +572,9 @@ class Cross:
                     self.bad(xp + "/confirm_message/id", f"{cm['id']} is no message of {program} attached to {ref}")
                 if known:
                     self.map_field(xp + "/confirm_message/map_field", cm["map_field"], fields, owner)
+                if m is not None and m.get("map_fields") is not None and cm["map_field"] not in m["map_fields"]:
+                    self.bad(xp + "/confirm_message/map_field", f"{cm['map_field']} is not where {cm['id']} is shown "
+                                                                f"(its field reaches {', '.join(m['map_fields']) or 'no map field'})")
         result = o["conversation"]["result"]
         tos = set()
         secret = self.password_map_field()
@@ -584,6 +587,8 @@ class Cross:
             self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
         if known and result["message"] is not None:
             self.map_field(f"{cp}/result/message", result["message"], fields, owner)
+        if known and result.get("info_message") is not None:
+            self.map_field(f"{cp}/result/info_message", result["info_message"], fields, owner)
         nxt = result["next"]
         if isinstance(nxt, str):
             self.unit(f"{cp}/result/next", nxt)
@@ -793,6 +798,17 @@ class Cross:
                         self.bad(f"{fp}/rules/{j}/params/parts/{k}", f"no field named {part} in form {f['name']}")
                     elif k == 0 and part != r["field"]:
                         self.bad(f"{fp}/rules/{j}/params/parts/0", f"the first part is the rule's field {r['field']}")
+                texts = [r["message"], *((r["params"].get("messages") or {}).values() if r["kind"] == "date" else [])]
+                holes = {n for t in texts if t for n in re.findall(r"\{([^}]+)\}", t)}
+                filled = set()
+                for k, v in enumerate(r.get("message_values") or []):
+                    filled.add(v["name"])
+                    if v["name"] not in holes:
+                        self.bad(f"{fp}/rules/{j}/message_values/{k}/name", f"no {{{v['name']}}} in the rule's messages")
+                    self.rule_lines(f"{fp}/rules/{j}/message_values/{k}/lines", v["lines"], f)
+                for n in sorted(holes - filled):
+                    self.bad(f"{fp}/rules/{j}/message", f"{{{n}}} has no message_values entry: a message the program "
+                                                        f"fills at run time is no client message")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
                     if not any(q["document"] == "screens.json" and q["path"] == pointer

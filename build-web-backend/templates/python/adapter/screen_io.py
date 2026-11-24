@@ -24,7 +24,7 @@ response is read, so a response that cannot be read rolls it back. Any failure o
 refusal, an error) rolls it back by each store's and queue's recoverability (adapter/work.py).
 
 The response is read from the last exchange's own program: the map fields `result.fields` names (those of the
-API document's response), its message (trailing spaces dropped, null when not sent), a list's rows (the screen
+API document's response), its message and information line (trailing spaces dropped, null when not sent), a list's rows (the screen
 list's rows that hold a value) and its cursors, a read's version token, the form of a conditional transfer.
 The sign-on (auth.json login): the typed password is verified against the stored hash before the program reads
 the user (as the program compares it: compare_as), the program's transfer to another program is a sign-on (the
@@ -476,6 +476,9 @@ class ScreenIO:
         msg_field = op.result.get("message")
         if "message" in op.response:
             body["message"] = _shown(out_map.get(msg_field)) if msg_field else None
+        info_field = op.result.get("info_message")       # the program's information line (S14)
+        if "info_message" in op.response:
+            body["info_message"] = _shown(out_map.get(info_field)) if info_field else None
         for f in op.result.get("fields") or []:
             if f["to"] in op.response:
                 body[f["to"]] = _shown(out_map.get(f["map_field"])) or ""

@@ -416,7 +416,7 @@
    "proposal": {
     "keep": true,
     "description": "the date of birth (year, month, day) is before today's date",
-    "message": ":cannot be in the future ",
+    "message": "{WS-EDIT-VARIABLE-NAME}:cannot be in the future ",
     "runs": "server only, message shown as returned"
    },
    "answer": true,
@@ -448,13 +448,101 @@
     "ev:692cef88c5f2",
     "ev:1c48235cb675"
    ]
+  },
+  {
+   "id": "message_accounts_opnyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/59",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_expyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/68",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_risyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/77",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_dobyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/86",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
   }
  ],
  "approved_hash": {
-  "resources.json": "28cf848ef318aebb91a5a0de37abd5f7cc563fb5227e53b5da9df15b10ae52c6",
+  "resources.json": "5294ad5765cbae86a6392a0ae63778f9abdabb3d710ea323e74f66b1bf268263",
   "entities.json": "26b7aa998a74667ba1197266640be0f569719db3fc617ad9452151b8b00be5e7",
-  "screens.json": "bba861ddeb79ad4a57d5481a33f928c3bc8114885d05800ed23500cec41d651a",
+  "screens.json": "42660eaedde994172faabaeac0f08b5c06b7722d5e5894bfad0f49e86a4220c3",
   "auth.json": "a2a23280e81d7efbdd654749d41a78e64d801a2813f3a3edd712af18d42333ab",
-  "openapi.yaml": "0efcde05f1dd61e9514dba0284abb78f98c0a6ea864c897c20e5ee6d8b2b8a61"
+  "openapi.yaml": "c2b28670a81715f1ba6689110daf1160e78fe717640b11c38654a64d75c1a080"
  }
 }

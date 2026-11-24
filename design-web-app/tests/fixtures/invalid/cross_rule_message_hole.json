@@ -1,0 +1,12 @@
+{
+ "why": "a client message holds no value the program fills at run time",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/message",
+   "value": "Part {PART-KEY} can NOT be empty..."
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/1/message: {PART-KEY} has no message_values entry: a message the program fills at run time is no client message"
+}

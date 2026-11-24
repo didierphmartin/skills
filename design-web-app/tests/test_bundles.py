@@ -184,7 +184,9 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
     assert ids == ["access_roles", "application_name", "bytes_usrsec_sec_usr_filler", "key_custdat",
-                   "login_form", *[f"menu_option_comen01c_{n}" for n in (3, 4, 5, 8)], "not_available_coadm01c",
+                   "login_form", *[f"menu_option_comen01c_{n}" for n in (3, 4, 5, 8)],
+                   *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
+                   "not_available_coadm01c",
                    "not_available_comen01c", "path_ccxref_cxacaix", "path_unique_ccxref_cxacaix",
                    "rule_accounts_acsph1a", "rule_accounts_acsph2a", "rule_accounts_acszipc", "rule_accounts_dobyear",
                    "update_password_not_required", "update_pf3_save_and_back"]
@@ -875,3 +877,19 @@ def test_the_bundle_of_a_list_with_a_selection_asks_for_row_actions(tmp_path, ca
     design = _cousr00c_up_to(tmp_path, capsys)
     code, b = bundle(CARDDEMO, design, capsys, "prog:COUSR00C")
     assert code == 0 and b["answer_template"]["row_actions"] == []
+
+
+def test_a_message_value_off_the_checks_path_is_refused(tmp_path, capsys):
+    """S12: a rule's message value must be the literal the program moves on the path to the check: 'Open Date'
+    (moved before the open date's check) is refused for the account status, and so is a literal moved nowhere."""
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COACTUPC")
+    ans = copy.deepcopy(answer("carddemo", "COACTUPC"))
+    k = next(i for i, r in enumerate(ans["rules"]) if r["field"] == "acsttus" and r["kind"] == "required")
+    ans["rules"][k]["message_values"][0].update({"value": "Open Date", "line": 1478})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and f"answer/rules/{k}/message_values/0/line: the MOVE at line 1478 does not reach the check at " \
+        f"line 1861" in "\n".join(out), out
+    ans["rules"][k]["message_values"][0].update({"value": "Account State", "line": 1472})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any("moves no 'Account State' into WS-EDIT-VARIABLE-NAME at line 1472" in x for x in out), out

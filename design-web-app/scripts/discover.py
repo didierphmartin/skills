@@ -1197,7 +1197,9 @@ class Discovery:
                 r = p.routine_at(line)
                 self.messages.append({
                     "id": unique(f"{name_of(p.name)}_{len([m for m in self.messages if m['program'] == uid]) + 1}", ids),
-                    "text": text, "program": uid, "field": target, "condition": None, "operations": refs,
+                    "text": text, "program": uid, "field": target,
+                    "map_fields": sorted({outs[o][1]["name"] for o in p.reaches(target) & set(outs)}),
+                    "condition": None, "operations": refs,
                     "forms": forms, "model_ids": [r["id"]] if r else [uid],
                     "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery-proposal"})
             mine = [i for i, m in enumerate(self.messages) if m["program"] == uid]

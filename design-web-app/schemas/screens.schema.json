@@ -653,6 +653,59 @@
                     "$ref": "common.schema.json#/$defs/opRef"
                   },
                   "uniqueItems": true
+                },
+                "message_values": {
+                  "description": "the literal each {NAME} of the rule's messages takes: the program MOVEs it into the field NAME on the path to the check (the client puts it in place of {NAME})",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "value",
+                      "lines",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "lines": {
+                        "description": "the COBOL lines of the program's check: unit (one of the form's programs) and its first and last line",
+                        "type": "object",
+                        "required": [
+                          "unit",
+                          "from",
+                          "to"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false,
@@ -812,6 +865,25 @@
                             "minItems": 2,
                             "uniqueItems": true,
                             "description": "the form fields typed apart whose values, in this order, make the date (the rule's field is the first)"
+                          },
+                          "messages": {
+                            "type": "object",
+                            "description": "the program's own message per failure kind it checks before any date service (day 31 in a 30-day month, February 30, February 29 of a year that is no leap year)",
+                            "properties": {
+                              "day_31": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "february_30": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "february_29": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "additionalProperties": false
                           }
                         },
                         "additionalProperties": false

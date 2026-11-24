@@ -351,7 +351,9 @@ values). Nothing in it names an application: every name comes from `design/` and
   field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
   refuses a `state_from` on a claim's field). A later exchange starts from the
   COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A field the
-  storage does not hold once, or fields in no single item, stop the start (or the request: 500) naming them.
+  storage does not hold once, or fields in no single item, are logged at the start and that operation answers 500
+  naming them; the other operations serve (S11: a program keeping its own COMMAREA area after the shared one, moved
+  by reference modification, is not placed yet; once the layout places such an area, the start fails fast again).
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
@@ -399,6 +401,8 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
 **The response** is read from the last exchange's own program (its last SEND MAP), trailing spaces dropped:
 - the `result.fields` the API document's response holds (a list's paging state, e.g. a page number, is not);
 - `message`: the map field `result.message` (null when not sent);
+- `info_message`: the map field `result.info_message`, the program's information line, when the design names one
+  (null when not sent);
 - a list's `rows`: the `screens.json` list's rows that hold a value (each column under its `to`); `next_cursor`
   and `previous_cursor` carry the paging keys (`next_from` / `previous_from`, read from the COMMAREA the program
   returned) and the direction, signed: no next page after a page shorter than the screen's (the program reached

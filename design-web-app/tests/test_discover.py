@@ -914,7 +914,9 @@ def test_a_copybook_in_the_procedure_is_read_at_its_copy_line(carddemo):
              {"file": "a.cbl", "lines": [12, 12], "text": "       P3."}]
     assert cobol_scan.code_lines(parts, "fixed", "a.cbl") == [
         (10, "P1."), (11, "    COPY CPY1."), (11, "P2."), (11, "    MOVE 'X' TO Y."), (12, "P3.")]
-    year = next(m for m in carddemo["resources.json"]["messages"] if m["text"] == " : Year must be supplied.")
+    # (STRING FUNCTION TRIM(WS-EDIT-VARIABLE-NAME) ' : Year ...': the FUNCTION over one field shows as {NAME}, S12)
+    year = next(m for m in carddemo["resources.json"]["messages"]
+                if m["text"] == "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.")
     assert year["program"] == "prog:COACTUPC"
 
 

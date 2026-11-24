@@ -1081,7 +1081,7 @@ def test_date_check_by_a_called_routine_becomes_a_date_rule(approved):
     design = approved["carddemo"]
     form = next(f for f in load(design, "screens.json")["forms"] if f["name"] == "accounts")
     dates = [r for r in form["rules"] if r["kind"] == "date"]
-    assert [r["params"] for r in dates] == [
+    assert [{k: v for k, v in r["params"].items() if k != "messages"} for r in dates] == [
         {"format": "YYYYMMDD", "parts": ["opnyear", "opnmon", "opnday"]},
         {"format": "YYYYMMDD", "parts": ["expyear", "expmon", "expday"]},
         {"format": "YYYYMMDD", "parts": ["risyear", "rismon", "risday"]},
@@ -1112,3 +1112,50 @@ def test_approval_applies_a_table_key_answer(fresh, capsys):
     decide(design, "carddemo", answers)                       # approval works from the drafts again
     code, out = run_approve("carddemo", design, capsys)
     assert code == 1 and any("key_custdat" in x and "a field id of the record cpy:CVCUS01Y" in x for x in out), out
+
+
+def test_a_rule_message_takes_the_literal_the_program_moves_on_the_path(approved):
+    """S12: COACTUPC's edits STRING FUNCTION TRIM(WS-EDIT-VARIABLE-NAME) into their messages; each rule cites the
+    literal the program MOVEs there before performing the check (MOVE 'Account Status' ..., then 1220-EDIT-YESNO)."""
+    form = next(f for f in load(approved["carddemo"], "screens.json")["forms"] if f["name"] == "accounts")
+    req = next(r for r in form["rules"] if r["field"] == "acsttus" and r["kind"] == "required")
+    assert req["message"] == "{WS-EDIT-VARIABLE-NAME} must be supplied."
+    (v,) = req["message_values"]
+    assert (v["name"], v["value"], v["lines"]["from"]) == ("WS-EDIT-VARIABLE-NAME", "Account Status", 1472)
+    assert "MOVE 'Account Status'" in source_line("prog:COACTUPC", 1472)
+    ssn = next(r for r in form["rules"] if r["field"] == "actssn1" and r["kind"] == "pattern")
+    assert ssn["message_values"][0]["value"] == "SSN: First 3 chars"     # moved in the check's own paragraph
+    for r in form["rules"]:                                             # no client message keeps a hole
+        names = set(re.findall(r"\{([^}]+)\}", r["message"] or ""))
+        assert names <= {v["name"] for v in r.get("message_values") or []}, r
+
+
+def test_a_message_with_run_time_values_is_no_client_message(approved):
+    """S13: the date service's message carries the severity and message number it returns: no client message (a
+    question); the date rule carries the program's own messages for the failures it checks before the call."""
+    design = approved["carddemo"]
+    S = load(design, "screens.json")
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "accounts")
+    j, date = next((j, r) for j, r in enumerate(S["forms"][i]["rules"]) if r["kind"] == "date"
+                   and r["field"] == "opnyear")
+    assert date["message"] is None
+    assert date["params"]["messages"] == {
+        "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+        "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+        "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."}
+    assert date["message_values"][0]["value"] == "Open Date"
+    q = next(q for q in load(design, "decisions.json")["questions"] if q["id"] == "message_accounts_opnyear")
+    assert q["kind"] == "rule" and q.get("final_path", q["path"]) == f"/forms/{i}/rules/{j}"
+    assert "{WS-SEVERITY}" in q["question"] and q["proposal"]["message"] is None
+
+
+def test_the_information_line_is_returned(approved):
+    """S14: the account programs show their information line in INFOMSG (the save's 'Changes committed to database'):
+    the result names it and the API returns info_message."""
+    _, _, ops = account_ops(approved["carddemo"])
+    assert {n: o["conversation"]["result"].get("info_message") for n, o in ops.items()} == {
+        "read": "INFOMSG", "read_for_update": "INFOMSG", "update": "INFOMSG"}
+    put = api_of(approved["carddemo"])["paths"]["/accounts/{key}"]["put"]
+    assert {"message", "info_message"} <= set(ok_of(put)["properties"])
+    users = api_of(approved["carddemo"])["paths"]["/users/{key}"]["put"]
+    assert "info_message" not in ok_of(users)["properties"]      # the user programs have no information line

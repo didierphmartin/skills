@@ -152,7 +152,8 @@ class Scan:
     qualifiers) -> id or None`.
 
     - moves: [(line, source, [target ids])]; source is ("lit", text), ("fig", word), ("id", field id) or
-      ("fn", [field ids]) (a FUNCTION over fields); STRING ... INTO gives ("string", [("lit", text) | ("id", id)]).
+      ("fn", [field ids]) (a FUNCTION over fields); STRING ... INTO gives ("string", [("lit", text) | ("id", id) | ("fid", id)]) (`fid`: a FUNCTION over one
+      field, e.g. TRIM: shown as that field, no value flow of its own).
     - sets: [(line, [names])] for `SET name [name]... TO TRUE` (condition names, upper case, unresolved: an 88
       level is no data name).
     - compares: [(line, id, id)] for `A = B`, `A NOT = B` (both data names).
@@ -335,7 +336,9 @@ class Scan:
                         j += 2 if j + 1 < len(t) and t[j + 1][1] != "BY" else 3
                         continue
                     src, k = self._operand(j)
-                    if src[0] in ("lit", "id"):
+                    if src[0] == "fn" and len(src[1]) == 1:
+                        src = ("fid", src[1][0])     # a FUNCTION over one field (TRIM, UPPER-CASE): its value
+                    if src[0] in ("lit", "id", "fid"):
                         parts.append(src)
                     j = max(k, j + 1)
                 if j < len(t) and t[j][1] == "INTO":

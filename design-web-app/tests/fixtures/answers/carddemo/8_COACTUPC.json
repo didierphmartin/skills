@@ -211,6 +211,7 @@
       }
      ],
      "message": "ERRMSG",
+     "info_message": "INFOMSG",
      "next": null,
      "state_to": []
     }
@@ -851,6 +852,7 @@
     "result": {
      "fields": [],
      "message": "ERRMSG",
+     "info_message": "INFOMSG",
      "next": null,
      "state_to": []
     }
@@ -1739,6 +1741,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Account Status",
+     "line": 1472,
+     "evidence": [
+      "ev:29300551d238"
+     ]
+    }
    ]
   },
   {
@@ -1768,6 +1780,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Account Status",
+     "line": 1472,
+     "evidence": [
+      "ev:29300551d238"
+     ]
+    }
    ]
   },
   {
@@ -1790,6 +1812,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Primary Card Holder",
+     "line": 1657,
+     "evidence": [
+      "ev:a766b6d9d3b9"
      ]
     }
    ]
@@ -1821,6 +1853,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Primary Card Holder",
+     "line": 1657,
+     "evidence": [
+      "ev:a766b6d9d3b9"
+     ]
+    }
    ]
   },
   {
@@ -1845,6 +1887,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
+     ]
+    }
    ]
   },
   {
@@ -1867,6 +1919,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
      ]
     }
    ]
@@ -1896,6 +1958,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
+     ]
+    }
    ]
   },
   {
@@ -1922,6 +1994,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
+     ]
+    }
    ]
   },
   {
@@ -1944,6 +2026,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
      ]
     }
    ]
@@ -1973,6 +2065,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
+     ]
+    }
    ]
   },
   {
@@ -1995,6 +2097,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
      ]
     }
    ]
@@ -2022,6 +2134,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
      ]
     }
    ]
@@ -2035,7 +2157,12 @@
      "opnyear",
      "opnmon",
      "opnday"
-    ]
+    ],
+    "messages": {
+     "day_31": "coactupc_46",
+     "february_30": "coactupc_47",
+     "february_29": "coactupc_48"
+    }
    },
    "message": "coactupc_49",
    "lines": {
@@ -2057,6 +2184,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Open Date",
+     "line": 1478,
+     "evidence": [
+      "ev:708cd9239543"
+     ]
+    }
    ]
   },
   {
@@ -2081,6 +2218,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
+     ]
+    }
    ]
   },
   {
@@ -2103,6 +2250,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
      ]
     }
    ]
@@ -2132,6 +2289,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
+     ]
+    }
    ]
   },
   {
@@ -2158,6 +2325,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
+     ]
+    }
    ]
   },
   {
@@ -2180,6 +2357,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
      ]
     }
    ]
@@ -2209,6 +2396,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
+     ]
+    }
    ]
   },
   {
@@ -2231,6 +2428,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
      ]
     }
    ]
@@ -2258,6 +2465,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
      ]
     }
    ]
@@ -2271,7 +2488,12 @@
      "expyear",
      "expmon",
      "expday"
-    ]
+    ],
+    "messages": {
+     "day_31": "coactupc_46",
+     "february_30": "coactupc_47",
+     "february_29": "coactupc_48"
+    }
    },
    "message": "coactupc_49",
    "lines": {
@@ -2293,6 +2515,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Expiry Date",
+     "line": 1490,
+     "evidence": [
+      "ev:c0adc856d433"
+     ]
+    }
    ]
   },
   {
@@ -2317,6 +2549,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
+     ]
+    }
    ]
   },
   {
@@ -2339,6 +2581,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
      ]
     }
    ]
@@ -2368,6 +2620,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
+     ]
+    }
    ]
   },
   {
@@ -2394,6 +2656,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
+     ]
+    }
    ]
   },
   {
@@ -2416,6 +2688,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
      ]
     }
    ]
@@ -2445,6 +2727,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
+     ]
+    }
    ]
   },
   {
@@ -2467,6 +2759,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
      ]
     }
    ]
@@ -2494,6 +2796,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
      ]
     }
    ]
@@ -2507,7 +2819,12 @@
      "risyear",
      "rismon",
      "risday"
-    ]
+    ],
+    "messages": {
+     "day_31": "coactupc_46",
+     "february_30": "coactupc_47",
+     "february_29": "coactupc_48"
+    }
    },
    "message": "coactupc_49",
    "lines": {
@@ -2527,6 +2844,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Reissue Date",
+     "line": 1503,
+     "evidence": [
+      "ev:ba40dd682a32"
      ]
     }
    ]
@@ -2553,6 +2880,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2575,6 +2912,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
      ]
     }
    ]
@@ -2604,6 +2951,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2630,6 +2987,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2652,6 +3019,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
      ]
     }
    ]
@@ -2681,6 +3058,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2703,6 +3090,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
      ]
     }
    ]
@@ -2732,6 +3129,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2743,7 +3150,12 @@
      "dobyear",
      "dobmon",
      "dobday"
-    ]
+    ],
+    "messages": {
+     "day_31": "coactupc_46",
+     "february_30": "coactupc_47",
+     "february_29": "coactupc_48"
+    }
    },
    "message": "coactupc_49",
    "lines": {
@@ -2765,6 +3177,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:2421666b304e"
+     ]
+    }
    ]
   },
   {
@@ -2787,6 +3209,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Credit Limit",
+     "line": 1484,
+     "evidence": [
+      "ev:13497e38e913"
      ]
     }
    ]
@@ -2816,6 +3248,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Credit Limit",
+     "line": 1484,
+     "evidence": [
+      "ev:13497e38e913"
      ]
     }
    ]
@@ -2842,6 +3284,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Cash Credit Limit",
+     "line": 1496,
+     "evidence": [
+      "ev:267989e6b0ae"
+     ]
+    }
    ]
   },
   {
@@ -2871,6 +3323,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Cash Credit Limit",
+     "line": 1496,
+     "evidence": [
+      "ev:267989e6b0ae"
+     ]
+    }
    ]
   },
   {
@@ -2893,6 +3355,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Balance",
+     "line": 1509,
+     "evidence": [
+      "ev:dbd6a87a81eb"
      ]
     }
    ]
@@ -2922,6 +3394,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Balance",
+     "line": 1509,
+     "evidence": [
+      "ev:dbd6a87a81eb"
      ]
     }
    ]
@@ -2948,6 +3430,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Cycle Credit Limit",
+     "line": 1515,
+     "evidence": [
+      "ev:79524cf7ec5d"
+     ]
+    }
    ]
   },
   {
@@ -2977,6 +3469,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Cycle Credit Limit",
+     "line": 1515,
+     "evidence": [
+      "ev:79524cf7ec5d"
+     ]
+    }
    ]
   },
   {
@@ -2999,6 +3501,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Cycle Debit Limit",
+     "line": 1522,
+     "evidence": [
+      "ev:eca27f70cc2f"
      ]
     }
    ]
@@ -3028,6 +3540,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Current Cycle Debit Limit",
+     "line": 1522,
+     "evidence": [
+      "ev:eca27f70cc2f"
      ]
     }
    ]
@@ -3056,6 +3578,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN: First 3 chars",
+     "line": 2439,
+     "evidence": [
+      "ev:4e953d469f26"
+     ]
+    }
    ]
   },
   {
@@ -3080,6 +3612,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN: First 3 chars",
+     "line": 2439,
+     "evidence": [
+      "ev:4e953d469f26"
      ]
     }
    ]
@@ -3111,6 +3653,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN: First 3 chars",
+     "line": 2439,
+     "evidence": [
+      "ev:4e953d469f26"
+     ]
+    }
    ]
   },
   {
@@ -3140,6 +3692,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN: First 3 chars",
+     "line": 2439,
+     "evidence": [
+      "ev:4e953d469f26"
+     ]
+    }
    ]
   },
   {
@@ -3166,6 +3728,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN 4th & 5th chars",
+     "line": 2469,
+     "evidence": [
+      "ev:56431216f660"
+     ]
+    }
    ]
   },
   {
@@ -3190,6 +3762,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN 4th & 5th chars",
+     "line": 2469,
+     "evidence": [
+      "ev:56431216f660"
      ]
     }
    ]
@@ -3221,6 +3803,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN 4th & 5th chars",
+     "line": 2469,
+     "evidence": [
+      "ev:56431216f660"
+     ]
+    }
    ]
   },
   {
@@ -3250,6 +3842,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN 4th & 5th chars",
+     "line": 2469,
+     "evidence": [
+      "ev:56431216f660"
+     ]
+    }
    ]
   },
   {
@@ -3276,6 +3878,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN Last 4 chars",
+     "line": 2481,
+     "evidence": [
+      "ev:479d48fde6ab"
+     ]
+    }
    ]
   },
   {
@@ -3300,6 +3912,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN Last 4 chars",
+     "line": 2481,
+     "evidence": [
+      "ev:479d48fde6ab"
      ]
     }
    ]
@@ -3331,6 +3953,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN Last 4 chars",
+     "line": 2481,
+     "evidence": [
+      "ev:479d48fde6ab"
+     ]
+    }
    ]
   },
   {
@@ -3360,6 +3992,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN Last 4 chars",
+     "line": 2481,
+     "evidence": [
+      "ev:479d48fde6ab"
+     ]
+    }
    ]
   },
   {
@@ -3386,6 +4028,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "SSN: First 3 chars",
+     "line": 2439,
+     "evidence": [
+      "ev:e56b93736f5b"
+     ]
+    }
    ]
   },
   {
@@ -3410,6 +4062,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "FICO Score",
+     "line": 1545,
+     "evidence": [
+      "ev:1df2221f5287"
+     ]
+    }
    ]
   },
   {
@@ -3432,6 +4094,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "FICO Score",
+     "line": 1545,
+     "evidence": [
+      "ev:1df2221f5287"
      ]
     }
    ]
@@ -3461,6 +4133,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "FICO Score",
+     "line": 1545,
+     "evidence": [
+      "ev:1df2221f5287"
+     ]
+    }
    ]
   },
   {
@@ -3486,6 +4168,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "FICO Score",
+     "line": 1545,
+     "evidence": [
+      "ev:1df2221f5287"
      ]
     }
    ]
@@ -3515,6 +4207,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "FICO Score",
+     "line": 1545,
+     "evidence": [
+      "ev:30d2419cea8c"
+     ]
+    }
    ]
   },
   {
@@ -3537,6 +4239,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "First Name",
+     "line": 1560,
+     "evidence": [
+      "ev:fd689be705a7"
      ]
     }
    ]
@@ -3563,6 +4275,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "First Name",
+     "line": 1560,
+     "evidence": [
+      "ev:fd689be705a7"
      ]
     }
    ]
@@ -3589,6 +4311,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Last Name",
+     "line": 1576,
+     "evidence": [
+      "ev:3d76ec4991d6"
+     ]
+    }
    ]
   },
   {
@@ -3615,6 +4347,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Last Name",
+     "line": 1576,
+     "evidence": [
+      "ev:3d76ec4991d6"
+     ]
+    }
    ]
   },
   {
@@ -3637,6 +4379,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "State",
+     "line": 1592,
+     "evidence": [
+      "ev:dd0dcce8d3f1"
      ]
     }
    ]
@@ -3663,6 +4415,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "State",
+     "line": 1592,
+     "evidence": [
+      "ev:dd0dcce8d3f1"
      ]
     }
    ]
@@ -3689,6 +4451,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "City",
+     "line": 1615,
+     "evidence": [
+      "ev:e7b0811625e3"
+     ]
+    }
    ]
   },
   {
@@ -3715,6 +4487,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "City",
+     "line": 1615,
+     "evidence": [
+      "ev:e7b0811625e3"
+     ]
+    }
    ]
   },
   {
@@ -3737,6 +4519,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Country",
+     "line": 1623,
+     "evidence": [
+      "ev:f826797c3c48"
      ]
     }
    ]
@@ -3763,6 +4555,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Country",
+     "line": 1623,
+     "evidence": [
+      "ev:f826797c3c48"
      ]
     }
    ]
@@ -3792,6 +4594,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Middle Name",
+     "line": 1568,
+     "evidence": [
+      "ev:df3ea502c5d0"
+     ]
+    }
    ]
   },
   {
@@ -3814,6 +4626,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Address Line 1",
+     "line": 1584,
+     "evidence": [
+      "ev:4d7502188727"
      ]
     }
    ]
@@ -3899,6 +4721,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "State",
+     "line": 1592,
+     "evidence": [
+      "ev:e42d09ef7837"
+     ]
+    }
    ]
   },
   {
@@ -3923,6 +4755,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Zip",
+     "line": 1605,
+     "evidence": [
+      "ev:d461d3465938"
+     ]
+    }
    ]
   },
   {
@@ -3945,6 +4787,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Zip",
+     "line": 1605,
+     "evidence": [
+      "ev:d461d3465938"
      ]
     }
    ]
@@ -3974,6 +4826,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Zip",
+     "line": 1605,
+     "evidence": [
+      "ev:d461d3465938"
+     ]
+    }
    ]
   },
   {
@@ -4001,6 +4863,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Zip",
+     "line": 1605,
+     "evidence": [
+      "ev:d461d3465938"
+     ]
+    }
    ]
   },
   {
@@ -4025,6 +4897,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "EFT Account Id",
+     "line": 1648,
+     "evidence": [
+      "ev:136654d572cc"
+     ]
+    }
    ]
   },
   {
@@ -4047,6 +4929,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "EFT Account Id",
+     "line": 1648,
+     "evidence": [
+      "ev:136654d572cc"
      ]
     }
    ]
@@ -4076,6 +4968,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "EFT Account Id",
+     "line": 1648,
+     "evidence": [
+      "ev:136654d572cc"
+     ]
+    }
    ]
   },
   {
@@ -4101,6 +5003,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "EFT Account Id",
+     "line": 1648,
+     "evidence": [
+      "ev:136654d572cc"
      ]
     }
    ]
@@ -4129,6 +5041,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
+     ]
+    }
    ]
   },
   {
@@ -4155,6 +5077,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
      ]
     }
    ]
@@ -4185,6 +5117,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
+     ]
+    }
    ]
   },
   {
@@ -4209,6 +5151,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
      ]
     }
    ]
@@ -4239,6 +5191,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
+     ]
+    }
    ]
   },
   {
@@ -4267,6 +5229,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
+     ]
+    }
    ]
   },
   {
@@ -4291,6 +5263,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
      ]
     }
    ]
@@ -4321,6 +5303,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
+     ]
+    }
    ]
   },
   {
@@ -4347,6 +5339,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
      ]
     }
    ]
@@ -4785,6 +5787,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 1",
+     "line": 1632,
+     "evidence": [
+      "ev:4325c2962bbb"
      ]
     }
    ]
@@ -4839,6 +5851,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
+     ]
+    }
    ]
   },
   {
@@ -4865,6 +5887,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
      ]
     }
    ]
@@ -4895,6 +5927,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
+     ]
+    }
    ]
   },
   {
@@ -4919,6 +5961,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
      ]
     }
    ]
@@ -4949,6 +6001,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
+     ]
+    }
    ]
   },
   {
@@ -4977,6 +6039,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
+     ]
+    }
    ]
   },
   {
@@ -5001,6 +6073,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
      ]
     }
    ]
@@ -5031,6 +6113,16 @@
       "ev:51072e6b89cf"
      ]
     }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
+     ]
+    }
    ]
   },
   {
@@ -5057,6 +6149,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
      ]
     }
    ]
@@ -5495,6 +6597,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Phone Number 2",
+     "line": 1640,
+     "evidence": [
+      "ev:6c4f153d1d2f"
      ]
     }
    ]
@@ -5547,6 +6659,16 @@
       "ev:2d4a47786013",
       "ev:821fdb32d6ad",
       "ev:51072e6b89cf"
+     ]
+    }
+   ],
+   "message_values": [
+    {
+     "name": "WS-EDIT-VARIABLE-NAME",
+     "value": "Date of Birth",
+     "line": 1533,
+     "evidence": [
+      "ev:d573c23dab7d"
      ]
     }
    ]

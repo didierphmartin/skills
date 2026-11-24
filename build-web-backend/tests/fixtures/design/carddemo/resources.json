@@ -384,6 +384,7 @@
         }
        ],
        "message": "ERRMSG",
+       "info_message": "INFOMSG",
        "next": null,
        "state_to": []
       }
@@ -738,6 +739,7 @@
         }
        ],
        "message": "ERRMSG",
+       "info_message": "INFOMSG",
        "next": null,
        "state_to": []
       }
@@ -1466,6 +1468,7 @@
       "result": {
        "fields": [],
        "message": "ERRMSG",
+       "info_message": "INFOMSG",
        "next": null,
        "state_to": []
       }
@@ -2350,6 +2353,9 @@
    "text": "No input received",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no account number was typed (blank or '*'): the search key is missing",
    "operations": [
     "accounts.read_for_update"
@@ -2368,6 +2374,9 @@
    "text": "No change detected with respect to values fetched.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the values typed are the ones fetched (1205-COMPARE-OLD-NEW finds no change)",
    "operations": [
     "accounts.update"
@@ -2386,6 +2395,9 @@
    "text": "Account Number if supplied must be a 11 digit Non-Zero Number",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the account number typed is not 11 digits or is zero",
    "operations": [
     "accounts.read_for_update"
@@ -2401,9 +2413,12 @@
   },
   {
    "id": "coactupc_6",
-   "text": " must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a field the program requires is empty (the text follows the field's name)",
    "operations": [
     "accounts.update"
@@ -2420,9 +2435,12 @@
   },
   {
    "id": "coactupc_7",
-   "text": " must be Y or N.",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be Y or N.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the account status or the primary card holder flag is not Y or N",
    "operations": [
     "accounts.update"
@@ -2439,9 +2457,12 @@
   },
   {
    "id": "coactupc_8",
-   "text": " can have alphabets only.",
+   "text": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a name, the state, the city or the country holds other characters than letters and spaces",
    "operations": [
     "accounts.update"
@@ -2458,9 +2479,12 @@
   },
   {
    "id": "coactupc_10",
-   "text": " must be all numeric.",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is not all digits",
    "operations": [
     "accounts.update"
@@ -2477,9 +2501,12 @@
   },
   {
    "id": "coactupc_11",
-   "text": " must not be zero.",
+   "text": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is zero",
    "operations": [
     "accounts.update"
@@ -2496,9 +2523,12 @@
   },
   {
    "id": "coactupc_12",
-   "text": " is not valid",
+   "text": "{WS-EDIT-VARIABLE-NAME} is not valid",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "an amount (credit limit, cash credit limit, balance, cycle credit or debit) is not a number (FUNCTION TEST-NUMVAL-C)",
    "operations": [
     "accounts.update"
@@ -2515,9 +2545,12 @@
   },
   {
    "id": "coactupc_13",
-   "text": ": Area code must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone number is partly typed and its area code is missing",
    "operations": [
     "accounts.update"
@@ -2534,9 +2567,12 @@
   },
   {
    "id": "coactupc_14",
-   "text": ": Area code must be A 3 digit number.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone area code is not a 3 digit number",
    "operations": [
     "accounts.update"
@@ -2553,9 +2589,12 @@
   },
   {
    "id": "coactupc_15",
-   "text": ": Area code cannot be zero",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code cannot be zero",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone area code is zero",
    "operations": [
     "accounts.update"
@@ -2572,9 +2611,12 @@
   },
   {
    "id": "coactupc_16",
-   "text": ": Not valid North America general purpose area code",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Not valid North America general purpose area code",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone area code is not a North America general purpose area code",
    "operations": [
     "accounts.update"
@@ -2591,9 +2633,12 @@
   },
   {
    "id": "coactupc_17",
-   "text": ": Prefix code must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone number is partly typed and its prefix is missing",
    "operations": [
     "accounts.update"
@@ -2610,9 +2655,12 @@
   },
   {
    "id": "coactupc_18",
-   "text": ": Prefix code must be A 3 digit number.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone prefix is not a 3 digit number",
    "operations": [
     "accounts.update"
@@ -2629,9 +2677,12 @@
   },
   {
    "id": "coactupc_19",
-   "text": ": Prefix code cannot be zero",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code cannot be zero",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone prefix is zero",
    "operations": [
     "accounts.update"
@@ -2648,9 +2699,12 @@
   },
   {
    "id": "coactupc_20",
-   "text": ": Line number code must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone number is partly typed and its line number is missing",
    "operations": [
     "accounts.update"
@@ -2667,9 +2721,12 @@
   },
   {
    "id": "coactupc_21",
-   "text": ": Line number code must be A 4 digit number.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone line number is not a 4 digit number",
    "operations": [
     "accounts.update"
@@ -2686,9 +2743,12 @@
   },
   {
    "id": "coactupc_22",
-   "text": ": Line number code cannot be zero",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code cannot be zero",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a phone line number is zero",
    "operations": [
     "accounts.update"
@@ -2705,9 +2765,12 @@
   },
   {
    "id": "coactupc_23",
-   "text": ": should not be 000, 666, or between 900 and 999",
+   "text": "{WS-EDIT-VARIABLE-NAME}: should not be 000, 666, or between 900 and 999",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the SSN's first part is 000, 666 or between 900 and 999",
    "operations": [
     "accounts.update"
@@ -2724,9 +2787,12 @@
   },
   {
    "id": "coactupc_24",
-   "text": ": is not a valid state code",
+   "text": "{WS-EDIT-VARIABLE-NAME}: is not a valid state code",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the state is not a US state code",
    "operations": [
     "accounts.update"
@@ -2743,9 +2809,12 @@
   },
   {
    "id": "coactupc_25",
-   "text": ": should be between 300 and 850",
+   "text": "{WS-EDIT-VARIABLE-NAME}: should be between 300 and 850",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the FICO score is not between 300 and 850",
    "operations": [
     "accounts.update"
@@ -2765,6 +2834,9 @@
    "text": "Invalid zip code for state",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the zip code does not belong to the state (its first two digits)",
    "operations": [
     "accounts.update"
@@ -2784,6 +2856,9 @@
    "text": "Update account details presented above.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "the account is shown for changes: after the read, after an input error, or after the record was changed by someone else",
    "operations": [
     "accounts.read_for_update",
@@ -2804,6 +2879,9 @@
    "text": "Enter or update id of account to update",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "no account is shown yet (the account number is missing, wrong or not found)",
    "operations": [
     "accounts.read_for_update"
@@ -2822,6 +2900,9 @@
    "text": "Changes validated.Press F5 to save",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "the changes passed every check: the program asks to press F5 to save them",
    "operations": [
     "accounts.update"
@@ -2840,6 +2921,9 @@
    "text": "Changes committed to database",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "the account and the customer were rewritten",
    "operations": [
     "accounts.update"
@@ -2858,6 +2942,9 @@
    "text": "Changes unsuccessful. Please try again",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "the save failed (the record could not be locked or rewritten)",
    "operations": [
     "accounts.update"
@@ -2876,6 +2963,9 @@
    "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Cross ref file.  Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
    "operations": [
     "accounts.read_for_update"
@@ -2894,6 +2984,9 @@
    "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Acct Master file.Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no account record has the account number (READ NOTFND)",
    "operations": [
     "accounts.read_for_update"
@@ -2912,6 +3005,9 @@
    "text": "CustId:{WS-CARD-RID-CUST-ID-X} not found in customer master.Resp: {ERROR-RESP} REAS:{ERROR-RESP2}",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
    "operations": [
     "accounts.read_for_update"
@@ -2930,6 +3026,9 @@
    "text": "Could not lock account record for update",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the account record could not be read for update (READ UPDATE failed)",
    "operations": [
     "accounts.update"
@@ -2948,6 +3047,9 @@
    "text": "Could not lock customer record for update",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the customer record could not be read for update (READ UPDATE failed)",
    "operations": [
     "accounts.update"
@@ -2966,6 +3068,9 @@
    "text": "Update of record failed",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a REWRITE failed",
    "operations": [
     "accounts.update"
@@ -2984,6 +3089,9 @@
    "text": "Record changed by some one else. Please review",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the account or the customer stored differs from the values fetched before the changes (9700-CHECK-CHANGE-IN-REC): someone else changed it",
    "operations": [
     "accounts.update"
@@ -2999,9 +3107,12 @@
   },
   {
    "id": "coactupc_39",
-   "text": " : Year must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's year is empty",
    "operations": [
     "accounts.update"
@@ -3018,9 +3129,12 @@
   },
   {
    "id": "coactupc_40",
-   "text": " must be 4 digit number.",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's year is not a 4 digit number",
    "operations": [
     "accounts.update"
@@ -3037,9 +3151,12 @@
   },
   {
    "id": "coactupc_41",
-   "text": " : Century is not valid.",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's year is not in the 1900s or 2000s",
    "operations": [
     "accounts.update"
@@ -3056,9 +3173,12 @@
   },
   {
    "id": "coactupc_42",
-   "text": " : Month must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's month is empty",
    "operations": [
     "accounts.update"
@@ -3075,9 +3195,12 @@
   },
   {
    "id": "coactupc_43",
-   "text": ": Month must be a number between 1 and 12.",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's month is not a number between 1 and 12",
    "operations": [
     "accounts.update"
@@ -3094,9 +3217,12 @@
   },
   {
    "id": "coactupc_44",
-   "text": " : Day must be supplied.",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's day is empty",
    "operations": [
     "accounts.update"
@@ -3113,9 +3239,12 @@
   },
   {
    "id": "coactupc_45",
-   "text": ":day must be a number between 1 and 31.",
+   "text": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date's day is not a number between 1 and 31",
    "operations": [
     "accounts.update"
@@ -3132,9 +3261,12 @@
   },
   {
    "id": "coactupc_46",
-   "text": ":Cannot have 31 days in this month.",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date has day 31 in a month of 30 days",
    "operations": [
     "accounts.update"
@@ -3151,9 +3283,12 @@
   },
   {
    "id": "coactupc_47",
-   "text": ":Cannot have 30 days in this month.",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date is February 30",
    "operations": [
     "accounts.update"
@@ -3170,9 +3305,12 @@
   },
   {
    "id": "coactupc_48",
-   "text": ":Not a leap year.Cannot have 29 days in this month.",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month.",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a date is February 29 of a year that is no leap year",
    "operations": [
     "accounts.update"
@@ -3189,9 +3327,12 @@
   },
   {
    "id": "coactupc_49",
-   "text": " validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+   "text": "{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the date service CSUTLDTC (CEEDAYS) refuses a date: its severity and message code follow",
    "operations": [
     "accounts.update"
@@ -3209,9 +3350,12 @@
   },
   {
    "id": "coactupc_50",
-   "text": ":cannot be in the future ",
+   "text": "{WS-EDIT-VARIABLE-NAME}:cannot be in the future ",
    "program": "prog:COACTUPC",
    "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the date of birth is not before today",
    "operations": [
     "accounts.update"
@@ -3231,6 +3375,9 @@
    "text": "Enter or update id of account to display",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
    "condition": "shown with every answer: 9000-READ-ACCT clears the information message and 1200-SETUP-SCREEN-VARS then prompts for an account number",
    "operations": [
     "accounts.read"
@@ -3250,6 +3397,9 @@
    "text": "No input received",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no account number was typed (blank or '*')",
    "operations": [
     "accounts.read"
@@ -3268,6 +3418,9 @@
    "text": "Account Filter must  be a non-zero 11 digit number",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the account number typed is not 11 digits or is zero",
    "operations": [
     "accounts.read"
@@ -3286,6 +3439,9 @@
    "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Cross ref file.  Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
    "operations": [
     "accounts.read"
@@ -3304,6 +3460,9 @@
    "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Acct Master file.Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no account record has the account number (READ NOTFND)",
    "operations": [
     "accounts.read"
@@ -3322,6 +3481,9 @@
    "text": "CustId:{WS-CARD-RID-CUST-ID-X} not found in customer master.Resp: {ERROR-RESP} REAS:{ERROR-RESP2}",
    "program": "prog:COACTVWC",
    "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
    "operations": [
     "accounts.read"
@@ -3340,6 +3502,9 @@
    "text": "Please enter a valid option number...",
    "program": "prog:COADM01C",
    "field": "prog:COADM01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
    "operations": [],
    "forms": [
@@ -3358,6 +3523,9 @@
    "text": "This option is not installed ...",
    "program": "prog:COADM01C",
    "field": "prog:COADM01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option chosen names a program whose name starts with DUMMY (not installed)",
    "operations": [],
    "forms": [
@@ -3376,6 +3544,9 @@
    "text": "Please enter a valid option number...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
    "operations": [],
    "forms": [
@@ -3394,6 +3565,9 @@
    "text": "No access - Admin Only option... ",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a regular user chooses an option reserved to administrators (the option's user type is A)",
    "operations": [],
    "forms": [
@@ -3412,6 +3586,9 @@
    "text": "This option {CDEMO-MENU-OPT-NAME} is not installed...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the pending authorization option's program is not installed (INQUIRE PROGRAM fails)",
    "operations": [],
    "forms": [
@@ -3430,6 +3607,9 @@
    "text": "This option {CDEMO-MENU-OPT-NAME}is coming soon ...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option chosen names a program whose name starts with DUMMY (coming soon)",
    "operations": [],
    "forms": [
@@ -3448,6 +3628,9 @@
    "text": "Please enter User ID ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty (spaces or low values)",
    "operations": [
     "users.sign_on"
@@ -3466,6 +3649,9 @@
    "text": "Please enter Password ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is given but the password is empty",
    "operations": [
     "users.sign_on"
@@ -3484,6 +3670,9 @@
    "text": "Wrong Password. Try again ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user is found but the stored password differs from the typed one (both upper-cased)",
    "operations": [
     "users.sign_on"
@@ -3502,6 +3691,9 @@
    "text": "User not found. Try again ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ response 13, NOTFND)",
    "operations": [
     "users.sign_on"
@@ -3520,6 +3712,9 @@
    "text": "Unable to verify the User ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user file fails with another response",
    "operations": [
     "users.sign_on"
@@ -3538,6 +3733,9 @@
    "text": "Invalid selection. Valid values are U and D",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a row is selected with a value other than U or D",
    "operations": [
     "users.list"
@@ -3556,6 +3754,9 @@
    "text": "You are already at the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "PF7 on the first page",
    "operations": [
     "users.list"
@@ -3574,6 +3775,9 @@
    "text": "You are already at the bottom of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "PF8 when the program found no next page",
    "operations": [
     "users.list"
@@ -3592,6 +3796,9 @@
    "text": "You are at the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the browse finds no user from the starting id (STARTBR NOTFND)",
    "operations": [
     "users.list"
@@ -3610,6 +3817,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the browse of the user file fails with another response",
    "operations": [
     "users.list"
@@ -3630,6 +3840,9 @@
    "text": "You have reached the bottom of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "reading forward reaches the end of the user file (READNEXT ENDFILE)",
    "operations": [
     "users.list"
@@ -3648,6 +3861,9 @@
    "text": "You have reached the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "reading backward reaches the start of the user file (READPREV ENDFILE)",
    "operations": [
     "users.list"
@@ -3666,6 +3882,9 @@
    "text": "First Name can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the first name is empty",
    "operations": [
     "users.create"
@@ -3684,6 +3903,9 @@
    "text": "Last Name can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the last name is empty",
    "operations": [
     "users.create"
@@ -3702,6 +3924,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.create"
@@ -3720,6 +3945,9 @@
    "text": "Password can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the password is empty",
    "operations": [
     "users.create"
@@ -3738,6 +3966,9 @@
    "text": "User Type can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user type is empty",
    "operations": [
     "users.create"
@@ -3756,6 +3987,9 @@
    "text": "User {SEC-USR-ID} has been added ...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was written",
    "operations": [
     "users.create"
@@ -3774,6 +4008,9 @@
    "text": "User ID already exist...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a user with that id already exists (WRITE DUPKEY or DUPREC)",
    "operations": [
     "users.create"
@@ -3792,6 +4029,9 @@
    "text": "Unable to Add User...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the WRITE fails with another response",
    "operations": [
     "users.create"
@@ -3810,6 +4050,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.read",
@@ -3830,6 +4073,9 @@
    "text": "First Name can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the first name is empty",
    "operations": [
     "users.update"
@@ -3848,6 +4094,9 @@
    "text": "Last Name can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the last name is empty",
    "operations": [
     "users.update"
@@ -3866,6 +4115,9 @@
    "text": "Password can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the password is empty",
    "operations": [
     "users.update"
@@ -3884,6 +4136,9 @@
    "text": "User Type can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user type is empty",
    "operations": [
     "users.update"
@@ -3902,6 +4157,9 @@
    "text": "Please modify to update ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no value typed differs from the stored user",
    "operations": [
     "users.update"
@@ -3920,6 +4178,9 @@
    "text": "Press PF5 key to save your updates ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user was found and is shown",
    "operations": [
     "users.read"
@@ -3938,6 +4199,9 @@
    "text": "User ID NOT found...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ or REWRITE NOTFND)",
    "operations": [
     "users.read",
@@ -3958,6 +4222,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user fails with another response",
    "operations": [
     "users.read",
@@ -3977,6 +4244,9 @@
    "text": "User {SEC-USR-ID} has been updated ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was rewritten",
    "operations": [
     "users.update"
@@ -3995,6 +4265,9 @@
    "text": "Unable to Update User...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the REWRITE fails with another response",
    "operations": [
     "users.update"
@@ -4013,6 +4286,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.read_for_delete",
@@ -4033,6 +4309,9 @@
    "text": "Press PF5 key to delete this user ...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user was found and is shown",
    "operations": [
     "users.read_for_delete"
@@ -4051,6 +4330,9 @@
    "text": "User ID NOT found...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ or DELETE NOTFND)",
    "operations": [
     "users.read_for_delete",
@@ -4071,6 +4353,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user fails with another response",
    "operations": [
     "users.read_for_delete",
@@ -4090,6 +4375,9 @@
    "text": "User {SEC-USR-ID} has been deleted ...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was deleted",
    "operations": [
     "users.delete"
@@ -4108,6 +4396,9 @@
    "text": "Unable to Update User...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the DELETE fails with another response (the program's text says Update)",
    "operations": [
     "users.delete"

@@ -2589,7 +2589,7 @@
      "field": "acsttus",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1220-EDIT-YESNO"
@@ -2606,6 +2606,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Account Status",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1472,
+        "to": 1472
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:29300551d238"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2618,7 +2635,7 @@
        "N"
       ]
      },
-     "message": " must be Y or N.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be Y or N.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1220-EDIT-YESNO"
@@ -2636,13 +2653,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Account Status",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1472,
+        "to": 1472
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:29300551d238"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acspflg",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1220-EDIT-YESNO"
@@ -2660,6 +2694,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Primary Card Holder",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1657,
+        "to": 1657
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:a766b6d9d3b9"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -2671,7 +2722,7 @@
        "N"
       ]
      },
-     "message": " must be Y or N.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be Y or N.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1220-EDIT-YESNO"
@@ -2689,13 +2740,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Primary Card Holder",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1657,
+        "to": 1657
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:a766b6d9d3b9"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "opnyear",
      "kind": "required",
      "params": {},
-     "message": " : Year must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2712,6 +2780,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2719,7 +2804,7 @@
      "field": "opnyear",
      "kind": "numeric",
      "params": {},
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2736,6 +2821,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2746,7 +2848,7 @@
       "max": 4,
       "min": 4
      },
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2763,6 +2865,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2772,7 +2891,7 @@
      "params": {
       "regex": "^(19|20)"
      },
-     "message": " : Century is not valid.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2790,13 +2909,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "opnmon",
      "kind": "required",
      "params": {},
-     "message": " : Month must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2813,6 +2949,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2823,7 +2976,7 @@
       "min": 1,
       "max": 12
      },
-     "message": ": Month must be a number between 1 and 12.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2841,13 +2994,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "opnday",
      "kind": "required",
      "params": {},
-     "message": " : Day must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2864,6 +3034,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2874,7 +3061,7 @@
       "min": 1,
       "max": 31
      },
-     "message": ":day must be a number between 1 and 31.",
+     "message": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2891,6 +3078,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2903,9 +3107,14 @@
        "opnyear",
        "opnmon",
        "opnday"
-      ]
+      ],
+      "messages": {
+       "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+       "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+       "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."
+      }
      },
-     "message": " validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+     "message": null,
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2916,7 +3125,7 @@
       "ev:69cfd858b56a",
       "ev:fc5c45d9fc87"
      ],
-     "decided_by": "judgment",
+     "decided_by": "review",
      "lines": {
       "unit": "prog:COACTUPC",
       "from": 4232,
@@ -2924,6 +3133,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Open Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1478,
+        "to": 1478
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:708cd9239543"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2931,7 +3157,7 @@
      "field": "expyear",
      "kind": "required",
      "params": {},
-     "message": " : Year must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2948,6 +3174,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2955,7 +3198,7 @@
      "field": "expyear",
      "kind": "numeric",
      "params": {},
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2972,6 +3215,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -2982,7 +3242,7 @@
       "max": 4,
       "min": 4
      },
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -2999,6 +3259,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3008,7 +3285,7 @@
      "params": {
       "regex": "^(19|20)"
      },
-     "message": " : Century is not valid.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3026,13 +3303,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "expmon",
      "kind": "required",
      "params": {},
-     "message": " : Month must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3049,6 +3343,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3059,7 +3370,7 @@
       "min": 1,
       "max": 12
      },
-     "message": ": Month must be a number between 1 and 12.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3077,13 +3388,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "expday",
      "kind": "required",
      "params": {},
-     "message": " : Day must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3100,6 +3428,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3110,7 +3455,7 @@
       "min": 1,
       "max": 31
      },
-     "message": ":day must be a number between 1 and 31.",
+     "message": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3127,6 +3472,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3139,9 +3501,14 @@
        "expyear",
        "expmon",
        "expday"
-      ]
+      ],
+      "messages": {
+       "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+       "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+       "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."
+      }
      },
-     "message": " validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+     "message": null,
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3152,7 +3519,7 @@
       "ev:69cfd858b56a",
       "ev:fc5c45d9fc87"
      ],
-     "decided_by": "judgment",
+     "decided_by": "review",
      "lines": {
       "unit": "prog:COACTUPC",
       "from": 4232,
@@ -3160,6 +3527,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Expiry Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1490,
+        "to": 1490
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:c0adc856d433"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3167,7 +3551,7 @@
      "field": "risyear",
      "kind": "required",
      "params": {},
-     "message": " : Year must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3184,6 +3568,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3191,7 +3592,7 @@
      "field": "risyear",
      "kind": "numeric",
      "params": {},
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3208,6 +3609,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3218,7 +3636,7 @@
       "max": 4,
       "min": 4
      },
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3235,6 +3653,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3244,7 +3679,7 @@
      "params": {
       "regex": "^(19|20)"
      },
-     "message": " : Century is not valid.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3262,13 +3697,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "rismon",
      "kind": "required",
      "params": {},
-     "message": " : Month must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3285,6 +3737,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3295,7 +3764,7 @@
       "min": 1,
       "max": 12
      },
-     "message": ": Month must be a number between 1 and 12.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3313,13 +3782,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "risday",
      "kind": "required",
      "params": {},
-     "message": " : Day must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3336,6 +3822,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3346,7 +3849,7 @@
       "min": 1,
       "max": 31
      },
-     "message": ":day must be a number between 1 and 31.",
+     "message": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3363,6 +3866,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3375,9 +3895,14 @@
        "risyear",
        "rismon",
        "risday"
-      ]
+      ],
+      "messages": {
+       "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+       "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+       "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."
+      }
      },
-     "message": " validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+     "message": null,
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3388,7 +3913,7 @@
       "ev:69cfd858b56a",
       "ev:fc5c45d9fc87"
      ],
-     "decided_by": "judgment",
+     "decided_by": "review",
      "lines": {
       "unit": "prog:COACTUPC",
       "from": 4232,
@@ -3396,6 +3921,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Reissue Date",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1503,
+        "to": 1503
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:ba40dd682a32"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3403,7 +3945,7 @@
      "field": "dobyear",
      "kind": "required",
      "params": {},
-     "message": " : Year must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3420,6 +3962,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3427,7 +3986,7 @@
      "field": "dobyear",
      "kind": "numeric",
      "params": {},
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3444,6 +4003,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3454,7 +4030,7 @@
       "max": 4,
       "min": 4
      },
-     "message": " must be 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3471,6 +4047,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3480,7 +4073,7 @@
      "params": {
       "regex": "^(19|20)"
      },
-     "message": " : Century is not valid.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3498,13 +4091,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "dobmon",
      "kind": "required",
      "params": {},
-     "message": " : Month must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3521,6 +4131,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3531,7 +4158,7 @@
       "min": 1,
       "max": 12
      },
-     "message": ": Month must be a number between 1 and 12.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3549,13 +4176,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "dobday",
      "kind": "required",
      "params": {},
-     "message": " : Day must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3572,6 +4216,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3582,7 +4243,7 @@
       "min": 1,
       "max": 31
      },
-     "message": ":day must be a number between 1 and 31.",
+     "message": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3599,6 +4260,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3611,9 +4289,14 @@
        "dobyear",
        "dobmon",
        "dobday"
-      ]
+      ],
+      "messages": {
+       "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+       "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+       "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."
+      }
      },
-     "message": " validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+     "message": null,
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -3624,7 +4307,7 @@
       "ev:69cfd858b56a",
       "ev:fc5c45d9fc87"
      ],
-     "decided_by": "judgment",
+     "decided_by": "review",
      "lines": {
       "unit": "prog:COACTUPC",
       "from": 4232,
@@ -3633,13 +4316,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:2421666b304e"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acrdlim",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3657,6 +4357,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1484,
+        "to": 1484
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:13497e38e913"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -3668,7 +4385,7 @@
       "signed": true,
       "format": "numval-c"
      },
-     "message": " is not valid",
+     "message": "{WS-EDIT-VARIABLE-NAME} is not valid",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3686,13 +4403,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1484,
+        "to": 1484
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:13497e38e913"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acshlim",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3710,6 +4444,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Cash Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1496,
+        "to": 1496
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:267989e6b0ae"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -3721,7 +4472,7 @@
       "signed": true,
       "format": "numval-c"
      },
-     "message": " is not valid",
+     "message": "{WS-EDIT-VARIABLE-NAME} is not valid",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3739,13 +4490,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Cash Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1496,
+        "to": 1496
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:267989e6b0ae"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acurbal",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3763,6 +4531,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Balance",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1509,
+        "to": 1509
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:dbd6a87a81eb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -3774,7 +4559,7 @@
       "signed": true,
       "format": "numval-c"
      },
-     "message": " is not valid",
+     "message": "{WS-EDIT-VARIABLE-NAME} is not valid",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3792,13 +4577,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Balance",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1509,
+        "to": 1509
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:dbd6a87a81eb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acrcycr",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3816,6 +4618,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Cycle Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1515,
+        "to": 1515
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:79524cf7ec5d"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -3827,7 +4646,7 @@
       "signed": true,
       "format": "numval-c"
      },
-     "message": " is not valid",
+     "message": "{WS-EDIT-VARIABLE-NAME} is not valid",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3845,13 +4664,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Cycle Credit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1515,
+        "to": 1515
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:79524cf7ec5d"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acrcydb",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3869,6 +4705,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Cycle Debit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1522,
+        "to": 1522
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:eca27f70cc2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -3880,7 +4733,7 @@
       "signed": true,
       "format": "numval-c"
      },
-     "message": " is not valid",
+     "message": "{WS-EDIT-VARIABLE-NAME} is not valid",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
@@ -3897,6 +4750,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Current Cycle Debit Limit",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1522,
+        "to": 1522
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:eca27f70cc2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3904,7 +4774,7 @@
      "field": "actssn1",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -3924,13 +4794,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN: First 3 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2439,
+        "to": 2439
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4e953d469f26"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "actssn1",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -3949,6 +4836,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN: First 3 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2439,
+        "to": 2439
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4e953d469f26"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3959,7 +4863,7 @@
       "max": 3,
       "min": 3
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -3978,6 +4882,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN: First 3 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2439,
+        "to": 2439
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4e953d469f26"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -3988,7 +4909,7 @@
       "min": 1,
       "max": 999
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4008,13 +4929,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN: First 3 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2439,
+        "to": 2439
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4e953d469f26"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "actssn2",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4034,13 +4972,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN 4th & 5th chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2469,
+        "to": 2469
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:56431216f660"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "actssn2",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4059,6 +5014,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN 4th & 5th chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2469,
+        "to": 2469
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:56431216f660"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4069,7 +5041,7 @@
       "max": 2,
       "min": 2
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4089,6 +5061,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN 4th & 5th chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2469,
+        "to": 2469
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:56431216f660"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4098,7 +5087,7 @@
       "min": 1,
       "max": 99
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4118,13 +5107,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN 4th & 5th chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2469,
+        "to": 2469
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:56431216f660"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "actssn3",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4144,13 +5150,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN Last 4 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2481,
+        "to": 2481
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:479d48fde6ab"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "actssn3",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4169,6 +5192,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN Last 4 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2481,
+        "to": 2481
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:479d48fde6ab"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4179,7 +5219,7 @@
       "max": 4,
       "min": 4
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4199,6 +5239,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN Last 4 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2481,
+        "to": 2481
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:479d48fde6ab"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4208,7 +5265,7 @@
       "min": 1,
       "max": 9999
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4228,6 +5285,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN Last 4 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2481,
+        "to": 2481
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:479d48fde6ab"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4236,7 +5310,7 @@
      "params": {
       "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$"
      },
-     "message": ": should not be 000, 666, or between 900 and 999",
+     "message": "{WS-EDIT-VARIABLE-NAME}: should not be 000, 666, or between 900 and 999",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1265-EDIT-US-SSN"
@@ -4254,13 +5328,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "SSN: First 3 chars",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 2439,
+        "to": 2439
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:e56b93736f5b"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acstfco",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4278,13 +5369,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "FICO Score",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1545,
+        "to": 1545
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:1df2221f5287"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acstfco",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4301,6 +5409,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "FICO Score",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1545,
+        "to": 1545
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:1df2221f5287"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4311,7 +5436,7 @@
       "max": 3,
       "min": 3
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4329,6 +5454,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "FICO Score",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1545,
+        "to": 1545
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:1df2221f5287"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4338,7 +5480,7 @@
       "min": 1,
       "max": 999
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4356,6 +5498,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "FICO Score",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1545,
+        "to": 1545
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:1df2221f5287"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4365,7 +5524,7 @@
       "min": 300,
       "max": 850
      },
-     "message": ": should be between 300 and 850",
+     "message": "{WS-EDIT-VARIABLE-NAME}: should be between 300 and 850",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1275-EDIT-FICO-SCORE"
@@ -4383,13 +5542,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "FICO Score",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1545,
+        "to": 1545
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:30d2419cea8c"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acsfnam",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4407,6 +5583,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "First Name",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1560,
+        "to": 1560
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:fd689be705a7"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4415,7 +5608,7 @@
      "params": {
       "regex": "^[A-Za-z ]*$"
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4433,13 +5626,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "First Name",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1560,
+        "to": 1560
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:fd689be705a7"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acslnam",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4457,6 +5667,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Last Name",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1576,
+        "to": 1576
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:3d76ec4991d6"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4465,7 +5692,7 @@
      "params": {
       "regex": "^[A-Za-z ]*$"
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4483,13 +5710,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Last Name",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1576,
+        "to": 1576
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:3d76ec4991d6"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acsstte",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4507,6 +5751,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "State",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1592,
+        "to": 1592
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:dd0dcce8d3f1"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4515,7 +5776,7 @@
      "params": {
       "regex": "^[A-Za-z ]*$"
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4533,13 +5794,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "State",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1592,
+        "to": 1592
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:dd0dcce8d3f1"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acscity",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4557,6 +5835,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "City",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1615,
+        "to": 1615
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:e7b0811625e3"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4565,7 +5860,7 @@
      "params": {
       "regex": "^[A-Za-z ]*$"
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4583,13 +5878,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "City",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1615,
+        "to": 1615
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:e7b0811625e3"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acsctry",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4607,6 +5919,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Country",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1623,
+        "to": 1623
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:f826797c3c48"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4615,7 +5944,7 @@
      "params": {
       "regex": "^[A-Za-z ]*$"
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
@@ -4632,6 +5961,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Country",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1623,
+        "to": 1623
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:f826797c3c48"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4642,7 +5988,7 @@
       "regex": "^[A-Za-z ]*$",
       "allow_blank": true
      },
-     "message": " can have alphabets only.",
+     "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1235-EDIT-ALPHA-OPT"
@@ -4660,13 +6006,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Middle Name",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1568,
+        "to": 1568
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:df3ea502c5d0"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acsadl1",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1215-EDIT-MANDATORY"
@@ -4683,6 +6046,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Address Line 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1584,
+        "to": 1584
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4d7502188727"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4749,7 +6129,7 @@
        "VI"
       ]
      },
-     "message": ": is not a valid state code",
+     "message": "{WS-EDIT-VARIABLE-NAME}: is not a valid state code",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1270-EDIT-US-STATE-CD"
@@ -4767,13 +6147,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "State",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1592,
+        "to": 1592
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:e42d09ef7837"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acszipc",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4791,13 +6188,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Zip",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1605,
+        "to": 1605
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:d461d3465938"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acszipc",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4814,6 +6228,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Zip",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1605,
+        "to": 1605
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:d461d3465938"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4824,7 +6255,7 @@
       "max": 5,
       "min": 5
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4842,6 +6273,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Zip",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1605,
+        "to": 1605
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:d461d3465938"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4851,7 +6299,7 @@
       "min": 1,
       "max": 99999
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4869,13 +6317,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Zip",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1605,
+        "to": 1605
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:d461d3465938"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acseftc",
      "kind": "required",
      "params": {},
-     "message": " must be supplied.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4893,13 +6358,30 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "EFT Account Id",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1648,
+        "to": 1648
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:136654d572cc"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
      "field": "acseftc",
      "kind": "numeric",
      "params": {},
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4916,6 +6398,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "EFT Account Id",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1648,
+        "to": 1648
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:136654d572cc"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -4926,7 +6425,7 @@
       "max": 10,
       "min": 10
      },
-     "message": " must be all numeric.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4944,6 +6443,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "EFT Account Id",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1648,
+        "to": 1648
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:136654d572cc"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4953,7 +6469,7 @@
       "min": 1,
       "max": 9999999999
      },
-     "message": " must not be zero.",
+     "message": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#1245-EDIT-NUM-REQD"
@@ -4971,6 +6487,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "EFT Account Id",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1648,
+        "to": 1648
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:136654d572cc"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -4979,7 +6512,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Area code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -4996,6 +6529,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5007,7 +6557,7 @@
       "min": 3,
       "allow_blank": true
      },
-     "message": ": Area code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5025,6 +6575,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5035,7 +6602,7 @@
       "max": 999,
       "allow_blank": true
      },
-     "message": ": Area code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5053,6 +6620,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5061,7 +6645,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Prefix code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5078,6 +6662,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5089,7 +6690,7 @@
       "min": 3,
       "allow_blank": true
      },
-     "message": ": Prefix code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5107,6 +6708,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5117,7 +6735,7 @@
       "max": 999,
       "allow_blank": true
      },
-     "message": ": Prefix code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5135,6 +6753,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5143,7 +6778,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Line number code must be A 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5160,6 +6795,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5171,7 +6823,7 @@
       "min": 4,
       "allow_blank": true
      },
-     "message": ": Line number code must be A 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5189,6 +6841,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5199,7 +6868,7 @@
       "max": 9999,
       "allow_blank": true
      },
-     "message": ": Line number code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5216,6 +6885,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5637,7 +7323,7 @@
       ],
       "allow_blank": true
      },
-     "message": ": Not valid North America general purpose area code",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Not valid North America general purpose area code",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5654,6 +7340,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 1",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1632,
+        "to": 1632
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:4325c2962bbb"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5689,7 +7392,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Area code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5706,6 +7409,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5717,7 +7437,7 @@
       "min": 3,
       "allow_blank": true
      },
-     "message": ": Area code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5735,6 +7455,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5745,7 +7482,7 @@
       "max": 999,
       "allow_blank": true
      },
-     "message": ": Area code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Area code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -5763,6 +7500,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5771,7 +7525,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Prefix code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5788,6 +7542,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5799,7 +7570,7 @@
       "min": 3,
       "allow_blank": true
      },
-     "message": ": Prefix code must be A 3 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5817,6 +7588,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5827,7 +7615,7 @@
       "max": 999,
       "allow_blank": true
      },
-     "message": ": Prefix code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Prefix code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
@@ -5845,6 +7633,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5853,7 +7658,7 @@
      "params": {
       "allow_blank": true
      },
-     "message": ": Line number code must be A 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5870,6 +7675,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -5881,7 +7703,7 @@
       "min": 4,
       "allow_blank": true
      },
-     "message": ": Line number code must be A 4 digit number.",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5899,6 +7721,23 @@
      "operations": [
       "accounts.update"
      ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
+     ],
      "screen": "screen:COACTUP.CACTUPA"
     },
     {
@@ -5909,7 +7748,7 @@
       "max": 9999,
       "allow_blank": true
      },
-     "message": ": Line number code cannot be zero",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Line number code cannot be zero",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
@@ -5926,6 +7765,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -6347,7 +8203,7 @@
       ],
       "allow_blank": true
      },
-     "message": ": Not valid North America general purpose area code",
+     "message": "{WS-EDIT-VARIABLE-NAME}: Not valid North America general purpose area code",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-AREA-CODE"
@@ -6364,6 +8220,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Phone Number 2",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1640,
+        "to": 1640
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:6c4f153d1d2f"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },
@@ -6399,7 +8272,7 @@
      "params": {
       "description": "the date of birth (year, month, day) is before today's date"
      },
-     "message": ":cannot be in the future ",
+     "message": "{WS-EDIT-VARIABLE-NAME}:cannot be in the future ",
      "origin": "program",
      "model_ids": [
       "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
@@ -6416,6 +8289,23 @@
      },
      "operations": [
       "accounts.update"
+     ],
+     "message_values": [
+      {
+       "name": "WS-EDIT-VARIABLE-NAME",
+       "value": "Date of Birth",
+       "lines": {
+        "unit": "prog:COACTUPC",
+        "from": 1533,
+        "to": 1533
+       },
+       "model_ids": [
+        "prog:COACTUPC#WS-EDIT-VARIABLE-NAME"
+       ],
+       "evidence": [
+        "ev:d573c23dab7d"
+       ]
+      }
      ],
      "screen": "screen:COACTUP.CACTUPA"
     },

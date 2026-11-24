@@ -134,9 +134,15 @@ class Entity:
         blank = codec.new()
         self.length = len(blank.to_bytes())
         self._fields = []
+        bound: dict[str, str] = {}          # codec field -> the column bound to it
         for c in plan.columns:
             if c.role in ("sort_key", "path_key", "path_seq"):
                 continue
+            if c.field in bound:
+                raise ValueError(f"{plan.table}: the columns {bound[c.field]} and {c.name} both resolve to the field "
+                                 f"{c.field} of the record codec of {plan.store}: each column needs a field of its own "
+                                 f"(a record with several FILLER items needs the converted project to name them apart)")
+            bound[c.field] = c.name
             if c.field not in codec.fields:
                 raise ValueError(f"{plan.table}.{c.name}: the record codec of {plan.store} has no field {c.field} "
                                  f"(fields: {', '.join(codec.fields)})")
