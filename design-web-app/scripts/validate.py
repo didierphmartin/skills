@@ -624,6 +624,37 @@ class Cross:
                         self.bad(f"{ep}/indexes/{j}/columns/{k}", f"no column named {c}{where}")
             for j, dec in enumerate(e["decisions"]):
                 self.anyid(f"{ep}/decisions/{j}/field", dec["field"])
+        self.paths()
+
+    def paths(self):
+        """An alternate-index path reads the table through one of its indexes; its store has no table and no
+        resource of its own, and belongs to one table only."""
+        E = self.d["entities.json"]["entities"]
+        tables = {e["store"]: (k, e["table"]) for k, e in reversed(list(enumerate(E)))}
+        resources = {r["store"]: r["name"] for r in self.d["resources.json"]["resources"]}
+        seen = {}
+        for i, e in enumerate(E):
+            indexes = {ix["name"]: ix for ix in e["indexes"]}
+            for j, path in enumerate(e.get("paths") or []):
+                pp = f"entities.json/entities/{i}/paths/{j}"
+                store = path["store"]
+                self.store(pp + "/store", store)
+                if store in tables:
+                    k, t = tables[store]
+                    self.bad(pp + "/store", f"{store} has a table of its own ({t}, entities/{k}): a path's store "
+                             f"has none")
+                if store in resources:
+                    self.bad(pp + "/store", f"{store} is the store of the resource {resources[store]}: a path's "
+                             f"store has none (its reads are the table's resource's)")
+                if store in seen:
+                    self.bad(pp + "/store", f"{store} is already a path of the table {seen[store]}")
+                seen.setdefault(store, e["table"])
+                ix = indexes.get(path["index"])
+                if ix is None:
+                    self.bad(pp + "/index", f"no index named {path['index']} in table {e['table']}")
+                elif ix["unique"] != path["unique"]:
+                    self.bad(pp + "/unique", f"{json.dumps(path['unique'])} is not the index {ix['name']}'s "
+                             f"unique ({json.dumps(ix['unique'])})")
 
     def passwords(self):
         login = self.d["auth.json"]["login"]

@@ -9,6 +9,10 @@ Fixtures (checked in, small):
   project's handlers.py and screen_layouts.py (read as text); project/ is the same with PROGRAMS limited to the
   programs whose judgment answers are saved (tests/fixtures/answers/carddemo): the others are left out, as discovery
   leaves out a program the converted project lacks.
+- tests/fixtures/txseries-paths: ORDLIST of the TXSeries app-list variant reading ORDERS by its order key and, through
+  ORDBYCUS (an FD on the same BaseName with another IndexName, src/defs/fd.stanza, written from IBM's FD page), by
+  the customer; src/ is exported with `--profile aix`; project/ is orders-list's with the record codec given
+  ORD-CUST and ORDBYCUS by hand.
 - tests/fixtures/orders: codemap-java's tests/fixtures/txseries-app exported with `--profile aix`; project/ holds
   the handlers.py and screen_layouts.py its convert-to-python test builds.
 """
@@ -24,6 +28,7 @@ import pytest
 SKILL = Path(__file__).resolve().parents[1]
 FIX = SKILL / "tests" / "fixtures"
 CARDDEMO, ORDERS, ORDERS_LIST = FIX / "carddemo", FIX / "orders", FIX / "orders-list"
+TX_PATHS = FIX / "txseries-paths"
 sys.path.insert(0, str(SKILL / "scripts"))
 import discover  # noqa: E402
 import validate  # noqa: E402
@@ -684,7 +689,7 @@ def test_readable_titles():
     assert discover.readable_title("form", None, "ordlist") == "Ordlist"
 
 
-# --------------------------------------------------------------------------- the judged slice
+# --------------------------------------------------------------------------- alternate-index paths
 
 
 def test_carddemo_project_holds_the_judged_programs():
@@ -697,3 +702,134 @@ def test_carddemo_project_holds_the_judged_programs():
     assert (CARDDEMO / "project" / "screen_layouts.py").read_text() == \
         (CARDDEMO / "project-full" / "screen_layouts.py").read_text()
 
+
+@pytest.fixture(scope="module")
+def carddemo_full(tmp_path_factory):
+    """CardDemo discovered with every program of the converted project (project-full/)."""
+    tmp = tmp_path_factory.mktemp("carddemo-full")
+    code = discover.main(["--model", str(CARDDEMO / "model"), "--project", str(CARDDEMO / "project-full"),
+                          "--design", str(tmp / "design")])
+    assert code == 0
+    docs = {n: json.loads((tmp / "design" / "draft" / n).read_text())
+            for n in ("resources.json", "entities.json", "screens.json", "auth.json")}
+    docs["decisions.json"] = json.loads((tmp / "design" / "decisions.json").read_text())
+    return docs
+
+
+def entity(docs, store):
+    return next(e for e in docs["entities.json"]["entities"] if e["store"] == store)
+
+
+def test_a_path_stated_by_the_definitions(tmp_path, capsys):
+    """TXSeries FD: ORDERS and ORDBYCUS name one SFS file (same FileServer and BaseName, another IndexName), ORDLIST
+    READs the one record INTO through both by two fields of the record: ORDBYCUS is a path over ORDERS' table, no
+    question asks it. Uniqueness is no fact of the model: drafted false, with a question."""
+    code, out, docs = run(TX_PATHS, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    assert out[-1] == "VALID: 5 documents (draft)"
+    (e,) = docs["entities.json"]["entities"]
+    assert (e["table"], e["store"], e["record"], e["primary_key"]) == ("orders", "file:ORDERS", "cpy:ORDREC",
+                                                                        ["ord_key"])
+    assert e["indexes"] == [{"name": "orders_ordbycus", "columns": ["ord_cust"], "unique": False}]
+    (path,) = e["paths"]
+    assert (path["store"], path["index"], path["unique"], path["decided_by"]) == (
+        "file:ORDBYCUS", "orders_ordbycus", False, "discovery")
+    assert {"file:ORDBYCUS", "file:ORDERS", "cpy:ORDREC#ORD-CUST", "prog:ORDLIST"} <= set(path["model_ids"])
+    m = json.loads((TX_PATHS / "model" / "model.json").read_text())
+    defs = m["definitions"]["file"]
+    assert set(defs["ORDBYCUS"]["evidence"]) | set(defs["ORDERS"]["evidence"]) <= set(path["evidence"])
+    # the path's store has no resource: the read through it is the table's resource's
+    (r,) = docs["resources.json"]["resources"]
+    assert (r["store"], r["key"]) == ("file:ORDERS", "cpy:ORDREC#ORD-KEY")
+    assert any("file:ORDBYCUS" in o["model_ids"] for o in r["operations"])
+    ids = [q["id"] for q in docs["decisions.json"]["questions"]]
+    assert not [i for i in ids if i.startswith("path_") and not i.startswith("path_unique_")]
+    q = question(docs, "path_unique_orders_ordbycus")
+    assert (q["kind"], q["document"], q["path"], q["proposal"]) == (
+        "other", "entities.json", "/entities/0/paths/0/unique", {"unique": False})
+
+
+def test_a_path_proposed_from_one_record_read_two_ways_is_a_question(carddemo_full):
+    """CardDemo's CSD only describes CXACAIX ("alternate index to CCXREF via account key"): the path is proposed
+    because one record layout is read INTO through CCXREF (by XREF-CARD-NUM) and through CXACAIX (by XREF-ACCT-ID),
+    a question with both reads and the definitions as evidence."""
+    docs = carddemo_full
+    e = entity(docs, "file:CCXREF")
+    assert (e["table"], e["record"], e["primary_key"]) == ("ccxref", "cpy:CVACT03Y", ["xref_card_num"])
+    assert e["indexes"] == [{"name": "ccxref_cxacaix", "columns": ["xref_acct_id"], "unique": False}]
+    (path,) = e["paths"]
+    assert (path["store"], path["index"], path["unique"], path["decided_by"]) == (
+        "file:CXACAIX", "ccxref_cxacaix", False, "discovery-proposal")
+    q = question(docs, "path_ccxref_cxacaix")
+    i = docs["entities.json"]["entities"].index(e)
+    assert (q["kind"], q["document"], q["path"], q["answer"]) == ("other", "entities.json", f"/entities/{i}/paths/0",
+                                                                  None)
+    assert q["proposal"] == {"store": "file:CXACAIX", "over": "file:CCXREF",
+                             "index": {"name": "ccxref_cxacaix", "columns": ["xref_acct_id"]}}
+    # both reads (COTRN02C: CXACAIX by XREF-ACCT-ID, CCXREF by XREF-CARD-NUM) and the two CSD definitions
+    assert {"ev:da4c7fbbb71b", "ev:515d4bdb96ed", "ev:f104f413789e", "ev:32f1e8e9b4ca"} <= set(q["evidence"])
+    assert "ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY" in q["question"]
+    assert "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH" in q["question"]
+    assert {"prog:COTRN02C", "prog:COACTVWC", "prog:COACTUPC", "cpy:CVACT03Y#XREF-ACCT-ID"} <= set(q["model_ids"])
+    u = question(docs, "path_unique_ccxref_cxacaix")
+    assert (u["path"], u["proposal"]) == (f"/entities/{i}/paths/0/unique", {"unique": False})
+    # the path's store has no table and no resource: the account programs' reads through it are the table's
+    stores = {x["store"] for x in docs["entities.json"]["entities"]} | {
+        r["store"] for r in docs["resources.json"]["resources"]}
+    assert "file:CXACAIX" not in stores
+    r = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:CCXREF")
+    assert {o["program"] for o in r["operations"]} >= {"prog:COACTVWC", "prog:COACTUPC"}
+    # the card file's account path (COCRDSLC reads CARD-RECORD through CARDDAT and CARDAIX): its key is a working
+    # storage field, so the index column is the record's one field of the key's length, said in the question
+    c = entity(docs, "file:CARDDAT")
+    assert [(p["store"], p["index"]) for p in c["paths"]] == [("file:CARDAIX", "carddat_cvact02y_cardaix")]
+    assert c["indexes"] == [{"name": "carddat_cvact02y_cardaix", "columns": ["card_acct_id"], "unique": False}]
+    qc = question(docs, "path_carddat_cvact02y_cardaix")
+    assert "the record's one field of the key's length" in qc["question"]
+
+
+def test_two_stores_with_different_records_are_never_a_path(carddemo_full, tmp_path, capsys):
+    """The account programs read ACCTDAT, CUSTDAT and CXACAIX with keys of one working-storage area, into three
+    records: no path joins stores of different records. And when the definitions name one file for two stores
+    read into different records, they are still two tables."""
+    docs = carddemo_full
+    ex = discover.Export(CARDDEMO / "model")
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project-full"))
+    reads = {}                                  # store -> the records some unit reads INTO through it
+    for uid in ex.units:
+        for e in d.unit_effects(uid):
+            if e["area"] and e["command"]["command"] in ("READ", "READNEXT", "READPREV") and e["record"]:
+                reads.setdefault(e["store"], set()).add(e["record"])
+    paths = [(e, p) for e in docs["entities.json"]["entities"] for p in e.get("paths") or []]
+    assert len(paths) == 2
+    for e, p in paths:
+        assert reads[p["store"]] == reads[e["store"]] == {e["record"]}
+    # ACCTDAT and CXACAIX are read by one key field (WS-CARD-RID-ACCT-ID-X) into two records: two tables
+    assert entity(docs, "file:ACCTDAT").get("paths") is None and entity(docs, "file:CUSTDAT").get("paths") is None
+    # the TXSeries pair, ORDBYCUS now read into another record (ORDCOMM): two tables, no path
+    import shutil
+    m = tmp_path / "model"
+    shutil.copytree(TX_PATHS / "model", m)
+    f = m / "units" / "prog_ORDLIST.json"
+    u = json.loads(f.read_text())
+    comm = next(x["id"] for x in u["fields"] if x["name"].upper() == "ORD-COMM")
+    for e in u["observable"]["effects"]:
+        if e["store"] == "file:ORDBYCUS":
+            e["record"] = "cpy:ORDCOMM"
+    for r in u["routines"]:
+        for c in r.get("commands") or []:
+            if c.get("target") == "file:ORDBYCUS":
+                c["options"]["INTO"]["field"] = comm
+    f.write_text(json.dumps(u))
+    code, out, d = run(TX_PATHS, tmp_path, capsys, model=m)
+    assert code == 0, "\n".join(out)
+    assert sorted(e["store"] for e in d["entities.json"]["entities"]) == ["file:ORDBYCUS", "file:ORDERS"]
+    assert all(not e.get("paths") and not e["indexes"] for e in d["entities.json"]["entities"])
+    assert not [q for q in d["decisions.json"]["questions"] if q["id"].startswith("path_")]
+
+
+def test_carddemo_slice_view_has_no_path(carddemo):
+    """With the judged programs only (project/), no kept program reads the card or cross-reference files: no
+    table, no path (the path rule reads every unit, but drafts a path on a table only)."""
+    assert [e["store"] for e in carddemo["entities.json"]["entities"]] == ["file:USRSEC"]
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")]

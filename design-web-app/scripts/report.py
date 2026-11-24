@@ -572,6 +572,17 @@ class Report:
             if ent["decisions"]:
                 parts.append("<p>" + "<br>".join(f"{e(d['field'])} ({e(d['kind'])}): {e(d['choice'])}"
                                                  for d in ent["decisions"]) + "</p>")
+            if ent["indexes"]:
+                parts.append("<p>" + "<br>".join(
+                    f"index <code>{e(ix['name'])}</code> on {e(', '.join(ix['columns']))}"
+                    f"{' (unique)' if ix['unique'] else ' (not unique)'}" for ix in ent["indexes"]) + "</p>")
+            for pa in ent.get("paths") or []:
+                parts.append(f'<div class="path"><p><span class="pill">{e(pa["decided_by"])}</span>path '
+                             f'<code>{e(pa["store"])}</code>: no table of its own, it reads {e(ent["table"])} '
+                             f'through the index <code>{e(pa["index"])}</code>'
+                             f'{" (unique)" if pa["unique"] else " (not unique)"}</p>'
+                             f'<details><summary>Evidence ({len(pa["evidence"])})</summary>'
+                             f'{self.ev.render(pa["evidence"], (), pa["model_ids"])}</details></div>')
         parts.append("<h3>Questions</h3>" + self.questions_of("resource", r["name"]) + "</section>")
         return "".join(parts)
 

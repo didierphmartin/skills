@@ -1,0 +1,11 @@
+* Transaction definitions (TD) of the synthetic order region, stanza form, written from IBM's TXSeries 9.1
+* TD attribute list (r_trans_defns). The stanza layout is not shown by IBM (unverified).
+ORDL:
+	ResourceDescription="Order list"
+	ActivateOnStartup=yes
+	ProgName=ORDLIST
+
+ORDM:
+	ResourceDescription="Order entry (its program is not in this variant: XCTL to it goes through)"
+	ActivateOnStartup=yes
+	ProgName=ORDMENU

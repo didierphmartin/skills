@@ -91,6 +91,14 @@
    ]
   },
   {
+   "store": "file:PARTNAME",
+   "ops": "R",
+   "record": "cpy:PDPART",
+   "evidence": [
+    "ev:a00000000039"
+   ]
+  },
+  {
    "store": "screen:PDSET.LISTM",
    "ops": "RW",
    "evidence": [

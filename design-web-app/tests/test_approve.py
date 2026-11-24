@@ -868,3 +868,70 @@ def test_approval_notes_each_rename_to_the_kind(fresh, capsys):
     assert code == 0, out
     notes = [x for x in out if x.startswith("NOTE: ")]
     assert any(x.startswith("NOTE: users.read_for_update (prog:COUSR02C) is renamed users.read") for x in notes), out
+
+
+def _path_approval(tmp, app=FIX / "txseries-paths", project="project"):
+    """An Approval of drafts with paths (default: tests/fixtures/txseries-paths), its answers applied one by one."""
+    design = tmp / "design"
+    assert discover.main(["--model", str(app / "model"), "--project", str(app / project),
+                          "--design", str(design)]) == 0
+    drafts = {n: load(design / "draft", n) for n in DOCS}
+    decisions = load(design, "decisions.json")
+    a = approve.Approval(drafts, decisions, validate.Model(app / "model"), discover.Export(app / "model"))
+    a.pre = [a.anchor(q) for q in a.D["questions"]]
+    return a
+
+
+@pytest.mark.parametrize("answer, unique", [(True, False), ({"unique": False}, False), ({"unique": True}, True)])
+def test_approval_applies_a_path_unique_answer(answer, unique, tmp_path):
+    """The path's unique question: true accepts the proposal ({unique: false}); {unique: true} makes the path and
+    its index unique."""
+    a = _path_approval(tmp_path)
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_unique_orders_ordbycus")
+    q = a.D["questions"][i]
+    q["answer"] = answer
+    a.cur = i
+    a.apply(i, q)
+    assert a.problems == []
+    (e,) = a.docs["entities.json"]["entities"]
+    assert e["paths"][0]["unique"] is unique and e["indexes"][0]["unique"] is unique
+
+
+def test_approval_refuses_a_path_unique_answer_of_another_shape(tmp_path):
+    a = _path_approval(tmp_path)
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_unique_orders_ordbycus")
+    q = a.D["questions"][i]
+    q["answer"] = "yes"
+    a.cur = i
+    a.apply(i, q)
+    assert a.problems == [f'decisions.json/questions/{i}: path_unique_orders_ordbycus: the answer is true (the '
+                          f'proposal) or {{"unique": true | false}}']
+
+
+def test_approval_refuses_a_rejected_path_proposal(tmp_path):
+    """A path proposal answered false is no edit approve.py makes (the store would need a table and resource of
+    its own): it says to re-run discovery with the decision as input."""
+    a = _path_approval(tmp_path, FIX / "carddemo", "project-full")
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_ccxref_cxacaix")
+    q = a.D["questions"][i]
+    q["answer"] = False
+    a.cur = i
+    a.apply(i, q)
+    assert len(a.problems) == 1
+    assert a.problems[0].startswith(f"decisions.json/questions/{i}: path_ccxref_cxacaix: approve.py cannot apply")
+    assert "re-run discover.py" in a.problems[0]
+
+
+def test_report_shows_a_tables_paths(tmp_path, capsys):
+    app = FIX / "txseries-paths"
+    design = tmp_path / "design"
+    assert discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
+                          "--design", str(design)]) == 0
+    out = tmp_path / "report.html"
+    assert report.main(["--model", str(app / "model"), "--project", str(app / "project"), "--design", str(design),
+                        "-o", str(out)]) == 0
+    html = out.read_text()
+    assert "index <code>orders_ordbycus</code> on ord_cust (not unique)" in html
+    assert ("path <code>file:ORDBYCUS</code>: no table of its own, it reads orders through the index "
+            "<code>orders_ordbycus</code> (not unique)") in html
+    assert "path_unique_orders_ordbycus" in html

@@ -484,26 +484,30 @@ class Discovery:
         program runs."""
         out = []
         for unit in self.reached(uid):
-            p = self.progs[unit]
-            obs = {tuple(e.get("evidence") or []): e for e in (p.u.get("observable") or {}).get("effects") or []}
-            mine = []
-            for r, c in p.file_commands():
-                e = obs.get(tuple(c.get("evidence") or []), {})
-                opts = c.get("options") or {}
-                area = (opts.get("INTO") or opts.get("FROM") or {}).get("field")
-                record = e.get("record") or (self.ex.record_of(area) if area else None)
-                key = e.get("key") or (opts.get("RIDFLD") or {}).get("field")
-                mine.append({"store": c["target"], "record": record, "command": c, "unit": unit, "key": key,
-                             "area": area})
-            # a command that names no record (DELETE, ENDBR, UNLOCK, STARTBR) acts on the record the unit's other
-            # commands on that store read or write, when they name exactly one
-            for e in mine:
-                if e["record"] is None:
-                    known = {x["record"] for x in mine if x["store"] == e["store"] and x["record"]}
-                    if len(known) == 1:
-                        e["record"] = known.pop()
-            out += mine
+            out += self.unit_effects(unit)
         return out
+
+    def unit_effects(self, unit):
+        """[effect] of the file commands of one unit (see effects)."""
+        p = self.progs[unit]
+        obs = {tuple(e.get("evidence") or []): e for e in (p.u.get("observable") or {}).get("effects") or []}
+        mine = []
+        for r, c in p.file_commands():
+            e = obs.get(tuple(c.get("evidence") or []), {})
+            opts = c.get("options") or {}
+            area = (opts.get("INTO") or opts.get("FROM") or {}).get("field")
+            record = e.get("record") or (self.ex.record_of(area) if area else None)
+            key = e.get("key") or (opts.get("RIDFLD") or {}).get("field")
+            mine.append({"store": c["target"], "record": record, "command": c, "unit": unit, "key": key,
+                         "area": area})
+        # a command that names no record (DELETE, ENDBR, UNLOCK, STARTBR) acts on the record the unit's other
+        # commands on that store read or write, when they name exactly one
+        for e in mine:
+            if e["record"] is None:
+                known = {x["record"] for x in mine if x["store"] == e["store"] and x["record"]}
+                if len(known) == 1:
+                    e["record"] = known.pop()
+        return mine
 
     def run(self):
         ex = self.ex
@@ -542,10 +546,11 @@ class Discovery:
                 self.left_out.append({"program": uid, "reason": b["reason"], "model_ids": [uid],
                                       "evidence": _ev(b.get("evidence"))})
         kept = [u for u in kept if not any(lo["program"] == u for lo in self.left_out)]
+        self.paths = self._find_paths()
         records = {}
         for uid in kept:
             for e in per_program[uid]:
-                records.setdefault((e["store"], e["record"]), []).append(e)
+                records.setdefault((self.base_of(e["store"], e["record"]), e["record"]), []).append(e)
         self.resources = []
         taken = set()
         stores_count = {}
@@ -567,6 +572,85 @@ class Discovery:
         self._auth()
         self._grouping()
 
+    # -- alternate-index paths: one record stored once, read through several stores by different keys
+    READS = {"READ", "READNEXT", "READPREV"}
+
+    def base_of(self, store, record):
+        """The store a (store, record) is kept in: the base when the store is a path over it, else itself."""
+        return self.path_base.get((store, record), store)
+
+    def _key_field(self, e, record):
+        """The record field a read's key stands for: the key itself when it is a field of the record (stated), else
+        the one elementary field of the record with the key's length (KEYLENGTH, else the key field's length;
+        FILLER aside): (field, stated); (None, False) when there is none or several."""
+        key = e["key"]
+        if not key:
+            return None, False
+        if key in self.ex.all_fields(record):
+            return key, True
+        opt = ((e["command"].get("options") or {}).get("KEYLENGTH") or {}).get("bytes")
+        f = self.ex.fields.get(key) or {}
+        length = opt or f.get("length") or (f.get("type") or {}).get("length")
+        same = [fid for fid, lf, special in self.ex.leaves(record)
+                if special is None and lf.get("length") == length and lf.get("name", "").upper() != "FILLER"]
+        return (same[0], False) if length and len(same) == 1 else (None, False)
+
+    def _find_paths(self):
+        """Stores that hold one stored record read through different keys (alternate-index paths), from the reads
+        of every unit of the export (not only the screen programs kept): per record, the stores some command
+        READs INTO it, each with the record field its key stands for. Two or more stores of one record with
+        different key fields are one table: the base is the store keyed by the record's first field, the others
+        are paths over it. The definitions state it when they give every such store the same file (TXSeries FD:
+        one FileServer and BaseName, a different IndexName each), every key is a field of the record and one
+        key is the first field; otherwise it is a proposal (a question). Stores whose definitions name different
+        files, and stores read into different records, are never a path. -> [{record, base, base_key, paths,
+        stated, ...}]"""
+        reads = {}
+        for uid in sorted(self.ex.units):
+            for e in self.unit_effects(uid):
+                if e["record"] and e["area"] and (e["command"].get("command") or "").upper() in self.READS:
+                    reads.setdefault(e["record"], {}).setdefault(e["store"], []).append(e)
+        groups, self.path_base = [], {}
+        for record, stores in sorted(reads.items()):
+            if len(stores) < 2:
+                continue
+            keyed = {}
+            for store, es in sorted(stores.items()):
+                got = {self._key_field(e, record) for e in es}
+                fields = {f for f, _ in got}
+                if None in fields or len(fields) != 1:
+                    keyed = {}
+                    break
+                keyed[store] = {"key": fields.pop(), "stated": any(st for _, st in got), "reads": es}
+            by_key = {}
+            for store, k in keyed.items():
+                by_key.setdefault(k["key"], []).append(store)
+            if len(by_key) < 2 or any(len(v) > 1 for v in by_key.values()):
+                continue                    # one key field (or none known): nothing tells them apart as indexes
+            files = {store: (self.ex.file_definition(store).get("attributes") or {}) for store in keyed}
+            named = {store: (a.get("FileServer"), a.get("BaseName")) for store, a in files.items() if a.get("BaseName")}
+            if len(set(named.values())) > 1:
+                continue                    # the definitions name different files
+            same_file = len(named) == len(keyed) and len({files[s].get("IndexName") for s in keyed}) == len(keyed)
+            leaves = self.ex.leaves(record)
+            first = leaves[0][0] if leaves else None
+            at0 = [s for s, k in keyed.items() if k["key"] == first]
+            base = at0[0] if at0 else sorted(keyed)[0]
+            stated = same_file and bool(at0) and all(k["stated"] for k in keyed.values())
+            paths = []
+            for store in sorted(keyed):
+                if store != base:
+                    self.path_base[(store, record)] = base
+                    paths.append({"store": store, "key": keyed[store]["key"], "reads": keyed[store]["reads"]})
+            groups.append({"record": record, "base": base, "base_key": keyed[base]["key"],
+                           "base_reads": keyed[base]["reads"], "paths": paths, "stated": stated,
+                           "same_file": same_file, "oriented": bool(at0), "files": files,
+                           "keys_stated": {s: k["stated"] for s, k in keyed.items()}})
+        return groups
+
+    def path_group(self, store, record):
+        return next((g for g in self.paths if g["base"] == store and g["record"] == record), None)
+
     def _resource(self, store, record):
         for r in self.resources:
             if (r["store"], r["record"]) == (store, record):
@@ -575,16 +659,27 @@ class Discovery:
 
     def _keys(self):
         """A resource's key: the key field its commands name inside the record, else the record field at offset 0
-        with the length of the key the commands give (a question), else none (a question)."""
+        with the length of the key the commands give (a question), else none (a question). Only the commands on
+        the resource's own store count (a path's reads go by another key); a resource read only through paths
+        takes the base key the path rule found (a question unless a command names it inside the record)."""
         for i, r in enumerate(self.resources):
             fields = self.ex.all_fields(r["record"]) | {r["record"]}
-            inside = sorted({e["key"] for e in r["effects"] if e["key"] in fields})
-            ev = [x for e in r["effects"] for x in e["command"].get("evidence") or []]
+            own = [e for e in r["effects"] if e["store"] == r["store"]]
+            group = self.path_group(r["store"], r["record"])
+            if not own and group:
+                stated = group["keys_stated"][group["base"]]
+                r["key"] = group["base_key"]
+                ev = [x for e in group["base_reads"] for x in e["command"].get("evidence") or []]
+                f = self.ex.fields.get(r["key"]) or {}
+                r["key_question"] = None if stated else ([], [f.get("length")] if f.get("length") else [], ev)
+                continue
+            inside = sorted({e["key"] for e in own if e["key"] in fields})
+            ev = [x for e in own for x in e["command"].get("evidence") or []]
             r["key"] = inside[0] if len(inside) == 1 else None
             r["key_question"] = None
             if r["key"] is None:
                 lengths = set()
-                for e in r["effects"]:
+                for e in own:
                     k = e["key"]
                     if not k:
                         continue
@@ -602,7 +697,7 @@ class Discovery:
             effs = self.effects(uid)
             by_res = {}
             for e in effs:
-                r = self._resource(e["store"], e["record"])
+                r = self._resource(self.base_of(e["store"], e["record"]), e["record"])
                 if r:
                     by_res.setdefault(r["name"], (r, []))[1].append(e)
             for rname, (r, es) in by_res.items():
@@ -658,7 +753,8 @@ class Discovery:
             ev += e["command"].get("evidence") or []
         op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
               "request": self._request(p, r), "conversation": None,
-              "model_ids": sorted({uid, r["store"], *units}), "evidence": _ev(ev), "decided_by": "discovery"}
+              "model_ids": sorted({uid, r["store"], *units, *(e["store"] for e in es)}), "evidence": _ev(ev),
+              "decided_by": "discovery"}
         if kind == "list":
             op["paging"] = None
         return op
@@ -1050,6 +1146,9 @@ class Discovery:
                                   "decisions": decisions, "model_ids": [r["store"], r["record"]], "evidence": _ev(ev),
                                   "decided_by": "discovery"})
             i = len(self.entities) - 1
+            group = self.path_group(r["store"], r["record"])
+            if group:
+                self._draft_paths(i, self.entities[i], group)
             for j, fid, f, (writes, units) in asks:
                 col = cols[j]
                 self.ask(f"bytes_{r['name']}_{col['name']}", "other", "entities.json", f"/entities/{i}/columns/{j}/type",
@@ -1060,6 +1159,57 @@ class Discovery:
                          "answer a char type to keep it text (a record holding X'00' there is then refused).",
                          col["type"], [fid, r["store"], *units],
                          [*(f.get("evidence") or []), *(x for c in writes for x in c.get("evidence") or [])])
+
+    def _draft_paths(self, i, entity, group):
+        """The entity's alternate-index paths: per path store, an index on its key field's column (unique not
+        known: drafted false, with a question) and a `paths` entry; a path the definitions do not state is a
+        proposal with a question (evidence: the reads through both stores and their definitions)."""
+        base, record, table = group["base"], group["record"], entity["table"]
+        taken = {x["name"] for x in entity["indexes"]}
+        defs = {s: self.ex.file_definition(s) for s in [base, *(p["store"] for p in group["paths"])]}
+
+        def said(store):
+            attrs = defs[store].get("attributes") or {}
+            return f"{store} ({', '.join(f'{k}={v}' for k, v in attrs.items())})" if attrs else f"{store} (none)"
+        base_ev = [x for e in group["base_reads"] for x in e["command"].get("evidence") or []]
+        for p in group["paths"]:
+            store, key = p["store"], p["key"]
+            pname = name_of(store.split(":", 1)[-1])
+            units = sorted({e["unit"] for e in [*group["base_reads"], *p["reads"]]})
+            ev = [*(x for e in p["reads"] for x in e["command"].get("evidence") or []), *base_ev,
+                  *(defs[base].get("evidence") or []), *(defs[store].get("evidence") or [])]
+            model_ids = [store, base, record, key, group["base_key"], *units]
+            col = next((c["name"] for c in entity["columns"] if c["field"] == key), None)
+            if col is None:
+                self.ask(f"path_{table}_{pname}", "other", "entities.json", f"/entities/{i}",
+                         f"{store} reads {record} by {key}, a field the table {table} has no column for (an OCCURS "
+                         f"or a REDEFINES): how is it read?", None, model_ids, ev)
+                continue
+            name = unique(f"{table}_{pname}", taken)
+            entity["indexes"].append({"name": name, "columns": [col], "unique": False})
+            entity.setdefault("paths", []).append({
+                "store": store, "index": name, "unique": False, "model_ids": sorted(set(model_ids)),
+                "evidence": _ev(ev), "decided_by": "discovery" if group["stated"] else "discovery-proposal"})
+            j = len(entity["paths"]) - 1
+            how = (f"{store} by {key}" if group["keys_stated"][store] else
+                   f"{store} by {key} (its commands give no field of the record as the key: {key} is the record's "
+                   f"one field of the key's length)")
+            if not group["stated"]:
+                orient = ("" if group["oriented"] else
+                          f" Which store is the base is not known (no key is the record's first field): {base} is "
+                          f"proposed.")
+                self.ask(f"path_{table}_{pname}", "other", "entities.json", f"/entities/{i}/paths/{j}",
+                         f"{', '.join(units)} READ the one record layout {record} INTO through {base} (by "
+                         f"{group['base_key']}) and through {how}. Proposed: {store} is an alternate-index path over "
+                         f"{base}: it has no table of its own; its rows are those of {table}, in the order of "
+                         f"{col}.{orient} The definitions: {said(base)}; {said(store)}. Answer true to accept; "
+                         f"otherwise re-run discovery with the decision as input.",
+                         {"store": store, "over": base, "index": {"name": name, "columns": [col]}}, model_ids, ev)
+            self.ask(f"path_unique_{table}_{pname}", "other", "entities.json", f"/entities/{i}/paths/{j}/unique",
+                     f"Does {store} (the index {name} of {table}, on {col}) allow one record per key only? The model "
+                     f"states no uniqueness for it. Proposed: not unique (duplicate keys allowed: a read through "
+                     f"it gets the first record of the key, in {base}'s key order). Answer {{\"unique\": true}} if "
+                     f"each key names one record.", {"unique": False}, model_ids, ev)
 
     def _unwritten(self, r):
         """{field id: (WRITE commands, units)} of the record's text fields that a program creating records (a WRITE

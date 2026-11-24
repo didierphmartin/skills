@@ -86,6 +86,8 @@ def role(q):
         return "table_decision"
     if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "columns" and t[4] == "type":
         return "column_type"
+    if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "paths" and t[4] == "unique":
+        return "path_unique"
     if doc == "screens.json" and len(t) == 4 and t[0] == "forms" and t[2] == "rules":
         return "rule"
     if kind == "grouping":
@@ -422,6 +424,20 @@ class Approval:
             self.bad(i, q, f"the answer is the column's type: {{sql: {' | '.join(kinds)}, length}}")
             return
         col["type"] = {k: value[k] for k in ("sql", "length") if k in value}
+
+    def apply_path_unique(self, i, q, value, accepted):
+        """{unique: bool}: whether the path's index allows one record per key only (the index follows)."""
+        _, chain = self.pre[self.cur]
+        path = next((obj for _, obj in reversed(chain) if "index" in obj and "store" in obj), None)
+        table = self.ancestor("entities")
+        if path is None or table is None or not isinstance(value, dict) or not isinstance(value.get("unique"), bool) \
+                or set(value) != {"unique"}:
+            self.bad(i, q, 'the answer is true (the proposal) or {"unique": true | false}')
+            return
+        path["unique"] = value["unique"]
+        for ix in table["indexes"]:
+            if ix["name"] == path["index"]:
+                ix["unique"] = value["unique"]
 
     def apply_rule(self, i, q, value, accepted):
         rule = self.entry()

@@ -64,7 +64,8 @@ commit; every document refuses keys outside its schema.
 
 | key | content |
 |---|---|
-| `entities[]` | `table`; `store` (*store*); `record` (*record*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key; null in a draft when the key is not known); `indexes[]` `{name, columns[], unique}` (alternate indexes); `decisions[]`; citations; `decided_by` |
+| `entities[]` | `table`; `store` (*store*); `record` (*record*); `recoverable` (`true`, `false`, `null` = not known: treated as recoverable, from the model's per-file recoverability); `columns[]`; `primary_key[]` (column names, from the file key; null in a draft when the key is not known); `indexes[]` `{name, columns[], unique}` (alternate indexes); `paths[]` (optional, below); `decisions[]`; citations; `decided_by` |
+| `paths[]` | the stores read through one of the table's indexes (alternate-index paths): `store` (*store*); `index` (the name of one of the table's `indexes[]`); `unique` (the index's: `true` when each key names one record; reads through a non-unique path get the records of a key in the table's key order); citations; `decided_by`. A path's store has no table and no resource of its own: the programs' commands on it read the table's rows in the order of the index |
 | `columns[]` | `name`; `type` `{sql, length?, precision?, scale?}`; `nullable`; `field` (*field of the table's `record`*: the record ↔ row mapping); `role` (optional, below); citations |
 | `decisions[]` | `field` (*model id*); `kind` `redefines` or `occurs`; `choice`; `why`; citations; `decided_by` (REDEFINES and OCCURS are never mapped silently) |
 
@@ -180,7 +181,23 @@ form), messages (one `condition` question per program), operations whose rule ho
   bytes column keeps on every database; review decides); an
   OCCURS is one column with an `occurs` decision, a REDEFINES is not stored (a `redefines` decision), each with a
   question; the primary key is the key's column; `recoverable` from the model's file definition; the login
-  password's column gets `role: password_hash`. Alternate indexes are not drafted.
+  password's column gets `role: password_hash`.
+- **Alternate-index paths.** From the reads of every unit of the export (not only the programs kept): per record,
+  the stores some command READs (READNEXT, READPREV) INTO it, each with the record field its key stands for (the
+  RIDFLD when it is a field of the record; else the record's one elementary field, FILLER aside, of the key's length
+  (KEYLENGTH, else the RIDFLD's length), said in the question; else none). Two or more stores of one record with
+  different key fields are one table: the base is the store keyed by the record's first field (else the first by
+  name, said in the question), each other store a `paths[]` entry over it, with an index on its key field's column
+  (`<table>_<store>`). Its operations are the base resource's (their `model_ids` cite the path store), and a base
+  that no kept program reads takes the key the path rule found. The definitions state the path (`decided_by:
+  discovery`, no question) when they give every such store one file (TXSeries FD: one `FileServer` and `BaseName`,
+  a different `IndexName` each), every key is a field of the record and one is its first field; otherwise it is a
+  proposal (`discovery-proposal`) with the question `path_<table>_<store>` (path `/entities/i/paths/j`, proposal
+  `{store, over, index: {name, columns}}`, evidence: the reads through both stores and both definitions, whose
+  attributes, e.g. a CSD `description` and `dataset`, the question quotes). The model states no uniqueness: `unique`
+  is drafted `false` with the question `path_unique_<table>_<store>` (path `.../paths/j/unique`, proposal `{unique:
+  false}`). Stores read into different records, and stores whose definitions name different files, are never a
+  path; a table is drafted only for a resource, so a path appears only on a table some kept program uses.
 - **Forms.** One per screen program, one per resource when its operations span several (with a `grouping`
   question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
   protected field, `type` numeric for NUM; the label without its trailing `:` and runs of spaces), the repeated rows as a list (a column on only some of the rows stays
@@ -326,6 +343,7 @@ applied by what its question is about (its document and path):
 | the access (`auth.json` `/access`) | `[{role, forms}]` | per role its forms (login roles, existing forms) and the operations of their entries |
 | a table decision (`/entities/i/decisions/j`) | the choice (text) | the decision's `choice` |
 | a column's type (`/entities/i/columns/j/type`) | `{sql: char \| varchar \| text \| bytes, length}` | the column's type |
+| a path's uniqueness (`/entities/i/paths/j/unique`) | `{unique: true \| false}` | the path's `unique` and its index's |
 | a rule (`/forms/i/rules/j`) | `false` or `{keep: false}`; `{keep: true, description?}` | the rule dropped; kept (a custom rule's description) |
 | any question about a form whose answer is a key `{aid, screen?, label?, does, target?, then?}` | the key | the form's keys with that `aid` (on that screen); `does: null` removes them; `then` `"back"` or `{does, target}`; any other property is refused |
 | a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |
@@ -451,7 +469,9 @@ At approval the operations get this shape (`approve.py`, after the answers):
 9. Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the
    list's `rows`; `next_from` / `previous_from` keys are cursor keys. `uses_version` names a read of the same
    resource that has a `version`.
-10. Tables: primary key and index columns exist; every resource's store has a table; with a login, the user table
+10. Tables: primary key and index columns exist; a path's `index` is one of its table's indexes, with the same
+    `unique`; a path's store is a store of the model, has no table and is no resource's store, and is a path of one
+    table only; every resource's store has a table; with a login, the user table
     (store = `login.user_store`) has exactly one `password_hash` column, holding `login.password`, and no other
     table has one.
 11. Login: `compare_as.lines` are lines of the login program; at most one form of kind `login`; when there is one, `auth.json` has `login`, naming it, with fields of
