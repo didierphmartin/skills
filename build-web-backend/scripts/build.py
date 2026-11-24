@@ -255,7 +255,7 @@ def auth_settings(docs):
             raise Refused([f"auth.json/claims: no claim is taken from the role field {login['role']}: the role "
                            "checks would have nothing to read"])
     return {"LOGIN": True, "CLAIMS": claims, "SESSION_CLAIM": session, "ROLE_CLAIM": role_claim,
-            "ROLES": {r["value"]: r["name"] for r in login.get("roles") or []}}
+            "ROLES": {r["value"].rstrip(" "): r["name"] for r in login.get("roles") or []}}
 
 
 # ---------------------------------------------------------------- the data layer

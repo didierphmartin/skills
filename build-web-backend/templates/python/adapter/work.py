@@ -192,6 +192,10 @@ class Sessions:
         self._new_ts, self._td = new_ts, td_defined
         self.idle_seconds, self.limit, self._clock = idle_seconds, limit, clock
         self._new_termid = new_termid
+        capacity = len(TERMID_CHARS) ** TERMID_LENGTH // 2      # live terminal ids `_termid` hands out
+        if limit > capacity:
+            raise RuntimeError(f"SESSION_LIMIT: {limit} is above the {capacity} live terminal ids the adapter can "
+                               "tell apart: lower it")
         self._by_id: dict[str, dict] = {}      # id -> {"state", "lock", "used", "busy"}
         self._termids: set[str] = set()        # the terminal ids of the live sessions (and of requests in flight)
         self._lock = threading.Lock()

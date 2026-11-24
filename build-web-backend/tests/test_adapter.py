@@ -195,6 +195,22 @@ with s.use(None) as one, s.use(None) as two:
     assert got["own"] == [True, 1]            # no session id: a state of its own, never kept
 
 
+def test_session_limit_above_the_terminal_id_capacity_stops_the_start(venv, keeper, tmp_path):
+    got = run_api(venv, keeper, tmp_path, """
+import os
+from adapter.work import Sessions
+for limit in (839808, 839809):
+    os.environ["SESSION_LIMIT"] = str(limit)
+    try:
+        main.create_app()
+        out[limit] = "started"
+    except RuntimeError as e:
+        out[limit] = str(e)
+""")
+    assert got["839808"] == "started"
+    assert "SESSION_LIMIT" in got["839809"] and "839809" in got["839809"] and "839808" in got["839809"], got
+
+
 def test_the_session_id_is_required_without_a_login(venv, keeper, tmp_path):
     got = run_api(venv, keeper, tmp_path, ACCTS + """
 r = api.get("/accounts/A001")

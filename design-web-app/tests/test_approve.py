@@ -264,6 +264,25 @@ def test_approval_refuses_while_not_approved(fresh, capsys):
     assert not (design / "resources.json").exists()
 
 
+def test_approval_of_invalid_documents_lists_the_problems(fresh, capsys, monkeypatch):
+    """Final documents that do not validate stop the approval before the API document is generated."""
+    design = fresh("carddemo")
+    decide(design, "carddemo")
+    real = validate.validate_documents
+
+    def invalid(docs, model, draft=False, api=False):
+        return real(docs, model, draft=draft, api=api) if draft else ["resources.json/x: broken on purpose"]
+
+    def generate(*a, **k):
+        raise AssertionError("generate must not run on invalid documents")
+    monkeypatch.setattr(validate, "validate_documents", invalid)
+    monkeypatch.setattr(approve.openapi, "generate", generate)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 1
+    assert out == ["after approval, the documents do not validate:", "resources.json/x: broken on purpose"]
+    assert not (design / "resources.json").exists() and not (design / "openapi.yaml").exists()
+
+
 def test_approval_refuses_unanswered_questions(fresh, capsys):
     design = fresh("carddemo")
     answers = dict(json.loads((FIX / "decisions" / "carddemo.json").read_text())["answers"])
@@ -762,6 +781,21 @@ def test_openapi_version_token(approved, fresh, capsys):
     upd = api["paths"]["/users/{key}"]["put"]
     assert "version" in body_of(upd)["required"] and "409" in upd["responses"]
     validate_openapi(api)
+
+
+def test_a_response_field_showing_a_bytes_column_is_base64(approved):
+    """A map field fed from a bytes entity column goes out as base64 (as the record's column does); its sibling
+    text fields stay text."""
+    docs = {n: load(approved["carddemo"], n) for n in [*DOCS, "decisions.json"]}
+    ex = discover.Export(model("carddemo"))
+    fid = "cpy:CSUSR01Y#SEC-USR-FNAME"
+    col = next(c for e in docs["entities.json"]["entities"] for c in e["columns"] if c["field"] == fid)
+    col["type"] = {"sql": "bytes", "length": 20}
+    api = openapi.generate(docs, ex)
+    read = api["paths"]["/users/{key}"]["get"]
+    props = ok_of(read)["properties"]
+    assert props["first_name"] == {"type": "string", "contentEncoding": "base64", "x-max-bytes": 20}
+    assert "contentEncoding" not in props["last_name"] and props["last_name"]["type"] == "string"
 
 
 def test_openapi_cli_regenerates_and_refuses_changed_documents(approved, tmp_path, capsys):

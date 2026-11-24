@@ -164,6 +164,22 @@ class Api:
                             out.add(x["map_field"])
         return out
 
+    def shown_column(self, r, o, map_field):
+        """The entity column of resource r whose value the program's map field shows (a field the program moves
+        into the map's field), None when it shows none."""
+        e = self.tables.get(r["name"])
+        fields = {c["field"]: c for c in e["columns"] if c.get("field")} if e else {}
+        p = discover.Program(self.ex, o["program"])
+        for sid in sorted(p.map_screens):
+            for side, suffix in (("input", "I"), ("output", "O")):
+                rec = (self.ex.screens[sid].get("symbolic") or {}).get(side)
+                for fid in self.ex.all_fields(rec) if rec else ():
+                    if self.ex.fields[fid]["name"] == map_field + suffix:
+                        hit = sorted(p.sources(fid) & set(fields))
+                        if hit:
+                            return fields[hit[0]]
+        return None
+
     def map_field(self, program, map_field):
         for sid in sorted({s.get("screen") for s in self.ex.units[program].get("screens") or []
                            if s.get("layout") == "map" and s.get("screen")}):
@@ -225,8 +241,13 @@ class Api:
             if x["map_field"] in state:
                 continue
             mf = self.map_field(o["program"], x["map_field"])
-            props[x["to"]] = text_schema(mf.get("length") if mf else None,
-                                         "NUM" in ((mf or {}).get("attrb") or []))
+            col = self.shown_column(r, o, x["map_field"])
+            if col is not None and col["type"].get("sql") == "bytes":      # a bytes value is base64 both ways
+                props[x["to"]] = {"type": "string", "contentEncoding": "base64",
+                                  **({"x-max-bytes": col["type"]["length"]} if col["type"].get("length") else {})}
+            else:
+                props[x["to"]] = text_schema(mf.get("length") if mf else None,
+                                             "NUM" in ((mf or {}).get("attrb") or []))
         if res["message"] and not sign_on:
             props["message"] = {"type": ["string", "null"], "description": f"the program's message "
                                 f"({res['message']}); null when it sends none"}

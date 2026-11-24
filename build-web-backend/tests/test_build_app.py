@@ -253,6 +253,13 @@ def test_roles_come_from_the_approved_access(tmp_path, capsys):
     assert ops["users.list"]["roles"] == ["admin"] and ops["users.sign_on"]["roles"] is None
 
 
+def test_role_values_are_trimmed_at_build():
+    """auth.require reads the claim right-trimmed, so ROLES is keyed by the right-trimmed value."""
+    auth = {"login": {"role": "role", "roles": [{"value": "A ", "name": "admin"}, {"value": "U", "name": "user"}]},
+            "claims": [{"name": "role", "from": "role"}], "session": {"claim": "role"}}
+    assert build.auth_settings({"auth.json": auth})["ROLES"] == {"A": "admin", "U": "user"}
+
+
 def test_path_parameters_given_by_reference(tmp_path, capsys):
     design = copy_design("carddemo", tmp_path)
     p = design / "openapi.yaml"

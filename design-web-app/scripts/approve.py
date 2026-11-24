@@ -169,13 +169,17 @@ class Approval:
         if self.problems:
             return self.problems
         D["approved_hash"] = {name: validate.document_hash(self.docs[name]) for name in DOCS}
+        D["approved_hash"]["openapi.yaml"] = "0" * 64      # until the API document is generated and hashed below
+        lines = validate.validate_documents(self.docs, self.model, api=False)
+        if lines:
+            return ["after approval, the documents do not validate:"] + lines
         # R41: the API document joins the approval, hashed as it is read back from openapi.yaml
         self.api = openapi.generate(self.docs, self.ex)
         api = yaml.safe_load(openapi.dump(self.api))
         D["approved_hash"]["openapi.yaml"] = validate.document_hash(api)
         lines = validate.validate_documents(self.docs, self.model, api=api)
         if lines:
-            return ["after approval, the documents do not validate:"] + lines
+            return ["after approval, the API document does not validate:"] + lines
         return []
 
     # -- question anchors: the entry a question is about, resolved on the drafts and followed through the edits
