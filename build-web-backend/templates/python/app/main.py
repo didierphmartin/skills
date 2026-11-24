@@ -3,7 +3,8 @@
     uvicorn app.main:app            (from the project folder, in its venv; settings: app/settings.py)
 
 `create_app(adapter)` builds the app around an adapter (app/adapter.py): the one given, else the one the ADAPTER
-setting names (`<module>:<factory>`), else none (every operation 501); `app` is the one uvicorn serves. The API
+setting names (`<module>:<factory>`; unset: the generated adapter/, which runs the converted programs; `none`: no
+adapter, every operation 501); `app` is the one uvicorn serves. The API
 document is design/openapi.yaml (also served at /openapi.yaml); the routes follow it.
 """
 import importlib
@@ -36,7 +37,7 @@ def create_app(adapter: Adapter | None = None) -> FastAPI:
     settings.get.cache_clear()
     s = settings.get()
     auth.check_secret()
-    if adapter is None and s.ADAPTER:
+    if adapter is None and s.ADAPTER and s.ADAPTER != "none":
         adapter = load_adapter(s.ADAPTER)
     app = FastAPI(title=api.TITLE, version=api.VERSION, openapi_url=None, docs_url=None, redoc_url=None)
     app.state.adapter = adapter if adapter is not None else NoAdapter()

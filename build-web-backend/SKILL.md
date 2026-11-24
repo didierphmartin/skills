@@ -42,8 +42,8 @@ context-references: references/backend.md
    `{"script": "scripts/build.py", "argv": ["--design", "<dir>", "--project", "<dir>", "--out", "<dir>"]}`
    - Exit 0 `BUILT: <out> (<n> resources, <n> routes, login <program or none>)`: say what was built and how to run
      it (`references/backend.md`, "The project": its own venv from `requirements.txt`, `DATABASE_URL`, `alembic
-     upgrade head`, the data loader `scripts/load.py` for the original records, `JWT_SECRET` when there is a login
-     form, `uvicorn app.main:app`).
+     upgrade head`, the data loader `scripts/load.py` for the original records, `JWT_SECRET` (a login form, a list
+     cursor or a version token needs it), `APPLID` / `SYSID` when the programs ASSIGN them, `uvicorn app.main:app`).
    - Exit 1: the documents are refused, nothing written. `entities.json...` (a table that cannot be stored, or a
      `password_hash` column that is not the login's password field): the design is fixed in design-web-app. `decisions.json/approved: false ...` or
      `.../approved_hash: missing`: the design is not approved yet (design-web-app, approval). `<doc>: does not
@@ -60,7 +60,12 @@ context-references: references/backend.md
 latin-1, then the adapter), the JWT (claims and session id per `auth.json`, HS256, `JWT_TTL_SECONDS`), the role
 checks (401 / 403, the program never runs), no authentication when there is no login form, and the error model
 (400, 401, 403, 409, 422 with the runtime refusal's kind, 500 `ABEND` with the abend code, 501). The operations
-run through the adapter interface (`app/adapter.py`), plugged in with the `ADAPTER` setting (`<module>:<factory>`).
+run through the adapter interface (`app/adapter.py`): by default the generated `adapter/` (ScreenIO), which runs each
+operation's conversation with the converted programs (`handlers.run`: the COMMAREA rebuilt from the JWT claims and
+the operation's state, XCTL chained in the request's unit of work, RETURN TRANSID through `resources.json`
+transactions, the session's TS / TD queues, `APPLID` / `SYSID` from the settings, rollback by each store's
+recoverability, signed list cursors and version tokens); another plugs in with the `ADAPTER` setting
+(`<module>:<factory>`; `none`: every operation 501). "The adapter" in references/backend.md says how.
 "Data": the tables (key columns hold the key's bytes; a sort key column when the profile's collation is not byte
 order), `SqlKeyedStore` with CICS file-control semantics (row lock, RESP codes, browse in the profile's collation),
 the passwords (Argon2id hash + placeholder), the migration, the loader, and the MySQL 8 runs (`compose.yaml`).

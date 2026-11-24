@@ -1,0 +1,15 @@
+{
+ "schema_version": "0.1",
+ "document": "decisions",
+ "model": {
+  "index_id": "keeper"
+ },
+ "approved": true,
+ "questions": [],
+ "approved_hash": {
+  "resources.json": "742525718aa428cf3a3e9fb7e2e96f036292075f40b5614070c64aea8be6d1fa",
+  "entities.json": "19aac8f6347e31d97baa067543b1e8b44f085c28d5d7a441b2ed19431fd9410e",
+  "screens.json": "88e8dc2516027ee8503bc646462a3e1764bb19ad9d2c96346b496dd91a6485ae",
+  "auth.json": "10d7cfa1a39138ef35a7430681798d2cae561c0170a9eecfa3e44b2f2cff5e06"
+ }
+}

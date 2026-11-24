@@ -35,7 +35,7 @@ Reformatting a document (indentation, key order) does not change its hash.
     settings.py           DATABASE_URL, JWT_SECRET, JWT_TTL_SECONDS (default 3600), ADAPTER, from the environment
     auth.py               issue(claims, session_id) -> str, require(roles) -> Depends, session() -> Depends, decode(token)
     errors.py             the error model and its exception handlers
-    adapter.py            Call, the Adapter protocol, NoAdapter (every operation 501 until one is configured)
+    adapter.py            Call, the Adapter protocol, NoAdapter (every operation 501: ADAPTER=none)
     routes.py             add_operation(router, opRef): one route per operation
     routers/<resource>.py one router per resource: its operations, in openapi.yaml's paths
     api.py                what the routes and the JWT need from the documents (generated data, no logic)
@@ -47,6 +47,12 @@ Reformatting a document (indentation, key order) does not change its hash.
     keyed_store.py        SqlKeyedStore: the converted programs' KeyedStore on SQLAlchemy
     passwords.py          Argon2id hash / verify, the placeholder
     migrations/           Alembic: env.py, versions/initial.py (the tables of the approved entities.json)
+  adapter/                ScreenIO, the adapter running the converted programs ("The adapter" below):
+    screen_io.py          the conversation runner (handlers.run per exchange, XCTL chain, the response)
+    design.py             what it reads from design/ (operations, transactions, claims, recoverability, lists)
+    commarea.py           where a COMMAREA field lies in the program's storage (its COMMAREA group)
+    tokens.py             the list cursor and the version token (HMAC-SHA256 with JWT_SECRET)
+    work.py               the unit of work (the runtime's commit collaborator), the session's TS / TD queues
   scripts/load.py         the data loader (fixed-length records -> rows, and back)
   alembic.ini             `alembic upgrade head` (URL: DATABASE_URL)
   compose.yaml            a local MySQL 8 (`docker compose up -d`)
@@ -87,9 +93,9 @@ One per operation of `openapi.yaml` (method and path as written there; a concret
    <form>}`, so the token's session claim is the id the sign-on ran with.
 
 The adapter: `create_app(adapter)` takes one; `uvicorn app.main:app` uses the `ADAPTER` setting
-(`<module>:<factory>`, the module imported from the project folder, `factory()` gives the adapter), so a real
-adapter plugs in without editing a generated file; a bad setting stops the start (`ADAPTER: ...`); unset: every
-operation is 501.
+(`<module>:<factory>`, the module imported from the project folder, `factory()` gives the adapter), so another
+adapter plugs in without editing a generated file; a bad setting stops the start (`ADAPTER: ...`); unset: the
+generated `adapter:create` (ScreenIO, below); `none`: every operation is 501.
 
 ## Authentication (`auth.json`)
 
@@ -178,10 +184,13 @@ field still holds the placeholder keeps the stored hash (an update form's empty 
 placeholder) or the value a failed sign-on showed keeps the stored hash; any other value is hashed. A write with
 the placeholder stores no usable password (`!`).
 
-For the adapter (Task 8): a `SqlKeyedStore` is made per request (its holds, shown passwords and browse are the
-task's), over the request's session. `sign_on` gets the typed value as the program will compare it: when the
-program transforms the typed input before its comparison (e.g. upper-cases it), the same transformation is
-applied first, derived from the program (its statements on the input field), never assumed for one application.
+The adapter makes a `SqlKeyedStore` per request (its holds, shown passwords and browse are the task's), over the
+request's session. `sign_on` gets the typed value as the program will compare it: `auth.json` `login.compare_as`
+(judged from the program's lines, e.g. `upper` for a `FUNCTION UPPER-CASE` of the input) is applied first, through
+the converted runtime's intrinsic function. It is called when the program reads a user (with the key the program
+reads by, whatever it did to the typed id), not before. An update of the user store that gives a password verifies
+it the same way (as typed) before the program reads the user, so the program finds it unchanged when it is the
+current one; an empty one is sent as the placeholder (kept).
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
 with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
@@ -213,8 +222,80 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | variable | default | |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./app.db` | SQLAlchemy URL (MySQL 8 or Postgres 16) |
-| `JWT_SECRET` | none | required with a login form, at least 32 bytes |
+| `JWT_SECRET` | none | at least 32 bytes; required with a login form (the JWTs) and by an operation with a list cursor or a version token (signed with it) |
 | `JWT_TTL_SECONDS` | 3600 | a positive number of seconds |
-| `ADAPTER` | none | `<module>:<factory>`: the adapter `uvicorn app.main:app` uses |
+| `ADAPTER` | `adapter:create` | `<module>:<factory>`: the adapter `uvicorn app.main:app` uses (`none`: none, every operation 501) |
+| `APPLID` | empty | the region's application id the programs see (`ASSIGN APPLID`; up to 8 characters) |
+| `SYSID` | empty | the region's system id the programs see (`ASSIGN SYSID`; up to 4 characters) |
 
 `settings.get()` reads them once; `create_app` reads them again.
+
+## The adapter (`adapter/`)
+
+`ScreenIO` (`adapter:create`) runs each operation of `design/resources.json` with the converted project's
+`handlers.run`, one call per exchange of its conversation (a list's next / previous page: `paging.next_exchange` /
+`previous_exchange` when the program pages with its own keys, else the operation's exchanges with the cursor's
+values). Nothing in it names an application: every name comes from `design/` and the converted project.
+
+**An exchange** is one CICS task:
+- **COMMAREA.** The bytes a pseudo-conversational program reads have the layout of the working-storage group it
+  moves its COMMAREA into and returns: the top-level item of the program's storage
+  (`<package>.app.<program>_storage.<Program>Storage`, convert-to-python's views, `_F_<NAME>` fields) holding every
+  COMMAREA field the operation names (`state_from`, `state_to`, the `next` conditions, the paging keys, the
+  version values, every `auth.json` claim's `commarea_field`). The exchange starts from that group's fresh bytes
+  (its initial values) "as if the user had come through the menus", then every claim's field gets the JWT's value
+  and each `state_from` its source (`literal:` and `request.` values moved as COBOL moves them: a number into a
+  numeric field; `cursor.`, `version.`, `claim.` and `session.id` byte for byte). A later exchange starts from the
+  COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A field the
+  storage does not hold once, or fields in no single item, stop the start (or the request: 500) naming them.
+- **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
+  not type). The login's password field of an update of its user store: empty is sent as the placeholder.
+- **The task:** the attention key; the transaction id (the first in `resources.json` `transactions` that starts
+  the program; a later exchange: the previous one's RETURN TRANSID, whose program it runs); the terminal id
+  (`EIBTRMID`: 4 characters from the session id); the session's TS and TD queues; `APPLID` / `SYSID`; the unit of
+  work as its commit collaborator. What `handlers.run` does not take (APPLID, SYSID and the commit collaborator,
+  and the terminal and queues for a `handlers.py` that predates them) reaches the task through a subclass of
+  handlers' `Cics` the adapter installs once.
+- **XCTL** to a program of the converted project runs it in the same request, task and unit of work (same
+  transaction id and key, no screen input, the COMMAREA passed); to a program it does not hold, the task ends
+  there (logged). At most 32 in one task.
+
+**The unit of work** (`adapter/work.py`): the request's database session; the runtime's end of task commits only
+at the request's end (an XCTL target is the same task), a SYNCPOINT commits there (SYNCPOINT ROLLBACK rolls back there). An abend rolls back by each
+store's recoverability (`entities.json` `recoverable`: false keeps the changes, as CICS backs out recoverable files
+only; null is recoverable, logged at the start): the records a non-recoverable store wrote, rewrote or deleted are
+put back as the task left them once the transaction is rolled back, and committed. The session's TS and TD queues
+are rolled back with it (the documents state no queue recoverability).
+
+**Session state:** per session id (the JWT's session claim, or the `X-Session-Id` of a tab) the TS queues (the
+runtime's `InMemoryTsQueues`) and the intrapartition TD queues are kept across requests; records written to other
+TD queues (extrapartition) are logged and kept per session (`written`). In this process's memory: one backend
+process (a restart empties them); requests of one session run one at a time.
+
+**The response** is read from the last exchange's own program (its last SEND MAP), trailing spaces dropped:
+- the `result.fields` the API document's response holds (a list's paging state, e.g. a page number, is not);
+- `message`: the map field `result.message` (null when not sent);
+- a list's `rows`: the `screens.json` list's rows that hold a value (each column under its `to`); `next_cursor`
+  and `previous_cursor` carry the paging keys (`next_from` / `previous_from`, read from the COMMAREA the program
+  returned) and the direction, signed: no next page after a page shorter than the screen's (the program reached
+  the end of the store) or, going back, after an empty one; no previous page before the first page or before a
+  short page read backward. A cursor this server did not sign, or of another list, is 400;
+- a read's `version` (when it has one): the values it keeps (`version[]`, from its COMMAREA), signed and bound to
+  the read and the record's key; the update replays them (`version.<v>`) so the program's own "changed since
+  read" check runs; a token not signed here, of another read or another record is 409 `stale_version`;
+- `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
+  program's actual transfer must agree, else 500 naming both.
+- **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
+  program is a sign-on: the claims are read from the COMMAREA it passed (`auth.json` claims' `commarea_field`, as
+  stored), `next` is that program's form; staying on its screen is 401 `sign_on_refused` with its message.
+
+**Errors:** an abend is 500 `ABEND` with its code; a runtime refusal (a command the translation does not run, a
+value it cannot hold) is raised as it is (422, its kind); a program or store the converted project lacks is 501;
+whatever the documents do not say how to read (a TRANSID no transaction names, a transfer the design does not
+expect) is 500 naming it. The adapter needs `JWT_SECRET` (32 bytes) when an operation has a cursor or a version
+token: without it the start stops (`JWT_SECRET: ...`).
+
+Tests: `tests/test_adapter.py` (a small fictional application in `tests/fixtures/`: the version token, rollback
+per recoverability, RETURN TRANSID, XCTL in one unit of work, TS per session, APPLID) and `tests/test_slice1_api.py`
+(the slice's two test applications, their converted projects and written cases; where they are is set in
+`tests/conftest.py`: skipped, and said, when they are not there).

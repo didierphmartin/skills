@@ -150,3 +150,123 @@ def database(request, tmp_path):
                     "templates/python/compose.yaml up -d` and set DATABASE_URL="
                     "mysql+pymysql://app:app@127.0.0.1:3306/app)")
     return url
+
+
+# --------------------------------------------------------------------------- converted projects the adapter runs
+
+PROJECTS = FIX / "project"
+KEEPER = FIX / "design" / "keeper"
+CARDDEMO_PY = Path(os.environ.get("CARDDEMO_PY") or
+                   "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-screens-py/src/carddemo_screens")
+CARDDEMO_CASES = Path(os.environ.get("CARDDEMO_CASES") or
+                      "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle/cases/carddemo")
+
+
+def converted_package(root, src):
+    """A converted package to run: `src` copied (without caches); when it has none (the checked-in fixtures), the
+    runtime and support/keyed_store.py of convert-to-python beside this skill, as a conversion copies them."""
+    import shutil
+    if not (CONVERT / "runtimes" / "cobol" / "python").is_dir():
+        pytest.skip("convert-to-python is not beside this skill (its runtime runs the programs)")
+    dst = root / src.name
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "templates", "*.md")
+    shutil.copytree(src, dst, ignore=ignore)
+    if not (dst / "runtime").exists():
+        (dst / "runtime").mkdir()
+        (dst / "runtime" / "__init__.py").write_text("")
+        shutil.copytree(CONVERT / "runtimes" / "cobol" / "python", dst / "runtime" / "cobol", ignore=ignore)
+    if not (dst / "support").exists():
+        (dst / "support").mkdir()
+        for f in ("__init__.py", "keyed_store.py"):
+            shutil.copy2(CONVERT / "scripts" / "templates" / "support" / f, dst / "support" / f)
+    return dst
+
+
+def build_backend(tmp_path_factory, name, src, design):
+    import build
+    root = tmp_path_factory.mktemp(f"run-{name}")
+    pkg = converted_package(root / "src", src)
+    assert build.main(["--design", str(design), "--project", str(pkg), "--out", str(root / "backend")]) == 0
+    return root / "backend"
+
+
+@pytest.fixture(scope="session")
+def keeper(tmp_path_factory):
+    """The fictional keeper application's backend (tests/fixtures/project/keep_app, design/keeper)."""
+    return build_backend(tmp_path_factory, "keeper", PROJECTS / "keep_app", KEEPER)
+
+
+@pytest.fixture(scope="session")
+def carddemo(tmp_path_factory):
+    """CardDemo's backend over its converted project (read-only, copied: CARDDEMO_PY)."""
+    if not (CARDDEMO_PY / "handlers.py").is_file():
+        pytest.skip(f"the CardDemo converted project is not at {CARDDEMO_PY} (set CARDDEMO_PY)")
+    return build_backend(tmp_path_factory, "carddemo", CARDDEMO_PY, DESIGNS["carddemo"])
+
+
+@pytest.fixture(scope="session")
+def orders(tmp_path_factory):
+    """The TXSeries order list application's backend (tests/fixtures/project/converted_96befa1d721e, converted by
+    convert-to-python from its tests/fixtures/txseries/app-list)."""
+    return build_backend(tmp_path_factory, "orders", PROJECTS / "converted_96befa1d721e", DESIGNS["orders-list"])
+
+
+def case(program, name):
+    """A written case of the CardDemo oracle (CARDDEMO_CASES)."""
+    p = CARDDEMO_CASES / program / name / "case.json"
+    if not p.is_file():
+        pytest.skip(f"the CardDemo written cases are not at {CARDDEMO_CASES} (set CARDDEMO_CASES)")
+    return json.loads(p.read_text())
+
+
+SEED = """
+import json as _json
+from alembic.config import Config as _Config
+from alembic import command as _command
+_command.upgrade(_Config("alembic.ini"), "head")
+import sqlalchemy as _sa
+from sqlalchemy.orm import Session as _Session
+from data import schema as _schema, passwords as _passwords
+from data.keyed_store import SqlKeyedStore as _Store
+_h = _schema.package_module("handlers")
+_ents = _schema.entities()
+
+
+def seed(store, key, rows):
+    with _Session(_schema.engine()) as s:
+        st, rec = _Store(s, _ents[store]), _h.RECORDS[store]
+        for r in rows:
+            st.write(rec.key(r, key), rec.to_bytes(r))
+        s.commit()
+
+
+def rows(store):
+    '''The store's records as rows of field names (text as stored, numbers as decimal strings); the password field
+    holds the placeholder (its hash is checked with password_ok).'''
+    out = []
+    e, rec = _ents[store], _h.RECORDS[store]
+    with _Session(_schema.engine()) as s:
+        st = _Store(s, e)
+        for row in s.execute(_sa.select(e.table).order_by(e.order_column)).mappings():
+            r = st.get(bytes(row[e.key.name]))
+            out.append({n: str(rec.value(r, n)) for n in rec.fields})
+    return out
+
+
+def password_ok(store, key, typed):
+    e = _ents[store]
+    with _Session(_schema.engine()) as s:
+        row = s.execute(_sa.select(e.table).where(e.key == key.encode("latin-1"))).mappings().first()
+        return bool(row) and _passwords.verify(row[e.password.name], typed, e.password_length)
+
+
+api = TestClient(main.create_app(), raise_server_exceptions=False)
+"""
+
+
+def run_api(venv, project, tmp_path, body, env=None):
+    """`body` in the generated project with a fresh SQLite database (its tables made), `seed`, `rows`,
+    `password_ok` and `api` (a TestClient of the app with its generated adapter)."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    e = {"DATABASE_URL": f"sqlite:///{tmp_path / 'app.db'}", **(env or {})}
+    return drive(venv, project, SEED + body, env=e)

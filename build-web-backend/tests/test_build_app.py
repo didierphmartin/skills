@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 import build
-from conftest import DESIGNS, FIX, SECRET, SKILL, drive, make_package
+from conftest import DESIGNS, FIX, KEEPER, SECRET, SKILL, drive, make_package
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
 DESIGN_WEB_APP = SKILL.parent / "design-web-app"
@@ -261,7 +261,7 @@ def test_the_adapter_is_a_setting(venv, built, tmp_path):
 r = TestClient(main.create_app(), raise_server_exceptions=False).post("/orders/count", headers={"X-Session-Id": "t"})
 out["plugged"] = [r.status_code, r.json()]
 import os
-os.environ["ADAPTER"] = ""
+os.environ["ADAPTER"] = "none"
 r = TestClient(main.create_app(), raise_server_exceptions=False).post("/orders/count", headers={"X-Session-Id": "t"})
 out["none"] = [r.status_code, r.json()["code"]]
 for bad in ("nomodule_here:make", "plugged_adapter:nothing", "no-colon"):
@@ -512,14 +512,14 @@ def test_no_fixture_name_in_the_skill():
     """No program, copybook, map, map set, file or resource name of the test applications appears in the skill's
     SKILL.md, scripts, templates or references (application names live in tests and fixtures only)."""
     names = set()
-    for d in DESIGNS.values():
+    for d in [*DESIGNS.values(), KEEPER]:
         text = "\n".join((d / n).read_text() for n in DOCS)
         for mid in re.findall(r'"((?:prog|cpy|screen|file):[^"]+)"', text):
             names |= set(re.split(r"[:.#]", mid)[1:])
         R = json.loads((d / "resources.json").read_text())
         names |= {r["name"] for r in R["resources"]}
         names |= {f["name"] for f in json.loads((d / "screens.json").read_text())["forms"]}
-    names |= {"CardDemo", "carddemo", "ORDERS", "orders"}
+    names |= {"CardDemo", "carddemo", "ORDERS", "orders", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL"}
     names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on")}
     files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
              *[f for f in (SKILL / "templates").rglob("*") if f.is_file()]]

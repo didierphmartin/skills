@@ -6,7 +6,8 @@
 Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
 `openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash is the approved one,
 and writes the backend project into `--out`: `app/` (FastAPI app, settings, JWT, error model, the adapter protocol,
-one router per resource following openapi.yaml's paths), `data/` (the tables of entities.json, the KeyedStore on
+one router per resource following openapi.yaml's paths), `adapter/` (ScreenIO: each operation runs the converted
+programs' conversation), `data/` (the tables of entities.json, the KeyedStore on
 SQLAlchemy, the initial Alembic migration), `scripts/load.py` (the data loader), `design/` (the documents it was
 built from), the converted package (copied, so the project runs on its own), `alembic.ini`, `compose.yaml` (a local
 MySQL 8) and `requirements.txt` (pinned). The key order of the tables is the converted project's platform profile
@@ -182,6 +183,9 @@ def operations(docs):
                     continue
                 body.append({"name": name, "request_field": prop.get("x-request-field") or name,
                              "type": _json_type(api, prop)})
+            ok = (((op.get("responses") or {}).get("200") or {}).get("content") or {}).get("application/json") \
+                or {}
+            response = sorted(((ok.get("schema") or {}).get("properties") or {}).keys())
             sign_on = bool(login) and ref == login.get("operation")
             if login and not sign_on and op.get("security") == []:
                 problems.append(f"{at}: {ref} has no security but is not the sign-on")
@@ -205,6 +209,7 @@ def operations(docs):
                 "query": query, "cursor": cursor, "body": body,
                 "version": version,
                 "roles": roles,
+                "response": response,
             }
     for ref in refs:
         if ref not in out:
@@ -354,7 +359,7 @@ def render_api(docs, ops, package):
     return "\n".join(lines)
 
 
-GENERATED = ["app", "data", "scripts", "design", "requirements.txt", "alembic.ini", "compose.yaml", MARKER]
+GENERATED = ["app", "data", "scripts", "adapter", "design", "requirements.txt", "alembic.ini", "compose.yaml", MARKER]
 
 
 def _write(dst, docs, ops, design, project, plans, collation):
@@ -362,7 +367,7 @@ def _write(dst, docs, ops, design, project, plans, collation):
     package = project.name
     py = TEMPLATES / "python"
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmpl")
-    for d in ("app", "data", "scripts"):
+    for d in ("app", "data", "scripts", "adapter"):
         shutil.copytree(py / d, dst / d, ignore=ignore)
     for f in ("requirements.txt", "alembic.ini", "compose.yaml"):
         shutil.copy2(py / f, dst / f)
@@ -437,7 +442,7 @@ def main(argv=None):
     if not (project / "handlers.py").is_file():
         print(f"project: {project} has no handlers.py (give the converted package folder, src/<package>/)")
         return 2
-    if not IDENT.match(project.name) or project.name in ("app", "data", "scripts", "design"):
+    if not IDENT.match(project.name) or project.name in ("app", "data", "scripts", "design", "adapter"):
         print(f"project: the package name {project.name!r} cannot be imported beside app/")
         return 2
     try:

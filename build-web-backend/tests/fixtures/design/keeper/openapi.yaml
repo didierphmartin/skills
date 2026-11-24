@@ -1,0 +1,206 @@
+# written by hand for the adapter tests (JSON is YAML), in design-web-app's openapi.yaml shape
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Keeper API",
+  "version": "0.1+742525718aa4",
+  "description": "a fictional application for build-web-backend's adapter tests (written by hand, in design-web-app's shape)"
+ },
+ "components": {
+  "parameters": {
+   "session_id": {
+    "name": "X-Session-Id",
+    "in": "header",
+    "required": true,
+    "schema": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ "paths": {
+  "/accounts/{key}": {
+   "get": {
+    "operationId": "accounts_read",
+    "x-operation": "accounts.read",
+    "x-kind": "read",
+    "x-program": "prog:KPACCT",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/session_id"
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 4
+      },
+      "x-request-field": "acctid"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "balance": {
+           "type": "string"
+          },
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "version": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "name",
+          "balance",
+          "message",
+          "version"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "accounts_update",
+    "x-operation": "accounts.update",
+    "x-kind": "update",
+    "x-program": "prog:KPACCT",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/session_id"
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 4
+      },
+      "x-request-field": "acctid"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 10,
+          "x-request-field": "name"
+         },
+         "version": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "version"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/accounts/{key}/stamp": {
+   "post": {
+    "operationId": "accounts_stamp",
+    "x-operation": "accounts.stamp",
+    "x-kind": "action",
+    "x-program": "prog:KPACCT",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/session_id"
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 4
+      },
+      "x-request-field": "acctid"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "the program ran the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "applid": {
+           "type": "string"
+          },
+          "count": {
+           "type": "string"
+          },
+          "message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "applid",
+          "count",
+          "message"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
