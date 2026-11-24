@@ -46,8 +46,9 @@ context-references: references/backend.md
    - Exit 1: the documents are refused, nothing written. `decisions.json/approved: false ...` or
      `.../approved_hash: missing`: the design is not approved yet (design-web-app, approval). `<doc>: does not
      match decisions.json approved_hash (changed since approval)`: a document was edited after approval; the person
-     approves again through design-web-app. `openapi.yaml...`: run design-web-app's `openapi.py` again. Show every
-     line.
+     approves again through design-web-app. `openapi.yaml...` (including `x-roles` that differ from `auth.json`
+     access): run design-web-app's `openapi.py` again. Show every line.
+   - A failed build (exit 2 `out: ...`) leaves the previous build unchanged.
    - Exit 2 `NEED_SETTINGS: ...` / `design: ...` / `project: ...` / `out: ...` / `lang: ...`: say which input and
      stop.
 
@@ -57,4 +58,4 @@ context-references: references/backend.md
 latin-1, then the adapter), the JWT (claims and session id per `auth.json`, HS256, `JWT_TTL_SECONDS`), the role
 checks (401 / 403, the program never runs), no authentication when there is no login form, and the error model
 (400, 401, 403, 409, 422 with the runtime refusal's kind, 500 `ABEND` with the abend code, 501). The operations
-run through the adapter interface (`app/adapter.py`).
+run through the adapter interface (`app/adapter.py`), plugged in with the `ADAPTER` setting (`<module>:<factory>`).

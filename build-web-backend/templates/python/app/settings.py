@@ -3,6 +3,8 @@
 DATABASE_URL     the SQLAlchemy URL of the database (MySQL 8 or Postgres 16; default: a SQLite file for a first run)
 JWT_SECRET       the HS256 secret the JWTs are signed with (at least 32 bytes; needed only with a login form)
 JWT_TTL_SECONDS  how long a JWT is valid, in seconds (default 3600); on expiry the user signs on again
+ADAPTER          `<module>:<factory>`: the adapter that runs the operations, made by calling factory() (the module
+                 is imported from the project folder); unset: none (every operation is 501)
 """
 import os
 from dataclasses import dataclass
@@ -16,6 +18,7 @@ class Settings:
     DATABASE_URL: str
     JWT_SECRET: str
     JWT_TTL_SECONDS: int
+    ADAPTER: str
 
 
 def load() -> Settings:
@@ -29,7 +32,8 @@ def load() -> Settings:
         raise RuntimeError(f"JWT_TTL_SECONDS: {seconds} must be positive")
     return Settings(DATABASE_URL=os.environ.get("DATABASE_URL", "").strip() or "sqlite:///./app.db",
                     JWT_SECRET=os.environ.get("JWT_SECRET", ""),
-                    JWT_TTL_SECONDS=seconds)
+                    JWT_TTL_SECONDS=seconds,
+                    ADAPTER=os.environ.get("ADAPTER", "").strip())
 
 
 @lru_cache(maxsize=1)

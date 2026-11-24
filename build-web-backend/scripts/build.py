@@ -22,6 +22,7 @@ import pprint
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -106,10 +107,18 @@ def check_approval(docs):
     return problems
 
 
+def _escape(segment):
+    """A JSON pointer segment."""
+    return segment.replace("~", "~0").replace("/", "~1")
+
+
 def _ref(api, ref):
     node = api
-    for part in ref.lstrip("#/").split("/"):
-        node = node[part]
+    try:
+        for part in ref.lstrip("#/").split("/"):
+            node = node[part.replace("~1", "/").replace("~0", "~")]
+    except (KeyError, TypeError, AttributeError):
+        raise Refused([f"openapi.yaml: {ref} does not resolve"]) from None
     return node
 
 
@@ -135,29 +144,28 @@ def operations(docs):
                         "not written from the approved documents (write it again with design-web-app's openapi.py)")
     refs = {f"{r['name']}.{o['name']}": (r, o) for r in R["resources"] for o in r["operations"]}
     login = A.get("login")
+    access = A.get("access") or []
     out = {}
     for path, ops in api["paths"].items():
         for method, op in ops.items():
             if method not in METHODS:
                 continue
+            at = f"openapi.yaml/paths/{_escape(path)}/{method}"
             ref = op.get("x-operation")
             if ref not in refs:
-                problems.append(f"openapi.yaml/paths/{path}/{method}: operation {ref!r} is not in resources.json")
+                problems.append(f"{at}: operation {ref!r} is not in resources.json")
                 continue
             if ref in out:
-                problems.append(f"openapi.yaml/paths/{path}/{method}: {ref} has a second route")
+                problems.append(f"{at}: {ref} has a second route")
                 continue
             resource, o = refs[ref]
-            params = op.get("parameters") or []
+            params = [_ref(api, p["$ref"]) if "$ref" in p else p for p in op.get("parameters") or []]
             key = next((p for p in params if p.get("in") == "path"), None)
             query, cursor = [], False
             for p in params:
-                if "$ref" in p:
-                    p = _ref(api, p["$ref"])
-                    if p.get("in") == "query" and p.get("name") == "cursor":
-                        cursor = True
-                        continue
-                if p.get("in") == "query":
+                if p.get("in") == "query" and p.get("name") == "cursor":
+                    cursor = True
+                elif p.get("in") == "query":
                     query.append({"name": p["name"], "request_field": p.get("x-request-field") or p["name"],
                                   "type": _json_type(api, p.get("schema") or {})})
             body, version = [], False
@@ -171,7 +179,18 @@ def operations(docs):
                              "type": _json_type(api, prop)})
             sign_on = bool(login) and ref == login.get("operation")
             if login and not sign_on and op.get("security") == []:
-                problems.append(f"openapi.yaml/paths/{path}/{method}: {ref} has no security but is not the sign-on")
+                problems.append(f"{at}: {ref} has no security but is not the sign-on")
+            # the roles come from auth.json access (approved, hashed); openapi.yaml's x-roles must say the same
+            roles = None
+            if login and not sign_on and access:
+                roles = [a["role"] for a in access if ref in a.get("operations") or []]
+                if "x-roles" not in op:
+                    problems.append(f"{at}/x-roles: missing; auth.json access offers {ref} to {roles}")
+                elif op["x-roles"] != roles:
+                    problems.append(f"{at}/x-roles: {op['x-roles']} is not {roles}, the roles auth.json access "
+                                    f"offers {ref}")
+            elif "x-roles" in op:
+                problems.append(f"{at}/x-roles: {op['x-roles']}, but auth.json gives {ref} no role check")
             out[ref] = {
                 "operation": ref, "resource": resource["name"], "name": o["name"], "kind": o["kind"],
                 "operation_id": op.get("operationId") or ref.replace(".", "_"),
@@ -179,9 +198,8 @@ def operations(docs):
                 "key": (key.get("x-request-field") or key["name"]) if key else None,
                 "key_param": key["name"] if key else None,
                 "query": query, "cursor": cursor, "body": body,
-                "body_required": [n for n in schema.get("required") or [] if n != "version"],
                 "version": version,
-                "roles": op["x-roles"] if (login and not sign_on and "x-roles" in op) else None,
+                "roles": roles,
             }
     for ref in refs:
         if ref not in out:
@@ -223,6 +241,8 @@ def render_api(docs, ops, package):
     data = {
         "TITLE": (api.get("info") or {}).get("title") or "API",
         "VERSION": (api.get("info") or {}).get("version") or "0.1",
+        "ISSUER": f"{(api.get('info') or {}).get('title') or 'API'} {(api.get('info') or {}).get('version') or ''}"
+                  .strip(),
         "PACKAGE": package,
         "APPROVED_HASH": docs["decisions.json"]["approved_hash"],
         **auth_settings(docs),
@@ -238,36 +258,59 @@ def render_api(docs, ops, package):
     return "\n".join(lines)
 
 
-def write_project(out, docs, ops, design, project):
+def _write(dst, docs, ops, design, project):
+    """Every generated file, into the empty folder `dst`; returns {resource: [opRef]}."""
     package = project.name
     py = TEMPLATES / "python"
+    shutil.copytree(py / "app", dst / "app", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmpl"))
+    shutil.copy2(py / "requirements.txt", dst / "requirements.txt")
+    (dst / "app" / "api.py").write_text(render_api(docs, ops, package))
+    router = (py / "app" / "routers" / "resource.py.tmpl").read_text()
+    names = {}
+    for ref, op in sorted(ops.items(), key=lambda kv: _route_order(kv[1])):
+        names.setdefault(op["resource"], []).append(ref)
+    for resource, refs in names.items():
+        (dst / "app" / "routers" / f"{resource}.py").write_text(
+            router.replace("{{resource}}", resource).replace("{{operations}}", repr(refs)))
+    (dst / "design").mkdir()
+    for name in DOCS + ["decisions.json", "openapi.yaml"]:
+        shutil.copy2(design / name, dst / "design" / name)
+    shutil.copytree(project, dst / package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (dst / MARKER).write_text(json.dumps({"package": package, "approved_hash": docs["decisions.json"]
+                                          ["approved_hash"]}, indent=1) + "\n")
+    return names
+
+
+def write_project(out, docs, ops, design, project):
+    """Writes the project into a temporary folder inside `out`, then swaps it in: a failed build leaves the
+    previous one as it was. Only what a build writes is replaced (a venv or other files the person adds stay)."""
+    package = project.name
     prev = None
     if out.exists():
         if (out / MARKER).is_file():
             prev = json.loads((out / MARKER).read_text())
         elif any(out.iterdir()):
             raise InputError(f"out: {out} is not empty and was not written by build-web-backend")
-    if prev:      # only what the previous build wrote
-        old = prev.get("package")
-        for rel in ["app", "design"] + ([old] if isinstance(old, str) and IDENT.match(old) else []):
-            shutil.rmtree(out / rel, ignore_errors=True)
+    old_pkg = prev.get("package") if prev and isinstance(prev.get("package"), str) and IDENT.match(prev["package"]) \
+        else None
+    if (out / package).exists() and package != old_pkg:
+        raise InputError(f"out: {out / package} exists and was not written by build-web-backend")
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(py / "app", out / "app", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmpl"))
-    shutil.copy2(py / "requirements.txt", out / "requirements.txt")
-    (out / "app" / "api.py").write_text(render_api(docs, ops, package))
-    router = (py / "app" / "routers" / "resource.py.tmpl").read_text()
-    names = {}
-    for ref, op in sorted(ops.items(), key=lambda kv: _route_order(kv[1])):
-        names.setdefault(op["resource"], []).append(ref)
-    for resource, refs in names.items():
-        (out / "app" / "routers" / f"{resource}.py").write_text(
-            router.replace("{{resource}}", resource).replace("{{operations}}", repr(refs)))
-    (out / "design").mkdir()
-    for name in DOCS + ["decisions.json", "openapi.yaml"]:
-        shutil.copy2(design / name, out / "design" / name)
-    shutil.copytree(project, out / package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    (out / MARKER).write_text(json.dumps({"package": package, "approved_hash": docs["decisions.json"]
-                                          ["approved_hash"]}, indent=1) + "\n")
+    tmp = Path(tempfile.mkdtemp(prefix=".build-new-", dir=out))
+    try:
+        names = _write(tmp, docs, ops, design, project)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    new = ["app", "design", package, "requirements.txt", MARKER]
+    trash = Path(tempfile.mkdtemp(prefix=".build-old-", dir=out))
+    for rel in dict.fromkeys(new + ([old_pkg] if old_pkg else [])):
+        if (out / rel).exists():
+            (out / rel).rename(trash / rel)
+    for rel in new:
+        (tmp / rel).rename(out / rel)
+    shutil.rmtree(trash, ignore_errors=True)
+    shutil.rmtree(tmp, ignore_errors=True)
     return names
 
 
@@ -306,6 +349,9 @@ def main(argv=None):
         return 1
     except InputError as e:
         print(e)
+        return 2
+    except OSError as e:
+        print(f"out: {e} (the previous build, if any, is unchanged)")
         return 2
     login = docs["auth.json"].get("login")
     print(f"BUILT: {out} ({len(names)} resources, {len(ops)} routes, login "

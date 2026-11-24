@@ -6,6 +6,7 @@ without.
 """
 import json
 import re
+import runpy
 import shutil
 import sys
 from pathlib import Path
@@ -181,6 +182,101 @@ def test_rebuild_replaces_the_generated_project(tmp_path, capsys):
     code, out = run_build(design, tmp_path, capsys)
     assert code == 0 and not stale.exists()
     assert out[-1].startswith("BUILT: ") and "1 resources, 1 routes, login none" in out[-1]
+    (tmp_path / "backend" / ".venv").mkdir()          # what the person adds is kept
+    (tmp_path / "backend" / ".venv" / "mine").write_text("x")
+    assert run_build(design, tmp_path, capsys)[0] == 0
+    assert (tmp_path / "backend" / ".venv" / "mine").read_text() == "x"
+
+
+def test_a_failed_rebuild_leaves_the_previous_build(tmp_path, capsys, monkeypatch):
+    design = copy_design("orders-list", tmp_path)
+    assert run_build(design, tmp_path, capsys)[0] == 0
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in (tmp_path / "backend").rglob("*") if p.is_file()}
+    real = shutil.copytree
+
+    def failing(src, dst, *a, **k):
+        if Path(src).name == "conv_app":
+            raise OSError("disk full")
+        return real(src, dst, *a, **k)
+    monkeypatch.setattr(build.shutil, "copytree", failing)
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 2 and "disk full" in out[0]
+    after = {p.relative_to(tmp_path): p.read_bytes() for p in (tmp_path / "backend").rglob("*") if p.is_file()}
+    assert after == before
+
+
+def test_roles_come_from_the_approved_access(tmp_path, capsys):
+    """x-roles in openapi.yaml (not hashed) must agree with auth.json access (approved); the build uses access."""
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    text = p.read_text()
+    api = yaml.safe_load(text)
+    api["paths"]["/users"]["get"]["x-roles"] = ["admin", "user"]
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1 and "openapi.yaml/paths/~1users/get/x-roles: ['admin', 'user'] is not ['admin'], the roles " \
+        "auth.json access offers users.list" in out[0], out
+    del api["paths"]["/users"]["get"]["x-roles"]
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1 and out[0].startswith("openapi.yaml/paths/~1users/get/x-roles: missing"), out
+    p.write_text(text)
+    assert run_build(design, tmp_path, capsys)[0] == 0
+    ops = runpy.run_path(str(tmp_path / "backend" / "app" / "api.py"))["OPERATIONS"]
+    assert ops["users.list"]["roles"] == ["admin"] and ops["users.sign_on"]["roles"] is None
+
+
+def test_path_parameters_given_by_reference(tmp_path, capsys):
+    design = copy_design("carddemo", tmp_path)
+    p = design / "openapi.yaml"
+    api = yaml.safe_load(p.read_text())
+    ops = api["paths"]["/users/{key}"]
+    api["components"].setdefault("parameters", {})["users_key"] = ops["get"]["parameters"][0]
+    for op in ops.values():
+        op["parameters"] = [{"$ref": "#/components/parameters/users_key"}]
+    p.write_text(yaml.safe_dump(api, sort_keys=False))
+    assert run_build(design, tmp_path, capsys)[0] == 0
+    o = runpy.run_path(str(tmp_path / "backend" / "app" / "api.py"))["OPERATIONS"]
+    assert o["users.read"]["key"] == "usridin" and o["users.read"]["key_param"] == "key"
+
+
+def test_only_the_version_token_is_required(venv, built):
+    got = drive(venv, built["carddemo"], """
+from app import routes
+out["ops"] = [sorted(op) for op in __import__("app.api", fromlist=["x"]).OPERATIONS.values()][0]
+op = {"operation_id": "x", "body": [{"name": "a", "request_field": "a", "type": "string"}], "version": True}
+m = routes.body_model(op)
+out["required"] = sorted(n for n, f in m.model_fields.items() if f.is_required())
+""")
+    assert got["required"] == ["version"] and "body_required" not in got["ops"]
+
+
+def test_the_adapter_is_a_setting(venv, built, tmp_path):
+    """ADAPTER=<module>:<factory> plugs an adapter in without editing the generated files."""
+    b = built["orders-list"]
+    (b / "plugged_adapter.py").write_text("def make():\n    class A:\n        def run(self, call):\n"
+                                          "            return {'from': 'plugged'}\n    return A()\n")
+    try:
+        got = drive(venv, b, """
+r = TestClient(main.create_app(), raise_server_exceptions=False).post("/orders/count", headers={"X-Session-Id": "t"})
+out["plugged"] = [r.status_code, r.json()]
+import os
+os.environ["ADAPTER"] = ""
+r = TestClient(main.create_app(), raise_server_exceptions=False).post("/orders/count", headers={"X-Session-Id": "t"})
+out["none"] = [r.status_code, r.json()["code"]]
+for bad in ("nomodule_here:make", "plugged_adapter:nothing", "no-colon"):
+    os.environ["ADAPTER"] = bad
+    try:
+        main.create_app()
+        out[bad] = "started"
+    except RuntimeError as e:
+        out[bad] = str(e)
+""", env={"ADAPTER": "plugged_adapter:make"})
+    finally:
+        (b / "plugged_adapter.py").unlink()
+    assert got["plugged"] == [200, {"from": "plugged"}]
+    assert got["none"] == [501, "not_available"]
+    assert all(got[k].startswith("ADAPTER: ") for k in ("nomodule_here:make", "plugged_adapter:nothing", "no-colon"))
 
 
 def test_routes_follow_the_api_document(venv, built):
@@ -209,7 +305,7 @@ calls = {calls!r}
 spy = Spy()
 c = client(spy)
 now = int(time.time())
-good = {{"user_id": "USER0001", "role": "A", "session_id": "s1", "iat": now, "exp": now + 600}}
+good = {{"user_id": "USER0001", "role": "A", "session_id": "s1", "iat": now, "exp": now + 600, "iss": auth.ISSUER}}
 tokens = {{
     "missing": None,
     "garbage": "not.a.jwt",
@@ -220,6 +316,8 @@ tokens = {{
     "no_exp": jwt.encode({{k: v for k, v in good.items() if k != "exp"}}, {SECRET!r}, algorithm="HS256"),
     "no_claim": jwt.encode({{k: v for k, v in good.items() if k != "role"}}, {SECRET!r}, algorithm="HS256"),
     "no_session": jwt.encode({{k: v for k, v in good.items() if k != "session_id"}}, {SECRET!r}, algorithm="HS256"),
+    "no_iss": jwt.encode({{k: v for k, v in good.items() if k != "iss"}}, {SECRET!r}, algorithm="HS256"),
+    "other_iss": jwt.encode({{**good, "iss": "another API"}}, {SECRET!r}, algorithm="HS256"),
     "regular_user": auth.issue({{"user_id": "USER0002", "role": "U"}}),
     "unknown_role": auth.issue({{"user_id": "USER0003", "role": "Z"}}),
 }}
@@ -233,7 +331,7 @@ out["calls"] = len(spy.calls)
 """)
     assert got.pop("calls") == 0
     assert got.pop("basic") == 401
-    assert len(got) == 11 * 5
+    assert len(got) == 13 * 5
     for k, (status, body, www) in got.items():
         name = k.split()[0]
         if name in ("regular_user", "unknown_role"):
@@ -253,6 +351,7 @@ r = c.post("/session", json={"sec_usr_id": "ADMIN001", "passwd": "PASSWORD"})
 out["sign_on"] = [r.status_code, r.json()]
 tok = r.json()["token"]
 out["claims"] = jwt.decode(tok, options={"verify_signature": False})
+out["issuer"] = auth.ISSUER
 out["sign_on_call"] = [spy.calls[0].operation, spy.calls[0].request, spy.calls[0].claims, spy.calls[0].session_id]
 spy.result = {"message": None, "rows": [], "next_cursor": None, "previous_cursor": None}
 r = c.get("/users", params={"sec_usr_id": "USER0001", "cursor": "abc"}, headers={"Authorization": "Bearer " + tok})
@@ -269,7 +368,9 @@ out["delete"] = [r.status_code, r.json(), spy.calls[2].request]
     assert claims["user_id"] == "ADMIN001" and claims["role"] == "A"
     assert re.fullmatch(r"[A-Za-z0-9_-]{16,}", claims["session_id"])
     assert claims["exp"] - claims["iat"] == 3600
-    assert got["sign_on_call"] == ["users.sign_on", {"userid": "ADMIN001", "passwd": "PASSWORD"}, {}, None]
+    assert got["sign_on_call"] == ["users.sign_on", {"userid": "ADMIN001", "passwd": "PASSWORD"}, {},
+                                   claims["session_id"]]
+    assert claims["iss"] == got["issuer"]
     assert got["list"] == [200, {"message": None, "rows": [], "next_cursor": None, "previous_cursor": None}]
     assert got["list_call"] == ["users.list", {"usridin": "USER0001"}, "abc",
                                 {"user_id": "ADMIN001", "role": "A"}, claims["session_id"], None]
@@ -352,6 +453,10 @@ spy2 = Spy(result={"message": "x" * 300})
 r = client(spy2).post("/users", headers=h, json={"sec_usr_fname": "A" * 80})
 out["no_length_check"] = [r.status_code, spy2.calls[0].request]
 """)
+    err = yaml.safe_load((DESIGNS["carddemo"] / "openapi.yaml").read_text())["components"]["schemas"]["Error"]
+    for k, v in got.items():
+        if isinstance(v, list) and isinstance(v[-1], dict) and "code" in v[-1]:
+            assert set(v[-1]) <= set(err["properties"]) and set(err["required"]) <= set(v[-1]), k
     assert got["refusal"] == [422, {"code": "RefusedUnsupported",
                                     "message": "SEND MAP CURSOR(position): the map layout has no screen positions"}]
     assert got["abend"][0] == 500 and got["abend"][1]["code"] == "ABEND" and got["abend"][1]["abend"] == "ASRA"

@@ -2,7 +2,8 @@
 
     uvicorn app.main:app            (from the project folder, in its venv; settings: app/settings.py)
 
-`create_app(adapter)` builds the app around an adapter (app/adapter.py); `app` is the one uvicorn serves. The API
+`create_app(adapter)` builds the app around an adapter (app/adapter.py): the one given, else the one the ADAPTER
+setting names (`<module>:<factory>`), else none (every operation 501); `app` is the one uvicorn serves. The API
 document is design/openapi.yaml (also served at /openapi.yaml); the routes follow it.
 """
 import importlib
@@ -17,10 +18,26 @@ from .adapter import Adapter, NoAdapter
 DESIGN = Path(__file__).resolve().parents[1] / "design"
 
 
+def load_adapter(spec: str) -> Adapter:
+    """The adapter `<module>:<factory>` makes."""
+    module, sep, factory = spec.partition(":")
+    if not sep or not module or not factory:
+        raise RuntimeError(f"ADAPTER: {spec!r} is not <module>:<factory>")
+    try:
+        make = getattr(importlib.import_module(module), factory)
+    except ImportError as e:
+        raise RuntimeError(f"ADAPTER: cannot import {module}: {e}") from None
+    except AttributeError:
+        raise RuntimeError(f"ADAPTER: {module} has no {factory}") from None
+    return make()
+
+
 def create_app(adapter: Adapter | None = None) -> FastAPI:
     settings.get.cache_clear()
-    settings.get()
+    s = settings.get()
     auth.check_secret()
+    if adapter is None and s.ADAPTER:
+        adapter = load_adapter(s.ADAPTER)
     app = FastAPI(title=api.TITLE, version=api.VERSION, openapi_url=None, docs_url=None, redoc_url=None)
     app.state.adapter = adapter if adapter is not None else NoAdapter()
     errors.install(app)

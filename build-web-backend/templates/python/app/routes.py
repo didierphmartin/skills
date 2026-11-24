@@ -5,6 +5,7 @@ shape (the parameters and body openapi.yaml gives, JSON types only: the translat
 data-entry checks) and that every text fits latin-1, then hands the adapter one Call with the request fields named
 as resources.json names them, and returns what it gives back. The sign-on route issues the JWT.
 """
+import secrets
 from decimal import Decimal
 from typing import Any
 
@@ -23,10 +24,9 @@ TYPES = {"string": str, "number": Decimal, "integer": int, "boolean": bool}
 def body_model(op: dict) -> type[BaseModel] | None:
     if not op["body"] and not op["version"]:
         return None
-    fields: dict[str, Any] = {}
-    for f in op["body"]:
-        t = TYPES[f["type"]]
-        fields[f["name"]] = (t, ...) if f["name"] in op["body_required"] else (t | None, None)
+    # every request field is optional: the programs check what is missing (no server-side data-entry validation);
+    # the one required value is the version token an update sends back (it is the API's, not the program's)
+    fields: dict[str, Any] = {f["name"]: (TYPES[f["type"]] | None, None) for f in op["body"]}
     if op["version"]:
         fields["version"] = (str, ...)
     return create_model(f"{op['operation_id']}_body", __config__=ConfigDict(extra="forbid"), **fields)
@@ -77,12 +77,15 @@ def add_operation(router: APIRouter, ref: str) -> None:
                     wire[f["name"]] = values[f["request_field"]] = given[f["name"]]
         errors.check_latin1({**wire, **({"cursor": cursor} if cursor else {}),
                              **({"version": version} if version else {})})
-        call = Call(operation=ref, request=values, claims=dict(principal.claims), session_id=principal.session_id,
+        # the sign-on's session id is made before the program runs (it stands for the terminal id the program sees)
+        # and goes into the JWT it issues
+        session_id = secrets.token_urlsafe(18) if op["sign_on"] else principal.session_id
+        call = Call(operation=ref, request=values, claims=dict(principal.claims), session_id=session_id,
                     cursor=cursor, version=version)
         try:
             result = await run_in_threadpool(request.app.state.adapter.run, call)
             if op["sign_on"]:
-                result = {"token": auth.issue(result["claims"]), "next": result["next"]}
+                result = {"token": auth.issue(result["claims"], session_id), "next": result["next"]}
         except errors.ApiError:
             raise
         except Exception as e:
