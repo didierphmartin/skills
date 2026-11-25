@@ -8,7 +8,9 @@ Every refusal is a JSON body `{code, message, fields?}` (design/openapi.yaml, co
 | 401 | unauthenticated | no JWT, or one that is expired, tampered, signed with another secret or lacking a claim |
 | 401 | sign_on_refused | the sign-on program refused the user: `message` is the program's own message |
 | 403 | forbidden | the JWT's role is not one the operation is offered to |
+| 404 | not_found | a job the caller did not submit, or that does not exist; an output the job does not have |
 | 409 | stale_version | the version token of an update is not one this server signed |
+| 409 | window_not_started | POST /admin/batch-window start: the requests in flight did not end in time |
 | 422 | the refusal's kind (its class name, e.g. RefusedValue) | the runtime refused what the program asked (a RuntimeRefusal of the converted package) |
 | 422 | not_confirmed | an update's exchange the user confirms did not get the program's confirmation (its own checks answered): `message` is the program's message; nothing after that exchange ran |
 | 500 | ABEND (and `abend`: the abend code) | the program abended |
@@ -60,6 +62,15 @@ class SignOnRefused(ApiError):
 
 class Forbidden(ApiError):
     status, code = 403, "forbidden"
+
+
+class NotFound(ApiError):
+    status, code = 404, "not_found"
+
+
+class WindowNotStarted(ApiError):
+    """The batch window did not start: the requests in flight did not end in time (the API stays open)."""
+    status, code = 409, "window_not_started"
 
 
 class StaleVersion(ApiError):

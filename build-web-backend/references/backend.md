@@ -34,13 +34,15 @@ Reformatting a document (indentation, key order) does not change its hash.
   app/
     main.py               create_app(adapter) -> FastAPI (adapter: given, else the ADAPTER setting, else none);
                           `app` for uvicorn (built on first use); GET /openapi.yaml
-    settings.py           DATABASE_URL, JWT_SECRET, JWT_TTL_SECONDS (default 3600), ADAPTER, from the environment
+    settings.py           DATABASE_URL, JWT_SECRET, JWT_TTL_SECONDS (default 3600), ADAPTER, ... from the environment
     auth.py               issue(claims, session_id) -> str, require(roles) -> Depends, session() -> Depends, decode(token)
     errors.py             the error model and its exception handlers
     adapter.py            Call, the Adapter protocol, NoAdapter (every operation 501: ADAPTER=none)
     routes.py             add_operation(router, opRef): one route per operation
     routers/<resource>.py one router per resource: its operations, in openapi.yaml's paths
     api.py                what the routes and the JWT need from the documents (generated data, no logic)
+    jobs.py               the job routes (x-jobs) and the batch window (its endpoint, the 503 middleware): batch.md
+    batch.py              `python -m app.batch window start|end|status` (the batch window's operator command)
   data/
     config.py             the converted package's name and its profile's collation (handlers.py PROFILE)
     columns.py            how each entities.json table is stored (pure Python; the build writes the migration with it)
@@ -55,11 +57,17 @@ Reformatting a document (indentation, key order) does not change its hash.
     commarea.py           where a COMMAREA field lies in the program's storage (its COMMAREA group)
     tokens.py             the list cursor and the version token (HMAC-SHA256, each with its key derived from JWT_SECRET)
     work.py               the unit of work (the runtime's commit collaborator), the session's TS / TD queues
-  scripts/load.py         the data loader (fixed-length records -> rows, and back)
+  batch/                  the job runner (references/batch.md): jcl.py (the JCL subset), runner.py (jobs, steps),
+                          datasets.py (stores and the catalog), utilities.py (IDCAMS REPRO, DFSORT), step.py (one
+                          program step's process), window.py (the batch window), config.py (the batch project)
+  scripts/load.py         the data loader (fixed-length records -> rows, and back; `dataset`: a batch data set into
+                          the catalog)
   alembic.ini             `alembic upgrade head` (URL: DATABASE_URL)
   compose.yaml            a local MySQL 8 (`docker compose up -d`)
   design/                 the approved documents the project was built from (and openapi.yaml)
   <package>/              the converted package (convert-to-python's src/<package>/), copied without caches
+  <batch package>/        the converted batch package (--batch-project), copied without caches
+  var/                    DATA_DIR by default: the jobs, the catalog, the window's state (not the build's: kept)
   .build-web-backend.json the build's marker: a rebuild replaces what the build writes (above), nothing else
 ```
 
@@ -139,7 +147,9 @@ request field; `abend` with `ABEND` only); 422 and 500 are declared on every ope
 | 401 | `unauthenticated` | `auth.require` |
 | 401 | `sign_on_refused` | the adapter (`SignOnRefused(message)`: the program's message) |
 | 403 | `forbidden` | `auth.require` |
+| 404 | `not_found` | the job routes: a job the caller did not submit or that does not exist, an output it lacks |
 | 409 | `stale_version` | the adapter (`StaleVersion`) |
+| 409 | `window_not_started` | `POST /admin/batch-window` start: the requests in flight did not end in time |
 | 422 | the refusal's kind (class name, e.g. `RefusedValue`) | a `RuntimeRefusal` of the converted runtime, recognised by its class ancestry (the app does not import the runtime) |
 | 500 | `ABEND`, plus `abend`: the code | the adapter (`ProgramAbend(code)`) |
 | 500 | `internal_error` | anything else (logged; the client gets no detail) |
@@ -341,7 +351,11 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | `SYSID` | empty | the region's system id the programs see (`ASSIGN SYSID`; up to 4 characters) |
 | `SESSION_IDLE_SECONDS` | 3600 | a session's TS / TD queues are dropped once it is idle this long |
 | `SESSION_LIMIT` | 10000 | at most this many sessions' queues are kept (the least recently used go first) |
-| `RUNTIME_CLOCK` | none (the real clock) | `YYYY/MM/DD HH:MM:SS`, local time of the server's `TZ`: the time every task runs at (D7; another form stops the start, `RUNTIME_CLOCK: ...`) |
+| `RUNTIME_CLOCK` | none (the real clock) | `YYYY/MM/DD HH:MM:SS`, local time of the server's `TZ`: the time every task runs at (D7; another form stops the start, `RUNTIME_CLOCK: ...`); the batch programs run at it too |
+| `DATA_DIR`, `BATCH_DRAIN_SECONDS`, `BATCH_WINDOW_TOKEN`, `BATCH_CC_LIMIT` | see references/batch.md | the job runner and the batch window |
+
+While the batch window is closing or closed (references/batch.md) every request is answered `503 {"error":
+"maintenance", "message": ...}` (not the Error body: the window's own answer).
 
 `settings.get()` reads them once; `create_app` reads them again.
 

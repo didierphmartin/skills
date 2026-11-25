@@ -2,6 +2,7 @@
 """The backend of a web application from its approved design documents (Python: FastAPI).
 
     build.py [--lang python] --design <dir> --project <converted package dir> --out <dir>
+             [--batch-project <converted batch package dir>]
 
 Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
 `openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash, openapi.yaml's
@@ -10,8 +11,10 @@ and writes the backend project into `--out`: `app/` (FastAPI app, settings, JWT,
 one router per resource following openapi.yaml's paths), `adapter/` (ScreenIO: each operation runs the converted
 programs' conversation), `data/` (the tables of entities.json, the KeyedStore on
 SQLAlchemy, the initial Alembic migration), `scripts/load.py` (the data loader), `design/` (the documents it was
-built from), the converted package (copied, so the project runs on its own), `alembic.ini`, `compose.yaml` (a local
-MySQL 8) and `requirements.txt` (pinned). The key order of the tables is the converted project's platform profile
+built from), the converted package (copied, so the project runs on its own), `batch/` (the job runner, its data
+sets and the batch window: references/batch.md) with the converted batch package (`--batch-project`, copied: the
+programs the design's job steps run), `alembic.ini`, `compose.yaml` (a local MySQL 8) and `requirements.txt`
+(pinned). The key order of the tables is the converted project's platform profile
 (handlers.py `PROFILE` collation).
 
 Exit 0 `BUILT: <out> (<n> resources, <n> routes, login <program or none>)` · 1 the documents are refused (one `path:
@@ -175,7 +178,7 @@ def operations(docs):
             at = f"openapi.yaml/paths/{_escape(path)}/{method}"
             ref = op.get("x-operation")
             if ref is None and op.get("x-jobs"):
-                continue        # the job routes (design D5) run no program: the job runner's, not an operation's
+                continue        # the job routes (design D5) run no program: job_routes() reads them
             if ref not in refs:
                 problems.append(f"{at}: operation {ref!r} is not in resources.json")
                 continue
@@ -238,6 +241,104 @@ def operations(docs):
     if problems:
         raise Refused(problems)
     return out
+
+
+def job_routes(docs, ops):
+    """The job routes of openapi.yaml (`x-jobs`, design D5), checked against resources.json jobs[] and auth.json:
+    what app/jobs.py serves (None when the design has no jobs)."""
+    api, R, A = docs["openapi.yaml"], docs["resources.json"], docs["auth.json"]
+    jobs = sorted(j["name"] for j in R.get("jobs") or [])
+    routes, problems = {}, []
+    for path, items in api["paths"].items():
+        for method, op in items.items():
+            if method not in METHODS or not op.get("x-jobs"):
+                continue
+            at = f"openapi.yaml/paths/{_escape(path)}/{method}"
+            params = re.findall(r"\{([^}]+)\}", path)
+            kind = {0: "list", 1: "status", 2: "output"}.get(len(params))
+            if method != "get" or kind is None or kind in routes:
+                problems.append(f"{at}: a job route is GET /jobs, GET /jobs/{{id}} or GET /jobs/{{id}}/output/{{dd}}")
+                continue
+            if sorted(op["x-jobs"]) != jobs:
+                problems.append(f"{at}/x-jobs: {sorted(op['x-jobs'])} is not resources.json jobs[] {jobs}")
+            routes[kind] = (path, params, op, at)
+    if not jobs and not routes:
+        return None
+    if set(routes) != {"list", "status", "output"}:
+        problems.append(f"openapi.yaml: resources.json has jobs {jobs}, but not the three job routes (list, status, "
+                        "output: write it again with design-web-app's openapi.py)")
+        raise Refused(problems)
+    login, access = A.get("login"), A.get("access") or []
+    submits = [ref for ref, o in ops.items() if any(x.get("job") for r in R["resources"] if r["name"] == o["resource"]
+                                                   for x in r["operations"] if x["name"] == o["name"])]
+    roles = None
+    if login and access:
+        roles = [a["role"] for a in access if set(submits) & set(a.get("operations") or [])]
+    for kind, (path, params, op, at) in routes.items():
+        if roles is not None and op.get("x-roles") != roles:
+            problems.append(f"{at}/x-roles: {op.get('x-roles')} is not {roles}, the roles auth.json access offers "
+                            f"the submissions ({', '.join(submits) or 'none'})")
+        elif roles is None and "x-roles" in op:
+            problems.append(f"{at}/x-roles: {op['x-roles']}, but auth.json gives the jobs no role check")
+    owner = None
+    if login:
+        owner = next((c["name"] for c in A.get("claims") or [] if c.get("from") == login.get("user_key")), None)
+        if owner is None:
+            problems.append("auth.json/claims: no claim holds the login's user id (user_key): the jobs could not be "
+                            "kept per user (D5)")
+    sid = routes["status"][1][0]
+    out_params = routes["output"][1]
+    if sid not in out_params:
+        problems.append(f"openapi.yaml: the output route's parameters {out_params} do not name the job's {sid}")
+    if problems:
+        raise Refused(problems)
+    return {"names": jobs, "roles": roles, "list": routes["list"][0], "status": routes["status"][0],
+            "output": routes["output"][0], "id_param": sid,
+            "dd_param": next(p for p in out_params if p != sid), "owner_claim": owner}
+
+
+def _literal(path, name):
+    """A module's top-level literal `name` (None when it has none)."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError) as e:
+        raise InputError(f"batch-project: {path}: {e}") from None
+    for node in tree.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else \
+            node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
+        if isinstance(target, ast.Name) and target.id == name and node.value is not None:
+            try:
+                return ast.literal_eval(node.value)
+            except ValueError:
+                raise InputError(f"batch-project: {path} {name} is not a literal") from None
+    return None
+
+
+def batch_settings(docs, batch, online_profile):
+    """What batch/config.py holds: the converted batch package (its launcher batch.py: PROGRAMS, PROFILE), checked
+    against the design's job steps: every `program:` step's program must be in it."""
+    jobs = docs["resources.json"].get("jobs") or []
+    if batch is None:
+        return {"PACKAGE": None, "PROGRAMS": [], "PROFILE": online_profile}
+    programs = _literal(batch / "batch.py", "PROGRAMS") or []
+    profile_ = _literal(batch / "batch.py", "PROFILE") or online_profile
+    problems = []
+    for j in jobs:
+        for st in j.get("steps") or []:
+            run = st.get("run") or ""
+            if run.startswith("program:") and run.split(":", 1)[1] not in programs:
+                problems.append(f"resources.json/jobs/{j['name']}/steps/{st['name']}: {run.split(':', 1)[1]} is not a "
+                                f"program of the batch project {batch} (PROGRAMS {programs})")
+    if problems:
+        raise Refused(problems)
+    return {"PACKAGE": batch.name, "PROGRAMS": list(programs), "PROFILE": profile_}
+
+
+def render_batch_config(settings_):
+    return ('"""The converted batch project the job runner runs (generated by build-web-backend; do not edit): its\n'
+            'package (None: no batch project, a program step ends its job jcl_error), its programs, and the platform\n'
+            'profile the utilities compare by (its code page)."""\n\n'
+            + "".join(f"{k} = {v!r}\n" for k, v in settings_.items()))
 
 
 def auth_settings(docs):
@@ -361,7 +462,7 @@ def _route_order(op):
     return op["path"].count("{")
 
 
-def render_api(docs, ops, package):
+def render_api(docs, ops, package, jobs=None):
     api = docs["openapi.yaml"]
     data = {
         "TITLE": (api.get("info") or {}).get("title") or "API",
@@ -374,6 +475,7 @@ def render_api(docs, ops, package):
         "RESOURCES": [r["name"] for r in docs["resources.json"]["resources"]
                       if any(o["resource"] == r["name"] for o in ops.values())],
         "OPERATIONS": dict(sorted(ops.items(), key=lambda kv: _route_order(kv[1]))),
+        "JOBS": jobs,
     }
     lines = ['"""What the routes and the JWT need from the approved design documents (generated by build-web-backend '
              'from design/; do not edit)."""', ""]
@@ -383,22 +485,24 @@ def render_api(docs, ops, package):
     return "\n".join(lines)
 
 
-GENERATED = ["app", "data", "scripts", "adapter", "design", "requirements.txt", "alembic.ini", "compose.yaml", MARKER]
+GENERATED = ["app", "data", "scripts", "adapter", "batch", "design", "requirements.txt", "alembic.ini", "compose.yaml", MARKER]
 
 
-def _write(dst, docs, ops, design, project, plans, collation):
+def _write(dst, docs, ops, design, project, plans, collation, jobs=None, batch=None, batch_cfg=None):
     """Every generated file, into the empty folder `dst`; returns {resource: [opRef]}."""
     package = project.name
     py = TEMPLATES / "python"
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmpl")
-    for d in ("app", "data", "scripts", "adapter"):
+    for d in ("app", "data", "scripts", "adapter", "batch"):
         shutil.copytree(py / d, dst / d, ignore=ignore)
     for f in ("requirements.txt", "alembic.ini", "compose.yaml"):
         shutil.copy2(py / f, dst / f)
     (dst / "data" / "config.py").write_text(render_config(package, collation))
     (dst / "data" / "migrations" / "versions").mkdir(parents=True, exist_ok=True)
     (dst / "data" / "migrations" / "versions" / "initial.py").write_text(render_migration(docs, plans))
-    (dst / "app" / "api.py").write_text(render_api(docs, ops, package))
+    (dst / "app" / "api.py").write_text(render_api(docs, ops, package, jobs))
+    (dst / "batch" / "config.py").write_text(render_batch_config(batch_cfg or {"PACKAGE": None, "PROGRAMS": [],
+                                                                               "PROFILE": {}}))
     router = (py / "app" / "routers" / "resource.py.tmpl").read_text()
     names = {}
     for ref, op in sorted(ops.items(), key=lambda kv: _route_order(kv[1])):
@@ -410,14 +514,17 @@ def _write(dst, docs, ops, design, project, plans, collation):
     for name in DOCS + ["decisions.json", "openapi.yaml"]:
         shutil.copy2(design / name, dst / "design" / name)
     shutil.copytree(project, dst / package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    (dst / MARKER).write_text(json.dumps({"package": package, "approved_hash": docs["decisions.json"]
-                                          ["approved_hash"]}, indent=1) + "\n")
+    if batch is not None:
+        shutil.copytree(batch, dst / batch.name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (dst / MARKER).write_text(json.dumps({"package": package, "batch_package": batch.name if batch else None,
+                                          "approved_hash": docs["decisions.json"]["approved_hash"]}, indent=1) + "\n")
     return names
 
 
-def write_project(out, docs, ops, design, project, plans, collation):
+def write_project(out, docs, ops, design, project, plans, collation, jobs=None, batch=None, batch_cfg=None):
     """Writes the project into a temporary folder inside `out`, then swaps it in: a failed build leaves the
-    previous one as it was. Only what a build writes is replaced (a venv or other files the person adds stay)."""
+    previous one as it was. Only what a build writes is replaced (a venv, the runner's var/ or other files the
+    person adds stay)."""
     package = project.name
     prev = None
     if out.exists():
@@ -427,18 +534,22 @@ def write_project(out, docs, ops, design, project, plans, collation):
             raise InputError(f"out: {out} is not empty and was not written by build-web-backend")
     old_pkg = prev.get("package") if prev and isinstance(prev.get("package"), str) and IDENT.match(prev["package"]) \
         else None
-    if (out / package).exists() and package != old_pkg:
+    old_batch = prev.get("batch_package") if prev and isinstance(prev.get("batch_package"), str) and \
+        IDENT.match(prev["batch_package"]) else None
+    if (out / package).exists() and package not in (old_pkg, old_batch):
         raise InputError(f"out: {out / package} exists and was not written by build-web-backend")
+    if batch is not None and (out / batch.name).exists() and batch.name not in (old_pkg, old_batch):
+        raise InputError(f"out: {out / batch.name} exists and was not written by build-web-backend")
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".build-new-", dir=out))
     try:
-        names = _write(tmp, docs, ops, design, project, plans, collation)
+        names = _write(tmp, docs, ops, design, project, plans, collation, jobs, batch, batch_cfg)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    new = GENERATED + [package]
+    new = GENERATED + [package] + ([batch.name] if batch is not None else [])
     trash = Path(tempfile.mkdtemp(prefix=".build-old-", dir=out))
-    for rel in dict.fromkeys(new + ([old_pkg] if old_pkg else [])):
+    for rel in dict.fromkeys(new + [p for p in (old_pkg, old_batch) if p]):
         if (out / rel).exists():
             (out / rel).rename(trash / rel)
     for rel in new:
@@ -454,6 +565,7 @@ def main(argv=None):
     ap.add_argument("--design")
     ap.add_argument("--project")
     ap.add_argument("--out")
+    ap.add_argument("--batch-project")
     a = ap.parse_args(argv)
     for flag in ("design", "project", "out"):
         if not getattr(a, flag):
@@ -466,19 +578,32 @@ def main(argv=None):
     if not (project / "handlers.py").is_file():
         print(f"project: {project} has no handlers.py (give the converted package folder, src/<package>/)")
         return 2
-    if not IDENT.match(project.name) or project.name in ("app", "data", "scripts", "design", "adapter"):
+    if not IDENT.match(project.name) or project.name in ("app", "data", "scripts", "design", "adapter", "batch"):
         print(f"project: the package name {project.name!r} cannot be imported beside app/")
         return 2
+    batch = Path(a.batch_project) if a.batch_project else None
+    if batch is not None:
+        if not (batch / "batch.py").is_file():
+            print(f"batch-project: {batch} has no batch.py (give the converted batch package folder, src/<package>/)")
+            return 2
+        if not IDENT.match(batch.name) or batch.name in ("app", "data", "scripts", "design", "adapter", "batch",
+                                                         project.name):
+            print(f"batch-project: the package name {batch.name!r} cannot be imported beside app/ and "
+                  f"{project.name}")
+            return 2
     try:
         docs = read_design(design)
         problems = check_approval(docs)
         if problems:
             raise Refused(problems)
         ops = operations(docs)
+        jobs = job_routes(docs, ops)
         auth_settings(docs)
-        collation = profile(project).get("collation") or None
+        online_profile = profile(project)
+        collation = online_profile.get("collation") or None
         plans = data_plans(docs, collation)
-        names = write_project(out, docs, ops, design, project, plans, collation)
+        batch_cfg = batch_settings(docs, batch, online_profile)
+        names = write_project(out, docs, ops, design, project, plans, collation, jobs, batch, batch_cfg)
     except Refused as e:
         for p in e.problems:
             print(p)
@@ -490,8 +615,9 @@ def main(argv=None):
         print(f"out: {e} (the previous build, if any, is unchanged)")
         return 2
     login = docs["auth.json"].get("login")
+    jobs_note = f", jobs {len(jobs['names'])} (batch project {batch.name if batch else 'none'})" if jobs else ""
     print(f"BUILT: {out} ({len(names)} resources, {len(ops)} routes, login "
-          f"{login['program'] if login else 'none'})")
+          f"{login['program'] if login else 'none'}{jobs_note})")
     return 0
 
 

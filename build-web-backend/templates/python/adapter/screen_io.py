@@ -51,6 +51,8 @@ from __future__ import annotations
 import contextvars
 import inspect
 import logging
+import re
+import threading
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -66,6 +68,7 @@ from .work import Journaled, Sessions, SignOn, UnitOfWork
 
 log = logging.getLogger("adapter")
 _TASK = contextvars.ContextVar("adapter_task", default=None)
+_CALL = contextvars.ContextVar("adapter_call", default=None)       # (operation, call, [job ids submitted])
 MAX_CHAIN = 32
 
 
@@ -172,6 +175,13 @@ class ScreenIO:
         self.sessions = Sessions(self.new_ts, getattr(self.handlers, "TD_DEFINITIONS", {}) or {},
                                  idle_seconds=s.SESSION_IDLE_SECONDS, limit=s.SESSION_LIMIT)
         self._layouts: dict = {}
+        # the design's jobs by the queue their programs write them to (resources.json jobs[].queue, D4): the records
+        # of such a queue go to the job runner (batch/runner.py), each job once its /*EOF is written
+        self.job_queues: dict[str, list[str]] = {}
+        for j in self.design.resources.get("jobs") or []:
+            self.job_queues.setdefault(j["queue"].rstrip(" "), []).append(j["name"])
+        self._pending: dict[str, list[bytes]] = {}
+        self._pending_lock = threading.Lock()
         for op in self.design.operations.values():      # what cannot be placed or chosen stops the start
             if op.program in self.handlers.PROGRAMS:
                 try:
@@ -313,17 +323,46 @@ class ScreenIO:
 
     def _queues(self, res, state) -> None:
         """The session's transient data queues after a task: the intrapartition ones are kept as the task left
-        them; records written to the others (extrapartition, ...) are logged and kept in `written`."""
+        them; the records written to a design job's queue (the internal reader, D4) go to the job runner; records
+        written to the others (extrapartition, ...) are logged and kept in `written`."""
         defined = getattr(self.handlers, "TD_DEFINITIONS", {}) or {}
         for name, records in (getattr(res, "queues", None) or {}).items():
             if defined.get(name) == "intrapartition" or name in state.get("td", {}):
                 state["td"][name] = list(records)
+            elif name.rstrip(" ") in self.job_queues:
+                self._submit(name.rstrip(" "), [bytes(r) for r in records])
             elif records:
                 done = state.setdefault("written", {}).setdefault(name, [])
                 new = list(records)[len(done):] if list(records)[:len(done)] == done else list(records)
                 for r in new:
                     log.info("TD %s: %r", name, bytes(r))
                 done.extend(new)
+
+    def _submit(self, queue: str, records: list[bytes]) -> None:
+        """A task's records on a job queue (each is the queue's records of that task, as the runtime returns an
+        extrapartition queue's): every job they complete, up to its `/*EOF`, submitted to the job runner as the
+        operation's job (resources.json operation `job`, else the queue's only job); the records after the last
+        `/*EOF` wait for the next one (as the internal reader keeps them), in this process."""
+        from app import api
+        from batch import jcl, runner
+        current = _CALL.get()
+        op, call, submitted = current if current else (None, None, [])
+        names = self.job_queues[queue]
+        job = op.op.get("job") if op is not None and op.op.get("job") in names else \
+            (names[0] if len(names) == 1 else None)
+        with self._pending_lock:
+            done, rest = jcl.split_jobs(self._pending.pop(queue, []) + records)
+            if rest:
+                self._pending[queue] = rest
+        if done and job is None:
+            log.warning("TD %s: a job was written, and the design names %s on that queue: which one it is is not "
+                        "known (nothing submitted)", queue, ", ".join(names))
+            return
+        owner = None
+        if api.LOGIN and call is not None:
+            owner = (call.claims.get(api.JOBS["owner_claim"]) or "").rstrip(" ") or None
+        for recs in done:
+            submitted.append(runner.get().submit(job, recs, owner))
 
     def went(self, program: str, res) -> str | None:
         """The program a task transferred to: an XCTL's, a RETURN TRANSID's (resources.json transactions), None
@@ -347,6 +386,8 @@ class ScreenIO:
         if op.program not in self.handlers.PROGRAMS:
             raise errors.NotAvailable(f"{call.operation}: its program {op.program} is not in the converted project")
         ctx = {"cursor": {}, "version": {}, "direction": None, "page": 0}
+        submitted: list[str] = []
+        _CALL.set((op, call, submitted))
         if op.kind == "list" and call.cursor:
             try:
                 c = self.signer.verify("cursor", call.cursor)
@@ -411,15 +452,46 @@ class ScreenIO:
                                               "not in the converted project")
                 base = bytes(chain.last.commarea or b"")
             ca = self.commarea(op, program, x, call, ctx, base)
-            chain = self.task(program, ca, x["aid"], self._map_input(op, x, call, ctx, stores), transid, stores,
-                              uow, state, call)
+            typed = self._map_input(op, x, call, ctx, stores)
+            chain = self.task(program, ca, x["aid"], typed, transid, stores, uow, state, call)
             if chain.abend:
                 break
             if x.get("confirms"):
-                self._confirmed(op, x, chain, uow)
+                self._confirmed(op, x, chain, uow, typed)
         return chain
 
-    def _confirmed(self, op, x, chain, uow) -> None:
+    @staticmethod
+    def _expected(m: dict, typed: dict) -> re.Pattern:
+        """The confirmation message as the program shows it: its text, each run-time value (`message_values`) the
+        literal of the case the typed input chooses (D3: `filled` / `equals` on an input field), any of the cases'
+        literals when none is chosen, any text for a value with no cases."""
+        values = {v["placeholder"]: v for v in m.get("message_values") or []}
+        out, pos = "", 0
+        for hit in re.finditer(r"\{([^{}]+)\}", m["text"]):
+            out += re.escape(m["text"][pos:hit.start()])
+            pos = hit.end()
+            v = values.get(hit.group(1))
+            cases = (v or {}).get("cases") or []
+            chosen = None
+            for c in cases:
+                w = c.get("when") or {}
+                given = (typed.get(w.get("field")) or "")
+                if (w.get("test") == "filled" and given.strip()) or \
+                        (w.get("test") == "equals" and given.rstrip(" ") == (w.get("value") or "").rstrip(" ")):
+                    chosen = c["literal"]
+                    break
+            if chosen is not None:
+                out += re.escape(chosen)
+            elif cases:
+                out += "(?:" + "|".join(re.escape(c["literal"]) for c in cases) + ")"
+            elif v is not None:
+                out += ".+?"
+            else:
+                out += re.escape(hit.group(0))
+        out += re.escape(m["text"][pos:])
+        return re.compile(out.rstrip(" ") + r"\Z", re.S)
+
+    def _confirmed(self, op, x, chain, uow, typed: dict | None = None) -> None:
         """An exchange the user confirms (C1): what follows runs only when the program shows its confirmation
         message (`confirm_message`, in its map field); else its own checks answered: its task ended normally (its
         work committed, R27) and the operation is 422 not_confirmed with the program's message, nothing after it
@@ -431,7 +503,7 @@ class ScreenIO:
                                   "design/resources.json")
         out_map = chain.own.map_output or {}
         shown = _shown(out_map.get(cm["map_field"]))
-        if shown is not None and shown == m["text"].rstrip(" "):
+        if shown is not None and self._expected(m, typed or {}).match(shown):
             return
         uow.finish()
         said = [_shown(out_map.get(f)) for f in (op.result.get("message"), op.result.get("info_message")) if f]
@@ -551,6 +623,9 @@ class ScreenIO:
         if op.sign_on:
             return self._signed_on(op, program, res, out_map)
         body: dict = {}
+        if "job_id" in op.response:                       # the job this call submitted (D5), if any
+            current = _CALL.get()
+            body["job_id"] = (current[2][0] if current and current[2] else None)
         msg_field = op.result.get("message")
         if "message" in op.response:
             body["message"] = _shown(out_map.get(msg_field)) if msg_field else None

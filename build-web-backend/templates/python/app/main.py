@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
-from . import api, auth, errors, settings
+from . import api, auth, errors, jobs, settings
 from .adapter import Adapter, NoAdapter
 
 DESIGN = Path(__file__).resolve().parents[1] / "design"
@@ -44,6 +44,7 @@ def create_app(adapter: Adapter | None = None) -> FastAPI:
     errors.install(app)
     for name in api.RESOURCES:
         app.include_router(importlib.import_module(f"{__package__}.routers.{name}").router)
+    jobs.install(app)       # the job routes and the batch window, when the design has jobs (app/jobs.py)
 
     @app.get("/openapi.yaml", include_in_schema=False)
     def api_document() -> PlainTextResponse:

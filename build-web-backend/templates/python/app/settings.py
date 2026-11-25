@@ -15,6 +15,15 @@ SESSION_LIMIT    at most this many sessions' queues are kept (default 10000; the
 RUNTIME_CLOCK    the clock the programs run on, `YYYY/MM/DD HH:MM:SS` (local time of the server's TZ): every task
                  starts at it (EIBDATE / EIBTIME, ASKTIME, FUNCTION CURRENT-DATE, ACCEPT FROM DATE / TIME); unset:
                  the real clock (production). For tests and replays (e.g. a written case's clock)
+DATA_DIR         where the job runner keeps its jobs, their outputs and the data set catalog (DATA_DIR/datasets),
+                 and the batch window its state (default: var/ in the project folder; every backend process and the
+                 `python -m app.batch` command of one installation share it)
+BATCH_DRAIN_SECONDS  how long the start of a batch window waits for the requests in flight (default 30; past it the
+                 window does not start and the API stays open)
+BATCH_WINDOW_TOKEN   the token POST /admin/batch-window needs (Authorization: Bearer <token>); unset: the endpoint is
+                 off (the operator's command `python -m app.batch window ...` still works)
+BATCH_CC_LIMIT   the highest condition code a job step may end with and have what it wrote kept (default 4: a
+                 warning); past it the step's writes are not kept and the job ends there
 """
 import datetime as _dt
 import hashlib
@@ -22,8 +31,10 @@ import hmac
 import os
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 MIN_SECRET_BYTES = 32
+PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_ADAPTER = "adapter:create"
 
 
@@ -38,6 +49,10 @@ class Settings:
     SESSION_IDLE_SECONDS: int = 3600
     SESSION_LIMIT: int = 10000
     RUNTIME_CLOCK: _dt.datetime | None = None
+    DATA_DIR: str = ""
+    BATCH_DRAIN_SECONDS: int = 30
+    BATCH_WINDOW_TOKEN: str = ""
+    BATCH_CC_LIMIT: int = 4
 
 
 def load() -> Settings:
@@ -57,7 +72,11 @@ def load() -> Settings:
                     SYSID=os.environ.get("SYSID", "").strip()[:4],
                     SESSION_IDLE_SECONDS=_positive("SESSION_IDLE_SECONDS", 3600),
                     SESSION_LIMIT=_positive("SESSION_LIMIT", 10000),
-                    RUNTIME_CLOCK=_clock("RUNTIME_CLOCK"))
+                    RUNTIME_CLOCK=_clock("RUNTIME_CLOCK"),
+                    DATA_DIR=os.environ.get("DATA_DIR", "").strip() or str(PROJECT / "var"),
+                    BATCH_DRAIN_SECONDS=_whole("BATCH_DRAIN_SECONDS", 30),
+                    BATCH_WINDOW_TOKEN=os.environ.get("BATCH_WINDOW_TOKEN", "").strip(),
+                    BATCH_CC_LIMIT=_whole("BATCH_CC_LIMIT", 4))
 
 
 CLOCK_FORMAT = "%Y/%m/%d %H:%M:%S"
@@ -86,6 +105,20 @@ def _positive(name: str, default: int) -> int:
         raise RuntimeError(f"{name}: {text!r} is not a whole number") from None
     if v <= 0:
         raise RuntimeError(f"{name}: {v} must be positive")
+    return v
+
+
+def _whole(name: str, default: int) -> int:
+    """A setting that is a whole number, zero or more."""
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return default
+    try:
+        v = int(text)
+    except ValueError:
+        raise RuntimeError(f"{name}: {text!r} is not a whole number") from None
+    if v < 0:
+        raise RuntimeError(f"{name}: {v} must not be negative")
     return v
 
 

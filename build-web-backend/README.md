@@ -20,6 +20,11 @@ export JWT_SECRET=<at least 32 bytes>            # with a login form, a list cur
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
+With jobs (a program submitting JCL to the internal reader): build with `--batch-project <batch package>` (the
+converted batch programs), load the batch data sets no store owns into the catalog
+(`.venv/bin/python scripts/load.py dataset --dsn <name> --file <records> --lrecl <n> [--key <offset>,<length>]`),
+and run the batch window with `.venv/bin/python -m app.batch window start` / `end` (`references/batch.md`).
+
 `APPLID` / `SYSID` when the programs ASSIGN them. The adapter logs at INFO (rollbacks of non-recoverable stores,
 the records written to extrapartition TD queues) under the `adapter` logger, which uvicorn's default logging does
 not show: start uvicorn with `--log-config <file>` (a logging dictConfig with `"adapter": {"level": "INFO"}`) to
@@ -32,6 +37,7 @@ The client for the same documents is [`build-web-client`](../build-web-client/RE
 
 `~/tools/py312-convert/bin/python -m pytest` from this folder: the generated project in a venv of its own (pip needs
 the network), on SQLite, and on MySQL 8 / Postgres 16 when `DATABASE_URL` is set. `tests/test_slice1_api.py` and
-`tests/test_slice2_api.py` (accounts and cards) run CardDemo's converted project and written cases where
-`CARDDEMO_PY` / `CARDDEMO_CASES` point (skipped, and said, when they are not there). The browser runs of both
+`tests/test_slice2_api.py` (accounts and cards), `tests/test_slice3_api.py` and `tests/test_batch.py` (the job
+runner) run CardDemo's converted projects and written cases where `CARDDEMO_PY` / `CARDDEMO_BATCH_PY` /
+`CARDDEMO_CASES` / `CARDDEMO_SRC` point (skipped, and said, when they are not there). The browser runs of both
 applications are build-web-client's end-to-end tests.

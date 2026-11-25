@@ -317,9 +317,7 @@ for bad in ("nomodule_here:make", "plugged_adapter:nothing", "no-colon"):
 def test_routes_follow_the_api_document(venv, built):
     for app, b in built.items():
         api = yaml.safe_load((DESIGNS[app] / "openapi.yaml").read_text())
-        # the job routes (design D5, x-jobs) are the job runner's: slice 3 Task 6 serves them
-        want = sorted((path, m.upper()) for path, ops in api["paths"].items() for m, op in ops.items()
-                      if not op.get("x-jobs"))
+        want = sorted((path, m.upper()) for path, ops in api["paths"].items() for m in ops)
         got = drive(venv, b, "out['routes'] = [[r.path, sorted(r.methods)[0]] for r in "
                              "main.create_app(adapter=Spy()).routes if getattr(r, 'include_in_schema', False)]")
         assert sorted(map(tuple, got["routes"])) == want, app
@@ -571,3 +569,63 @@ def test_no_fixture_name_in_the_skill():
         text = f.read_text()
         for n in names:
             assert not re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE), f"{f.relative_to(SKILL)} names {n}"
+
+
+# --------------------------------------------------------------------------- the batch project (the job steps)
+
+
+def batch_package(root, programs):
+    """A converted batch package as convert-to-python lays one out (src/<package>/batch.py: PROGRAMS, PROFILE)."""
+    pkg = root / "jobs_batch"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "batch.py").write_text(f"PROGRAMS = {programs!r}\nPROFILE: dict = {{'encoding': 'cp037', "
+                                  "'collation': 'cp037'}\n")
+    return pkg
+
+
+def test_the_batch_project_is_copied_and_its_programs_checked(tmp_path, capsys):
+    """--batch-project: the converted batch package is copied beside the online one and named in batch/config.py;
+    a job step whose program it does not hold refuses the documents (exit 1, nothing written); without it a build
+    still runs (a program step then ends its job jcl_error, naming the missing batch project)."""
+    design = copy_design("carddemo", tmp_path)
+    make_package(tmp_path / "src", "conv_app")
+    want = next(s["run"].split(":", 1)[1] for s in json.loads((design / "resources.json").read_text())["jobs"][0]
+                ["steps"] if s["run"].startswith("program:"))
+    bad = batch_package(tmp_path / "bad", ["OTHER"])
+    argv = ["--design", str(design), "--project", str(tmp_path / "src" / "conv_app"), "--out", str(tmp_path / "b")]
+    capsys.readouterr()
+    assert build.main(argv + ["--batch-project", str(bad)]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert len(out) == 1 and out[0].startswith("resources.json/jobs/") and want in out[0], out
+    assert not (tmp_path / "b").exists()
+    good = batch_package(tmp_path / "good", [want])
+    assert build.main(argv + ["--batch-project", str(good)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[-1].endswith("jobs 1 (batch project jobs_batch))"), out
+    assert (tmp_path / "b" / "jobs_batch" / "batch.py").is_file()
+    cfg = runpy.run_path(str(tmp_path / "b" / "batch" / "config.py"))
+    assert cfg["PACKAGE"] == "jobs_batch" and cfg["PROGRAMS"] == [want] and cfg["PROFILE"]["encoding"] == "cp037"
+    assert build.main(argv) == 0                       # rebuilt without it: the copy goes
+    assert "batch project none" in capsys.readouterr().out
+    assert not (tmp_path / "b" / "jobs_batch").exists()
+    assert runpy.run_path(str(tmp_path / "b" / "batch" / "config.py"))["PACKAGE"] is None
+
+
+def test_the_job_routes_follow_the_design(tmp_path, capsys):
+    """The x-jobs routes are served for resources.json jobs[]: their x-roles must be the roles auth.json offers the
+    submissions; a route missing refuses the documents."""
+    design = copy_design("carddemo", tmp_path)
+    api = yaml.safe_load((design / "openapi.yaml").read_text())
+    api["paths"]["/jobs"]["get"]["x-roles"] = ["admin"]
+    del api["paths"]["/jobs/{id}/output/{dd}"]
+    approve_api(design, api)
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1
+    assert any("three job routes" in ln for ln in out), out
+    api["paths"]["/jobs/{id}/output/{dd}"] = yaml.safe_load((DESIGNS["carddemo"] / "openapi.yaml").read_text())[
+        "paths"]["/jobs/{id}/output/{dd}"]
+    approve_api(design, api)
+    code, out = run_build(design, tmp_path, capsys)
+    assert code == 1 and out == ["openapi.yaml/paths/~1jobs/get/x-roles: ['admin'] is not ['user'], the roles auth.json "
+                                 "access offers the submissions (jobs.submit)"], out
