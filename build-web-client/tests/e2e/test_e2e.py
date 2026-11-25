@@ -13,6 +13,13 @@ expected values (inputs, messages, rows) come from the written cases, handed to 
 - CardDemo's accounts and cards (slice 2, the same project and cases): a regular user views an account, updates it
   (the program's confirmation, then a change made through the API between the read and the save), lists the
   cards (a filter, paging), views one and updates its expiry month; the admin is offered none of them (R12).
+- CardDemo's transactions, bill payment and reports (slice 3): the same project and cases, its backend built with the
+  converted batch project (CARDDEMO_BATCH_PY, `--batch-project`) and run at the cases' clock (RUNTIME_CLOCK); the
+  report job's catalog data sets loaded with `scripts/load.py dataset` (the batch case's transaction types and
+  categories; IDCAMS's control member from the CardDemo sources, CARDDEMO_SRC, its command lines only: ruling P17).
+  A regular user lists, pages and views transactions, adds one, pays a bill, orders a monthly report and follows it
+  to its end and its download; the operator's batch window command closes and reopens the application meanwhile;
+  the admin is offered none of it (R12).
 - The order list (no login form): build-web-backend's fixture project converted_96befa1d721e and the written case
   browse-three-orders of convert-to-python's TXSeries app-list fixture.
 
@@ -46,6 +53,10 @@ CARDDEMO_PY = Path(os.environ.get("CARDDEMO_PY") or
                    "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-screens-py/src/carddemo_screens")
 CARDDEMO_CASES = Path(os.environ.get("CARDDEMO_CASES") or
                       "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle/cases/carddemo")
+CARDDEMO_BATCH_PY = Path(os.environ.get("CARDDEMO_BATCH_PY") or
+                         "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-batch-py/src/carddemo_batch")
+CARDDEMO_SRC = Path(os.environ.get("CARDDEMO_SRC") or
+                    "/Users/didierphmartin/Documents/synergyAI/sources/carddemo/app")
 ORDERS_PY = BACKEND / "tests" / "fixtures" / "project" / "converted_96befa1d721e"
 ORDERS_CASES = CONVERT / "tests" / "fixtures" / "txseries" / "app-list" / "cases"
 SECRET = "e2e-secret-0123456789abcdef0123456789abcdef"
@@ -124,24 +135,32 @@ def case(cases, program, name):
 @pytest.fixture(scope="session")
 def apps(tmp_path_factory, installed, playwright):
     """An application's backend (build-web-backend's build.py over its converted project) and client (this skill's
-    build, `npm run build`), each built when its test first asks for it: the order list needs nothing of CardDemo."""
-    sources = {"carddemo": CARDDEMO_PY, "orders-list": ORDERS_PY}
-    out = {}
+    build, `npm run build`), each built when its test first asks for it: the order list needs nothing of CardDemo.
+    `carddemo-jobs` is CardDemo's backend built with its converted batch project too (`--batch-project`: the job
+    runner runs the report job's program), beside CardDemo's client."""
+    sources = {"carddemo": ("carddemo", CARDDEMO_PY, None),
+               "carddemo-jobs": ("carddemo", CARDDEMO_PY, CARDDEMO_BATCH_PY),
+               "orders-list": ("orders-list", ORDERS_PY, None)}
+    out, clients = {}, {}
 
     def get(app):
         if app not in out:
-            src = sources[app]
+            design, src, batch = sources[app]
             if not (src / "handlers.py").is_file():
                 unavailable(f"the converted project of {app} is not at {src} (CardDemo's: set CARDDEMO_PY)")
+            if batch is not None and not (batch / "batch.py").is_file():
+                unavailable(f"the converted batch project of {app} is not at {batch} (set CARDDEMO_BATCH_PY)")
             root = tmp_path_factory.mktemp(f"e2e-{app}")
             pkg = converted_package(root / "src", src)
-            p = subprocess.run([sys.executable, str(BACKEND / "scripts" / "build.py"), "--design", str(DESIGNS[app]),
-                                "--project", str(pkg), "--out", str(root / "backend")], capture_output=True,
-                               text=True)
+            p = subprocess.run([sys.executable, str(BACKEND / "scripts" / "build.py"), "--design",
+                                str(DESIGNS[design]), "--project", str(pkg), "--out", str(root / "backend")]
+                               + (["--batch-project", str(batch)] if batch else []), capture_output=True, text=True)
             assert p.returncode == 0, p.stdout + p.stderr
-            code, log = npm(installed[app], "run", "build")
-            assert code == 0, log[-3000:]
-            out[app] = {"backend": root / "backend", "client": installed[app]}
+            if design not in clients:
+                code, log = npm(installed[design], "run", "build")
+                assert code == 0, log[-3000:]
+                clients[design] = installed[design]
+            out[app] = {"backend": root / "backend", "client": clients[design]}
         return out[app]
     return get
 
@@ -216,17 +235,20 @@ def path_stores(design):
 
 def merged_records(design, *cases):
     """The `stores.before` rows of these cases, one row per key (a key two cases hold must be the same row); a path
-    store's rows also go into its base store, which comes first (the loader checks the path against it)."""
+    store's rows also go into its base store, which comes first (the loader checks the path against it); a row a
+    case holds both in the base store and through its path is one row."""
     paths = path_stores(design)
-    out = {}
+    out, keyed = {}, {}
     for c in cases:
         for store, v in c["stores"].items():
             for target in ([paths[store], store] if store in paths else [store]):
                 rows = out.setdefault(target, {})
                 for r in v.get("before") or []:
-                    k = r[v["key"]] if target == store else json.dumps(r, sort_keys=True)
-                    assert rows.get(k, r) == r, f"{target}: two cases disagree on {k}"
-                    rows[k] = r
+                    if target == store:
+                        k = r[v["key"]]
+                        known = keyed.setdefault(target, {}).setdefault(k, r)
+                        assert known == r, f"{target}: two cases disagree on {k}"
+                    rows[json.dumps(r, sort_keys=True)] = r
     order = sorted(out, key=lambda s: s in paths)               # base stores before their paths
     return {s: list(out[s].values()) for s in order}
 
@@ -260,16 +282,6 @@ def carddemo_accounts_cards_scenario():
         """The case's shown values of the fields the operation answers with (its result's map fields)."""
         names = {f["map_field"] for f in ops[ref]["conversation"]["result"]["fields"]}
         return {k: v for k, v in mo(x).items() if k in names and isinstance(v, str) and v.strip()}
-
-    def rows_of(x, li):
-        """The list rows the case shows: per row the column map fields with their row suffix."""
-        cols = {col["name"]: col["map_fields"] for col in li["columns"]}
-        out = []
-        for i in range(li["rows"]):
-            row = {n: mo(x).get(fs[i]) for n, fs in cols.items()}
-            if any(row[n] for n in row if n != li["actions"][0]["column"]):
-                out.append({n: v for n, v in row.items() if v is not None and n != li["actions"][0]["column"]})
-        return out
 
     (cards_list,) = forms[form_of(first)]["lists"]
     # the account the update case changes and the change the API makes meanwhile: the field of the column whose
@@ -326,6 +338,133 @@ def carddemo_accounts_cards_scenario():
             "card_saved_info": mo(card_saved)["INFOMSG"],
         },
     }
+
+
+def carddemo_transactions_reports_scenario(tmp_path):
+    """CardDemo's transactions, bill payment and reports (slice 3) from their written cases: the transactions of the
+    list's cases (the add and payment cases hold the same twelve), the account, cross-reference and customer of the
+    payment and account view cases; the users of slice 1's scenario to sign on with. The programs run at the cases'
+    clock. Every expected value is a case's: the list's pages and messages, the view's shown fields, the add's typed
+    values, confirmation and message, the payment's balance, confirmation and message, the report's typed choice,
+    confirmation and message. The add and the payment each allocate the next transaction id (D1): the add's is its
+    case's, the payment's the one after it (its case's message with that id). The report job's catalog data sets:
+    the batch case CBTRN03C/report's transaction types and categories, and IDCAMS's control member CNTL(REPROCT) from
+    the CardDemo sources, its command lines only (ruling P17: the shipped member's column-1 comments are outside
+    IDCAMS's default margins)."""
+    design = DESIGNS["carddemo"]
+    base = carddemo_scenario()
+    c = lambda p, n: case(CARDDEMO_CASES, p, n)                            # noqa: E731
+    mo = lambda x: x["expect"]["map_output"]                               # noqa: E731
+    mi = lambda x: {k: v for k, v in x["request"]["map_input"].items() if k != "CONFIRM"}   # noqa: E731
+    first, nxt = c("COTRN00C", "first-entry"), c("COTRN00C", "pf8-next-page")
+    prev, start_at, view = c("COTRN00C", "pf7-previous-page"), c("COTRN00C", "enter-from-tran-id"), \
+        c("COTRN01C", "enter-found")
+    add, add_ask = c("COTRN02C", "enter-add"), c("COTRN02C", "enter-confirm-no")
+    balance, pay, nothing = c("COBIL00C", "enter-confirm-prompt"), c("COBIL00C", "enter-pay"), \
+        c("COBIL00C", "enter-nothing-to-pay")
+    account = c("COACTVWC", "enter-found")
+    monthly, monthly_ask = c("CORPT00C", "enter-monthly"), c("CORPT00C", "enter-monthly-confirm")
+    assert len({x["clock"] for x in (first, view, add, pay, account, monthly)}) == 1, "one clock for the scenario"
+    records = {**base["records"], **merged_records(design, first, view, add, balance, pay, account)}
+    screens = json.loads((design / "screens.json").read_text())
+    forms = {f["name"]: f for f in screens["forms"]}
+    form_of = lambda x: next(n for n, f in forms.items() if "prog:" + x["program"] in f["programs"])  # noqa: E731
+    resources = json.loads((design / "resources.json").read_text())
+    ops = {f"{r['name']}.{o['name']}": o for r in resources["resources"] for o in r["operations"]}
+
+    def shown(x, ref):
+        """The case's shown values of the fields the operation answers with, as the API gives them (trailing
+        spaces off)."""
+        names = {f["map_field"] for f in ops[ref]["conversation"]["result"]["fields"]}
+        return {k: v.rstrip(" ") for k, v in mo(x).items() if k in names and isinstance(v, str) and v.strip()}
+
+    (tran_list,) = forms[form_of(first)]["lists"]
+    # the query parameter the list's start key goes in (openapi.yaml): the one of the request field the list types
+    # into the map field the case types
+    import yaml
+    typed = ops["transactions.list"]["conversation"]["exchanges"][0]["fields_from"]
+    field = next(f["from"].split(".", 1)[1] for f in typed
+                 if f["from"].startswith("request.") and f["map_field"] in mi(start_at))
+    paths = yaml.safe_load((design / "openapi.yaml").read_text())["paths"]
+    lister = paths["/" + forms[form_of(first)]["resource"]]["get"]
+    (start_at_param,) = [q["name"] for q in lister["parameters"] if q.get("x-request-field") == field]
+    # the ids the add and the payment allocate: the add's is in its case's message; the payment's is the next one
+    store = "file:TRANSACT"
+    key = add["stores"][store]["key"]
+    (added,) = [r for r in add["stores"][store]["after"] if r not in add["stores"][store]["before"]]
+    (paid,) = [r for r in pay["stores"][store]["after"] if r not in pay["stores"][store]["before"]]
+    assert added[key] == paid[key] and added[key] in mo(add)["ERRMSG"], "both cases allocate the same next id"
+    paid_id = str(int(added[key]) + 1).zfill(len(added[key]))
+    desc_len = next(col["length"] for col in tran_list["columns"] if col["name"] == "tdesc")
+    (job,) = resources["jobs"]
+    report_in = CARDDEMO_CASES / "CBTRN03C" / "report" / "in"
+    control = CARDDEMO_SRC / "ctl" / "REPROCT.ctl"
+    for f in (report_in / "trantype.txt", report_in / "trancatg.txt", control):
+        if not f.is_file():
+            unavailable(f"{f} is not there (CARDDEMO_CASES / CARDDEMO_SRC)")
+    shipped = control.read_text(encoding="latin-1").split("\n")
+    (tmp_path / "reproct.txt").write_text("\n".join(ln for ln in shipped if ln.strip() and not ln.startswith("/*"))
+                                          + "\n", encoding="latin-1")
+    return {
+        "records": records,
+        "settings": {"RUNTIME_CLOCK": first["clock"].replace("-", "/").replace("T", " ")},
+        "datasets": [
+            ["--dsn", "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS", "--file", str(report_in / "trantype.txt"), "--form",
+             "lines", "--lrecl", "60", "--key", "0,2"],
+            ["--dsn", "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS", "--file", str(report_in / "trancatg.txt"), "--form",
+             "lines", "--lrecl", "60", "--key", "0,6"],
+            ["--dsn", "AWS.M2.CARDDEMO.CNTL(REPROCT)", "--file", str(tmp_path / "reproct.txt"), "--form", "lines",
+             "--lrecl", "80"],
+        ],
+        "operator": True,
+        "scenario": {
+            **{k: base["scenario"][k] for k in ("regular", "regular_form", "admin", "admin_form", "map_names")},
+            # the forms of the five programs and the jobs page: the admin is offered none (R12)
+            "routes": sorted({form_of(x) for x in (first, add, pay, monthly)}),
+            "transactions_api": "/api/" + forms[form_of(first)]["resource"],
+            "transactions_form": form_of(first),
+            "tran_columns": {col["name"]: col.get("label") for col in tran_list["columns"]},
+            "first_page": rows_of(first, tran_list), "next_page": rows_of(nxt, tran_list),
+            "next_message": mo(nxt)["ERRMSG"], "previous_page": rows_of(prev, tran_list),
+            "previous_message": mo(prev)["ERRMSG"],
+            "start_at": mi(start_at), "start_at_page": rows_of(start_at, tran_list),
+            "start_at_param": start_at_param,
+            "start_at_message": mo(start_at)["ERRMSG"],
+            "view": {"key": mi(view), "shown": shown(view, "transactions.read")},
+            "add": mi(add), "add_confirm": mo(add_ask)["ERRMSG"], "add_message": mo(add)["ERRMSG"],
+            "added": {"trnid": added[key], "tdesc": added["TRAN-DESC"][:desc_len].rstrip()},
+            "paid": {"trnid": paid_id, "tdesc": paid["TRAN-DESC"][:desc_len].rstrip()},
+            "pay_form": form_of(pay), "accounts_api": "/api/" + forms[form_of(pay)]["resource"],
+            "balance": {"key": mi(balance), "shown": shown(balance, "accounts.read_balance"),
+                        "message": mo(balance)["ERRMSG"]},
+            "pay_confirm": mo(balance)["ERRMSG"],
+            "pay_message": mo(pay)["ERRMSG"].replace(paid[key], paid_id),
+            "nothing_message": mo(nothing)["ERRMSG"],
+            "account_form": form_of(account), "account": mi(account),
+            "report_form": form_of(monthly), "report": mi(monthly), "report_confirm": mo(monthly_ask)["ERRMSG"],
+            "report_message": mo(monthly)["ERRMSG"], "jobs_api": "/api/jobs",
+            "job": job["name"], "steps": [st["name"] for st in job["steps"]],
+            # the report: the job's last output (the report program's step); a monthly report at the cases' clock
+            # holds this month's transactions, the add and the payment, and none of the earlier months'
+            "report_step": job["steps"][-1]["name"], "report_dd": "TRANREPT",
+            "report_holds": [added[key], paid_id],
+            "report_lacks": sorted(r[key] for r in first["stores"][store]["before"]
+                                   if r["TRAN-PROC-TS"][:7] != first["clock"][:7]),
+        },
+    }
+
+
+def rows_of(x, li):
+    """The list rows a case shows: per row the column map fields with their row suffix (the selection column, which
+    the client shows as row action buttons, left out)."""
+    cols = {col["name"]: col["map_fields"] for col in li["columns"]}
+    sel = li["actions"][0]["column"]
+    out = []
+    for i in range(li["rows"]):
+        row = {n: x["expect"]["map_output"].get(fs[i]) for n, fs in cols.items()}
+        if any(row[n] for n in row if n != sel):
+            out.append({n: v for n, v in row.items() if v is not None and n != sel})
+    return out
 
 
 def number(text):
@@ -415,17 +554,29 @@ def stop(procs):
 
 def run(app, width, apps, backend_python, playwright, tmp_path, data, spec=None):
     """One application at one width: fresh database, both servers, the Playwright spec (specs/<spec or app>.spec.ts).
+    `data` may also give the backend's settings (`settings`: e.g. RUNTIME_CLOCK), the catalog data sets to load
+    (`datasets`: `scripts/load.py dataset` arguments each) and `operator`: the scenario then gets the operator's
+    batch window command (`python -m app.batch window`, its folder and settings) to run with start / end / status.
     Returns the backend's log."""
     a = apps(app)
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'app.db'}", "JWT_SECRET": SECRET,
-           "PYTHONDONTWRITEBYTECODE": "1"}
+    settings = {"DATABASE_URL": f"sqlite:///{tmp_path / 'app.db'}", "JWT_SECRET": SECRET,
+                "DATA_DIR": str(tmp_path / "var"), **data.get("settings", {})}
+    env = {**os.environ, **settings, "PYTHONDONTWRITEBYTECODE": "1"}
     py = backend_python
     p = subprocess.run([str(py), "-m", "alembic", "upgrade", "head"], cwd=a["backend"], env=env,
                        capture_output=True, text=True)
     assert p.returncode == 0, p.stderr[-3000:]
     load_records(py, a["backend"], env, tmp_path, data["records"])
+    for args in data.get("datasets", []):
+        p = subprocess.run([str(py), "scripts/load.py", "dataset", *args], cwd=a["backend"], env=env,
+                           capture_output=True, text=True)
+        assert p.returncode == 0, p.stdout + p.stderr
+    scenario = dict(data["scenario"])
+    if data.get("operator"):
+        scenario["operator"] = {"argv": [str(py), "-m", "app.batch", "window"], "cwd": str(a["backend"]),
+                                "env": settings}
     (tmp_path / "log.json").write_text(json.dumps(LOG_CONFIG))
-    (tmp_path / "scenario.json").write_text(json.dumps(data["scenario"]))
+    (tmp_path / "scenario.json").write_text(json.dumps(scenario))
     api_port, web_port = free_port(), free_port()
     procs = []
     try:
@@ -477,6 +628,20 @@ def test_carddemo_accounts_cards_end_to_end(width, apps, backend_python, playwri
     answers 403 (R12)."""
     log = run("carddemo", width, apps, backend_python, playwright, tmp_path, carddemo_accounts_cards_scenario(),
               spec="carddemo-accounts-cards")
+    assert "Traceback" not in log, log[-3000:]
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_carddemo_transactions_reports_end_to_end(width, apps, backend_python, playwright, tmp_path):
+    """Slice 3 as a regular user: the transaction list (paged forward and back, started at a typed id), a
+    transaction viewed (S); a transaction added (the program's confirmation, its message with the new id); a bill
+    paid (the balance, the confirmation, the message with the payment's id; the balance is then zero and the payment
+    is in the list); a monthly report ordered (the confirmation names it), followed on the jobs page to its end and
+    its report downloaded; the operator's batch window started (the maintenance page), ended (Retry) and the work
+    carried on. As the admin: none of it is offered, the routes go to the admin's start form, the API answers 403
+    (R12)."""
+    log = run("carddemo-jobs", width, apps, backend_python, playwright, tmp_path,
+              carddemo_transactions_reports_scenario(tmp_path), spec="carddemo-transactions-reports")
     assert "Traceback" not in log, log[-3000:]
 
 

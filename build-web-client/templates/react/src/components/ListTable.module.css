@@ -8,15 +8,18 @@
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
   .table tr { border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; margin-bottom: 0.6rem; }
-  .table td { border: 0; padding: 0.2rem 0; display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem; }
+  .table td { border: 0; padding: 0.2rem 0; display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.5rem;
+    overflow-wrap: anywhere; }
   .table td::before { content: attr(data-label); color: var(--muted); }
 }
 .actions { white-space: nowrap; }
+/* a job's outputs: as many buttons as the job wrote, wrapping within the cell */
+.outputs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .action { margin-right: 0.35rem; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 4px;
   background: transparent; color: var(--accent); cursor: pointer; }
 .action:disabled { opacity: 0.5; cursor: default; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 600px) {
-  .actions { display: flex !important; gap: 0.5rem; padding-top: 0.4rem !important; }
+  .actions { display: flex !important; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.4rem !important; }
   .actions::before { content: none !important; }
 }

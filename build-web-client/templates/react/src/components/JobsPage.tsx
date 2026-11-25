@@ -102,13 +102,15 @@ export function JobsPage() {
                       ? <span>{j.error.statement}: {j.error.reason}</span>
                       : j.steps.map((s) => <div key={s.name}>{s.name}: {s.condition_code ?? '-'}</div>)}
                   </td>
-                  <td data-label="Outputs" className={table.actions}>
-                    {j.outputs.map((o) => (
-                      <button key={outputName(o)} type="button" className={table.action}
-                        aria-label={`Download ${o.dd} of ${o.step} (${j.id})`} onClick={() => void download(j, o)}>
-                        {o.dd}
-                      </button>
-                    ))}
+                  <td data-label="Outputs">
+                    <div className={table.outputs}>
+                      {j.outputs.map((o) => (
+                        <button key={outputName(o)} type="button" className={table.action}
+                          aria-label={`Download ${o.dd} of ${o.step} (${j.id})`} onClick={() => void download(j, o)}>
+                          {o.dd}
+                        </button>
+                      ))}
+                    </div>
                   </td>
                 </tr>
               ))}
