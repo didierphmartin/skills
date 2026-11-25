@@ -16,7 +16,8 @@ converted project's `handlers.run` with
   exchange the RETURN TRANSID of the previous one, whose program it names), the session's terminal id (EIBTRMID:
   4 characters allocated when the session starts, unique among the live sessions: adapter/work.py Sessions, R39),
   its temporary storage and transient data queues (kept per session across requests),
-  APPLID / SYSID (settings), and the unit of work as the task's commit collaborator.
+  APPLID / SYSID (settings), the clock (settings RUNTIME_CLOCK: every task runs at that time; unset: the
+  runtime's real clock), and the unit of work as the task's commit collaborator.
 An exchange the user confirms (`confirms`, C1: an update's changes before its save key) lets the next run only when
 the program shows its confirmation message (`confirm_message`): else its own checks answered, and the operation is
 NotConfirmed (422) with the program's message, nothing after it run.
@@ -41,8 +42,9 @@ Errors: an abend is ProgramAbend (500, its code), after the unit of work rolled 
 runtime refusal goes through as raised (422); a program or store the converted project lacks is NotAvailable
 (501); a token this server did not sign is StaleVersion (409) or InvalidRequest (400, a cursor); anything the
 documents do not say how to read is an internal error naming it (500), a COMMAREA that cannot be placed included
-(each operation's program, and the programs its later exchanges may run that it cites, are placed at the start:
-one that cannot be placed stops it, naming the operation, the program and the fields). Nothing is guessed.
+(each operation's program, and every program a transaction of resources.json starts, which its later exchanges
+may run, are placed at the start: one that cannot be placed stops it, naming the operation, the program and the
+fields). Nothing is guessed.
 """
 from __future__ import annotations
 
@@ -101,6 +103,14 @@ def install(handlers) -> None:
     handlers.Cics = Task
 
 
+def _module(name: str):
+    """A module of the converted package (None when it has none)."""
+    try:
+        return schema.package_module(name)
+    except ImportError:
+        return None
+
+
 def _text(v) -> str | None:
     if v is None:
         return None
@@ -143,6 +153,15 @@ class ScreenIO:
         self.entities = schema.entities()
         self.engine = schema.engine()
         self.applid, self.sysid = s.APPLID, s.SYSID
+        self.clock = s.RUNTIME_CLOCK
+        # the runtime freezes its clock for each run (handlers.run clock=) through a process-wide override it puts
+        # back afterwards: set here once, every run puts back the same time, whatever runs at once (unset: none)
+        env = _module("runtime.cobol.env")
+        if env is not None and hasattr(env, "override") and hasattr(env, "unset"):
+            if self.clock is not None:
+                env.override({"RUNTIME_CLOCK": self.clock.strftime(settings.CLOCK_FORMAT)})
+            else:
+                env.unset("RUNTIME_CLOCK")
         tokens = any(o.kind == "list" or o.version for o in self.design.operations.values())
         if tokens and len(s.JWT_SECRET.encode("utf-8")) < settings.MIN_SECRET_BYTES:
             raise RuntimeError(f"JWT_SECRET: set it to a random secret of at least {settings.MIN_SECRET_BYTES} bytes "
@@ -179,12 +198,10 @@ class ScreenIO:
         return frozenset(out)
 
     def _reached(self, op: Operation):
-        """(program, exchange) for each later exchange of the operation and each program it may run there: a
-        program a transaction of resources.json starts (a RETURN TRANSID names it) that the operation's model_ids
-        cite (the units it reaches), other than its own (placed with every field the operation names)."""
-        cited = {unit_name(m) for m in op.op.get("model_ids") or [] if m.startswith("prog:")}
-        programs = sorted((set(self.design.transactions.values()) & cited & set(self.handlers.PROGRAMS))
-                          - {op.program})
+        """(program, exchange) for each later exchange of the operation and each program it may run there: every
+        program a transaction of resources.json starts (a RETURN TRANSID names it; which one a run gives is the
+        program's), other than its own (placed with every field the operation names)."""
+        programs = sorted((set(self.design.transactions.values()) & set(self.handlers.PROGRAMS)) - {op.program})
         for x in op.exchanges[1:]:
             for program in programs:
                 yield program, x
@@ -234,7 +251,7 @@ class ScreenIO:
                 lay.put_bytes(buf, s["field"], text.encode("latin-1"))
             else:
                 try:
-                    lay.put_value(buf, s["field"], text, s["from"])
+                    lay.put_value(buf, s["field"], text, s["from"], self.design.notation(op, s["from"]))
                 except ValueError as e:
                     raise errors.InvalidRequest(str(e), {s["from"].partition(".")[2] or s["from"]: str(e)}) from None
         # the claims last (R38): who the user is comes from the JWT only; put_bytes pads each to its field (R37)
@@ -251,9 +268,12 @@ class ScreenIO:
                  "ts": state.get("ts")}
         if state.get("td") or getattr(self.handlers, "TD_DEFINITIONS", None):
             extra["td"] = state["td"]
+        if self.clock is not None:
+            at = self.clock
+            extra["clock"] = lambda: at
         for _ in range(MAX_CHAIN):
             kw = {"commarea": commarea, "aid": aid, "map_input": map_input, "stores": stores, "transid": transid}
-            for k in ("termid", "ts", "td"):
+            for k in ("termid", "ts", "td", "clock"):
                 if k in self.run_params and k in extra:
                     kw[k] = extra[k]
             token = _TASK.set(extra)

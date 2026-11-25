@@ -41,7 +41,8 @@ context-references: references/backend.md
    - Exit 0 `BUILT: <out> (<n> resources, <n> routes, login <program or none>)`: say what was built and how to run
      it (`references/backend.md`, "The project": its own venv from `requirements.txt`, `DATABASE_URL`, `alembic
      upgrade head`, the data loader `scripts/load.py` for the original records, `JWT_SECRET` (a login form, a list
-     cursor or a version token needs it), `APPLID` / `SYSID` when the programs ASSIGN them, `uvicorn app.main:app`).
+     cursor or a version token needs it), `APPLID` / `SYSID` when the programs ASSIGN them, `RUNTIME_CLOCK` only
+     to run at a fixed time (tests, replays; unset: the real clock), `uvicorn app.main:app`).
    - Exit 1: the documents are refused, nothing written. `entities.json...` (a table that cannot be stored, or a
      `password_hash` column that is not the login's password field): the design is fixed in design-web-app. `decisions.json/approved: false ...` or
      `.../approved_hash: missing`: the design is not approved yet (design-web-app, approval). `<doc>: does not

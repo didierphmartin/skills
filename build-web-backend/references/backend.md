@@ -341,6 +341,7 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | `SYSID` | empty | the region's system id the programs see (`ASSIGN SYSID`; up to 4 characters) |
 | `SESSION_IDLE_SECONDS` | 3600 | a session's TS / TD queues are dropped once it is idle this long |
 | `SESSION_LIMIT` | 10000 | at most this many sessions' queues are kept (the least recently used go first) |
+| `RUNTIME_CLOCK` | none (the real clock) | `YYYY/MM/DD HH:MM:SS`, local time of the server's `TZ`: the time every task runs at (D7; another form stops the start, `RUNTIME_CLOCK: ...`) |
 
 `settings.get()` reads them once; `create_app` reads them again.
 
@@ -358,7 +359,10 @@ values). Nothing in it names an application: every name comes from `design/` and
   COMMAREA field the operation names (`state_from`, `state_to`, the `next` conditions, the paging keys, the
   version values, every `auth.json` claim's `commarea_field`). The exchange starts from that group's fresh bytes
   (its initial values) "as if the user had come through the menus", then each `state_from` gets its source
-  (`literal:` and `request.` values moved as COBOL moves them: a number into a numeric field; `cursor.`,
+  (`literal:` and `request.` values moved as COBOL moves them: a number into a numeric field, read in the notation
+  of the decimal rule on the form field the request field is typed into: its `currency` sign dropped, its
+  `decimal_point` the point and the other of `.` and `,` a grouping separator, P9; no rule: digits, a sign and `.`;
+  `cursor.`,
   `version.`, `claim.` and `session.id` byte for byte), then every claim's field the JWT's value, padded to the
   field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
   refuses a `state_from` on a claim's field). A later exchange starts from the
@@ -367,12 +371,13 @@ values). Nothing in it names an application: every name comes from `design/` and
   into each, e.g. the shared area then its own after it, and returns them at the same places) has each field
   placed at its part's offset plus its offset in that item, and starts from each item's fresh bytes at its place. A
   field the storage does not hold once, or fields in no single item (nor in the parts), stop the start, naming the
-  operation and the fields. This covers the programs a later exchange runs too (Ruling S31): for each exchange
-  after the first, every program a `transactions` entry starts (a RETURN TRANSID names it) that the operation's
-  `model_ids` cite (the units it reaches) is placed at the start with that exchange's `state_from` fields and the
-  claims' fields. A later exchange that reaches a program the start did not place (one the operation does not
-  cite) and cannot be placed there answers 500 `internal_error` whose message names the operation, the program
-  and the fields; that task is rolled back, the earlier exchanges' work stays committed (R27).
+  operation and the fields. This covers the programs a later exchange runs too (Ruling S31 as worded, slice-2
+  recommendation (b)): for each exchange after the first, every program a `transactions` entry starts (a RETURN
+  TRANSID names it; which one is the program's choice at run time), whether the operation's `model_ids` cite it or
+  not, is placed at the start with that exchange's `state_from` fields and the claims' fields: one that cannot be
+  placed stops the start, naming the operation, the program and the fields. (Should a later exchange still meet a
+  COMMAREA it cannot place, it answers 500 `internal_error` naming the operation, the program and the fields; that
+  task is rolled back, the earlier exchanges' work stays committed, R27.)
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
@@ -383,6 +388,10 @@ values). Nothing in it names an application: every name comes from `design/` and
   work as its commit collaborator. What `handlers.run` does not take (APPLID, SYSID and the commit collaborator,
   and the terminal and queues for a `handlers.py` that predates them) reaches the task through a subclass of
   handlers' `Cics` the adapter installs once.
+- **The clock** (D7): with `RUNTIME_CLOCK` set, every task runs at that time: `handlers.run(clock=...)` (EIBDATE /
+  EIBTIME, ASKTIME / FORMATTIME) freezes the runtime's clock for the run (FUNCTION CURRENT-DATE, ACCEPT FROM DATE /
+  TIME), and the runtime's own `RUNTIME_CLOCK` override is set once at the start, so runs at the same moment put
+  back the same time. Unset: the runtime's real clock (production). The tests set it from a written case's clock.
 - **XCTL** to a program of the converted project runs it in the same request, task and unit of work (same
   transaction id and key, no screen input, the COMMAREA passed); to a program it does not hold, the task ends
   there (logged). At most 32 in one task.
@@ -434,12 +443,19 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
 - a read's `version` (when it has one): the values it keeps (`version[]`, from its COMMAREA), signed and bound to
   the read and the record's key; the update replays them (`version.<v>`) so the program's own "changed since
   read" check runs; a token not signed here, of another read or another record is 409 `stale_version`;
-- an update's exchange the user confirms (`confirms`, C1; e.g. the changes before the save key, one call running
-  both in one task chain, R27): the exchanges after it run only when the program shows its `confirm_message` in
-  that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
+- an exchange the user confirms (`confirms`, C1; e.g. an update's changes before the save key, one call running
+  both in one task chain, R27; or a typed confirmation, D2: the check exchange with the confirm field blank, then
+  the writing one typing the literal the program tests, e.g. a create or an action): the exchanges after it run
+  only when the program shows its `confirm_message` in that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
   operation is 422 `not_confirmed` with the program's message (`result.message`, else its information line):
   nothing after that exchange ran, its own task ended normally. A failure the save itself meets (the record
   changed since the read, or gone when it is locked for update) is the program's message on its own screen (200);
+- a create whose key the program allocates (`key_from: allocated`, D1: a browse to the last key, + 1) takes no key
+  in its request; the program's message (`result.message`) carries the new key as the program wrote it. Two adds
+  that allocate the same key at once: the second WRITE is DUPREC in its savepoint and the program answers its own
+  message (200, its own screen), as on CICS;
+- a read for update the program never rewrites (a view, a balance shown before a payment) holds its row lock until
+  its task ends: the call's transaction ends with it, so the lock never outlives the call;
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.
 - **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
@@ -458,6 +474,6 @@ token: without it the start stops (`JWT_SECRET: ...`).
 Tests: `tests/test_adapter.py` (a small fictional application in `tests/fixtures/`: the version token, rollback
 per recoverability, RETURN TRANSID, XCTL in one unit of work, TS per session, APPLID), `tests/test_gate.py`
 (another, with a sign-on: a refused sign-on's work committed, claims trimmed and re-applied last, values as
-strings and bytes as base64, terminal ids) and `tests/test_slice1_api.py`
-(the slice's two test applications, their converted projects and written cases; where they are is set in
+strings and bytes as base64, terminal ids), `tests/test_slice1_api.py`, `tests/test_slice2_api.py` and
+`tests/test_slice3_api.py` (the slices' test applications, their converted projects and written cases; where they are is set in
 `tests/conftest.py`: skipped, and said, when they are not there).

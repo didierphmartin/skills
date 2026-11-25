@@ -12,7 +12,11 @@ APPLID           the CICS region's application id the programs see (EXEC CICS AS
 SYSID            the CICS region's system id the programs see (EXEC CICS ASSIGN SYSID; default empty)
 SESSION_IDLE_SECONDS  a web session's TS / TD queues are dropped once it is idle this long (default 3600)
 SESSION_LIMIT    at most this many sessions' queues are kept (default 10000; the least recently used go first)
+RUNTIME_CLOCK    the clock the programs run on, `YYYY/MM/DD HH:MM:SS` (local time of the server's TZ): every task
+                 starts at it (EIBDATE / EIBTIME, ASKTIME, FUNCTION CURRENT-DATE, ACCEPT FROM DATE / TIME); unset:
+                 the real clock (production). For tests and replays (e.g. a written case's clock)
 """
+import datetime as _dt
 import hashlib
 import hmac
 import os
@@ -33,6 +37,7 @@ class Settings:
     SYSID: str = ""
     SESSION_IDLE_SECONDS: int = 3600
     SESSION_LIMIT: int = 10000
+    RUNTIME_CLOCK: _dt.datetime | None = None
 
 
 def load() -> Settings:
@@ -51,7 +56,24 @@ def load() -> Settings:
                     APPLID=os.environ.get("APPLID", "").strip()[:8],
                     SYSID=os.environ.get("SYSID", "").strip()[:4],
                     SESSION_IDLE_SECONDS=_positive("SESSION_IDLE_SECONDS", 3600),
-                    SESSION_LIMIT=_positive("SESSION_LIMIT", 10000))
+                    SESSION_LIMIT=_positive("SESSION_LIMIT", 10000),
+                    RUNTIME_CLOCK=_clock("RUNTIME_CLOCK"))
+
+
+CLOCK_FORMAT = "%Y/%m/%d %H:%M:%S"
+
+
+def _clock(name: str) -> _dt.datetime | None:
+    """A clock setting: `YYYY/MM/DD HH:MM:SS` (the runtime's own RUNTIME_CLOCK format), or None when unset."""
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return None
+    try:
+        if len(text) != 19:
+            raise ValueError
+        return _dt.datetime.strptime(text, CLOCK_FORMAT)
+    except ValueError:
+        raise RuntimeError(f"{name}: {text!r} is not YYYY/MM/DD HH:MM:SS") from None
 
 
 def _positive(name: str, default: int) -> int:

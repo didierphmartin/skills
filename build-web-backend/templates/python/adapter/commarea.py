@@ -174,19 +174,43 @@ class Layout:
         p = self.place(mid)
         buf[p.offset:p.offset + p.length] = bytes(data[:p.length]).ljust(p.length, b" ")
 
-    def put_value(self, buf: bytearray, mid: str, text: str, what: str) -> None:
+    def put_value(self, buf: bytearray, mid: str, text: str, what: str, notation: dict | None = None) -> None:
         """A value given as text (a request field, a literal): moved as COBOL moves it into the field (a number into
-        a numeric field, else the text cut or padded with spaces)."""
+        a numeric field, else the text cut or padded with spaces). A number is read in the notation its decimal rule
+        gives (`notation`: the program's currency sign and decimal point, P9), else as digits with `.`."""
         p = self.place(mid)
         from importlib import import_module
         area_mod = import_module(type(p.field).__module__.rsplit(".", 1)[0] + ".area")
         a = area_mod.Area.wrap(bytes(buf[p.offset:p.offset + p.length]))
         if p.field.pic.is_numeric:
             try:
-                value = Decimal(text.strip() or "0")
+                value = Decimal(plain_number(text, notation) or "0")
             except InvalidOperation:
                 raise ValueError(f"{what}: {text!r} is not a number, and {field_name(mid)} is numeric") from None
             p.field.__class__("", 0, p.length, p.field.pic).set(a, value)
         else:
             a.set_bytes(text.encode("latin-1")[:p.length].ljust(p.length, b" "))
         buf[p.offset:p.offset + p.length] = a.bytes()
+
+
+def plain_number(text: str, notation: dict | None = None) -> str:
+    """A number's text as Decimal reads it. Without a notation: the text as given (spaces around dropped). With one
+    (a decimal rule's `currency` and `decimal_point`, from the program's SPECIAL-NAMES, P9): the currency sign and the
+    grouping separator (the other of `.` and `,`) dropped, the decimal point read as such, and for `numval-c` a
+    trailing sign or CR / DB as the sign (FUNCTION NUMVAL-C's forms)."""
+    t = text.strip()
+    if not notation:
+        return t
+    point = notation.get("decimal_point") or "."
+    cur = notation.get("currency") or ""
+    if cur:
+        t = t.replace(cur, "")
+    group = "," if point == "." else "."
+    t = t.replace(group, "").replace(point, ".").replace(" ", "")
+    sign = ""
+    up = t.upper()
+    if notation.get("format") == "numval-c" and up.endswith(("CR", "DB")):
+        sign, t = "-", t[:-2]
+    elif t.endswith(("-", "+")):
+        sign, t = t[-1], t[:-1]
+    return sign + t if sign else t

@@ -287,19 +287,17 @@ except RuntimeError as e:
     assert "KPSTAMP" in got["r"] and "WS-NOPE" in got["r"] and "KP-CTX" in got["r"], got
 
 
-def test_a_later_exchanges_program_that_cannot_be_placed_at_run_time_is_a_named_500(venv, keeper, tmp_path):
-    """backend.md: a COMMAREA that cannot be placed when a later exchange reaches a program the start did not place
-    (one the operation's model_ids do not cite) answers 500 naming the operation, the program and the fields,
-    never an anonymous internal error; the task that failed is rolled back, the earlier exchange's is kept (R27)."""
-    got = run_api(venv, keeper, tmp_path, ACCTS + "CITED = False\n" + UNPLACEABLE_LATER + """
-io = ScreenIO(Design(d))
-api2 = TestClient(main.create_app(io), raise_server_exceptions=False)
-r = api2.post("/accounts/A001/stamp", headers=S)
-out["r"] = [r.status_code, r.json()]
-out["accts"] = rows("file:ACCTS")
+def test_a_later_exchanges_program_the_operation_does_not_cite_is_placed_at_the_start_too(venv, keeper, tmp_path):
+    """Slice-2 recommendation (b), S31 as worded: the start places every program a transaction of resources.json
+    starts, cited by the operation's model_ids or not (which one a RETURN TRANSID names is the program's): one
+    that cannot be placed stops the start, naming the operation, the program and the fields, never a 500 on first
+    use."""
+    got = run_api(venv, keeper, tmp_path, "CITED = False\n" + UNPLACEABLE_LATER + """
+try:
+    ScreenIO(Design(d))
+    out["r"] = "started"
+except RuntimeError as e:
+    out["r"] = str(e)
 """, env={"TMP_DESIGN": str(tmp_path / "design")})
-    status, body = got["r"]
-    assert status == 500 and body["code"] == "internal_error", got
-    assert body["message"].startswith("accounts.stamp: ") and "KPSTAMP" in body["message"], got
-    assert "WS-NOPE" in body["message"] and "KP-CTX" in body["message"], got
-    assert got["accts"][0]["ACCT-BAL"] == "7"            # KPSTAMP never ran
+    assert got["r"].startswith("accounts.stamp: "), got
+    assert "KPSTAMP" in got["r"] and "WS-NOPE" in got["r"] and "KP-CTX" in got["r"], got
