@@ -921,6 +921,11 @@
                           "allow_blank": {
                             "type": "boolean",
                             "description": "a blank value passes (the program checks only a non-blank one)"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "the positions the program's class test (NOT NUMERIC) checks on the field as typed: every one a digit (a shorter value, padded with spaces, fails); absent: digits only, spaces around allowed (a value the program made, e.g. with NUMVAL)"
                           }
                         },
                         "additionalProperties": false

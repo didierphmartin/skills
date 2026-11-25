@@ -601,11 +601,299 @@
    },
    "message": "cotrn02c_4",
    "lines": {
-    "from": 196,
+    "from": 197,
     "to": 203
    },
    "evidence": [
     "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "field": "cardnin",
+   "kind": "numeric",
+   "params": {},
+   "message": "cotrn02c_5",
+   "lines": {
+    "from": 211,
+    "to": 217
+   },
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "field": "actidin",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_6",
+   "lines": {
+    "from": 224,
+    "to": 229
+   },
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "field": "ttypcd",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_7",
+   "lines": {
+    "from": 252,
+    "to": 257
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "tcatcd",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_8",
+   "lines": {
+    "from": 258,
+    "to": 263
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "trnsrc",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_9",
+   "lines": {
+    "from": 264,
+    "to": 269
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "tdesc",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_10",
+   "lines": {
+    "from": 270,
+    "to": 275
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "trnamt",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_11",
+   "lines": {
+    "from": 276,
+    "to": 281
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "torigdt",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_12",
+   "lines": {
+    "from": 282,
+    "to": 287
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "tprocdt",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_13",
+   "lines": {
+    "from": 288,
+    "to": 293
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "mid",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_14",
+   "lines": {
+    "from": 294,
+    "to": 299
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "mname",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_15",
+   "lines": {
+    "from": 300,
+    "to": 305
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "mcity",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_16",
+   "lines": {
+    "from": 306,
+    "to": 311
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "mzip",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn02c_17",
+   "lines": {
+    "from": 312,
+    "to": 317
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "ttypcd",
+   "kind": "numeric",
+   "params": {},
+   "message": "cotrn02c_18",
+   "lines": {
+    "from": 323,
+    "to": 328
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "tcatcd",
+   "kind": "numeric",
+   "params": {},
+   "message": "cotrn02c_19",
+   "lines": {
+    "from": 329,
+    "to": 334
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "trnamt",
+   "kind": "pattern",
+   "params": {
+    "regex": "[-+][0-9]{8}[.][0-9]{2}",
+    "example": "-00000012.50"
+   },
+   "message": "cotrn02c_20",
+   "lines": {
+    "from": 340,
+    "to": 348
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "torigdt",
+   "kind": "pattern",
+   "params": {
+    "regex": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+    "example": "2026-11-22"
+   },
+   "message": "cotrn02c_21",
+   "lines": {
+    "from": 354,
+    "to": 363
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "tprocdt",
+   "kind": "pattern",
+   "params": {
+    "regex": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+    "example": "2026-11-22"
+   },
+   "message": "cotrn02c_22",
+   "lines": {
+    "from": 369,
+    "to": 378
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "field": "torigdt",
+   "kind": "date",
+   "params": {
+    "format": "YYYY-MM-DD"
+   },
+   "message": "cotrn02c_23",
+   "lines": {
+    "from": 389,
+    "to": 407
+   },
+   "evidence": [
+    "ev:080615e0bcf0",
+    "ev:adc2d5deb23a"
+   ]
+  },
+  {
+   "field": "tprocdt",
+   "kind": "date",
+   "params": {
+    "format": "YYYY-MM-DD"
+   },
+   "message": "cotrn02c_24",
+   "lines": {
+    "from": 409,
+    "to": 427
+   },
+   "evidence": [
+    "ev:080615e0bcf0",
+    "ev:acaf4444c0de"
+   ]
+  },
+  {
+   "field": "mid",
+   "kind": "numeric",
+   "params": {},
+   "message": "cotrn02c_25",
+   "lines": {
+    "from": 430,
+    "to": 436
+   },
+   "evidence": [
+    "ev:080615e0bcf0"
    ]
   }
  ],

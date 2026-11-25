@@ -914,17 +914,30 @@ class Program:
     def _mentions_input(self, toks, inputs):
         return any(self.scan._ident_in(toks, j)[0] in inputs for j in range(len(toks)))
 
-    def guard_conditions(self, line):
+    def guard_conditions(self, line, chained=frozenset()):
+        """See _guards: the conditions alone."""
+        return self._guards(line, frozenset(chained), ())[0]
+
+    def guard_inputs(self, line, chained=frozenset()):
+        """The map inputs (map field names) the branches and PERFORM sites guarding the statement at `line` test, as
+        guard_conditions reads them (stated or not)."""
+        return sorted(self._guards(line, frozenset(chained), ())[1])
+
+    def _guards(self, line, chained, _seen):
         """The conditions on the map inputs under which the statement at `line` runs, as a rule's `when` states them
-        (every one holds): each enclosing IF branch's condition (an ELSE's negated), each enclosing WHEN of an
-        EVALUATE TRUE with the WHENs before it negated (it takes its first true WHEN), a WHEN of an EVALUATE on an
-        input as that input equal to its literal. The IF or WHEN whose condition starts on `line` is the check's own
-        test, no condition of it; the WHENs before it are the program's earlier checks of one chain (the form's
-        first_failure_only orders them), except before a WHEN OTHER, which runs when none of them held (they count,
-        negated). Branches testing no map input (the key pressed, a flag) are
-        no conditions on the inputs: left out. [] when no branch tests an input; None when one does in a way a
-        `when` cannot state (a test of several inputs, OR over inputs, a comparison other than blank / filled /
-        equal, an equality negated by an ELSE or a later WHEN): the check then stays the program's (custom)."""
+        (every one holds):
+        - each enclosing IF branch's condition (an ELSE's negated);
+        - each enclosing WHEN of an EVALUATE TRUE, with the WHENs before it negated (it takes its first true WHEN);
+        - a WHEN of an EVALUATE on an input, as that input equal to its literal;
+        - the conditions under which the paragraph holding the statement is PERFORMed: those of its PERFORM sites,
+          which must all give the same ones (a paragraph reached under different conditions: None).
+        The IF or WHEN whose condition starts on `line` is the check's own test, no condition of it; the WHENs
+        before it count negated too, except a WHEN whose condition starts on a line of `chained` (the first lines of
+        the other checks of the same first-failure chain: the program's earlier checks, which the chain orders).
+        Branches testing no map input (the key pressed, a flag) are no conditions on the inputs: left out. [] when no
+        branch tests an input; None when one does in a way a `when` cannot state (a test of several inputs, OR over
+        inputs, a comparison other than blank / filled / equal, an equality negated by an ELSE or a later WHEN), or
+        the PERFORM sites disagree: the check then stays the program's (custom)."""
         inputs = {fid: name for name, (_, fid) in self.screen_inputs().items()}
         negate = {"filled": "blank", "blank": "filled"}
         arms = self.scan.arms
@@ -934,11 +947,18 @@ class Program:
         for n, b in sorted(mine):               # the line of a WHEN is read before its branch starts
             if arms[(n, b)]["kind"] == "when":
                 enclosing = [x for x in enclosing if x[0] != n] + [(n, b)]
-        out = []
+        out, mentioned = [], set()
+
+        def note(toks):
+            for j in range(len(toks)):
+                f, _ = self.scan._ident_in(toks, j)
+                if f in inputs:
+                    mentioned.add(inputs[f])
 
         def add(cond, negated):
             if not self._mentions_input(cond, inputs):
                 return True
+            note(cond)
             t = self._cond_test(cond, inputs)
             if t is None or (negated and t["test"] not in negate):
                 return False
@@ -954,41 +974,57 @@ class Program:
                 if own and a["kind"] == "if":
                     continue                    # the check's own test
                 if not add(a["conds"][0], a["kind"] == "else"):
-                    return None
+                    return None, mentioned
                 continue
             n, b = arm
             sub = a.get("subject") or []
             if sub and [x[1] for x in sub] != ["TRUE"]:
                 if own or not self._mentions_input(sub, inputs):
                     continue                    # the check's own WHEN on the input, or a key / flag EVALUATE
+                note(sub)
                 f, j = self.scan._ident_in(sub, 0)
                 if f not in inputs or j != len(sub) or len(a["conds"]) != 1 or len(a["conds"][0]) != 1 \
                         or a["conds"][0][0][0] != "lit":
-                    return None
+                    return None, mentioned
                 out.append({"field": inputs[f], "test": "equals", "value": a["conds"][0][0][1]})
                 continue
-            other = [[x[1] for x in c] for c in a["conds"]] == [["OTHER"]]
-            if own and not other:
-                # the check's own WHEN tests its input: the WHENs before it are the program's earlier checks of
-                # the same chain (first_failure_only orders them), no condition of this one
-                continue
             for k in range(1, b):               # EVALUATE TRUE: the WHENs before this one did not hold
-                for cond in (arms.get((n, k)) or {}).get("conds") or []:
+                conds = (arms.get((n, k)) or {}).get("conds") or []
+                if own and conds and conds[0] and conds[0][0][2] in chained:
+                    continue                    # an earlier check of the same chain: the chain orders it
+                for cond in conds:
                     if not add(cond, True):
-                        return None
+                        return None, mentioned
             if own:
                 continue
             conds = [c for c in a["conds"] if [x[1] for x in c] != ["OTHER"]]
             if len(conds) > 1 and any(self._mentions_input(c, inputs) for c in conds):
-                return None                     # WHEN a WHEN b sharing one body: either holds (OR)
+                for c in conds:
+                    note(c)
+                return None, mentioned          # WHEN a WHEN b sharing one body: either holds (OR)
             for cond in conds:
                 if not add(cond, False):
-                    return None
+                    return None, mentioned
+        # the paragraph's PERFORM sites: the conditions it is performed under, the same at every site
+        routine = self.routine_at(line)
+        if routine is not None and routine["id"] not in _seen:
+            sites = [site for calls in self.performs().values() for site, target in calls if target == routine["id"]]
+            if sites:
+                results = [self._guards(site, frozenset(), _seen + (routine["id"],)) for site in sites]
+                for _, m in results:
+                    mentioned |= m
+                found = [f for f, _ in results]
+                if any(f is None for f in found):
+                    return None, mentioned
+                first = sorted(found[0], key=lambda c: json.dumps(c, sort_keys=True))
+                if any(sorted(f, key=lambda c: json.dumps(c, sort_keys=True)) != first for f in found[1:]):
+                    return None, mentioned
+                out = found[0] + out
         unique = []
         for c in out:
             if c not in unique:
                 unique.append(c)
-        return unique
+        return unique, mentioned
 
     def literal_cases(self, fid):
         """D3: the literals the program MOVEs into fid (a field it STRINGs into a message) and, when the first of them

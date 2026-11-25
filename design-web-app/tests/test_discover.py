@@ -1707,9 +1707,10 @@ def test_guard_conditions_state_when_a_check_runs():
     at = lambda needle: p.guard_conditions(_line_of(GUARDED, needle))   # noqa: E731
     filled, blank = (lambda f: {"field": f, "test": "filled"}), (lambda f: {"field": f, "test": "blank"})
     assert at("WHEN SELI = SPACES OR") == [blank("A"), filled("B")]
-    # the check's own WHEN: the WHENs before it are earlier checks of its chain, no condition
-    second = [n for n, line in enumerate(GUARDED.splitlines(), start=1) if "WHEN SELI = SPACES" in line][1]
-    assert p.guard_conditions(second) == [blank("A"), filled("B")]
+    # the check's own WHEN: the WHENs before it count negated, unless they are checks of its chain
+    first, second = [n for n, line in enumerate(GUARDED.splitlines(), start=1) if "WHEN SELI = SPACES" in line]
+    assert p.guard_conditions(second) == [blank("A"), filled("B"), filled("SEL")]
+    assert p.guard_conditions(second, chained={first}) == [blank("A"), filled("B")]
     # a WHEN OTHER's check runs when no WHEN before it held
     assert p.guard_conditions(_line_of(GUARDED, "WHEN OTHER")) == [blank("A"), blank("B")]
     # a statement inside a later WHEN: the WHENs before it negated, its own condition holding
@@ -1749,3 +1750,63 @@ def test_symbols_pass_down_nested_procedures():
     bare = jobs.read_jcl(["//JOB1 JOB", "//S1 EXEC PROC=OUTER"])
     ((dsn, _, why, _),) = jobs.datasets(jobs.expand(bare, NESTED_PROCS))
     assert why and "&Q" in why and dsn == "&Q..DATA"
+
+
+GUARDED_BY_CALLER = """
+MAIN.
+    IF CI NOT = SPACES AND LOW-VALUES
+        PERFORM CHECK-DATES
+    END-IF
+    PERFORM CHECK-OTHER.
+CHECK-DATES.
+    IF SELI = SPACES
+        MOVE 'Sel empty' TO MSG
+    END-IF.
+CHECK-OTHER.
+    IF BI = SPACES
+        MOVE 'B empty' TO MSG
+    END-IF.
+TWICE.
+    IF AI = SPACES
+        MOVE 'A empty' TO MSG
+    END-IF.
+CALLER-ONE.
+    IF CI NOT = SPACES
+        PERFORM TWICE
+    END-IF.
+CALLER-TWO.
+    PERFORM TWICE.
+"""
+
+SELECTOR_THEN_CHECK = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI NOT = SPACES AND LOW-VALUES
+            MOVE 'Alpha' TO NAME
+        WHEN SELI = SPACES OR LOW-VALUES
+            MOVE 'Sel empty' TO MSG
+        WHEN BI = SPACES OR LOW-VALUES
+            MOVE 'B empty' TO MSG
+    END-EVALUATE.
+"""
+
+
+def test_guard_conditions_follow_the_performs_that_reach_a_check():
+    """Fix round 1 (I1a): a check in a paragraph PERFORMed under a branch on another input runs only when that branch
+    holds: the conditions of the PERFORM sites count; sites that disagree cannot be stated (None: custom)."""
+    p = SourceProgram(GUARDED_BY_CALLER, {"A": "x#AI", "B": "x#BI", "C": "x#CI", "SEL": "x#SELI"}, set())
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF SELI = SPACES")) == [{"field": "C", "test": "filled"}]
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF BI = SPACES")) == []
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF AI = SPACES")) is None      # one site guarded, one not
+
+
+def test_guard_conditions_negate_earlier_whens_that_are_no_checks():
+    """Fix round 1 (I1b): the WHENs before the check's own WHEN are negated (the program takes its first true WHEN),
+    unless each is a check of the same first-failure chain (`chained`: the first lines of those checks)."""
+    p = SourceProgram(SELECTOR_THEN_CHECK, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    sel = _line_of(SELECTOR_THEN_CHECK, "WHEN SELI")
+    b = _line_of(SELECTOR_THEN_CHECK, "WHEN BI")
+    assert p.guard_conditions(sel) == [{"field": "A", "test": "blank"}]
+    assert p.guard_conditions(b) == [{"field": "A", "test": "blank"}, {"field": "SEL", "test": "filled"}]
+    # the SEL check is a rule of the chain: only the selector before it counts
+    assert p.guard_conditions(b, chained={sel}) == [{"field": "A", "test": "blank"}]

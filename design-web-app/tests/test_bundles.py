@@ -265,8 +265,9 @@ def test_bundle_refuses_a_placed_program(tmp_path, capsys):
 
 
 def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
-    """A data-entry check that reads stored data ("user already exists") stays server side: refused as a rule,
-    whether the lines it cites run the file command or only the message it sends comes after one."""
+    """A data-entry check that reads stored data ("user already exists") stays server side: refused as a rule when
+    the lines it cites run the file command; citing other lines with that message is refused as the message is not
+    moved there (P18: where a check stands does not decide, what it reads does)."""
     design = discovered(CARDDEMO, tmp_path)
     up_to(CARDDEMO, design, tmp_path, capsys, "COUSR01C")
     before = digest(design)
@@ -277,13 +278,11 @@ def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
     assert code == 1
     (line,) = [x for x in out if x.startswith("answer/rules/5")]
     assert "stays on the server" in line and "WRITE on file:USRSEC" in line
-    # citing innocent lines does not help: the message is sent only after the WRITE
+    # citing innocent lines does not help: the message is not sent there
     sly = dict(exists, kind="required", params={}, lines={"from": 130, "to": 135}, evidence=["ev:608f8b1d3ad1"])
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [sly]), tmp_path, capsys)
     assert code == 1
-    (line,) = [x for x in out if x.startswith("answer/rules/5:")]
-    assert "stays on the server" in line and "only after a file command" in line
-    # and the lines cited are not where the program sends that message
+    # the lines cited are not where the program sends that message
     assert "answer/rules/5/message: cousr01c_8 is not moved in lines 130-135 or right after (moved at 263)" in out
     assert digest(design) == before
 
@@ -313,7 +312,7 @@ def test_a_check_after_a_read_in_another_branch_is_a_client_rule(tmp_path, capsy
     up_to(CARDDEMO, design2, tmp_path, capsys, "COUSR02C")
     ans = answer("carddemo", "COUSR02C")
     code, out = place(CARDDEMO, design2, dict(ans, rules=ans["rules"] + [modify]), tmp_path, capsys)
-    assert code == 1 and any("only after a file command" in x for x in out)
+    assert code == 1 and any("names USR-MODIFIED-YES" in x and "the check runs on stored data" in x for x in out), out
 
 
 # --------------------------------------------------------------------------- refusals
@@ -615,14 +614,15 @@ def _before_cousr02c_placed(tmp_path, capsys):
 
 def test_a_check_after_a_read_is_no_rule_even_without_a_message(tmp_path, capsys):
     """The reviewer's probe: lines 236-238 test a flag the program set by comparing with the record it read at
-    line 217; no message named. The cited lines come after the READ: refused."""
+    line 217; no message named. The flag depends on stored data: refused (P18: not because it comes after the
+    READ)."""
     design, ans = _before_cousr02c_placed(tmp_path, capsys)
     probe = {"field": "fname", "kind": "custom", "params": {"description": "a value changed"},
              "message": None, "lines": {"from": 236, "to": 238}, "evidence": ["ev:d8381c567672"]}
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [probe]), tmp_path, capsys)
     assert code == 1
     (line,) = [x for x in out if x.startswith("answer/rules/5:")]
-    assert "line 236 comes after a file command" in line and "stays on the server" in line
+    assert "names USR-MODIFIED-YES" in line and "stays on the server" in line
 
 
 def test_a_check_that_performs_a_reading_paragraph_is_no_rule(tmp_path, capsys):
@@ -1179,3 +1179,31 @@ def test_a_submission_answer_is_refused_otherwise(change, problem, before_corpt0
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and any(problem in line for line in out), out
     assert digest(design) == before
+
+
+def test_a_rule_guarded_by_other_inputs_is_never_left_unconditioned(before_corpt00c, tmp_path, capsys, monkeypatch):
+    """Fix round 1 (P20): when the branches name other inputs but no condition comes out of them, the rule is refused
+    (custom), never placed as a client rule that runs always."""
+    design = tmp_path / "design"
+    shutil.copytree(before_corpt00c, design)
+    monkeypatch.setattr(discover.Program, "guard_conditions", lambda self, line, chained=frozenset(): [])
+    code, out = place(CARDDEMO, design, answer("carddemo", "CORPT00C"), tmp_path, capsys)
+    assert code == 1
+    assert any("runs only under a branch testing" in x and "give it as custom" in x for x in out), out
+
+
+def test_entry_checks_after_a_read_are_client_rules(carddemo):
+    """P18: the add program reads the cross-reference by the key typed, then checks the other inputs: those checks
+    test what was typed, so they are the client's (where they stand does not decide); the class tests on fields as
+    typed read every position (size); the card's check runs only when no account id is typed (when)."""
+    rules = [r for r in form(carddemo, "transactions")["rules"] if r.get("lines", {}).get("unit") == "prog:COTRN02C"]
+    assert len(rules) == 22 and "custom" not in {r["kind"] for r in rules}
+    by = {(r["field"], r["kind"]): r for r in rules}
+    assert by[("ttypcd", "numeric")]["params"] == {"size": 2} and by[("mid", "numeric")]["params"] == {"size": 9}
+    assert by[("actidin", "numeric")]["params"] == {"allow_blank": True, "size": 11}
+    assert by[("cardnin", "numeric")]["when"] == [{"field": "actidin", "test": "blank"},
+                                                  {"field": "cardnin", "test": "filled"}]
+    assert by[("actidin", "required")]["when"] == [{"field": "actidin", "test": "blank"},
+                                                   {"field": "cardnin", "test": "blank"}]
+    assert by[("torigdt", "date")]["params"] == {"format": "YYYY-MM-DD"}
+    assert "when" not in by[("tcatcd", "required")]          # an earlier check of the chain is no condition

@@ -463,13 +463,14 @@ def message_moves(design, p, message):
 
 
 def stored_data(design, p, lines, message):
-    """Why a check at `lines` of p (with the message it sends) reads a store or depends on stored data: a list of
-    reasons, empty when it does not. The lines run a file command, or perform a paragraph that runs one, or name a
-    field of a record a file command reads or writes, or a file command's response field; or the check's first line
-    comes after a file command, or every place the program moves the message does ("after": earlier in the same
-    paragraph and not in another branch of an IF or EVALUATE, or in every paragraph that performs it). The reading
-    follows the text order of the paragraphs, not loops: a read later in a loop that comes back to the check is not
-    seen."""
+    """Why a check at `lines` of p reads a store or depends on stored data: a list of reasons, empty when it does
+    not. The lines run a file command, or perform a paragraph that runs one, or name a field of a record a file
+    command reads or writes, or a file command's response field; or they name a field the program fills from a
+    record it read, or sets in a branch that tests such a record, before the check ("before": earlier in the same paragraph and not in another branch of an IF or
+    EVALUATE, through a paragraph performed there, or before every PERFORM of the check's paragraph). Where the
+    check stands does not decide (P18): a check of typed input after a file command is still a data-entry check (the
+    client may then show its failure before a record error the program would have shown first, as S20). The reading
+    follows the text order of the paragraphs, not loops."""
     ex, prog = design.ex, design.program(p)
     u = ex.units[p]
     runs_file, routines = file_routines(design, p)
@@ -483,7 +484,7 @@ def stored_data(design, p, lines, message):
         for k in r.get("calls") or []:
             if a <= (k.get("line") or 0) <= b and runs_file(k.get("target")):
                 reasons.append(f"line {k['line']} performs {k['target'].split('#')[-1]}, which runs a file command")
-    stored = {}
+    stored, read = {}, set()
     for r, c in file_cmds:
         opts = c.get("options") or {}
         for k in ("INTO", "FROM", "SET"):
@@ -492,6 +493,8 @@ def stored_data(design, p, lines, message):
                 for x in {fid} | ex.all_fields(fid) | ex.all_fields(ex.record_of(fid)):
                     if x in ex.fields:
                         stored[ex.fields[x]["name"].upper()] = f"a field of the record {c['command']} reads or writes"
+                        if k != "FROM":
+                            read.add(x)
         for k in ("RESP", "RESP2"):
             fid = (opts.get(k) or {}).get("field") if isinstance(opts.get(k), dict) else None
             if fid and fid in ex.fields:
@@ -502,34 +505,64 @@ def stored_data(design, p, lines, message):
         if kind == "word" and text in stored and text not in named:
             named.add(text)
             reasons.append(f"line {n} names {text}, {stored[text]}")
+    # the names the check reads: its conditions and the sources of its moves (what it only writes, e.g. its error
+    # flag or message, is no input of it)
+    words = {w[1] for arm, x in prog.scan.arms.items() if x.get("conds") and x["conds"][0]
+             and a <= x["conds"][0][0][2] <= b for w in [*(v for c in x["conds"] for v in c), *(x.get("subject") or [])]}
+    for line, src, _ in prog.scan.moves:
+        if a <= line <= b:
+            ids = [src[1]] if src[0] == "id" else list(src[1]) if src[0] == "fn" else \
+                [x[1] for x in src[1] if x[0] in ("id", "fid")] if src[0] == "string" else []
+            words |= {ex.fields[x]["name"].upper() for x in ids if x in ex.fields}
 
-    def after_read(rid, line, seen=()):
+    def tests_stored(line):
+        """The statement at `line` stands in a branch whose condition names a stored field (a comparison with the
+        record read, a response)."""
+        for arm in prog.scan.branches.get(line, ()):
+            x = prog.scan.arms.get(arm) or {}
+            toks = [w for c in x.get("conds") or [] for w in c] + list(x.get("subject") or [])
+            if any(w[1] in stored for w in toks):
+                return True
+        return False
+    # what the program fills from stored data: a read record's field moved into another field, or a field moved or
+    # a condition set in a branch testing stored data ({line: names})
+    fills = []
+    for line, src, targets in prog.scan.moves:
+        if (src[0] == "id" and src[1] in read) or tests_stored(line):
+            fills.append((line, {ex.fields[x]["name"].upper() for x in targets if x in ex.fields}))
+    for line, names in prog.scan.sets:
+        if tests_stored(line):
+            fills.append((line, set(names)))
+
+    def filled(names):
+        return sorted(set(names) & words)
+
+    def filled_before(rid, line, seen=()):
         r = routines.get(rid)
         if not r or rid in seen:
-            return False
+            return []
+        lo, hi = r.get("lines") or (0, 0)
+
         def before(n):
-            return n < line and not prog.scan.exclusive(n, line)
-        if any(c.get("command") in discover.FILE_COMMANDS and str(c.get("target") or "").startswith("file:")
-               and before(c.get("line") or 0) for c in r.get("commands") or []):
-            return True
-        if any(before(k.get("line") or 0) and runs_file(k.get("target")) for k in r.get("calls") or []):
-            return True
+            return lo <= n < line and not prog.scan.exclusive(n, line)
+        names = [x for n, targets in fills if before(n) for x in filled(targets)]
+        for k in r.get("calls") or []:
+            if before(k.get("line") or 0):
+                callee = routines.get(k.get("target")) or {}
+                c0, c1 = callee.get("lines") or (0, 0)
+                names += [x for n, targets in fills if c0 <= n <= c1 for x in filled(targets)]
         sites = [(c["id"], k.get("line") or 0) for c in routines.values() for k in c.get("calls") or []
                  if k.get("target") == rid]
-        return bool(sites) and all(after_read(s, n, seen + (rid,)) for s, n in sites)
+        if sites:
+            found = [set(filled_before(s, n, seen + (rid,))) for s, n in sites]
+            if all(found):
+                names += sorted(set.intersection(*found))
+        return sorted(set(names))
 
     first = prog.routine_at(a)
-    if first and after_read(first["id"], a):
-        reasons.append(f"line {a} comes after a file command (the check runs on stored data)")
-    if message is not None:
-        moves = message_moves(design, p, message)
-        hits = []
-        for line in moves:
-            r = prog.routine_at(line)
-            hits.append(bool(r) and after_read(r["id"], line))
-        if moves and all(hits):
-            reasons.append(f"the program sends \"{message['text'].strip()}\" only after a file command "
-                           f"(moved at line{'s' if len(moves) > 1 else ''} {', '.join(map(str, sorted(moves)))})")
+    for name in (filled_before(first["id"], a) if first else []):
+        reasons.append(f"the check names {name}, which the program fills from a record it read (or by comparing with "
+                       f"it) before the check (the check runs on stored data)")
     return reasons
 
 
@@ -666,7 +699,13 @@ class Placement:
         form = self.check_form(a.get("form"), reviewed, merge)
         msgs = self.check_messages(a.get("messages", []), reviewed)
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
-        rules = self.check_rules(a.get("rules", []), kept)
+        # the first lines of this program's checks, when it shows only its first failure (one chain): the WHENs of
+        # those checks are no condition of the checks after them (Program.guard_conditions)
+        chained = frozenset(r["lines"]["from"] for r in a.get("rules") or []
+                            if isinstance(r, dict) and isinstance(r.get("lines"), dict)
+                            and isinstance(r["lines"].get("from"), int)) \
+            if isinstance(a.get("form"), dict) and a["form"].get("first_failure_only") is True else frozenset()
+        rules = self.check_rules(a.get("rules", []), kept, chained)
         actions = self.check_row_actions(a.get("row_actions", []))
         filters = self.check_filters(a.get("filters", []), a.get("rules", []))
         questions = self.check_questions(a.get("questions", []))
@@ -1028,7 +1067,7 @@ class Placement:
                 self.bad(w, f"message {mid} is neither kept nor dropped")
         return out
 
-    def check_rules(self, items, kept):
+    def check_rules(self, items, kept, chained=frozenset()):
         out = []
         if not isinstance(items, list):
             self.bad("answer/rules", "is not a list")
@@ -1086,15 +1125,17 @@ class Placement:
             when = None
             if x.get("kind") != "custom":
                 own = {f["map_field"] for f in (self.form or {}).get("fields") or [] if f["name"] == x.get("field")}
-                others = self.d.program(self.p).guarding_inputs(lines["from"], own)
-                conds = self.d.program(self.p).guard_conditions(lines["from"])
-                # the WHENs before the check's own (an EVALUATE TRUE takes its first true WHEN) count too
-                others = others or sorted({c["field"] for c in conds or [] if c["field"] not in own})
+                prog = self.d.program(self.p)
+                # the inputs the branches around the check and the PERFORMs reaching it test (an EVALUATE TRUE's
+                # WHENs before the check's own too, unless they are checks of the same chain)
+                others = sorted((set(prog.guarding_inputs(lines["from"], own))
+                                 | set(prog.guard_inputs(lines["from"], chained))) - own)
                 if others:
                     # P14: a check that runs only when other inputs hold something is the client's too, with the
-                    # condition the branches it stands in state (`when`), when they can be stated
-                    when = self.guard_when(lines["from"])
-                    if when is None:
+                    # condition the branches it stands in state (`when`), when they can be stated; never an
+                    # unconditioned rule (an empty `when` there is refused too)
+                    when = self.guard_when(lines["from"], chained)
+                    if not when:
                         self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
                                               f"{', '.join(others)}: a check across fields whose condition no `when` "
                                               f"states (only blank, filled or equal to a literal, every one holding), "
@@ -1106,6 +1147,15 @@ class Placement:
                                       f"writes it from the program: leave it out)")
                 continue
             x = {**{k: v for k, v in x.items() if k != "when"}, **({"when": when} if when else {})}
+            if x.get("kind") == "numeric" and isinstance(x.get("params"), dict):
+                size = self.numeric_size(lines["from"], x.get("field"))
+                if x["params"].get("size") not in (None, size):
+                    self.bad(w + "/params/size", f"is {x['params']['size']!r}; the program tests "
+                                                 f"{'the field as typed: ' + str(size) if size else 'a value it made'} "
+                                                 f"(place.py writes it from the program: leave it out)")
+                    continue
+                x = {**x, "params": {**{k: v for k, v in x["params"].items() if k != "size"},
+                                     **({"size": size} if size else {})}}
             if msg is not None:
                 moves = message_moves(self.d, self.p, msg)
                 after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
@@ -1174,11 +1224,46 @@ class Placement:
             out.append((x, msg, ops, texts, values, unresolved))
         return out
 
-    def guard_when(self, line):
+    def numeric_size(self, line, field):
+        """The positions a numeric check tests when the program's condition at `line` is `<input> [IS] NOT NUMERIC` on
+        the map input of `field`, as typed (no MOVE into it earlier in the check's paragraph): every position of the
+        field must be a digit, so a shorter value (padded with spaces) fails, as the COBOL class test says. None when
+        the program tests another value (e.g. one it made with NUMVAL and moved back)."""
+        prog = self.d.program(self.p)
+        screens = set(self.d.screens_of(self.p))
+        f = next((x for x in (self.form or {}).get("fields") or [] if x["name"] == field and x["screen"] in screens
+                  and x.get("input")), None)
+        fid = (prog.screen_inputs().get(f["map_field"]) or (None, None))[1] if f else None
+        if fid is None:
+            return None
+        arm = next((x for x in prog.scan.arms.values() if x["kind"] in ("if", "when") and x["conds"]
+                    and x["conds"][0] and x["conds"][0][0][2] == line), None)
+        if arm is None:
+            return None
+        cond = arm["conds"][0]
+        found = False
+        for j in range(len(cond)):
+            got, k = prog.scan._ident_in(cond, j)
+            if got != fid or (k < len(cond) and cond[k][1] == "("):
+                continue
+            rest = [w[1] for w in cond[k:k + 3]]
+            if rest[:2] == ["NOT", "NUMERIC"] or rest == ["IS", "NOT", "NUMERIC"]:
+                found = True
+        if not found:
+            return None
+        routine = prog.routine_at(line)
+        lo = (routine or {}).get("lines", [line, line])[0]
+        if any(fid in targets and src[0] in ("id", "fn", "string") and lo <= n < line
+               and not prog.scan.exclusive(n, line)
+               for n, src, targets in prog.scan.moves):
+            return None
+        return f["length"]
+
+    def guard_when(self, line, chained=frozenset()):
         """P14: the `when` of a check at `line` (discover's Program.guard_conditions), each map input named by the
         form field it is typed in on the program's screens; None when the branches cannot be stated or a map input
         they test is no input field of the form."""
-        conds = self.d.program(self.p).guard_conditions(line)
+        conds = self.d.program(self.p).guard_conditions(line, chained)
         if not conds:
             return conds
         screens = set(self.d.screens_of(self.p))

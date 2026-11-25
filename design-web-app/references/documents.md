@@ -109,7 +109,7 @@ Column `role`:
 | `navigation[]` | menu items: `label`; `option` (what the user typed on the terminal, or null); `to` (form name); `entry` (optional: the entry of `to` the item opens, e.g. the add entry of a merged form; null or absent: the form itself); citations |
 | `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `id` (optional: the rule's name, unique in the form, for a reference to it, e.g. a list filter's `rules`); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); `operations` (required for `origin: program`: the opRefs, run by `lines.unit` (or a read that merged `lines.unit`'s read), whose exchanges reach the paragraph of the check: the rule runs before those entries and keys only; empty: before every submit of the screen, e.g. a menu with no operation); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
 
-Rule `params` by `kind`: `required` `{}`; `numeric` `{}`; `length` `{max, min?}`; `decimal` `{precision, scale,
+Rule `params` by `kind`: `required` `{}`; `numeric` `{size?}` (`size`: the positions a class test on the field as typed reads, written by place.py, below); `length` `{max, min?}`; `decimal` `{precision, scale,
 signed?, format?, currency, decimal_point, notation}` (`signed`: a sign may be typed; `format`: `numval` or `numval-c` when the program tests the text with
 FUNCTION TEST-NUMVAL / TEST-NUMVAL-C: spaces around, a leading or trailing sign, a decimal point, and for `numval-c` a
 currency sign, comma separators, CR / DB; absent: digits with an optional decimal point, and a sign when signed;
@@ -390,14 +390,20 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   branches that test other map inputs runs only when they hold, e.g. a date checked only when a report type is
   typed. place.py writes those conditions as the rule's `when` (discover's `Program.guard_conditions`): each
   enclosing IF branch's condition (an ELSE's negated), each enclosing WHEN of an EVALUATE TRUE with the WHENs before
-  it negated (its first true WHEN runs), a WHEN of an EVALUATE on an input as that input equal to its literal; the
-  check's own IF or WHEN is its test, and the WHENs before it are earlier checks of the same chain, except before a
-  WHEN OTHER (it runs when none held: they count, negated); branches on the key or a flag are no input conditions.
-  Each condition names the form field the input is typed in. When the branches test inputs in a way a `when`
-  cannot state (OR over inputs, a comparison other than blank / filled / equal to a literal, an equality negated by
-  an ELSE or a later WHEN, an input that is no field of the form), the rule is refused, to be given as `custom` (its
-  question proposes "server only, message shown as returned"). An answer may leave `when` out; one it gives must be
-  the one the branches give.
+  it negated (its first true WHEN runs), a WHEN of an EVALUATE on an input as that input equal to its literal, and
+  the conditions of the PERFORMs that reach the check's paragraph (every PERFORM site must give the same ones). The
+  check's own IF or WHEN is its test; the WHENs before it count negated too, except those that are other checks of
+  the answer when the answer says `first_failure_only` (the chain orders them). Branches on the key or a flag are no
+  input conditions. Each condition names the form field the input is typed in. When the branches or PERFORM sites
+  test other inputs in a way a `when` cannot state (OR over inputs, a comparison other than blank / filled / equal
+  to a literal, an equality negated by an ELSE or a later WHEN, PERFORM sites under different conditions, an input
+  that is no field of the form), the rule is refused, to be given as `custom` (its question proposes "server only,
+  message shown as returned"): never a client rule that runs without its condition. An answer may leave `when` out;
+  one it gives must be the one the program gives.
+- **A numeric class test as typed:** a `numeric` rule whose check is `<input> [IS] NOT NUMERIC` on the map input of
+  its field, which the paragraph has not overwritten before (with a value it made, e.g. by NUMVAL), gets
+  `params.size` (the field's length, written by place.py): COBOL's class test reads every position, so a shorter
+  value, held padded with spaces, is no number there, and the client refuses it too.
 - **D3 values:** the answer's `messages[]` item may give `message_values` for a message whose `message_values_<id>`
   question the bundle asks; it settles that question (a dropped message's question is settled with it).
 - **Typed confirmation:** an operation of a program with a typed confirmation (Discovery, D2) types it only with
@@ -416,10 +422,15 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   (each program's answer sets its own entry). The rule's
   message must be moved inside its lines or right after them. A check that reads a store or depends on stored data is
   refused: its lines run a file command or perform a paragraph that runs one, or name a field of a record a file
-  command reads or writes or a file command's response field, or its first line, or every place the program
-  moves its message, comes after a file command (earlier in the same paragraph and not in another branch of an
-  IF or EVALUATE, or in every paragraph that performs it). The reading follows the text order, not loops: a read
-  later in a loop that comes back to the check is not seen.
+  command reads or writes or a file command's response field, or the check reads a field the program filled before
+  it from a record it read, or moved or set in a branch comparing with stored data (e.g. a "modified" flag set by
+  comparing the typed values with the record: "before" is earlier in the same paragraph and not in another branch
+  of an IF or EVALUATE, in a paragraph performed there, or before every PERFORM of the check's paragraph). Where the
+  check stands does not decide (P18): a check of typed input the program makes after a file command (e.g. after it
+  reads a cross-reference by the key typed) is a data-entry check, the client's. The client then may show that
+  check's failure before a record error the program would have shown first (a key not found), as S20 accepts for
+  the order of the program's own checks; the program's checks still run on the server. The reading follows the text
+  order, not loops: a read later in a loop that comes back to the check is not seen.
 - **Filters:** the list program's answer gives the typed inputs it filters its rows by (`filters`): placed as the
   list's `filters[]` (an input field of the program's screens outside its lists, a request field of its list
   operation, the comparison's lines and the program's evidence).

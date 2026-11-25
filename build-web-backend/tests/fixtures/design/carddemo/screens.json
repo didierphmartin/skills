@@ -14740,7 +14740,8 @@
      "field": "actidin",
      "kind": "numeric",
      "params": {
-      "allow_blank": true
+      "allow_blank": true,
+      "size": 11
      },
      "message": "Account ID must be Numeric...",
      "origin": "program",
@@ -14753,8 +14754,534 @@
      "decided_by": "judgment",
      "lines": {
       "unit": "prog:COTRN02C",
-      "from": 196,
+      "from": 197,
       "to": 203
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "cardnin",
+     "kind": "numeric",
+     "params": {
+      "size": 16
+     },
+     "message": "Card Number must be Numeric...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-KEY-FIELDS"
+     ],
+     "evidence": [
+      "ev:2b4318eee59f"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 211,
+      "to": 217
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "when": [
+      {
+       "field": "actidin",
+       "test": "blank"
+      },
+      {
+       "field": "cardnin",
+       "test": "filled"
+      }
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "actidin",
+     "kind": "required",
+     "params": {},
+     "message": "Account or Card Number must be entered...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-KEY-FIELDS"
+     ],
+     "evidence": [
+      "ev:2b4318eee59f"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 224,
+      "to": 229
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "when": [
+      {
+       "field": "actidin",
+       "test": "blank"
+      },
+      {
+       "field": "cardnin",
+       "test": "blank"
+      }
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "ttypcd",
+     "kind": "required",
+     "params": {},
+     "message": "Type CD can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 252,
+      "to": 257
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tcatcd",
+     "kind": "required",
+     "params": {},
+     "message": "Category CD can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 258,
+      "to": 263
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "trnsrc",
+     "kind": "required",
+     "params": {},
+     "message": "Source can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 264,
+      "to": 269
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tdesc",
+     "kind": "required",
+     "params": {},
+     "message": "Description can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 270,
+      "to": 275
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "trnamt",
+     "kind": "required",
+     "params": {},
+     "message": "Amount can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 276,
+      "to": 281
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "torigdt",
+     "kind": "required",
+     "params": {},
+     "message": "Orig Date can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 282,
+      "to": 287
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tprocdt",
+     "kind": "required",
+     "params": {},
+     "message": "Proc Date can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 288,
+      "to": 293
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "mid",
+     "kind": "required",
+     "params": {},
+     "message": "Merchant ID can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 294,
+      "to": 299
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "mname",
+     "kind": "required",
+     "params": {},
+     "message": "Merchant Name can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 300,
+      "to": 305
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "mcity",
+     "kind": "required",
+     "params": {},
+     "message": "Merchant City can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 306,
+      "to": 311
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "mzip",
+     "kind": "required",
+     "params": {},
+     "message": "Merchant Zip can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 312,
+      "to": 317
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "ttypcd",
+     "kind": "numeric",
+     "params": {
+      "size": 2
+     },
+     "message": "Type CD must be Numeric...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 323,
+      "to": 328
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tcatcd",
+     "kind": "numeric",
+     "params": {
+      "size": 4
+     },
+     "message": "Category CD must be Numeric...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 329,
+      "to": 334
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "trnamt",
+     "kind": "pattern",
+     "params": {
+      "regex": "[-+][0-9]{8}[.][0-9]{2}",
+      "example": "-00000012.50"
+     },
+     "message": "Amount should be in format -99999999.99",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 340,
+      "to": 348
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "torigdt",
+     "kind": "pattern",
+     "params": {
+      "regex": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+      "example": "2026-11-22"
+     },
+     "message": "Orig Date should be in format YYYY-MM-DD",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 354,
+      "to": 363
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tprocdt",
+     "kind": "pattern",
+     "params": {
+      "regex": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+      "example": "2026-11-22"
+     },
+     "message": "Proc Date should be in format YYYY-MM-DD",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 369,
+      "to": 378
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "torigdt",
+     "kind": "date",
+     "params": {
+      "format": "YYYY-MM-DD"
+     },
+     "message": "Orig Date - Not a valid date...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0",
+      "ev:adc2d5deb23a"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 389,
+      "to": 407
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "tprocdt",
+     "kind": "date",
+     "params": {
+      "format": "YYYY-MM-DD"
+     },
+     "message": "Proc Date - Not a valid date...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0",
+      "ev:acaf4444c0de"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 409,
+      "to": 427
+     },
+     "operations": [
+      "transactions.create"
+     ],
+     "screen": "screen:COTRN02.COTRN2A"
+    },
+    {
+     "field": "mid",
+     "kind": "numeric",
+     "params": {
+      "size": 9
+     },
+     "message": "Merchant ID must be Numeric...",
+     "origin": "program",
+     "model_ids": [
+      "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+     ],
+     "evidence": [
+      "ev:080615e0bcf0"
+     ],
+     "decided_by": "judgment",
+     "lines": {
+      "unit": "prog:COTRN02C",
+      "from": 430,
+      "to": 436
      },
      "operations": [
       "transactions.create"
@@ -16489,6 +17016,12 @@
      "operations": [
       "users.update"
      ],
+     "when": [
+      {
+       "field": "usridin",
+       "test": "filled"
+      }
+     ],
      "screen": "screen:COUSR02.COUSR2A"
     },
     {
@@ -16512,6 +17045,12 @@
      "operations": [
       "users.update"
      ],
+     "when": [
+      {
+       "field": "usridin",
+       "test": "filled"
+      }
+     ],
      "screen": "screen:COUSR02.COUSR2A"
     },
     {
@@ -16534,6 +17073,16 @@
      },
      "operations": [
       "users.update"
+     ],
+     "when": [
+      {
+       "field": "usridin",
+       "test": "filled"
+      },
+      {
+       "field": "passwd",
+       "test": "filled"
+      }
      ],
      "screen": "screen:COUSR02.COUSR2A"
     },
