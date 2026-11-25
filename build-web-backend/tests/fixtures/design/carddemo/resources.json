@@ -12,6 +12,142 @@
    "key": "cpy:CVACT01Y#ACCT-ID",
    "operations": [
     {
+     "name": "pay",
+     "kind": "action",
+     "program": "prog:COBIL00C",
+     "request": [
+      {
+       "name": "actidin",
+       "field": "cpy:CVACT01Y#ACCT-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACTIDIN",
+          "from": "request.actidin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the account for update, shows its balance and asks to confirm the payment, or says why not (no account id, account not found, nothing to pay)",
+        "confirms": true,
+        "confirm_message": {
+         "id": "cobil00c_5",
+         "map_field": "ERRMSG"
+        }
+       },
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACTIDIN",
+          "from": "request.actidin"
+         },
+         {
+          "map_field": "CONFIRM",
+          "from": "literal:Y"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "in one task the program reads the account for update again, looks its card up in the cross-reference, allocates the next transaction id (the last one + 1), writes a bill payment transaction of the whole balance, rewrites the account with the balance less the payment and shows the new transaction id, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "CURBAL",
+         "to": "current_balance"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:ACCTDAT",
+      "prog:COBIL00C"
+     ],
+     "evidence": [
+      "ev:f40f0c42914a",
+      "ev:6c015b263b08",
+      "ev:fb693475ab67",
+      "ev:0671b39503ed",
+      "ev:54e40727c3d2",
+      "ev:6f3b859c80c4",
+      "ev:09df12b6a68f",
+      "ev:675aaf807242",
+      "ev:9fcef3b6c197"
+     ],
+     "stores": [
+      {
+       "store": "file:ACCTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:f40f0c42914a"
+       ]
+      },
+      {
+       "store": "file:ACCTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:6c015b263b08"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:01bb47a31c48"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "read",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:6f3b859c80c4",
+        "ev:09df12b6a68f"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "write",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:675aaf807242"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    },
+    {
      "name": "read_for_update",
      "kind": "read",
      "program": "prog:COACTUPC",
@@ -793,6 +929,117 @@
      "decided_by": "judgment"
     },
     {
+     "name": "read_balance",
+     "kind": "read",
+     "program": "prog:COBIL00C",
+     "request": [
+      {
+       "name": "actidin",
+       "field": "cpy:CVACT01Y#ACCT-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACTIDIN",
+          "from": "request.actidin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the account (for update: the lock ends with the task) and shows its balance with the request to confirm the payment, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "CURBAL",
+         "to": "current_balance"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:ACCTDAT",
+      "prog:COBIL00C"
+     ],
+     "evidence": [
+      "ev:f40f0c42914a",
+      "ev:6c015b263b08",
+      "ev:fb693475ab67",
+      "ev:0671b39503ed"
+     ],
+     "stores": [
+      {
+       "store": "file:ACCTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:f40f0c42914a"
+       ]
+      },
+      {
+       "store": "file:ACCTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:6c015b263b08"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:01bb47a31c48"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "read",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:6f3b859c80c4",
+        "ev:09df12b6a68f"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "write",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COBIL00C"
+       ],
+       "evidence": [
+        "ev:675aaf807242"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    },
+    {
      "name": "update",
      "kind": "update",
      "program": "prog:COACTUPC",
@@ -1556,6 +1803,9 @@
     "file:ACCTDAT"
    ],
    "evidence": [
+    "ev:f40f0c42914a",
+    "ev:6c015b263b08",
+    "ev:fb693475ab67",
     "ev:b3de141f192b",
     "ev:ee68cec21c22",
     "ev:694d37761800",
@@ -2441,6 +2691,638 @@
    "decided_by": "judgment"
   },
   {
+   "name": "transactions",
+   "store": "file:TRANSACT",
+   "record": "cpy:CVTRA05Y",
+   "key": "cpy:CVTRA05Y#TRAN-ID",
+   "operations": [
+    {
+     "name": "list",
+     "kind": "list",
+     "program": "prog:COTRN00C",
+     "request": [
+      {
+       "name": "trnidin",
+       "field": "cpy:CVTRA05Y#TRAN-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "TRNIDIN",
+          "from": "request.trnidin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program sends the list screen: up to 10 transactions from the typed transaction id (from the first when it is empty), or a message"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PAGENUM",
+         "to": "page"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": [],
+       "rows": {
+        "list": "rows",
+        "columns": [
+         {
+          "column": "trnid",
+          "to": "transaction_id"
+         },
+         {
+          "column": "tdate",
+          "to": "tran_date"
+         },
+         {
+          "column": "tdesc",
+          "to": "tran_description"
+         },
+         {
+          "column": "tamt",
+          "to": "tran_amount"
+         }
+        ]
+       }
+      }
+     },
+     "model_ids": [
+      "file:TRANSACT",
+      "prog:COTRN00C"
+     ],
+     "evidence": [
+      "ev:8543b5ecfb63",
+      "ev:2c18a6920112",
+      "ev:4810b2f73c06",
+      "ev:cb2522306d0a",
+      "ev:571acde6db50",
+      "ev:2edce0afc66f",
+      "ev:809a9e6faefe",
+      "ev:6ed2f456bc60",
+      "ev:aa2e34d80fc6",
+      "ev:813338f04065"
+     ],
+     "stores": [
+      {
+       "store": "file:TRANSACT",
+       "access": "read",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COTRN00C"
+       ],
+       "evidence": [
+        "ev:8543b5ecfb63",
+        "ev:2c18a6920112",
+        "ev:4810b2f73c06"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "paging": {
+      "page_size": 10,
+      "order": [
+       {
+        "field": "cpy:CVTRA05Y#TRAN-ID",
+        "direction": "asc"
+       }
+      ],
+      "cursor_keys": [
+       {
+        "name": "first",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+       },
+       {
+        "name": "last",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+       },
+       {
+        "name": "page",
+        "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+       },
+       {
+        "name": "more",
+        "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+       }
+      ],
+      "next_from": [
+       {
+        "key": "first",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+       },
+       {
+        "key": "last",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+       },
+       {
+        "key": "page",
+        "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+       },
+       {
+        "key": "more",
+        "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+       }
+      ],
+      "previous_from": [
+       {
+        "key": "first",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+       },
+       {
+        "key": "last",
+        "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+       },
+       {
+        "key": "page",
+        "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+       },
+       {
+        "key": "more",
+        "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+       }
+      ],
+      "next_exchange": {
+       "aid": "PF8",
+       "fields_from": [],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+         "from": "literal:1"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST",
+         "from": "cursor.first"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST",
+         "from": "cursor.last"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the next 10 transactions after the last one shown, or says it is at the bottom"
+      },
+      "previous_exchange": {
+       "aid": "PF7",
+       "fields_from": [],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+         "from": "literal:1"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST",
+         "from": "cursor.first"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST",
+         "from": "cursor.last"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 10 transactions before the first one shown, or says it is at the top"
+      },
+      "end_when": {
+       "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+       "values": [
+        "N"
+       ],
+       "model_ids": [
+        "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+        "prog:COTRN00C#PROCESS-PAGE-FORWARD"
+       ],
+       "evidence": [
+        "ev:0de138725b15",
+        "ev:aa2e34d80fc6"
+       ]
+      }
+     }
+    },
+    {
+     "name": "create",
+     "kind": "create",
+     "program": "prog:COTRN02C",
+     "request": [
+      {
+       "name": "actidin",
+       "field": null
+      },
+      {
+       "name": "cardnin",
+       "field": "cpy:CVTRA05Y#TRAN-CARD-NUM"
+      },
+      {
+       "name": "ttypcd",
+       "field": "cpy:CVTRA05Y#TRAN-TYPE-CD"
+      },
+      {
+       "name": "tcatcd",
+       "field": "cpy:CVTRA05Y#TRAN-CAT-CD"
+      },
+      {
+       "name": "trnsrc",
+       "field": "cpy:CVTRA05Y#TRAN-SOURCE"
+      },
+      {
+       "name": "tdesc",
+       "field": "cpy:CVTRA05Y#TRAN-DESC"
+      },
+      {
+       "name": "trnamt",
+       "field": null
+      },
+      {
+       "name": "torigdt",
+       "field": "cpy:CVTRA05Y#TRAN-ORIG-TS"
+      },
+      {
+       "name": "tprocdt",
+       "field": "cpy:CVTRA05Y#TRAN-PROC-TS"
+      },
+      {
+       "name": "mid",
+       "field": "cpy:CVTRA05Y#TRAN-MERCHANT-ID"
+      },
+      {
+       "name": "mname",
+       "field": "cpy:CVTRA05Y#TRAN-MERCHANT-NAME"
+      },
+      {
+       "name": "mcity",
+       "field": "cpy:CVTRA05Y#TRAN-MERCHANT-CITY"
+      },
+      {
+       "name": "mzip",
+       "field": "cpy:CVTRA05Y#TRAN-MERCHANT-ZIP"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACTIDIN",
+          "from": "request.actidin"
+         },
+         {
+          "map_field": "CARDNIN",
+          "from": "request.cardnin"
+         },
+         {
+          "map_field": "TTYPCD",
+          "from": "request.ttypcd"
+         },
+         {
+          "map_field": "TCATCD",
+          "from": "request.tcatcd"
+         },
+         {
+          "map_field": "TRNSRC",
+          "from": "request.trnsrc"
+         },
+         {
+          "map_field": "TDESC",
+          "from": "request.tdesc"
+         },
+         {
+          "map_field": "TRNAMT",
+          "from": "request.trnamt"
+         },
+         {
+          "map_field": "TORIGDT",
+          "from": "request.torigdt"
+         },
+         {
+          "map_field": "TPROCDT",
+          "from": "request.tprocdt"
+         },
+         {
+          "map_field": "MID",
+          "from": "request.mid"
+         },
+         {
+          "map_field": "MNAME",
+          "from": "request.mname"
+         },
+         {
+          "map_field": "MCITY",
+          "from": "request.mcity"
+         },
+         {
+          "map_field": "MZIP",
+          "from": "request.mzip"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program looks the account or card up in the cross-reference, checks the inputs and asks to confirm the add, or says why not",
+        "confirms": true,
+        "confirm_message": {
+         "id": "cotrn02c_2",
+         "map_field": "ERRMSG"
+        }
+       },
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACTIDIN",
+          "from": "request.actidin"
+         },
+         {
+          "map_field": "CARDNIN",
+          "from": "request.cardnin"
+         },
+         {
+          "map_field": "TTYPCD",
+          "from": "request.ttypcd"
+         },
+         {
+          "map_field": "TCATCD",
+          "from": "request.tcatcd"
+         },
+         {
+          "map_field": "TRNSRC",
+          "from": "request.trnsrc"
+         },
+         {
+          "map_field": "TDESC",
+          "from": "request.tdesc"
+         },
+         {
+          "map_field": "TRNAMT",
+          "from": "request.trnamt"
+         },
+         {
+          "map_field": "TORIGDT",
+          "from": "request.torigdt"
+         },
+         {
+          "map_field": "TPROCDT",
+          "from": "request.tprocdt"
+         },
+         {
+          "map_field": "MID",
+          "from": "request.mid"
+         },
+         {
+          "map_field": "MNAME",
+          "from": "request.mname"
+         },
+         {
+          "map_field": "MCITY",
+          "from": "request.mcity"
+         },
+         {
+          "map_field": "MZIP",
+          "from": "request.mzip"
+         },
+         {
+          "map_field": "CONFIRM",
+          "from": "literal:Y"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program checks the inputs again, allocates the next transaction id (the last one + 1), writes the transaction and shows its id, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:TRANSACT",
+      "prog:COTRN02C"
+     ],
+     "evidence": [
+      "ev:c63b06db1819",
+      "ev:3286d97c745e",
+      "ev:8cdc7096503f",
+      "ev:b12a0801f43a",
+      "ev:f0704ec20774",
+      "ev:ffb6ad7b97df",
+      "ev:09f9c2b4db73",
+      "ev:54eab5f9e7d7"
+     ],
+     "stores": [
+      {
+       "store": "file:CCXREF",
+       "access": "read",
+       "model_ids": [
+        "file:CCXREF",
+        "prog:COTRN02C"
+       ],
+       "evidence": [
+        "ev:515d4bdb96ed"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COTRN02C"
+       ],
+       "evidence": [
+        "ev:da4c7fbbb71b"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "read",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COTRN02C"
+       ],
+       "evidence": [
+        "ev:c63b06db1819",
+        "ev:3286d97c745e"
+       ]
+      },
+      {
+       "store": "file:TRANSACT",
+       "access": "write",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COTRN02C"
+       ],
+       "evidence": [
+        "ev:b12a0801f43a"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "key_from": "allocated"
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:COTRN01C",
+     "request": [
+      {
+       "name": "trnidin",
+       "field": "cpy:CVTRA05Y#TRAN-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "TRNIDIN",
+          "from": "request.trnidin"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the transaction by the id typed and shows it, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "TRNID",
+         "to": "transaction_id"
+        },
+        {
+         "map_field": "CARDNUM",
+         "to": "card_number"
+        },
+        {
+         "map_field": "TTYPCD",
+         "to": "tran_type"
+        },
+        {
+         "map_field": "TCATCD",
+         "to": "tran_category"
+        },
+        {
+         "map_field": "TRNSRC",
+         "to": "tran_source"
+        },
+        {
+         "map_field": "TDESC",
+         "to": "tran_description"
+        },
+        {
+         "map_field": "TRNAMT",
+         "to": "tran_amount"
+        },
+        {
+         "map_field": "TORIGDT",
+         "to": "tran_orig_date"
+        },
+        {
+         "map_field": "TPROCDT",
+         "to": "tran_proc_date"
+        },
+        {
+         "map_field": "MID",
+         "to": "merchant_id"
+        },
+        {
+         "map_field": "MNAME",
+         "to": "merchant_name"
+        },
+        {
+         "map_field": "MCITY",
+         "to": "merchant_city"
+        },
+        {
+         "map_field": "MZIP",
+         "to": "merchant_zip"
+        }
+       ],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:TRANSACT",
+      "prog:COTRN01C"
+     ],
+     "evidence": [
+      "ev:086626b453d4",
+      "ev:379457e55f7f",
+      "ev:82bd0649784c",
+      "ev:93e8d585ee18"
+     ],
+     "stores": [
+      {
+       "store": "file:TRANSACT",
+       "access": "read",
+       "model_ids": [
+        "file:TRANSACT",
+        "prog:COTRN01C"
+       ],
+       "evidence": [
+        "ev:086626b453d4"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "cpy:CVTRA05Y",
+    "file:TRANSACT"
+   ],
+   "evidence": [
+    "ev:8543b5ecfb63",
+    "ev:2c18a6920112",
+    "ev:4810b2f73c06",
+    "ev:cb2522306d0a",
+    "ev:c63b06db1819",
+    "ev:3286d97c745e",
+    "ev:8cdc7096503f",
+    "ev:b12a0801f43a",
+    "ev:f0704ec20774",
+    "ev:ffb6ad7b97df",
+    "ev:09f9c2b4db73",
+    "ev:086626b453d4",
+    "ev:2edce0afc66f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "name": "users",
    "store": "file:USRSEC",
    "record": "cpy:CSUSR01Y",
@@ -2838,7 +3720,8 @@
        ]
       }
      ],
-     "decided_by": "judgment"
+     "decided_by": "judgment",
+     "key_from": "request"
     },
     {
      "name": "read",
@@ -4415,6 +5298,264 @@
    "decided_by": "judgment"
   },
   {
+   "id": "cobil00c_2",
+   "text": "Acct ID can NOT be empty...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account id is empty",
+   "operations": [
+    "accounts.pay",
+    "accounts.read_balance"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:fb693475ab67"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_4",
+   "text": "You have nothing to pay...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account's balance is zero or less",
+   "operations": [
+    "accounts.pay",
+    "accounts.read_balance"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:fb693475ab67"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_5",
+   "text": "Confirm to make a bill payment...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account is read and CONFIRM is blank: the program shows the balance and asks to confirm (the confirming exchange's message)",
+   "operations": [
+    "accounts.pay",
+    "accounts.read_balance"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:fb693475ab67"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_6",
+   "text": "Account ID NOT found...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account has the id typed (READ NOTFND)",
+   "operations": [
+    "accounts.pay",
+    "accounts.read_balance"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#READ-ACCTDAT-FILE"
+   ],
+   "evidence": [
+    "ev:0671b39503ed"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_7",
+   "text": "Unable to lookup Account...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the read of the account fails with another response",
+   "operations": [
+    "accounts.pay",
+    "accounts.read_balance"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#READ-ACCTDAT-FILE"
+   ],
+   "evidence": [
+    "ev:0671b39503ed"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_8",
+   "text": "Unable to Update Account...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the rewrite of the account fails",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#UPDATE-ACCTDAT-FILE"
+   ],
+   "evidence": [
+    "ev:a6374bfb6c47"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_9",
+   "text": "Unable to lookup XREF AIX file...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the cross-reference read by account fails (NOTFND or another response)",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#READ-CXACAIX-FILE"
+   ],
+   "evidence": [
+    "ev:54e40727c3d2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_10",
+   "text": "Transaction ID NOT found...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the backward browse from HIGH-VALUES finds no position (STARTBR NOTFND) while allocating the new id",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:6668df7f7be3"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_11",
+   "text": "Unable to lookup Transaction...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse of the transaction file fails with another response while allocating the new id",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:6668df7f7be3",
+    "ev:50dfec48e27a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_12",
+   "text": "Payment successful.  Your Transaction ID is {TRAN-ID}.",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the payment transaction is written and the account rewritten: its new id is shown (a run-time value, returned as the program shows it)",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_13",
+   "text": "Tran ID already exist...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "another transaction already has the allocated id (WRITE DUPREC / DUPKEY); the program's SEND does not end the task, so it goes on to rewrite the account as it does on CICS",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cobil00c_14",
+   "text": "Unable to Add Bill pay Transaction...",
+   "program": "prog:COBIL00C",
+   "field": "prog:COBIL00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the write of the payment transaction fails with another response",
+   "operations": [
+    "accounts.pay"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COBIL00C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "cocrdlic_2",
    "text": "NO PREVIOUS PAGES TO DISPLAY",
    "program": "prog:COCRDLIC",
@@ -5362,6 +6503,890 @@
    "decided_by": "judgment"
   },
   {
+   "id": "cotrn00c_3",
+   "text": "Tran ID must be Numeric ...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the transaction id typed to start from is not numeric",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:2edce0afc66f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_4",
+   "text": "You are already at the top of the page...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF7 on the first page",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#PROCESS-PF7-KEY"
+   ],
+   "evidence": [
+    "ev:809a9e6faefe"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_5",
+   "text": "You are already at the bottom of the page...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF8 when the program found no next page",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#PROCESS-PF8-KEY"
+   ],
+   "evidence": [
+    "ev:6ed2f456bc60"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_6",
+   "text": "You are at the top of the page...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse finds no transaction from the starting id (STARTBR NOTFND)",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:dbdbe0130f43"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_7",
+   "text": "Unable to lookup transaction...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse of the transaction file fails with another response",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:dbdbe0130f43",
+    "ev:47987b3f4ea7",
+    "ev:31ff6ef7085f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_8",
+   "text": "You have reached the bottom of the page...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "reading forward reaches the end of the transaction file (READNEXT ENDFILE)",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#READNEXT-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:47987b3f4ea7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn00c_9",
+   "text": "You have reached the top of the page...",
+   "program": "prog:COTRN00C",
+   "field": "prog:COTRN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "reading backward reaches the start of the transaction file (READPREV ENDFILE)",
+   "operations": [
+    "transactions.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN00C#READPREV-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:31ff6ef7085f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn01c_2",
+   "text": "Tran ID can NOT be empty...",
+   "program": "prog:COTRN01C",
+   "field": "prog:COTRN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the transaction id is empty",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN01C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:82bd0649784c"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn01c_3",
+   "text": "Transaction ID NOT found...",
+   "program": "prog:COTRN01C",
+   "field": "prog:COTRN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no transaction has the id typed (READ NOTFND)",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN01C#READ-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:93e8d585ee18"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn01c_4",
+   "text": "Unable to lookup Transaction...",
+   "program": "prog:COTRN01C",
+   "field": "prog:COTRN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the read of the transaction fails with another response",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN01C#READ-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:93e8d585ee18"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_2",
+   "text": "Confirm to add this transaction...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the inputs pass the program's checks and CONFIRM is blank or N: the program asks to confirm (the confirming exchange's message)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:f0704ec20774"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_4",
+   "text": "Account ID must be Numeric...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account id typed is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-KEY-FIELDS"
+   ],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_5",
+   "text": "Card Number must be Numeric...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account id is typed and the card number typed is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-KEY-FIELDS"
+   ],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_6",
+   "text": "Account or Card Number must be entered...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "neither an account id nor a card number is typed",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-KEY-FIELDS"
+   ],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_7",
+   "text": "Type CD can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "ttypcd is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_8",
+   "text": "Category CD can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "tcatcd is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_9",
+   "text": "Source can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "trnsrc is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_10",
+   "text": "Description can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "tdesc is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_11",
+   "text": "Amount can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "trnamt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_12",
+   "text": "Orig Date can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "torigdt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_13",
+   "text": "Proc Date can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "tprocdt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_14",
+   "text": "Merchant ID can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "mid is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_15",
+   "text": "Merchant Name can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "mname is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_16",
+   "text": "Merchant City can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "mcity is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_17",
+   "text": "Merchant Zip can NOT be empty...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "mzip is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_18",
+   "text": "Type CD must be Numeric...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the type code is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_19",
+   "text": "Category CD must be Numeric...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the category code is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_20",
+   "text": "Amount should be in format -99999999.99",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the amount is not in the format -99999999.99 (a sign, 8 digits, a point, 2 digits)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_21",
+   "text": "Orig Date should be in format YYYY-MM-DD",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the original date is not in the format YYYY-MM-DD",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_22",
+   "text": "Proc Date should be in format YYYY-MM-DD",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the processing date is not in the format YYYY-MM-DD",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_23",
+   "text": "Orig Date - Not a valid date...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the original date is no valid date (CSUTLDTC, unless only out of its range)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_24",
+   "text": "Proc Date - Not a valid date...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the processing date is no valid date (CSUTLDTC, unless only out of its range)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_25",
+   "text": "Merchant ID must be Numeric...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the merchant id is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#VALIDATE-INPUT-DATA-FIELDS"
+   ],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_26",
+   "text": "Account ID NOT found...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no cross-reference record has the account id typed (CXACAIX NOTFND)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#READ-CXACAIX-FILE"
+   ],
+   "evidence": [
+    "ev:fff4ca8fd6f7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_27",
+   "text": "Unable to lookup Acct in XREF AIX file...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the read of the cross-reference by account fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#READ-CXACAIX-FILE"
+   ],
+   "evidence": [
+    "ev:fff4ca8fd6f7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_28",
+   "text": "Card Number NOT found...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no cross-reference record has the card number typed (CCXREF NOTFND)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#READ-CCXREF-FILE"
+   ],
+   "evidence": [
+    "ev:0805423580a6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_29",
+   "text": "Unable to lookup Card # in XREF file...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the read of the cross-reference by card fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#READ-CCXREF-FILE"
+   ],
+   "evidence": [
+    "ev:0805423580a6"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_30",
+   "text": "Transaction ID NOT found...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the backward browse from HIGH-VALUES finds no position (STARTBR NOTFND) while allocating the new id",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:1fbb0eda80a8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_31",
+   "text": "Unable to lookup Transaction...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse of the transaction file fails with another response while allocating the new id",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#STARTBR-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:1fbb0eda80a8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_32",
+   "text": "Transaction added successfully.  Your Tran ID is {TRAN-ID}.",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the transaction is written: its new id is shown (a run-time value, returned as the program shows it)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_33",
+   "text": "Tran ID already exist...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "another transaction already has the allocated id (WRITE DUPREC / DUPKEY), e.g. two adds at the same moment",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cotrn02c_34",
+   "text": "Unable to Add Transaction...",
+   "program": "prog:COTRN02C",
+   "field": "prog:COTRN02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the write of the transaction fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COTRN02C#WRITE-TRANSACT-FILE"
+   ],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "cousr00c_2",
    "text": "Invalid selection. Valid values are U and D",
    "program": "prog:COUSR00C",
@@ -6048,16 +8073,6 @@
  ],
  "left_out": [
   {
-   "program": "prog:COBIL00C",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COBIL00C"
-   ],
-   "evidence": [
-    "ev:1c6fb218216a"
-   ]
-  },
-  {
    "program": "prog:CORPT00C",
    "reason": "not in the converted project (handlers.py PROGRAMS)",
    "model_ids": [
@@ -6065,36 +8080,6 @@
    ],
    "evidence": [
     "ev:f3e5e6a8c549"
-   ]
-  },
-  {
-   "program": "prog:COTRN00C",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COTRN00C"
-   ],
-   "evidence": [
-    "ev:e04da086288b"
-   ]
-  },
-  {
-   "program": "prog:COTRN01C",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COTRN01C"
-   ],
-   "evidence": [
-    "ev:7a7bb3150de7"
-   ]
-  },
-  {
-   "program": "prog:COTRN02C",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:COTRN02C"
-   ],
-   "evidence": [
-    "ev:a2ec90c16cd6"
    ]
   }
  ],

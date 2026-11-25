@@ -25,75 +25,11 @@
    ]
   },
   {
-   "id": "menu_option_comen01c_6",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 6 (Transaction List) of the menu of prog:COMEN01C transfers to prog:COTRN00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_7",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 7 (Transaction View) of the menu of prog:COMEN01C transfers to prog:COTRN01C, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_8",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
    "id": "menu_option_comen01c_9",
    "kind": "other",
    "document": "screens.json",
    "path": "",
    "question": "Option 9 (Transaction Reports) of the menu of prog:COMEN01C transfers to prog:CORPT00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
-   "id": "menu_option_comen01c_10",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 10 (Bill Payment) of the menu of prog:COMEN01C transfers to prog:COBIL00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
    "proposal": "leave it out",
    "answer": true,
    "model_ids": [
@@ -250,7 +186,7 @@
    "id": "bytes_usrsec_sec_usr_filler",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/2/columns/5/type",
+   "path": "/entities/3/columns/5/type",
    "question": "cpy:CSUSR01Y#SEC-USR-FILLER (sec_usr_filler): prog:COUSR01C WRITEs the record of file:USRSEC and no statement writes this text field (nor a group holding it): the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
    "proposal": {
     "sql": "bytes",
@@ -266,13 +202,13 @@
     "ev:cda2bfad2c22",
     "ev:176710275bd8"
    ],
-   "final_path": "/entities/2/columns/5"
+   "final_path": "/entities/3/columns/5"
   },
   {
    "id": "path_ccxref_cxacaix",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/3/paths/0",
+   "path": "/entities/4/paths/0",
    "question": "prog:COACTUPC, prog:COACTVWC, prog:COBIL00C, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
    "proposal": {
     "store": "file:CXACAIX",
@@ -310,7 +246,7 @@
    "id": "path_unique_ccxref_cxacaix",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/3/paths/0/unique",
+   "path": "/entities/4/paths/0/unique",
    "question": "Does file:CXACAIX (the index ccxref_cxacaix of ccxref, on xref_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
    "proposal": {
     "unique": false
@@ -341,7 +277,7 @@
    "id": "bytes_custdat_filler",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/4/columns/18/type",
+   "path": "/entities/5/columns/18/type",
    "question": "cpy:CVCUS01Y#FILLER-1 (filler): prog:COACTUPC REWRITE the record of file:CUSTDAT FROM prog:COACTUPC#CUST-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-14, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
    "proposal": {
     "sql": "bytes",
@@ -358,7 +294,7 @@
     "ev:de9ca0be54a1",
     "ev:e49e0c6c39e2"
    ],
-   "final_path": "/entities/4/columns/18"
+   "final_path": "/entities/5/columns/18"
   },
   {
    "id": "access_roles",
@@ -381,7 +317,9 @@
       "accounts",
       "cards",
       "card_view",
-      "card_update"
+      "card_update",
+      "transactions",
+      "bill_payment"
      ]
     }
    ],
@@ -447,7 +385,7 @@
    "id": "key_custdat",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/4/primary_key",
+   "path": "/entities/5/primary_key",
    "question": "The commands on file:CUSTDAT (a store the operations of prog:COACTUPC, prog:COACTVWC reach beside their own, with no resource of its own) name no key field inside the record cpy:CVCUS01Y (keys of [9] bytes): which field is the key?",
    "proposal": "cpy:CVCUS01Y#CUST-ID",
    "answer": true,
@@ -531,7 +469,7 @@
    "id": "update_password_not_required",
    "kind": "rule",
    "document": "resources.json",
-   "path": "/resources/2/operations/5",
+   "path": "/resources/3/operations/5",
    "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
    "proposal": {
     "client_rule": null,
@@ -549,7 +487,7 @@
    "id": "update_pf3_save_and_back",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/7",
+   "path": "/forms/9",
    "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
    "proposal": {
     "aid": "PF3",
@@ -746,13 +684,37 @@
     "ev:69cfd858b56a",
     "ev:fc5c45d9fc87"
    ]
+  },
+  {
+   "id": "add_pf5_copy_last",
+   "kind": "conversation",
+   "document": "screens.json",
+   "path": "/forms/8",
+   "question": "PF5 on the add screen (COPY-LAST-TRAN-DATA, lines 471-499) checks the account or card typed, reads the last transaction of the file (a backward browse from HIGH-VALUES) and copies its type, category, source, amount, description, dates and merchant into the inputs, then runs the ENTER path (which ends on the confirmation prompt, or adds when CONFIRM holds Y). It is a typing aid of the terminal, not an operation on the stored transactions, and no operation of the design runs it: proposed, the web form does not offer PF5 on the add screen. Agreed?",
+   "proposal": {
+    "aid": "PF5",
+    "screen": "screen:COTRN02.COTRN2A",
+    "does": null
+   },
+   "answer": {
+    "aid": "PF5",
+    "screen": "screen:COTRN02.COTRN2A",
+    "does": null
+   },
+   "model_ids": [
+    "prog:COTRN02C#COPY-LAST-TRAN-DATA"
+   ],
+   "evidence": [
+    "ev:09f9c2b4db73",
+    "ev:b8815b12460b"
+   ]
   }
  ],
  "approved_hash": {
-  "resources.json": "4b7ea84742a3e87c0e88f8cd48d63709e7787b7b207f2012c56dcf946c2d1372",
-  "entities.json": "05c5134072c209cd4ddd2e3bf8ed35e10e7f82b6a7220e03313db79eb49f9798",
-  "screens.json": "311ec91d4ad86ca7c1abe2b69d42bc88037c57c0910cfba008aba0c521f3ef21",
-  "auth.json": "0a0a25f894a3e2fa4037a45dd5aedf1634d974ea738dd6d4d16c411959e3519a",
-  "openapi.yaml": "8c61bcfe14ccfadec594d91bdf1afad152a972c6cb88a1e86bf2f4bb0f8c98af"
+  "resources.json": "d87eec749545196b3c88f6dbfc168039e009f9345de84a85969ce619e47e2334",
+  "entities.json": "1e26b97249e64248cb1821d08154bb787e4b9a99b89e52ebf968061abf10bcfd",
+  "screens.json": "bc3945828c1b420130f85371717e1db7b4734d34893221b9ed36e137fe56313a",
+  "auth.json": "6a8d2b6aacf48234e1f71e47f748f536de96b384a2a7ad09e4af3fb61dafb65f",
+  "openapi.yaml": "6cba8013527726fd240399ef5d81033b68d5691f157368148f9d02fe18ac0383"
  }
 }

@@ -394,6 +394,240 @@
    ]
   },
   {
+   "table": "transact",
+   "store": "file:TRANSACT",
+   "record": "cpy:CVTRA05Y",
+   "recoverable": false,
+   "columns": [
+    {
+     "name": "tran_id",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-ID",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-ID"
+     ],
+     "evidence": [
+      "ev:b912d82dd70b"
+     ]
+    },
+    {
+     "name": "tran_type_cd",
+     "type": {
+      "sql": "char",
+      "length": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-TYPE-CD",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-TYPE-CD"
+     ],
+     "evidence": [
+      "ev:4b4a82263467"
+     ]
+    },
+    {
+     "name": "tran_cat_cd",
+     "type": {
+      "sql": "decimal",
+      "precision": 4,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-CAT-CD",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-CAT-CD"
+     ],
+     "evidence": [
+      "ev:0adcec1e5386"
+     ]
+    },
+    {
+     "name": "tran_source",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-SOURCE",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-SOURCE"
+     ],
+     "evidence": [
+      "ev:af5e9feb99da"
+     ]
+    },
+    {
+     "name": "tran_desc",
+     "type": {
+      "sql": "char",
+      "length": 100
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-DESC",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-DESC"
+     ],
+     "evidence": [
+      "ev:fceb7c2072b8"
+     ]
+    },
+    {
+     "name": "tran_amt",
+     "type": {
+      "sql": "decimal",
+      "precision": 11,
+      "scale": 2
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-AMT",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-AMT"
+     ],
+     "evidence": [
+      "ev:9285cc24173d"
+     ]
+    },
+    {
+     "name": "tran_merchant_id",
+     "type": {
+      "sql": "decimal",
+      "precision": 9,
+      "scale": 0
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-MERCHANT-ID",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-MERCHANT-ID"
+     ],
+     "evidence": [
+      "ev:2f165df5dfb1"
+     ]
+    },
+    {
+     "name": "tran_merchant_name",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-MERCHANT-NAME",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-MERCHANT-NAME"
+     ],
+     "evidence": [
+      "ev:fb496484815f"
+     ]
+    },
+    {
+     "name": "tran_merchant_city",
+     "type": {
+      "sql": "char",
+      "length": 50
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-MERCHANT-CITY",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-MERCHANT-CITY"
+     ],
+     "evidence": [
+      "ev:095d8febd0c5"
+     ]
+    },
+    {
+     "name": "tran_merchant_zip",
+     "type": {
+      "sql": "char",
+      "length": 10
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-MERCHANT-ZIP",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-MERCHANT-ZIP"
+     ],
+     "evidence": [
+      "ev:0f527a9e2927"
+     ]
+    },
+    {
+     "name": "tran_card_num",
+     "type": {
+      "sql": "char",
+      "length": 16
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-CARD-NUM",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-CARD-NUM"
+     ],
+     "evidence": [
+      "ev:8718deefb7d0"
+     ]
+    },
+    {
+     "name": "tran_orig_ts",
+     "type": {
+      "sql": "char",
+      "length": 26
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-ORIG-TS",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-ORIG-TS"
+     ],
+     "evidence": [
+      "ev:88331defeab8"
+     ]
+    },
+    {
+     "name": "tran_proc_ts",
+     "type": {
+      "sql": "char",
+      "length": 26
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#TRAN-PROC-TS",
+     "model_ids": [
+      "cpy:CVTRA05Y#TRAN-PROC-TS"
+     ],
+     "evidence": [
+      "ev:82b4595df9f2"
+     ]
+    },
+    {
+     "name": "filler",
+     "type": {
+      "sql": "char",
+      "length": 20
+     },
+     "nullable": false,
+     "field": "cpy:CVTRA05Y#FILLER-1",
+     "model_ids": [
+      "cpy:CVTRA05Y#FILLER-1"
+     ],
+     "evidence": [
+      "ev:4c22824ce15c"
+     ]
+    }
+   ],
+   "primary_key": [
+    "tran_id"
+   ],
+   "indexes": [],
+   "decisions": [],
+   "model_ids": [
+    "file:TRANSACT",
+    "cpy:CVTRA05Y"
+   ],
+   "evidence": [
+    "ev:98e1f97543fe"
+   ],
+   "decided_by": "discovery"
+  },
+  {
    "table": "usrsec",
    "store": "file:USRSEC",
    "record": "cpy:CSUSR01Y",

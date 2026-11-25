@@ -559,7 +559,8 @@ def test_no_fixture_name_in_the_skill():
         names |= {r["name"] for r in R["resources"]}
         names |= {f["name"] for f in json.loads((d / "screens.json").read_text())["forms"]}
     names |= {"CardDemo", "carddemo", "ORDERS", "orders", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
-    names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on")}
+    # "transactions": CICS's own word (the model's transactions, resources.json transactions[]), also a resource here
+    names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on", "transactions")}
     files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
              *[f for f in (SKILL / "templates").rglob("*") if f.is_file()]]
     for f in files:

@@ -1,0 +1,635 @@
+{
+ "program": "prog:COTRN02C",
+ "operations": [
+  {
+   "operation": "transactions.create",
+   "name": "create",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACTIDIN",
+        "from": "request.actidin"
+       },
+       {
+        "map_field": "CARDNIN",
+        "from": "request.cardnin"
+       },
+       {
+        "map_field": "TTYPCD",
+        "from": "request.ttypcd"
+       },
+       {
+        "map_field": "TCATCD",
+        "from": "request.tcatcd"
+       },
+       {
+        "map_field": "TRNSRC",
+        "from": "request.trnsrc"
+       },
+       {
+        "map_field": "TDESC",
+        "from": "request.tdesc"
+       },
+       {
+        "map_field": "TRNAMT",
+        "from": "request.trnamt"
+       },
+       {
+        "map_field": "TORIGDT",
+        "from": "request.torigdt"
+       },
+       {
+        "map_field": "TPROCDT",
+        "from": "request.tprocdt"
+       },
+       {
+        "map_field": "MID",
+        "from": "request.mid"
+       },
+       {
+        "map_field": "MNAME",
+        "from": "request.mname"
+       },
+       {
+        "map_field": "MCITY",
+        "from": "request.mcity"
+       },
+       {
+        "map_field": "MZIP",
+        "from": "request.mzip"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program looks the account or card up in the cross-reference, checks the inputs and asks to confirm the add, or says why not",
+      "confirms": true,
+      "confirm_message": {
+       "id": "cotrn02c_2",
+       "map_field": "ERRMSG"
+      }
+     },
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACTIDIN",
+        "from": "request.actidin"
+       },
+       {
+        "map_field": "CARDNIN",
+        "from": "request.cardnin"
+       },
+       {
+        "map_field": "TTYPCD",
+        "from": "request.ttypcd"
+       },
+       {
+        "map_field": "TCATCD",
+        "from": "request.tcatcd"
+       },
+       {
+        "map_field": "TRNSRC",
+        "from": "request.trnsrc"
+       },
+       {
+        "map_field": "TDESC",
+        "from": "request.tdesc"
+       },
+       {
+        "map_field": "TRNAMT",
+        "from": "request.trnamt"
+       },
+       {
+        "map_field": "TORIGDT",
+        "from": "request.torigdt"
+       },
+       {
+        "map_field": "TPROCDT",
+        "from": "request.tprocdt"
+       },
+       {
+        "map_field": "MID",
+        "from": "request.mid"
+       },
+       {
+        "map_field": "MNAME",
+        "from": "request.mname"
+       },
+       {
+        "map_field": "MCITY",
+        "from": "request.mcity"
+       },
+       {
+        "map_field": "MZIP",
+        "from": "request.mzip"
+       },
+       {
+        "map_field": "CONFIRM",
+        "from": "literal:Y"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "the program checks the inputs again, allocates the next transaction id (the last one + 1), writes the transaction and shows its id, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:f0704ec20774",
+    "ev:ffb6ad7b97df",
+    "ev:54eab5f9e7d7",
+    "ev:c63b06db1819",
+    "ev:3286d97c745e",
+    "ev:b12a0801f43a"
+   ]
+  }
+ ],
+ "form": {
+  "labels": {
+   "actidin": "Account ID",
+   "cardnin": "Card Number",
+   "ttypcd": "Type Code",
+   "tcatcd": "Category Code",
+   "trnamt": "Amount (-99999999.99)",
+   "torigdt": "Orig Date (YYYY-MM-DD)",
+   "tprocdt": "Proc Date (YYYY-MM-DD)"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Add",
+    "does": "entry",
+    "target": "create"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:b4ce17754892",
+   "ev:006ad098cd63",
+   "ev:a905e6417ff1"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cotrn02c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:b4ce17754892"
+   ]
+  },
+  {
+   "id": "cotrn02c_2",
+   "keep": true,
+   "condition": "the inputs pass the program's checks and CONFIRM is blank or N: the program asks to confirm (the confirming exchange's message)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f0704ec20774"
+   ]
+  },
+  {
+   "id": "cotrn02c_3",
+   "keep": false,
+   "why": "CONFIRM is the typed confirmation: the client confirms in a dialog and the writing exchange types Y, so no other value is ever sent",
+   "evidence": [
+    "ev:f0704ec20774"
+   ]
+  },
+  {
+   "id": "cotrn02c_4",
+   "keep": true,
+   "condition": "the account id typed is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "id": "cotrn02c_5",
+   "keep": true,
+   "condition": "no account id is typed and the card number typed is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "id": "cotrn02c_6",
+   "keep": true,
+   "condition": "neither an account id nor a card number is typed",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  },
+  {
+   "id": "cotrn02c_7",
+   "keep": true,
+   "condition": "ttypcd is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_8",
+   "keep": true,
+   "condition": "tcatcd is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_9",
+   "keep": true,
+   "condition": "trnsrc is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_10",
+   "keep": true,
+   "condition": "tdesc is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_11",
+   "keep": true,
+   "condition": "trnamt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_12",
+   "keep": true,
+   "condition": "torigdt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_13",
+   "keep": true,
+   "condition": "tprocdt is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_14",
+   "keep": true,
+   "condition": "mid is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_15",
+   "keep": true,
+   "condition": "mname is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_16",
+   "keep": true,
+   "condition": "mcity is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_17",
+   "keep": true,
+   "condition": "mzip is empty",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_18",
+   "keep": true,
+   "condition": "the type code is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_19",
+   "keep": true,
+   "condition": "the category code is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_20",
+   "keep": true,
+   "condition": "the amount is not in the format -99999999.99 (a sign, 8 digits, a point, 2 digits)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_21",
+   "keep": true,
+   "condition": "the original date is not in the format YYYY-MM-DD",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_22",
+   "keep": true,
+   "condition": "the processing date is not in the format YYYY-MM-DD",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_23",
+   "keep": true,
+   "condition": "the original date is no valid date (CSUTLDTC, unless only out of its range)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_24",
+   "keep": true,
+   "condition": "the processing date is no valid date (CSUTLDTC, unless only out of its range)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_25",
+   "keep": true,
+   "condition": "the merchant id is not numeric",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:080615e0bcf0"
+   ]
+  },
+  {
+   "id": "cotrn02c_26",
+   "keep": true,
+   "condition": "no cross-reference record has the account id typed (CXACAIX NOTFND)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fff4ca8fd6f7"
+   ]
+  },
+  {
+   "id": "cotrn02c_27",
+   "keep": true,
+   "condition": "the read of the cross-reference by account fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fff4ca8fd6f7"
+   ]
+  },
+  {
+   "id": "cotrn02c_28",
+   "keep": true,
+   "condition": "no cross-reference record has the card number typed (CCXREF NOTFND)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:0805423580a6"
+   ]
+  },
+  {
+   "id": "cotrn02c_29",
+   "keep": true,
+   "condition": "the read of the cross-reference by card fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:0805423580a6"
+   ]
+  },
+  {
+   "id": "cotrn02c_30",
+   "keep": true,
+   "condition": "the backward browse from HIGH-VALUES finds no position (STARTBR NOTFND) while allocating the new id",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:1fbb0eda80a8"
+   ]
+  },
+  {
+   "id": "cotrn02c_31",
+   "keep": true,
+   "condition": "the browse of the transaction file fails with another response while allocating the new id",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:1fbb0eda80a8"
+   ]
+  },
+  {
+   "id": "cotrn02c_32",
+   "keep": true,
+   "condition": "the transaction is written: its new id is shown (a run-time value, returned as the program shows it)",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ]
+  },
+  {
+   "id": "cotrn02c_33",
+   "keep": true,
+   "condition": "another transaction already has the allocated id (WRITE DUPREC / DUPKEY), e.g. two adds at the same moment",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ]
+  },
+  {
+   "id": "cotrn02c_34",
+   "keep": true,
+   "condition": "the write of the transaction fails with another response",
+   "operations": [
+    "transactions.create"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:54eab5f9e7d7"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "actidin",
+   "kind": "numeric",
+   "params": {
+    "allow_blank": true
+   },
+   "message": "cotrn02c_4",
+   "lines": {
+    "from": 196,
+    "to": 203
+   },
+   "evidence": [
+    "ev:2b4318eee59f"
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "add_pf5_copy_last",
+   "kind": "conversation",
+   "about": {
+    "form": "transactions"
+   },
+   "question": "PF5 on the add screen (COPY-LAST-TRAN-DATA, lines 471-499) checks the account or card typed, reads the last transaction of the file (a backward browse from HIGH-VALUES) and copies its type, category, source, amount, description, dates and merchant into the inputs, then runs the ENTER path (which ends on the confirmation prompt, or adds when CONFIRM holds Y). It is a typing aid of the terminal, not an operation on the stored transactions, and no operation of the design runs it: proposed, the web form does not offer PF5 on the add screen. Agreed?",
+   "proposal": {
+    "aid": "PF5",
+    "screen": "screen:COTRN02.COTRN2A",
+    "does": null
+   },
+   "model_ids": [
+    "prog:COTRN02C#COPY-LAST-TRAN-DATA"
+   ],
+   "evidence": [
+    "ev:09f9c2b4db73",
+    "ev:b8815b12460b"
+   ]
+  }
+ ],
+ "review": []
+}

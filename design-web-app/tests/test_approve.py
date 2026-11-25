@@ -28,7 +28,7 @@ import report  # noqa: E402
 import validate  # noqa: E402
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
-USERS = 2       # the CardDemo users resource's index (the accounts and cards resources come first)
+USERS = 3       # the CardDemo users resource's index (the accounts, cards and transactions resources come first)
 
 
 def model(app):
@@ -428,7 +428,7 @@ def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
     sign_on = next(f for f in S["forms"] if f["kind"] == "login")
     assert [n["to"] for n in sign_on["navigation"]] == ["menus"]
     assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == [
-        "menus", "accounts", "cards", "card_view", "card_update"]
+        "menus", "accounts", "cards", "card_view", "card_update", "transactions", "bill_payment"]
 
 
 def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
@@ -462,7 +462,8 @@ def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
                                        for x in R["left_out"]]
     assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
     # its pages stay the role's
-    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts", "cards", "card_view", "card_update"]
+    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts", "cards", "card_view", "card_update",
+                                                                    "transactions", "bill_payment"]
     na = next(n for n in R["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["forms"] == [] and "options" not in na          # the menu's options went with it (R30)
     validate_openapi(api_of(design))
@@ -615,6 +616,11 @@ def test_openapi_is_resource_shaped(approved):
         ("get", "/cards/{key}"): "cards_read",
         ("put", "/cards/{key}"): "cards_update",
         ("get", "/cards/{key}/read_for_update"): "cards_read_for_update",
+        ("get", "/accounts/{key}/read_balance"): "accounts_read_balance",     # R36: the bill payment's own read
+        ("post", "/accounts/{key}/pay"): "accounts_pay",                       # an action keyed by the account
+        ("get", "/transactions"): "transactions_list",
+        ("post", "/transactions"): "transactions_create",                     # the key is allocated: no key in it
+        ("get", "/transactions/{key}"): "transactions_read",
     }
     read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
@@ -971,9 +977,10 @@ def test_account_resource_from_view_and_update_programs(approved):
     assert (res["store"], res["record"], res["key"]) == ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID")
     assert {n: (o["kind"], o["program"]) for n, o in ops.items()} == {
         "read": ("read", "prog:COACTVWC"), "read_for_update": ("read", "prog:COACTUPC"),
-        "update": ("update", "prog:COACTUPC")}
+        "update": ("update", "prog:COACTUPC"),
+        "read_balance": ("read", "prog:COBIL00C"), "pay": ("action", "prog:COBIL00C")}     # slice 3: bill payment
     assert not any(o.get("merged") for o in ops.values())                  # R36: reads by two programs stay apart
-    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
+    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC"}
     tables = {e["store"]: e for e in load(design, "entities.json")["entities"]}
     assert {"file:ACCTDAT", "file:CUSTDAT", "file:CCXREF"} <= set(tables)
     assert [p["store"] for p in tables["file:CCXREF"]["paths"]] == ["file:CXACAIX"]
@@ -1099,7 +1106,9 @@ def test_date_check_by_a_called_routine_becomes_a_date_rule(approved):
         assert r["screen"] == "screen:COACTUP.CACTUPA"
     signed = [r for r in form["rules"] if r["kind"] == "decimal"]
     assert {r["field"] for r in signed} == {"acrdlim", "acshlim", "acurbal", "acrcycr", "acrcydb"}
-    assert all(r["params"] == {"precision": 12, "scale": 2, "signed": True, "format": "numval-c"} for r in signed)
+    assert all(r["params"] == {"precision": 12, "scale": 2, "signed": True, "format": "numval-c", "currency": "$",
+                               "decimal_point": ".", "notation": {"from": "default", "why": "no SPECIAL-NAMES clause",
+                                                                  "evidence": ["ev:5c21ace74502"]}} for r in signed)
     states = next(r for r in form["rules"] if r["kind"] == "in" and r["field"] == "acsstte")
     assert "NY" in states["params"]["values"] and len(states["params"]["values"]) > 50
 
@@ -1160,7 +1169,8 @@ def test_the_information_line_is_returned(approved):
     the result names it and the API returns info_message."""
     _, _, ops = account_ops(approved["carddemo"])
     assert {n: o["conversation"]["result"].get("info_message") for n, o in ops.items()} == {
-        "read": "INFOMSG", "read_for_update": "INFOMSG", "update": "INFOMSG"}
+        "read": "INFOMSG", "read_for_update": "INFOMSG", "update": "INFOMSG",
+        "read_balance": None, "pay": None}              # the bill payment's map has one message line (ERRMSG)
     put = api_of(approved["carddemo"])["paths"]["/accounts/{key}"]["put"]
     assert {"message", "info_message"} <= set(ok_of(put)["properties"])
     users = api_of(approved["carddemo"])["paths"]["/users/{key}"]["put"]
@@ -1367,3 +1377,97 @@ def test_card_routes(approved):
     assert {(s["store"], s["access"]) for s in put["x-stores"]} == {("file:CARDDAT", "read"), ("file:CARDDAT", "rewrite")}
     assert "409" in put["responses"] and "not_confirmed" in put["responses"]["422"]["description"]
     assert paths["/cards"]["get"]["x-roles"] == ["user"]
+
+
+# --------------------------------------------------------------------------- slice 3: the written cases are accounted for
+
+CARDDEMO_CASES = Path(__import__("os").environ.get("CARDDEMO_CASES") or
+                      "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle/cases/carddemo")
+EMPTY_FORM = ("left_out", "the program's first entry shows its empty form: the client shows the form")
+NO_COMMAREA = ("left_out", "EIBCALEN 0 transfers to the sign-on: the API always gives the program its COMMAREA")
+OTHER_KEY = ("left_out", "a key the program does not test (WHEN OTHER): the web form offers only the keys it tests")
+# every written case of slice 3's transaction and bill payment programs: the design entry that runs it (an operation,
+# a form's key, a list's row action) or why the design does not
+SLICE3_CASES = {
+    "COTRN00C": {
+        "enter-from-tran-id": ("operation", "transactions.list"),
+        "enter-not-numeric": ("operation", "transactions.list"),
+        "enter-past-last-key": ("operation", "transactions.list"),      # the program abends (AEIP): the API's 500
+        "first-entry": ("operation", "transactions.list"),               # the first page from the start
+        "pf7-previous-page": ("operation", "transactions.list"),         # paging.previous_exchange
+        "pf8-next-page": ("operation", "transactions.list"),             # paging.next_exchange
+        "enter-select": ("row_action", "transactions", "rows", "transactions.read"),
+        "enter-invalid-selection": ("left_out", "the selection is row actions (S only): no other value is sent "
+                                                "(cotrn00c_2 dropped)"),
+        "pf7-at-top": ("left_out", "the first page has no previous cursor (S17): PF7 on it is never sent"),
+        "pf8-at-bottom": ("left_out", "the last page has no next cursor (the program's end flag, end_when): PF8 on "
+                                      "it is never sent"),
+        "no-commarea": NO_COMMAREA, "other-key": OTHER_KEY,
+        "pf3": ("key", "transactions", "screen:COTRN00.COTRN0A", "PF3"),
+    },
+    "COTRN01C": {
+        "enter-empty": ("operation", "transactions.read"),
+        "enter-found": ("operation", "transactions.read"),
+        "enter-not-found": ("operation", "transactions.read"),
+        "first-entry-selected": ("row_action", "transactions", "rows", "transactions.read"),
+        "first-entry-no-selection": EMPTY_FORM, "no-commarea": NO_COMMAREA, "other-key": OTHER_KEY,
+        "pf3-to-caller": ("key", "transactions", "screen:COTRN01.COTRN1A", "PF3"),
+        "pf3-to-menu": ("key", "transactions", "screen:COTRN01.COTRN1A", "PF3"),
+        "pf4-clear": ("key", "transactions", "screen:COTRN01.COTRN1A", "PF4"),
+        "pf5-to-list": ("key", "transactions", "screen:COTRN01.COTRN1A", "PF5"),
+    },
+    "COTRN02C": {
+        **{c: ("operation", "transactions.create") for c in (
+            "enter-account-not-found", "enter-account-not-numeric", "enter-add", "enter-amount-format",
+            "enter-card-not-found", "enter-card-type-empty", "enter-merchant-not-numeric", "enter-no-key",
+            "enter-orig-date-format", "enter-orig-date-invalid", "enter-type-not-numeric",
+            "enter-confirm-no")},       # N is blank to the program: the create's confirming exchange
+        "enter-confirm-invalid": ("left_out", "CONFIRM is the typed confirmation: only the conversation types it (Y), "
+                                              "no other value is ever sent (cotrn02c_3 dropped)"),
+        "pf5-copy-last": ("left_out", "PF5 (copy the last transaction into the inputs) is not offered: question "
+                                      "add_pf5_copy_last"),
+        "first-entry": EMPTY_FORM, "no-commarea": NO_COMMAREA, "other-key": OTHER_KEY,
+        "pf3": ("key", "transactions", "screen:COTRN02.COTRN2A", "PF3"),
+        "pf4-clear": ("key", "transactions", "screen:COTRN02.COTRN2A", "PF4"),
+    },
+    "COBIL00C": {
+        "enter-confirm-prompt": ("operation", "accounts.read_balance"),  # and accounts.pay's confirming exchange
+        "enter-empty": ("operation", "accounts.read_balance"),
+        "enter-nothing-to-pay": ("operation", "accounts.pay"),     # the confirming exchange: not_confirmed (S25)
+        "enter-pay": ("operation", "accounts.pay"),
+        "first-entry": EMPTY_FORM, "no-commarea": NO_COMMAREA, "other-key": OTHER_KEY,
+        "pf3": ("key", "bill_payment", None, "PF3"),
+        "pf4-clear": ("key", "bill_payment", None, "PF4"),
+    },
+}
+
+
+def test_every_written_case_of_the_transaction_and_payment_programs_has_its_design_entry(approved):
+    """Every written case (codemap-java oracle/cases/carddemo) of COTRN00C, COTRN01C, COTRN02C and COBIL00C is
+    matched by an entry of the approved design (an operation, a form's key, a list's row action) or a reason the design
+    does not run it, as slice 2's backend tests account for theirs."""
+    design = approved["carddemo"]
+    R, S = load(design, "resources.json"), load(design, "screens.json")
+    refs = {f"{r['name']}.{o['name']}" for r in R["resources"] for o in r["operations"]}
+    forms = {f["name"]: f for f in S["forms"]}
+    for prog, cases in SLICE3_CASES.items():
+        folder = CARDDEMO_CASES / prog
+        if not folder.is_dir():
+            pytest.skip(f"the CardDemo written cases are not at {CARDDEMO_CASES} (set CARDDEMO_CASES)")
+        written = sorted(x.name for x in folder.iterdir() if (x / "case.json").is_file())
+        assert sorted(cases) == written, prog
+        for name, entry in cases.items():
+            where = f"{prog}/{name}"
+            if entry[0] == "operation":
+                assert entry[1] in refs, where
+            elif entry[0] == "key":
+                f = forms[entry[1]]
+                assert any(k["aid"] == entry[3] and k.get("screen") == entry[2] and k["does"] for k in f["keys"]), where
+            elif entry[0] == "row_action":
+                lst = next(li for li in forms[entry[1]]["lists"] if li["name"] == entry[2])
+                assert any(a["form"] == entry[1] and
+                           next(e for e in forms[a["form"]]["entries"] if e["name"] == a["entry"])["operation"]
+                           == entry[3] for a in lst.get("actions") or []), where
+            else:
+                assert entry[0] == "left_out" and entry[1], where
+    assert "prog:CORPT00C" in {x["program"] for x in R["left_out"]}       # slice 3 Task 4 judges it

@@ -350,6 +350,7 @@ class Design:
             "screens": screens,
             "commarea": self.commarea(p),
             "stores": u.get("stores") or [],
+            "typed_confirm": self.program(p).typed_confirm(),
             "drafts": {"resources": resources, "form": form, "messages": self.messages_of(p),
                        "login": login if login and login.get("program") == p else None,
                        "claims": self.A.get("claims") or [],
@@ -798,6 +799,8 @@ class Placement:
             if not isinstance(conv, dict) or not isinstance(conv.get("exchanges"), list) or not conv["exchanges"] \
                     or not isinstance(conv.get("result"), dict):
                 self.bad(w + "/conversation", f"omits the conversation of {ref} (exchanges and result)")
+            if isinstance(conv, dict) and isinstance(conv.get("exchanges"), list):
+                self.check_typed_confirm(w, ref, kind, conv["exchanges"])
             if kind == "list" and not isinstance(x.get("paging"), dict):
                 self.bad(w + "/paging", f"a list needs its paging ({ref})")
             if kind != "list" and x.get("paging") is not None:
@@ -826,6 +829,33 @@ class Placement:
             if ref not in seen:
                 self.bad("answer/operations", f"omits the conversation of operation {ref}")
         return out
+
+    WRITING_KINDS = ("create", "update", "delete", "action")
+
+    def check_typed_confirm(self, w, ref, kind, exchanges):
+        """D2: a program that reads a map input as a typed confirmation (discover.Program.typed_confirm) runs its
+        writing operations with the confirmation typed: an exchange whose `fields_from` sets that map field to the
+        literal the program tests (`literal:<value>`), after an exchange the user confirms (`confirms`). The field
+        is never typed from the request, and an operation that does not write leaves it as the program finds it."""
+        tc = self.d.program(self.p).typed_confirm()
+        if not tc:
+            return
+        typed = [(i, f.get("from")) for i, e in enumerate(exchanges) if isinstance(e, dict)
+                 for f in e.get("fields_from") or [] if isinstance(f, dict) and f.get("map_field") == tc["map_field"]]
+        want = [f"literal:{v}" for v in tc["values"]]
+        for i, src in typed:
+            if src not in want:
+                self.bad(f"{w}/conversation/exchanges/{i}/fields_from",
+                         f"{tc['map_field']} is the program's typed confirmation (lines {tc['lines']['from']}-"
+                         f"{tc['lines']['to']}): it takes {' or '.join(want)}, not {src}")
+            elif not any(isinstance(e, dict) and e.get("confirms") for e in exchanges[:i]):
+                self.bad(f"{w}/conversation/exchanges/{i}",
+                         f"types the confirmation {tc['map_field']} with no earlier exchange the user confirms "
+                         f"(confirms, confirm_message: the program's prompt)")
+        if kind in self.WRITING_KINDS and not any(src in want for _, src in typed):
+            self.bad(f"{w}/conversation", f"{ref} writes only once the confirmation {tc['map_field']} is typed "
+                                          f"(lines {tc['lines']['from']}-{tc['lines']['to']}): its writing exchange "
+                                          f"sets it to literal:{tc['literal']}, after a confirming exchange")
 
     def check_merge(self, m, reviewed):
         if m is None:
@@ -1000,6 +1030,12 @@ class Placement:
                 for problem in validate.pattern_problems(x["params"].get("regex"), x["params"].get("example"),
                                                          max(sizes) if sizes else None):
                     self.bad(w + "/params", f"form {form.get('name')}, field {x.get('field')}, pattern rule: {problem}")
+            elif x.get("kind") == "decimal":
+                have = self.d.program(self.p).notation()
+                for k in ("currency", "decimal_point", "notation"):
+                    if k in x["params"] and x["params"][k] != have[k]:
+                        self.bad(f"{w}/params/{k}", f"is {x['params'][k]!r}, the program's is {have[k]!r} "
+                                                    f"(place.py writes it from the program's SPECIAL-NAMES)")
             msg = None
             if x.get("message") is not None:
                 if x["message"] not in self.own_msgs:
@@ -1629,6 +1665,8 @@ class Placement:
             params = dict(x["params"])
             if "messages" in params:
                 params["messages"] = {k: texts[k] for k in params["messages"]}
+            if x["kind"] == "decimal":
+                params.update(self.d.program(self.p).notation())
             rule = {"field": x["field"], **({"id": x["id"]} if x.get("id") is not None else {}),
                     "kind": x["kind"], "params": params,
                     "message": texts["message"] if not unresolved else None, "origin": "program",

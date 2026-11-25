@@ -4,7 +4,6 @@
   {
    "resource": "acctdat",
    "name": "accounts",
-   "key": "cpy:CVACT01Y#ACCT-ID",
    "evidence": [
     "ev:4929bb313155",
     "ev:23c7203f368a"

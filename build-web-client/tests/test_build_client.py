@@ -201,7 +201,8 @@ def test_routes_and_the_login(built):
                               {"claim": None, "values": None, "unknown": False, "form": "main_menu"}]
     assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
     assert L["access"] == {"admin": ["admin_menu", "users"],
-                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update"]}
+                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update", "transactions",
+                                    "bill_payment"]}
     ops = m["operations"]
     assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
         ("POST", "/session")
@@ -212,7 +213,10 @@ def test_routes_and_the_login(built):
         "accounts.read": ("GET", "/accounts/{key}"), "accounts.update": ("PUT", "/accounts/{key}"),
         "accounts.read_for_update": ("GET", "/accounts/{key}/read_for_update"),
         "cards.list": ("GET", "/cards"), "cards.read": ("GET", "/cards/{key}"), "cards.update": ("PUT", "/cards/{key}"),
-        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update")}
+        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update"),
+        "accounts.pay": ("POST", "/accounts/{key}/pay"), "accounts.read_balance": ("GET", "/accounts/{key}/read_balance"),
+        "transactions.list": ("GET", "/transactions"), "transactions.create": ("POST", "/transactions"),
+        "transactions.read": ("GET", "/transactions/{key}")}
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -381,7 +385,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 14
+    assert text.count('as unknown as Call,') == 19
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -445,6 +449,8 @@ def fixture_names():
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
                "cards",                            # English word (the client shows a list as cards on phones)
+               "transactions",                     # CICS's own word (the model's and resources.json transactions)
+               "mid",                              # a message id's variable name in the scripts (also a map field)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update",                  # the converted runtime's KeyedStore call
                "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)
@@ -541,7 +547,11 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     ops = m["operations"]
     assert ops["accounts.update"]["confirm"] == {"message": "coactupc_29", "text": "Changes validated.Press F5 to save"}
     assert ops["cards.update"]["confirm"]["text"] == "Changes validated.Press F5 to save"
-    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.update", "cards.update"]
+    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.pay", "accounts.update", "cards.update",
+                                                          "transactions.create"]
+    # slice 3: a typed confirmation is the program's prompt too (D2)
+    assert ops["transactions.create"]["confirm"]["text"] == "Confirm to add this transaction..."
+    assert ops["accounts.pay"]["confirm"]["text"] == "Confirm to make a bill payment..."
     cards = next(li for s in form(m, "cards")["screens"] for li in s["lists"])
     assert cards["filters"] == [{"field": "acctsid", "query": "acctsid", "rules": ["account_filter_digits"]},
                                 {"field": "cardsid", "query": "cardsid", "rules": ["card_filter_digits"]}]

@@ -892,7 +892,10 @@
                         "type": "object",
                         "required": [
                           "precision",
-                          "scale"
+                          "scale",
+                          "currency",
+                          "decimal_point",
+                          "notation"
                         ],
                         "properties": {
                           "precision": {
@@ -917,6 +920,43 @@
                               "numval-c"
                             ],
                             "description": "the text the program tests with FUNCTION TEST-NUMVAL (spaces around, a leading or trailing sign, a decimal point) or TEST-NUMVAL-C (also a currency sign, comma separators, CR / DB); absent: digits with an optional decimal point (and sign when signed)"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "the program's currency sign (SPECIAL-NAMES CURRENCY SIGN IS; default $)"
+                          },
+                          "decimal_point": {
+                            "enum": [
+                              ".",
+                              ","
+                            ],
+                            "description": "the program's decimal point (`,` with SPECIAL-NAMES DECIMAL-POINT IS COMMA, which also makes `.` the separator of thousands; default `.`)"
+                          },
+                          "notation": {
+                            "type": "object",
+                            "required": [
+                              "from",
+                              "why",
+                              "evidence"
+                            ],
+                            "properties": {
+                              "from": {
+                                "enum": [
+                                  "special_names",
+                                  "default"
+                                ]
+                              },
+                              "why": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "evidence": {
+                                "$ref": "common.schema.json#/$defs/evidence"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "where currency and decimal_point come from: the program's SPECIAL-NAMES clauses, or the language's defaults when it has none (why: what the program's text holds)"
                           }
                         },
                         "additionalProperties": false

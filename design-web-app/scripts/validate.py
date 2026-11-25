@@ -559,6 +559,11 @@ class Cross:
             for k, v in enumerate(o.get("version") or []):
                 self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
                 self.anyid(f"{op}/version/{k}/field", v["field"])
+            if o.get("key_from") == "allocated" and r.get("key"):
+                for k, q in enumerate(o["request"]):
+                    if q.get("field") == r["key"]:
+                        self.bad(f"{op}/request/{k}", f"{ref} allocates its key (key_from allocated): no request "
+                                                      f"field gives the key {r['key']}")
             replayed = None
             if "uses_version" in o:
                 target = self.ops.get(o["uses_version"])

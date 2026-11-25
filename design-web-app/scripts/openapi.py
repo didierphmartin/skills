@@ -375,6 +375,8 @@ class Api:
         op = {"operationId": f"{r['name']}_{o['name']}", "tags": [r["name"]],
               "summary": summary(r, o, sign_on),
               "x-kind": o["kind"], "x-operation": ref, "x-program": o["program"], "x-forms": forms}
+        if o.get("key_from"):
+            op["x-key-from"] = o["key_from"]       # a create: `allocated` when the program gives the new key
         params = []
         if keyed is not None:
             params.append({**self.key_parameter(r), "x-request-field": keyed["name"]})

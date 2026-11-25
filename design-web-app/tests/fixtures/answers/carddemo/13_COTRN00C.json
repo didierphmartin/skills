@@ -1,0 +1,387 @@
+{
+ "program": "prog:COTRN00C",
+ "resources": [
+  {
+   "resource": "transact",
+   "name": "transactions",
+   "evidence": [
+    "ev:2edce0afc66f",
+    "ev:8543b5ecfb63"
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "operation": "transact.list",
+   "name": "list",
+   "kind": "list",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "TRNIDIN",
+        "from": "request.trnidin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program sends the list screen: up to 10 transactions from the typed transaction id (from the first when it is empty), or a message"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "PAGENUM",
+       "to": "page"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": [],
+     "rows": {
+      "list": "rows",
+      "columns": [
+       {
+        "column": "trnid",
+        "to": "transaction_id"
+       },
+       {
+        "column": "tdate",
+        "to": "tran_date"
+       },
+       {
+        "column": "tdesc",
+        "to": "tran_description"
+       },
+       {
+        "column": "tamt",
+        "to": "tran_amount"
+       }
+      ]
+     }
+    }
+   },
+   "paging": {
+    "page_size": 10,
+    "order": [
+     {
+      "field": "cpy:CVTRA05Y#TRAN-ID",
+      "direction": "asc"
+     }
+    ],
+    "cursor_keys": [
+     {
+      "name": "first",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+     },
+     {
+      "name": "last",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+     },
+     {
+      "name": "page",
+      "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+     },
+     {
+      "name": "more",
+      "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+     }
+    ],
+    "next_from": [
+     {
+      "key": "first",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+     },
+     {
+      "key": "last",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+     },
+     {
+      "key": "page",
+      "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+     },
+     {
+      "key": "more",
+      "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+     }
+    ],
+    "previous_from": [
+     {
+      "key": "first",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST"
+     },
+     {
+      "key": "last",
+      "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST"
+     },
+     {
+      "key": "page",
+      "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM"
+     },
+     {
+      "key": "more",
+      "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG"
+     }
+    ],
+    "next_exchange": {
+     "aid": "PF8",
+     "fields_from": [],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+       "from": "literal:1"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST",
+       "from": "cursor.first"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST",
+       "from": "cursor.last"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the next 10 transactions after the last one shown, or says it is at the bottom"
+    },
+    "previous_exchange": {
+     "aid": "PF7",
+     "fields_from": [],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+       "from": "literal:1"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-TRNID-FIRST",
+       "from": "cursor.first"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-TRNID-LAST",
+       "from": "cursor.last"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-PAGE-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the 10 transactions before the first one shown, or says it is at the top"
+    },
+    "end_when": {
+     "field": "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+     "values": [
+      "N"
+     ],
+     "model_ids": [
+      "prog:COTRN00C#CDEMO-CT00-NEXT-PAGE-FLG",
+      "prog:COTRN00C#PROCESS-PAGE-FORWARD"
+     ],
+     "evidence": [
+      "ev:0de138725b15",
+      "ev:aa2e34d80fc6"
+     ]
+    }
+   },
+   "evidence": [
+    "ev:571acde6db50",
+    "ev:2edce0afc66f",
+    "ev:809a9e6faefe",
+    "ev:6ed2f456bc60",
+    "ev:aa2e34d80fc6",
+    "ev:813338f04065"
+   ]
+  }
+ ],
+ "merge": {
+  "question": "merge_transact_forms",
+  "merge": true,
+  "name": "transactions",
+  "title": "Transactions",
+  "why": "the three programs list, show and add the records of the same transaction file; the list's selection (S) transfers to the view program",
+  "evidence": [
+   "ev:2edce0afc66f",
+   "ev:6fffe3d7bf63"
+  ]
+ },
+ "form": {
+  "name": "transactions",
+  "title": "Transactions",
+  "labels": {
+   "trnidin": "Start from Tran ID",
+   "sel": "Select"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Search",
+    "does": "entry",
+    "target": "list"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "navigate",
+    "target": "main_menu"
+   },
+   "PF7": {
+    "label": "Previous page",
+    "does": "page_previous",
+    "target": null
+   },
+   "PF8": {
+    "label": "Next page",
+    "does": "page_next",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:571acde6db50",
+   "ev:cd25145e42f7",
+   "ev:9c05df1caa94",
+   "ev:58cb2dc874cc"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cotrn00c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:571acde6db50"
+   ]
+  },
+  {
+   "id": "cotrn00c_2",
+   "keep": false,
+   "why": "the selection is row actions (S only, one row per button): a row button cannot send another value, so this check cannot fail",
+   "evidence": [
+    "ev:2edce0afc66f"
+   ]
+  },
+  {
+   "id": "cotrn00c_3",
+   "keep": true,
+   "condition": "the transaction id typed to start from is not numeric",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:2edce0afc66f"
+   ]
+  },
+  {
+   "id": "cotrn00c_4",
+   "keep": true,
+   "condition": "PF7 on the first page",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:809a9e6faefe"
+   ]
+  },
+  {
+   "id": "cotrn00c_5",
+   "keep": true,
+   "condition": "PF8 when the program found no next page",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:6ed2f456bc60"
+   ]
+  },
+  {
+   "id": "cotrn00c_6",
+   "keep": true,
+   "condition": "the browse finds no transaction from the starting id (STARTBR NOTFND)",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:dbdbe0130f43"
+   ]
+  },
+  {
+   "id": "cotrn00c_7",
+   "keep": true,
+   "condition": "the browse of the transaction file fails with another response",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:dbdbe0130f43",
+    "ev:47987b3f4ea7",
+    "ev:31ff6ef7085f"
+   ]
+  },
+  {
+   "id": "cotrn00c_8",
+   "keep": true,
+   "condition": "reading forward reaches the end of the transaction file (READNEXT ENDFILE)",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:47987b3f4ea7"
+   ]
+  },
+  {
+   "id": "cotrn00c_9",
+   "keep": true,
+   "condition": "reading backward reaches the start of the transaction file (READPREV ENDFILE)",
+   "operations": [
+    "transact.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:31ff6ef7085f"
+   ]
+  }
+ ],
+ "rules": [],
+ "row_actions": [
+  {
+   "list": "rows",
+   "column": "sel",
+   "values": [
+    "S",
+    "s"
+   ],
+   "label": "View",
+   "program": "prog:COTRN01C",
+   "key_from": "trnid",
+   "lines": {
+    "from": 185,
+    "to": 195
+   },
+   "evidence": [
+    "ev:2edce0afc66f",
+    "ev:6fffe3d7bf63"
+   ]
+  }
+ ],
+ "filters": [],
+ "questions": [],
+ "review": []
+}

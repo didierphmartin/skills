@@ -273,7 +273,9 @@ class Program:
         self.name = self.u.get("name") or uid.split(":", 1)[-1]
         self._names = ex.names(uid)
         lines = cobol_scan.code_lines(ex.source(uid), cobol_scan.source_format(self.u), self.u.get("file"))
-        self.scan = cobol_scan.Scan(cobol_scan.procedure(cobol_scan.tokens(lines)), self.resolve)
+        toks = cobol_scan.tokens(lines)
+        self.special = cobol_scan.special_names(toks)
+        self.scan = cobol_scan.Scan(cobol_scan.procedure(toks), self.resolve)
         self.into = {}   # target id -> [source ids]
         self.lits = {}   # target id -> [(text, line, explicit)]
         self.strings = {}  # target id -> the texts STRING ... INTO gives it
@@ -315,11 +317,12 @@ class Program:
                             if s.get("layout") == "map" and s.get("screen") in ex.screens]
 
     def unprotected(self):
-        """{map field name: evidence} of the fields of the program's maps that the map protects but the program
-        makes typable at run time: it MOVEs an attribute constant that leaves a field unprotected
-        (Export.typable_constants, e.g. DFHBMFSE) into the field's attribute byte (the symbolic map's `<name>A`),
-        and it MOVEs the field's input (`<name>I`) somewhere (it reads what is typed). The evidence is the MOVEs'
-        routines'."""
+        """{(screen id, map field name): evidence} of the fields of the program's maps that the map protects but the
+        program makes typable at run time: it MOVEs an attribute constant that leaves a field unprotected
+        (Export.typable_constants, e.g. DFHBMFSE) into the field's attribute byte (that map's symbolic `<name>A`),
+        and it MOVEs the field's input (that map's `<name>I`) somewhere (it reads what is typed). Keyed by map: a
+        field of the same name on another map of the program is that map's own (its symbolic fields are other
+        fields). The evidence is the MOVEs' routines'."""
         if hasattr(self, "_unprotected"):
             return self._unprotected
         typable = self.ex.typable_constants()
@@ -341,7 +344,7 @@ class Program:
                     if src[0] in ("unknown", "id") and str(src[1]).upper() in typable and attr & set(targets):
                         ev += (self.routine_at(line) or {}).get("evidence") or []
                 if ev:
-                    out[name] = sorted(set(ev))
+                    out[(sid, name)] = sorted(set(ev))
         self._unprotected = out
         return out
 
@@ -505,6 +508,176 @@ class Program:
         return {"program": self.id, "parts": parts, "model_ids": sorted({self.id, *(p["field"] for p in parts)}),
                 "evidence": sorted(set(ev))}
 
+    # the language's notation when SPECIAL-NAMES says nothing (IBM Enterprise COBOL Language Reference,
+    # "SPECIAL-NAMES paragraph": CURRENCY SIGN omitted -> the dollar sign; DECIMAL-POINT IS COMMA omitted -> the period)
+    DEFAULT_CURRENCY, DEFAULT_DECIMAL_POINT = "$", "."
+
+    def notation(self):
+        """The currency sign and decimal point the program's numeric edits use: {currency, decimal_point, notation
+        {from, why, evidence}}: from its SPECIAL-NAMES clauses (CURRENCY SIGN, DECIMAL-POINT IS COMMA), each one not
+        stated being the language's default; `from: default` when it has no SPECIAL-NAMES paragraph. Evidence: the
+        program's (its text holds the clauses, or none)."""
+        sp = self.special
+        ev = list(self.u.get("evidence") or [])
+        if sp is None:
+            return {"currency": self.DEFAULT_CURRENCY, "decimal_point": self.DEFAULT_DECIMAL_POINT,
+                    "notation": {"from": "default", "why": "no SPECIAL-NAMES clause", "evidence": ev}}
+        said = [f"CURRENCY SIGN IS '{sp['currency']}'" if sp["currency"] else "no CURRENCY SIGN (default $)",
+                "DECIMAL-POINT IS COMMA" if sp["decimal_point"] else "no DECIMAL-POINT IS COMMA (default .)"]
+        return {"currency": sp["currency"] or self.DEFAULT_CURRENCY,
+                "decimal_point": sp["decimal_point"] or self.DEFAULT_DECIMAL_POINT,
+                "notation": {"from": "special_names" if sp["currency"] or sp["decimal_point"] else "default",
+                             "why": f"SPECIAL-NAMES (line {sp['lines'][0]}): {'; '.join(said)}", "evidence": ev}}
+
+    def commarea_pieces(self):
+        """The items the program reads its COMMAREA into by reference modification (`MOVE DFHCOMMAREA(start:length)
+        TO <item>`), in line order."""
+        ca = next((f["id"] for f in self.u.get("fields") or [] if f.get("lang_kind") == "cobol.cics-commarea"),
+                  None)
+        out = []
+        for _, (src, src_rm), targets in self.scan.slices:
+            if src == ca and src_rm is not None:
+                out += [t for t, _ in targets if t not in out]
+        return out
+
+    WRITES = {"WRITE", "REWRITE", "DELETE"}
+
+    def performs(self):
+        """{routine id: [(line, routine id)]}: the PERFORMs of each routine (the model's routine calls)."""
+        out = {}
+        for r in self.u.get("routines") or []:
+            for c in r.get("calls") or []:
+                for t in c.get("candidates") or ([c["target"]] if c.get("target") else []):
+                    if t.startswith(self.id + "#") and isinstance(c.get("line"), int):
+                        out.setdefault(r["id"], []).append((c["line"], t))
+        return out
+
+    def writing_routines(self):
+        """The routines that run a file WRITE, REWRITE or DELETE, themselves or through the routines they PERFORM."""
+        calls = self.performs()
+        direct = {r["id"] for r in self.u.get("routines") or []
+                  if any(c.get("command") in self.WRITES and str(c.get("target") or "").startswith("file:")
+                         for c in r.get("commands") or [])}
+        out, changed = set(direct), True
+        while changed:
+            changed = False
+            for rid, cs in calls.items():
+                if rid not in out and any(t in out for _, t in cs):
+                    out.add(rid)
+                    changed = True
+        return out
+
+    def allocated_keys(self):
+        """{(store, key field): evidence} of the keys the program allocates for a WRITE (D1): it moves HIGH-VALUES
+        into the key field, browses the store backwards from there (STARTBR and READPREV by that key, ENDBR; no
+        READNEXT or RESETBR on the store), steps the key read by a constant (`ADD n TO` the key, or a field the key
+        is moved to and back from) and WRITEs the store by that key. The new record's key is the last one plus the
+        step: no map input gives it. Evidence: the commands and the routines of the MOVE and the ADD."""
+        cmds = {}
+        for r, c in self.file_commands():
+            cmds.setdefault(c["target"], []).append(c)
+        out = {}
+        for store, cs in cmds.items():
+            by = {}
+            for c in cs:
+                key = ((c.get("options") or {}).get("RIDFLD") or {}).get("field")
+                by.setdefault(c.get("command"), []).append((c, key))
+            if by.get("READNEXT") or by.get("RESETBR") or not by.get("ENDBR"):
+                continue
+            for w, key in by.get("WRITE", []):
+                if not key or not any(k == key for _, k in by.get("STARTBR", [])) \
+                        or not any(k == key for _, k in by.get("READPREV", [])):
+                    continue
+                high = [line for line, src, targets in self.scan.moves
+                        if src[0] == "fig" and src[1] in ("HIGH-VALUE", "HIGH-VALUES") and key in targets]
+                fwd = self.reaches(key)
+                step = [line for line, n, targets in self.scan.adds if n > 0 and any(
+                    t == key or (t in fwd and key in self.reaches(t)) for t in targets)]
+                if not high or not step:
+                    continue
+                ev = [x for c, _ in [*by["STARTBR"], *by["READPREV"], *by["ENDBR"], (w, key)]
+                      for x in c.get("evidence") or []]
+                ev += [x for line in high + step for x in (self.routine_at(line) or {}).get("evidence") or []]
+                out[(store, key)] = list(dict.fromkeys(ev))
+        return out
+
+    def _literals(self, toks):
+        """The literal texts of a WHEN condition that is one literal, else None."""
+        if len(toks) == 1 and toks[0][0] == "lit":
+            return [toks[0][1]]
+        return None
+
+    def _tested_literals(self, cond):
+        """(field id, [literal texts]) of a condition `<data name> [IS] = <literal> [OR <literal>]...`, else None."""
+        fid, j = self.scan._ident_in(cond, 0)
+        if fid is None:
+            return None
+        if j < len(cond) and cond[j][1] == "IS":
+            j += 1
+        if j < len(cond) and cond[j][1] in ("=", "EQUAL", "EQUALS"):
+            j += 1
+            if j < len(cond) and cond[j][1] == "TO":
+                j += 1
+        else:
+            return None
+        values = []
+        while j < len(cond) and cond[j][0] == "lit":
+            values += self._literals([cond[j]])
+            j += 1
+            if j < len(cond) and cond[j][1] == "OR":
+                j += 1
+            else:
+                break
+        return (fid, values) if values and j == len(cond) else None
+
+    def typed_confirm(self):
+        """The map input the program reads as a typed confirmation (D2), or None: an input whose value the program
+        never moves anywhere, only tests against literals (`EVALUATE <input> WHEN <literal>...` or `IF <input> =
+        <literal> [OR <literal>]`), where exactly one branch so tested leads to a file write: it PERFORMs a routine
+        that writes, or sets a condition (`SET <name> TO TRUE`) that an `IF <name>` tests before PERFORMing one.
+        -> {map_field, screen, values (the literals of that branch, in order), literal (the first), lines {from,
+        to}, evidence}; None when no input or several inputs qualify."""
+        inputs = self.screen_inputs()
+        by_fid = {fid: name for name, (_, fid) in inputs.items()}
+        moved = {s[1] for _, s, _ in self.scan.moves if s[0] == "id"}
+        writing = self.writing_routines()
+        performs = [(line, t) for cs in self.performs().values() for line, t in cs]
+
+        def writes_in(arm):
+            return [line for line, t in performs if t in writing and self.scan.in_arm(line, arm)]
+        found = {}
+        for arm, a in self.scan.arms.items():
+            tested = None
+            if a["kind"] == "when" and a["subject"]:
+                fid, j = self.scan._ident_in(a["subject"], 0)
+                lits = [self._literals(c) for c in a["conds"]]
+                if fid in by_fid and j == len(a["subject"]) and lits and None not in lits:
+                    tested = (fid, [x for x in lits for x in x])
+            elif a["kind"] in ("if", "when") and len(a["conds"]) == 1:
+                tested = self._tested_literals(a["conds"][0])
+            if not tested or tested[0] not in by_fid or tested[0] in moved:
+                continue
+            lines = writes_in(arm)
+            if not lines:
+                names = {n for line, ns in self.scan.sets if self.scan.in_arm(line, arm) for n in ns}
+                for other, b in self.scan.arms.items():
+                    if b["kind"] == "if" and [x[1] for x in b["conds"][0]] in ([n] for n in names):
+                        lines += writes_in(other)
+            if lines:
+                found.setdefault(tested[0], []).append((arm, tested[1], lines))
+        if len(found) != 1:
+            return None
+        fid, arms = next(iter(found.items()))
+        if len(arms) != 1:
+            return None
+        arm, values, lines = arms[0]
+        test = sorted(line for line in self.scan.branches if self.scan.in_arm(line, arm))
+        at = [*test, *lines]
+        ev = [x for line in at for x in (self.routine_at(line) or {}).get("evidence") or []]
+        name = by_fid[fid]
+        return {"map_field": name, "screen": inputs[name][0], "values": values, "literal": values[0],
+                "lines": {"from": min(at), "to": max(at)}, "evidence": list(dict.fromkeys(ev))}
+
     def file_commands(self):
         return [(r, c) for r, c in self.commands
                 if c.get("command") in FILE_COMMANDS and str(c.get("target") or "").startswith("file:")]
@@ -536,8 +709,10 @@ class Discovery:
         self.progs = {uid: Program(ex, uid) for uid in ex.units}
         # a field the map protects but a program of the map makes typable and reads is an input (with the MOVEs'
         # evidence): computed for every program first, then marked on the screens
-        typable = {(sid, name): ev for p in self.progs.values() for name, ev in p.unprotected().items()
-                   for sid in p.map_screens}
+        typable = {}
+        for p in self.progs.values():
+            for at, ev in p.unprotected().items():
+                typable[at] = sorted(set(typable.get(at, [])) | set(ev))
         for (sid, name), ev in typable.items():
             for f in self.ex.screens[sid].get("fields") or []:
                 if f.get("name") == name:
@@ -558,6 +733,10 @@ class Discovery:
 
     def header(self, doc):
         return {**HEADER, "document": doc, "model": {"index_id": self.ex.index_id}}
+
+    def typed_confirm(self, uid):
+        """The program's typed confirmation (Program.typed_confirm), for the screen programs only."""
+        return self.progs[uid].typed_confirm() if uid in self.ex.screen_programs else None
 
     # -- which programs a screen program's request runs
     def reached(self, uid):
@@ -798,7 +977,17 @@ class Discovery:
         """The store a screen program's request is about: the one store (a base store, not through an
         alternate-index path) some command of the request reads, rewrites or deletes by a key a map input reaches.
         A store read through a path, or by a key taken from stored data, is a store the request reaches beside it.
-        None when no store or several stores are so keyed (each store is then a resource of the program)."""
+        Before that rule: a request that WRITEs one store and only READs the others (e.g. a cross-reference looked
+        up before an add) is about the store it writes; the others are reads of its stores[]. None when no store or
+        several stores are so keyed (each store is then a resource of the program)."""
+        bases = {self.base_of(e["store"], e["record"]) for e in effects}
+        cmds = {}
+        for e in effects:
+            cmds.setdefault(self.base_of(e["store"], e["record"]), set()).add(
+                (e["command"].get("command") or "").upper())
+        written = [b for b, cs in cmds.items() if "WRITE" in cs]
+        if len(written) == 1 and len(bases) > 1 and all(cs <= {"READ"} for b, cs in cmds.items() if b != written[0]):
+            return written[0]       # an add that looks other records up first: they are its stores[] reads
         typed = self.typed_keys(self.progs[uid])
         keyed = set()
         for e in effects:
@@ -807,7 +996,6 @@ class Discovery:
                 continue
             if self.aliases(e["key"]) & typed:
                 keyed.add(base)
-        bases = {self.base_of(e["store"], e["record"]) for e in effects}
         return next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
 
     def stores_of(self, uid):
@@ -973,25 +1161,46 @@ class Discovery:
                 for_update = any(e["command"]["command"] == "READ" and (e["command"].get("options") or {}).get("UPDATE")
                                  for e in es)
                 kinds = {}  # kind -> None (the rule holds) or why it is only proposed
+                base = {}   # kind -> the operation's name before the program is added to it (else the kind)
+                allocated = {k: ev for u in self.reached(uid) for k, ev in self.progs[u].allocated_keys().items()
+                             if k[0] in {e["store"] for e in es}}
+                alloc_keys = {k for _, k in allocated}
+                # the browse of a key allocation (HIGH-VALUES, READPREV, ENDBR, then WRITE by the key + 1) is no list
+                browse = [e for e in es if e["command"]["command"] in BROWSE
+                          and not (e["command"]["command"] in ("STARTBR", "READPREV") and e["key"] in alloc_keys)]
+                writes_beside = sorted({e["store"] for e in effs if e["command"]["command"] == "WRITE"
+                                        and self.base_of(e["store"], e["record"]) != r["store"]})
                 if login_prog == uid and r["store"] == self.login["store"]:
                     kinds["action"] = None
+                    base["action"] = SIGN_ON
                 else:
-                    if cmds & BROWSE:
+                    if browse:
                         kinds["list"] = None if self._selects(self.progs[uid]) else (
                             "it browses the store but its screen has no repeated rows with an input to select one")
                     if "WRITE" in cmds:
                         kinds["create"] = None
                     if "READ" in cmds:
                         kinds["read"] = None
-                    if "REWRITE" in cmds:
+                    if "REWRITE" in cmds and for_update and writes_beside:
+                        kinds["action"] = (f"it rewrites the record it read for update and, in the same request, "
+                                           f"writes a new record of {', '.join(writes_beside)}: an action (e.g. a "
+                                           f"payment recorded as a new record) rather than an update of the record")
+                        base["action"] = "action"
+                    elif "REWRITE" in cmds:
                         kinds["update"] = None if for_update else "it rewrites with no READ UPDATE before"
                     if "DELETE" in cmds:
                         kinds["delete"] = None
                 for kind in sorted(kinds, key=KIND_ORDER.index):
-                    op = self._operation(r, uid, kind, es)
+                    op = self._operation(r, uid, kind, es, base.get(kind, kind))
                     op["_why"] = kinds[kind]
                     if kinds[kind]:
                         op["decided_by"] = "discovery-proposal"
+                    if kind == "create":
+                        mine = {k: ev for k, ev in allocated.items() if k[0] == r["store"] or
+                                self.base_of(k[0], r["record"]) == r["store"]}
+                        op["key_from"] = "allocated" if mine else "request"
+                        if mine:
+                            op["evidence"] = _ev([*op["evidence"], *(x for ev in mine.values() for x in ev)])
                     r["operations"].append(op)
         for r in self.resources:
             taken = set()
@@ -1013,14 +1222,17 @@ class Discovery:
                         return True
         return False
 
-    def _operation(self, r, uid, kind, es):
+    def _operation(self, r, uid, kind, es, base):
         p = self.progs[uid]
         units = sorted({e["unit"] for e in es})
         ev = []
         for e in es:
             ev += e["command"].get("evidence") or []
+        confirm = self.typed_confirm(uid)
+        if confirm:
+            ev += confirm["evidence"]
         ambiguous = []
-        op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
+        op = {"_base": base, "name": None, "kind": kind, "program": uid,
               "request": self._request(p, r, ambiguous), "_ambiguous": ambiguous, "conversation": None,
               "model_ids": sorted({uid, r["store"], *units, *(e["store"] for e in es)}), "evidence": _ev(ev),
               "stores": self.stores_of(uid), "decided_by": "discovery"}
@@ -1029,7 +1241,8 @@ class Discovery:
         return op
 
     def _request(self, p, r, ambiguous=None):
-        """One request field per map input outside the repeated rows: the record field the input is moved to (or
+        """One request field per map input outside the repeated rows (a typed confirmation aside, D2: the
+        conversation types its literal): the record field the input is moved to (or
         the resource key when it reaches the key a command on the resource's own store reads by, or a path's key
         field when it reaches the key a command through that path reads by), else null. An input reaching keys
         that stand for different fields is null and listed in `ambiguous` [(index, name, fields)] (a question)."""
@@ -1047,9 +1260,10 @@ class Discovery:
             for a in self.aliases(k) - {k}:
                 stands.setdefault(a, set()).update(stands[k])
         repeated = self._repeated_names(p)
+        confirm = self.typed_confirm(getattr(p, "id", None))
         out, taken = [], set()
         for name, (sid, fid) in sorted(p.screen_inputs().items(), key=lambda kv: self._pos(kv[1][0], kv[0])):
-            if name in repeated:
+            if name in repeated or (confirm and (sid, name) == (confirm["screen"], confirm["map_field"])):
                 continue
             reached = p.reaches(fid)
             field = sorted(f for f in reached if f in rfields and f != r["record"])
@@ -1100,6 +1314,7 @@ class Discovery:
         screens = p.map_screens
         fields, lists, rules = [], [], []
         taken = set()
+        confirm = self.typed_confirm(p.id)
         for sid in screens:
             s = self.ex.screens[sid]
             repeated = {n for rep in s.get("repeats") or [] for c in _columns(rep) for n in c["names"]}
@@ -1107,6 +1322,8 @@ class Discovery:
             for f in s.get("fields") or []:
                 if not f.get("name") or f["name"] in repeated:
                     continue
+                if confirm and (sid, f["name"]) == (confirm["screen"], confirm["map_field"]):
+                    continue        # a typed confirmation (D2): the client confirms, the conversation types it
                 field_name = name_of(f["name"])
                 if field_name in taken and any(x["name"] == field_name and x["screen"] == sid for x in fields):
                     continue
@@ -1824,7 +2041,10 @@ class Discovery:
     def _grouping(self):
         login = self.login["program"] if self.login else None
         for r in self.resources:
-            programs = sorted({o["program"] for o in r["operations"]} - {login})
+            # a program running an action on the resource (a sign-on, a payment: no plain CRUD step) keeps its own
+            # page, as the login does
+            acting = {o["program"] for o in r["operations"] if o["kind"] == "action"}
+            programs = sorted({o["program"] for o in r["operations"]} - {login} - acting)
             if len(programs) > 1:
                 i = next(k for k, f in enumerate(self.forms) if f["resource"] == r["name"] and f["kind"] != "login")
                 self.ask(f"merge_{r['name']}_forms", "grouping", "screens.json", f"/forms/{i}",
@@ -1880,6 +2100,22 @@ class Discovery:
                          f"resource of its own) name no key field inside the record {r['record']}"
                          + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
                          r["key"], [r["store"], r["record"]], ev)
+        for uid in sorted(self.progs):
+            prog = self.progs[uid]
+            pieces = prog.commarea_pieces()
+            if len(pieces) >= 2 and prog.commarea_layout() is None:
+                rets = [x for _, c in prog.commands if c.get("command") == "RETURN"
+                        and ((c.get("options") or {}).get("COMMAREA") or {}).get("field") for x in c.get("evidence") or []]
+                lines = [line for line, (src, _), targets in prog.scan.slices
+                         if src in pieces or any(t in pieces for t, _ in targets)]
+                ev = [x for line in lines for x in (prog.routine_at(line) or {}).get("evidence") or []] + rets
+                self.ask(f"commarea_{name_of(prog.name)}", "other", "resources.json", "",
+                         f"{uid} reads its COMMAREA in pieces into {', '.join(pieces)}, but what it returns is not "
+                         f"built from the same items at the same places (or a start or length is not a number or "
+                         f"LENGTH OF): no COMMAREA layout is drafted, so the backend does not start while an "
+                         f"operation names its COMMAREA fields. Proposed: leave it so (correct the program or the "
+                         f"model, then re-run discovery).", {"commarea": None, "program": uid},
+                         [uid, *pieces], ev or prog.u.get("evidence"))
         for i, n in enumerate(self.not_available):
             self.ask(f"not_available_{name_of(n['program'].split(':', 1)[-1])}", "other", "resources.json",
                      f"/not_available/{i}",

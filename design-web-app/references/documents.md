@@ -46,11 +46,11 @@ commit; every document refuses keys outside its schema.
 | key | content |
 |---|---|
 | `resources[]` | `name`; `store` (*store*); `record` (*record*: the record layout stored); `key` (*field of `record`*: the key field; null in a draft when discovery cannot tell, with a question); `operations[]`; citations; `decided_by` |
-| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `stores[]` (below); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource by the same program with the same key and response merged into this one; their entries now run it. Reads by different programs never merge: each runs its own program, whose messages are its own); citations; `decided_by` |
+| `operations[]` | `name`; `kind`: `list`, `create`, `read`, `update`, `delete`, `action` (a named action, e.g. a sign-on or a payment); `program` (*unit*: the screen program that runs it); `request[]`; `conversation`; `paging` (list only, required there); `version` (read only, optional); `uses_version` (update only, optional); `key_from` (create only: `request`, the new record's key is typed (a request field carries it), or `allocated`, the program allocates it (D1: it browses its store back from HIGH-VALUES with READPREV, ENDBR, steps the key it read and WRITEs by it: the request has no key field and the program's message gives the new key, returned as it shows it); discovery writes it on every create, its evidence in the operation's); `stores[]` (below); `merged` (read only, written at approval: `[{operation, program, why, model_ids, evidence}]`, the reads of the same resource by the same program with the same key and response merged into this one; their entries now run it. Reads by different programs never merge: each runs its own program, whose messages are its own); citations; `decided_by` |
 | `stores[]` | the stores the operation's program and the units it reaches may touch (consumers must not infer read-only access or a transaction's scope from it: it is per program, not per exchange): `{store (*store*: as the command names it, a path's store included), access: read \| rewrite \| write \| delete, model_ids, evidence}`, one entry per store and access, drafted by discovery from the model (the file commands of the program and the units it LINKs or XCTLs to without a screen). The resource's own store is among them; a second store the operation rewrites (e.g. a customer record rewritten with the account) is listed here and is no resource of its own unless it is some program's own store. Every store listed has a table or is a path of one |
 | `request[]` | the request body's fields: `name`; `field` (*model id* of the record field whose type and length it has, or null) |
 | `conversation` | `exchanges[]` (at least one, in order) and `result` |
-| `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step); `confirms` (optional, `true`: the user confirms this exchange's outcome before what follows runs, e.g. an update the program answers "validated, press F5 to save" before its save key) with `confirm_message` `{id (a message of the operation, the program's own words), map_field (the map field the program shows it in)}`: the client shows that message in a confirm dialog before it sends the operation (one call runs every exchange); the backend runs the exchanges after it only when the program showed that message, else it answers 422 `not_confirmed` with the program's message (`result.message`) and nothing after it runs. Not on the last exchange |
+| `exchanges[]` | `aid` (the key pressed); `fields_from[]` `{map_field, from}` (what is typed into each map field); `state_from[]` `{field (model id: a COMMAREA field), from}` (what the program finds in its COMMAREA); `ends_when` (text: what ends the step); `confirms` (optional, `true`: the user confirms this exchange's outcome before what follows runs, e.g. an update the program answers "validated, press F5 to save" before its save key) with `confirm_message` `{id (a message of the operation, the program's own words), map_field (the map field the program shows it in)}`: the client shows that message in a confirm dialog before it sends the operation (one call runs every exchange); the backend runs the exchanges after it only when the program showed that message, else it answers 422 `not_confirmed` with the program's message (`result.message`) and nothing after it runs. Not on the last exchange. A typed confirmation (D2: the program writes only when an input holds the literal it tests, e.g. `Y` typed into a confirmation field, and asks for it otherwise) is the same: the exchange without it confirms (its message is the program's prompt), the writing exchange after it types the literal (`fields_from` `{map_field, from: "literal:<value>"}`); the field is no request field and no form field, so the client never sends another value |
 | `result` | `fields[]` `{map_field, to}` (response fields read from the map; each `to` once); `rows` (list only, required there: `{list, columns[] {column, to}}`: the rows of the `screens.json` list `list` of a form offering this operation, each list column given a response field name `to`, each `to` once; the map fields of each row are the list column's `map_fields`); `message` (the map field carrying the message, or null); `info_message` (optional: the map field of the program's information line, e.g. "changes committed" or "details shown above", returned as `info_message`; null or absent: none); `next`: the *unit* the program transfers to, null, or, when it transfers by a condition, a list in order of `{when, unit, model_ids?, evidence}`: `when` `{field (*model id*: a COMMAREA or record field) \| claim (a claim name), values[]}` (the transfer when the field holds one of the values after the last exchange), or null (otherwise: the last item only); `state_to[]` `{field (model id: a COMMAREA field), to (name)}` (what is read back from the COMMAREA after the last exchange) |
 | `paging` | the screen's paging, kept by the API (one page per call, the screen's page size and order, an opaque cursor): `page_size` (the rows of the list `result.rows.list`); `order[]` `{field (model id), direction: asc \| desc}` (the browse order); `cursor_keys[]` `{name, field (model id: the COMMAREA field the program pages from)}`; `next_from[]` and `previous_from[]` `{key (a cursor key), field (model id)}`: where, after the exchange, the key values of the next / previous page are read; `next_exchange` and `previous_exchange` (optional, an exchange or null): the exchange that gives the next / previous page when the program pages with its own keys (e.g. PF8 / PF7 with the cursor's values in its COMMAREA), its sources may take `cursor.<k>`; null or absent: the operation's own exchanges run with the cursor's values; `end_when` (optional, C5: `{field (*model id*: the COMMAREA field the program sets when its browse reaches the end of the store, e.g. an 88-level's field), values[] (the field's text meaning "no next page"; a byte X'00', LOW-VALUES, is written U+0000), model_ids, evidence}`): after an exchange the next cursor is null exactly when the field holds one of the values. Without it, a page shorter than `page_size` ends the list (slice 1's rule). A list whose first exchange takes typed filters keeps them in its cursor keys (the COMMAREA fields the program keeps them in), so its next and previous exchanges filter the same way. |
 | `version` | the show-then-update concurrency check: `[{name, field (model id)}]`, the values the program keeps between its exchanges (read back after the read); the API returns them as a signed version token. A read has a `version` only when its program keeps values between its show and its update exchange (e.g. the record as shown, to compare before the rewrite); a program that keeps none has no version and no token (that is no defect and nothing refuses it) |
@@ -109,9 +109,14 @@ Column `role`:
 | `rules[]` | data-entry validation, run in the browser: `field` (a field or list column of the form); `id` (optional: the rule's name, unique in the form, for a reference to it, e.g. a list filter's `rules`); `screen` (optional: the screen of a merged form whose field the rule checks; null or absent: the field on every screen where it is an input); `kind`; `params`; `message` (the original text, or null for a map rule with no message); `origin`: `map` (deterministic) or `program` (its edit logic, judged); `lines` (required for `origin: program`: `{unit, from, to}`, the program, one of the form's programs, and the first and last line of its check); `operations` (required for `origin: program`: the opRefs, run by `lines.unit` (or a read that merged `lines.unit`'s read), whose exchanges reach the paragraph of the check: the rule runs before those entries and keys only; empty: before every submit of the screen, e.g. a menu with no operation); citations; `decided_by`. The client applies each distinct (field, screen, kind, params, message) once. |
 
 Rule `params` by `kind`: `required` `{}`; `numeric` `{}`; `length` `{max, min?}`; `decimal` `{precision, scale,
-signed?, format?}` (`signed`: a sign may be typed; `format`: `numval` or `numval-c` when the program tests the text with
+signed?, format?, currency, decimal_point, notation}` (`signed`: a sign may be typed; `format`: `numval` or `numval-c` when the program tests the text with
 FUNCTION TEST-NUMVAL / TEST-NUMVAL-C: spaces around, a leading or trailing sign, a decimal point, and for `numval-c` a
-currency sign, comma separators, CR / DB; absent: digits with an optional decimal point, and a sign when signed);
+currency sign, comma separators, CR / DB; absent: digits with an optional decimal point, and a sign when signed;
+`currency` the program's currency sign and `decimal_point` `.` or `,`: from its SPECIAL-NAMES `CURRENCY SIGN IS
+'<sign>'` and `DECIMAL-POINT IS COMMA` (with a comma point, `.` separates the thousands), each one not stated being
+the language's default, `$` and `.` (IBM Enterprise COBOL Language Reference, SPECIAL-NAMES paragraph); `notation`
+`{from: special_names | default, why, evidence}` says where they come from, e.g. `{from: default, why: "no
+SPECIAL-NAMES clause"}`: written by place.py from the program, never left implicit);
 `date` `{format, parts?}` (`format` as the program's date check states it, e.g. `YYYYMMDD` for a call to a date
 service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex, example}` (the whole value must match it, S29: a test of the first characters is `^(19|20).*$`; only syntax JavaScript reads the same way, no `(?P...)`, lookbehind, atomic or possessive groups, inline flags; `example` a value the program's check accepts, no longer than the field, which the regex matches whole: validate.py refuses a regex that does not compile, uses other syntax, or misses its example, and an example longer than the field); `custom` `{description}`. Every
 kind but `required` and `custom` also takes `allow_blank` (true: a blank value passes, the program checks only a
@@ -181,11 +186,23 @@ form), messages (one `condition` question per program), operations whose rule ho
   program's screen) → `list` (a browse without one → a proposed `list` and a question); WRITE → `create`; READ →
   `read` (an update or delete program's show step included); READ UPDATE then REWRITE → `update` (a REWRITE with
   no READ UPDATE → a proposed `update` and a question); DELETE → `delete`; the login program's keyed READ → the
-  action `sign_on` (instead of its read).
+  action `sign_on` (instead of its read). An allocated key (D1: the program MOVEs HIGH-VALUES into the key field,
+  STARTBRs and READPREVs the store by it, ENDBRs (no READNEXT or RESETBR on the store), steps the key read by `ADD
+  <n> TO` it or to a field it is moved to and back from, and WRITEs by it) is no browse: no `list` and no question
+  about one; the create gets `key_from: allocated` with the browse, the MOVE, the ADD and the WRITE as evidence
+  (every other create `key_from: request`). READ UPDATE then REWRITE of the own store together with a WRITE of
+  another store in the same request → a proposed `action` (instead of `update`) with the question
+  `kind_<resource>_<op>` (e.g. a payment that rewrites the account and records a transaction).
   Names are the kind, or `<kind>_<program>` when two programs of one resource give the same kind. `request` has
   one field per map input outside the repeated rows (its record field: the field the input is moved to, or the
-  key when it reaches the key a command reads by; else null). `conversation` and `paging` are null.
-- **A program's own store.** When a screen program's request reaches several stores, its own store is the one base
+  key when it reaches the key a command reads by; else null). `conversation` and `paging` are null. A typed confirmation (D2, `Program.typed_confirm`: a map input the program
+  never MOVEs anywhere, only tests against literals, `EVALUATE <input> WHEN <literal>...` or `IF <input> = <literal>
+  [OR <literal>]`, where exactly one branch so tested PERFORMs a routine that writes (WRITE, REWRITE, DELETE), or SETs
+  a condition an `IF <condition>` tests before PERFORMing one) is no request field and no form field: the
+  conversation types its literal (the first of that branch's), and the operations' evidence cites the test.
+- **A program's own store.** When a screen program's request reaches several stores and WRITEs exactly one of them
+  while it only READs the others (e.g. a cross-reference looked up before an add), its own store is the one it
+  writes; the others are reads of its operations' `stores[]`. Otherwise its own store is the one base
   store (not through an alternate-index path) some command reads, rewrites or deletes by a key a map input reaches
   (through MOVEs and the fields sharing its bytes by REDEFINES); its operations are on that store's resource, and the
   other stores (read through a path, or by a key taken from stored data, e.g. a customer read by the customer id of a
@@ -231,8 +248,10 @@ form), messages (one `condition` question per program), operations whose rule ho
   false}`). Stores read into different records, and stores whose definitions name different files, are never a
   path; a table is drafted only for a resource, so a path appears only on a table some kept program uses.
 - **Forms.** One per screen program, one per resource when its operations span several (with a `grouping`
-  question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
-  protected field, unless a program of the map makes it typable at run time: it MOVEs an attribute constant whose
+  question about the programs acting on one resource; a program running an `action` on it, a sign-on or a payment,
+  keeps its own form and is not in the question): the map's named fields (`label` = the nearest text left of the field on its row, `input` false for a
+  protected field, unless a program of the map makes it typable at run time (per map: the field of that map's symbolic
+  map, never one of the same name on another map of the program): it MOVEs an attribute constant whose
   byte leaves a 3270 field unprotected (the model's `platform` copybook values: an attribute character, bit X'40',
   with the protection bit X'20' clear, e.g. DFHBMFSE X'C1') into the field's attribute byte (`<name>A` of the
   symbolic map) and MOVEs its input (`<name>I`) somewhere, the MOVEs' routines cited; e.g. a selection column the
@@ -280,7 +299,9 @@ form), messages (one `condition` question per program), operations whose rule ho
 - **Queues.** model.json `definitions.queue` of kind `ts` or `td`, sorted by name, recoverability as stated.
 - **COMMAREA layout.** A program reading `DFHCOMMAREA(start:length)` into two or more items and returning one item
   built from them at the same places gets a `commareas[]` entry (above); any start or length it cannot read, or two
-  sides that differ, gives none.
+  sides that differ, gives none and the question `commarea_<program>` (kind `other`, `resources.json` path `""`,
+  model ids the program and its pieces, evidence the MOVEs' routines and the RETURNs; proposed: leave it, the backend
+  then does not start while an operation names its COMMAREA fields).
 - **Transactions.** model.json `transactions` whose program is a unit of the export, sorted by transaction id;
   evidence: the RETURN TRANSID commands that name the transaction, else the program's.
 - **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
@@ -317,7 +338,11 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
 - **Keys:** a key the answer gives `does: null` is taken off the form (e.g. a key the program treats as another
   one: the web form offers that one only).
 - **Messages:** each is kept (its condition, the program's operations or form it comes back from) or dropped.
-- **Rules:** a program rule is added to the program's form (`origin: program`, `lines`, the program's screen in a
+- **Typed confirmation:** an operation of a program with a typed confirmation (Discovery, D2) types it only with
+  the literal the program tests (`literal:<value>`), on an exchange after one that `confirms`; an operation that
+  writes (create, update, delete, action) has such an exchange; anything else is refused.
+- **Rules:** a decimal rule gets the program's `currency`, `decimal_point` and `notation` (an answer that gives
+  others is refused). A program rule is added to the program's form (`origin: program`, `lines`, the program's screen in a
   merged form, and `operations`: the program's operations whose exchanges reach the check's paragraph, i.e. for
   each exchange's key the paragraphs performed in the `WHEN DFH<key>` branch that tests it, and those they
   perform; a key the program tests no `WHEN DFH<key>` branch for, e.g. `IF EIBAID = ...`, is not derived: the
@@ -481,6 +506,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
   sign-on, and `x-roles` (the access roles whose operations hold it). Without a login: no security scheme and no
   `security`; every operation takes the `X-Session-Id` header (the per-tab session id).
 - **Messages:** `x-messages` `[{id, text, condition, field}]`, the messages attached to the operation.
+- **Key:** a create has `x-key-from` (its `key_from`): `allocated` when the program allocates the new record's key
+  (the request carries none; the program's message gives it), `request` when a request field carries it.
 - **Confirmation:** an operation with a confirming exchange has `x-confirm` `{message, text, map_field}` (the message
   the client shows in its confirm dialog before it sends the operation) and its 422 also stands for `not_confirmed`.
 - **Stores:** `x-stores` `[{store, access}]`, the operation's `stores[]` (developer metadata).
@@ -532,7 +559,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
    `map_fields`, one of them; a `result.info_message` is a field of the program's screens; every `{NAME}` of a
    rule's messages has a `message_values` entry, and each entry names one; a date rule's `parts` are
    fields of the form, the first the rule's field.
-10. Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the
+10. A create whose `key_from` is `allocated` has no request field on its resource's key.
+    Lists: `rows.list` is a list of a form offering the operation, its columns exist, `paging.page_size` is the
    list's `rows`; `next_from` / `previous_from` keys are cursor keys; `end_when.field` resolves. `uses_version` names a read of the same
    resource that has a `version`.
 11. Tables: primary key and index columns exist; a path's `index` is one of its table's indexes, with the same

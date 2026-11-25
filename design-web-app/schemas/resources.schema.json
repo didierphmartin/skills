@@ -424,6 +424,13 @@
                   },
                   "minItems": 1
                 },
+                "key_from": {
+                  "description": "a create only: where the new record's key comes from: `request` (a request field the user types), `allocated` (the program allocates it: it browses its store back from HIGH-VALUES, READPREV, ENDBR, steps the key read and WRITEs by it; the request has no key and the program's message carries the new key)",
+                  "enum": [
+                    "request",
+                    "allocated"
+                  ]
+                },
                 "uses_version": {
                   "$ref": "common.schema.json#/$defs/opRef"
                 },
@@ -505,6 +512,25 @@
               },
               "additionalProperties": false,
               "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "create"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "key_from": {
+                        "not": {},
+                        "description": "only a create says where its key comes from"
+                      }
+                    }
+                  }
+                },
                 {
                   "if": {
                     "properties": {

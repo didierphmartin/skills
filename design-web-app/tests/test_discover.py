@@ -116,7 +116,7 @@ def test_carddemo_one_users_resource_with_crud(carddemo):
     res = carddemo["resources.json"]["resources"]
     assert [(r["store"], r["record"], r["key"]) for r in res] == [
         ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID"), ("file:CARDDAT", "cpy:CVACT02Y", "cpy:CVACT02Y#CARD-NUM"),
-        ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
+        ("file:TRANSACT", "cpy:CVTRA05Y", "cpy:CVTRA05Y#TRAN-ID"), ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
     res = [r for r in res if r["store"] == "file:USRSEC"]
     ops = sorted((o["kind"], o["program"]) for o in res[0]["operations"])
     # list: browse + a selection column; update: READ UPDATE + REWRITE; the delete program reads too
@@ -178,12 +178,14 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 def test_carddemo_regular_users_menu(carddemo):
     """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
     user type) lead to programs outside the model (one not_available entry) or to programs of the model that have
-    no form here (left out of the judged slice: one question each, options 6-10 to slice 3's transaction, bill
-    payment and report programs). Options to the judged account and card programs are menu items."""
+    no form here (left out of the judged slice: one question each, option 9 to the report program, which slice 3
+    Task 4 judges). Options to the judged account, card, transaction and bill payment programs are menu items."""
     menu = form(carddemo, "comen01c")
     assert menu["kind"] == "menu" and [(n["option"], n["label"], n["to"]) for n in menu["navigation"]] == [
         ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), ("3", "Credit Card List", "cocrdlic"),
-        ("4", "Credit Card View", "cocrdslc"), ("5", "Credit Card Update", "cocrdupc"), (None, "Sign on", "cosgn00c")]
+        ("4", "Credit Card View", "cocrdslc"), ("5", "Credit Card Update", "cocrdupc"),
+        ("6", "Transaction List", "cotrn00c"), ("7", "Transaction View", "cotrn01c"),
+        ("8", "Transaction Add", "cotrn02c"), ("10", "Bill Payment", "cobil00c"), (None, "Sign on", "cosgn00c")]
     assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"] in (
         "menu_option_comen01c_1", "menu_option_comen01c_2", "menu_option_comen01c_3", "menu_option_comen01c_4",
         "menu_option_comen01c_5")]
@@ -192,13 +194,11 @@ def test_carddemo_regular_users_menu(carddemo):
     assert [o["option"] for o in na["options"]] == ["11"]
     assert na["options"][0] == {"option": "11", "label": "Pending Authorization View", "program": "COPAUS0C",
                                 "evidence": na["evidence"]}
-    for n in (6, 7, 8, 9, 10):
-        q = question(carddemo, f"menu_option_comen01c_{n}")
-        assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
-    assert "Option 10 (Bill Payment) of the menu of prog:COMEN01C transfers to prog:COBIL00C" in \
-        question(carddemo, "menu_option_comen01c_10")["question"]
-    assert "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C" in \
-        question(carddemo, "menu_option_comen01c_8")["question"]
+    assert sorted(q["id"] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("menu_option_")) \
+        == ["menu_option_comen01c_9"]
+    q = question(carddemo, "menu_option_comen01c_9")
+    assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
+    assert "Option 9 (Transaction Reports) of the menu of prog:COMEN01C transfers to prog:CORPT00C" in q["question"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -207,10 +207,14 @@ def test_carddemo_access_follows_the_login_branches(carddemo):
     assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
                                                      "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
     # the regular users' menu and its pages
-    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc", "cocrdlic", "cocrdslc", "cocrdupc"]
+    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc", "cocrdlic", "cocrdslc", "cocrdupc",
+                                       "cotrn00c", "cotrn01c", "cotrn02c", "cobil00c"]
     assert sorted(access["user"]["operations"]) == [
-        "acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.update", "carddat.list", "carddat.read_cocrdslc",
-        "carddat.read_cocrdupc", "carddat.update"]
+        "acctdat.action", "acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.read_cobil00c", "acctdat.update",
+        "carddat.list", "carddat.read_cocrdslc", "carddat.read_cocrdupc", "carddat.update", "transact.create",
+        "transact.list", "transact.read"]
+    # no admin menu option leads to a transaction or bill payment program (R12): the admin has none of them
+    assert not any(o.startswith(("transact.", "acctdat.")) for o in access["admin"]["operations"])
     assert question(carddemo, "access_roles")["kind"] == "access"
 
 
@@ -415,7 +419,7 @@ def test_program_missing_from_the_converted_project_is_left_out(tmp_path, capsys
     assert code == 0, "\n".join(out)
     assert [(x["program"], x["reason"]) for x in docs["resources.json"]["left_out"]] == [
         (f"prog:{p}", "not in the converted project (handlers.py PROGRAMS)")
-        for p in ("COBIL00C", "CORPT00C", "COTRN00C", "COTRN01C", "COTRN02C", "COUSR03C")]
+        for p in ("CORPT00C", "COUSR03C")]
     assert not any(o["kind"] == "delete" for r in docs["resources.json"]["resources"] for o in r["operations"])
 
 
@@ -836,9 +840,11 @@ def test_a_path_proposed_from_one_record_read_two_ways_is_a_question(carddemo_fu
         r["store"] for r in docs["resources.json"]["resources"]}
     assert "file:CXACAIX" not in stores
     # (the account programs' own store is the account file: they reach the cross-reference beside it, through
-    # the path, in their operations' stores[]; COTRN02C keeps its operations on the cross-reference)
-    r = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:CCXREF")
-    assert {o["program"] for o in r["operations"]} == {"prog:COTRN02C"}
+    # the path, in their operations' stores[]; COTRN02C only reads it before it adds a transaction: its create's
+    # stores[], no resource on the cross-reference)
+    assert "file:CCXREF" not in {r["store"] for r in docs["resources.json"]["resources"]}
+    add = next(o for r in docs["resources.json"]["resources"] for o in r["operations"] if o["program"] == "prog:COTRN02C")
+    assert {("file:CCXREF", "read"), ("file:CXACAIX", "read")} <= {(x["store"], x["access"]) for x in add["stores"]}
     acct = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:ACCTDAT")
     for o in acct["operations"]:
         if o["program"] in ("prog:COACTVWC", "prog:COACTUPC"):
@@ -897,7 +903,7 @@ def test_carddemo_judged_slice_has_the_account_path(carddemo):
     account path beside their own store: a table with the path (no resource), and the path's questions; the card
     programs read the card file through its account path (the card table has it)."""
     assert [e["store"] for e in carddemo["entities.json"]["entities"]] == [
-        "file:ACCTDAT", "file:CARDDAT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
+        "file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
     assert [p["store"] for p in entity(carddemo, "file:CCXREF")["paths"]] == ["file:CXACAIX"]
     assert [p["store"] for p in entity(carddemo, "file:CARDDAT")["paths"]] == ["file:CARDAIX"]
     assert sorted(q["id"] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")) == [
@@ -1030,10 +1036,11 @@ def test_a_programs_own_store_and_the_stores_it_reaches_beside(carddemo):
     account path and the customer by the id the cross-reference gives: one resource on the account store, the
     other stores in the operations' stores[] and as tables with no resource (a key question on the table)."""
     res = {r["store"]: r for r in carddemo["resources.json"]["resources"]}
-    assert set(res) == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
+    assert set(res) == {"file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC"}
     acct = res["file:ACCTDAT"]
     assert sorted((o["name"], o["program"]) for o in acct["operations"]) == [
-        ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"), ("update", "prog:COACTUPC")]
+        ("action", "prog:COBIL00C"), ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"),
+        ("read_cobil00c", "prog:COBIL00C"), ("update", "prog:COACTUPC")]
     # the REWRITE FROM ACCT-UPDATE-RECORD (the program's own area of the record's 300 bytes) writes CVACT01Y
     assert acct["record"] == "cpy:CVACT01Y"
     upd = next(o for o in acct["operations"] if o["name"] == "update")
@@ -1071,8 +1078,147 @@ def test_a_protected_field_the_program_unprotects_and_reads_is_an_input(carddemo
     assert upc["expday"]["input"] is False                  # read, but never unprotected: the program shows it only
     ev = discover.Export(CARDDEMO / "model")
     p = discover.Program(ev, "prog:COCRDUPC")
-    assert sorted(p.unprotected()) == ["ACCTSID"]           # the others are UNPROT in the map already
+    assert sorted(p.unprotected()) == [("screen:COCRDUP.CCRDUPA", "ACCTSID")]   # the others are UNPROT already
     assert all(p.unprotected()[n] for n in p.unprotected())           # each with the MOVE's evidence
     res = next(r for r in carddemo["resources.json"]["resources"] if r["store"] == "file:CARDDAT")
     rfu = next(o for o in res["operations"] if o["program"] == "prog:COCRDUPC" and o["kind"] == "read")
     assert [q["name"] for q in rfu["request"]][:2] == ["acctsid", "cardsid"]
+
+
+# --------------------------------------------------------------------------- slice 3: transactions, bill payment
+
+def ops_of(docs, program):
+    return [(r, o) for r in docs["resources.json"]["resources"] for o in r["operations"] if o["program"] == program]
+
+
+def test_an_allocated_key_is_a_create_not_a_list(carddemo):
+    """D1: COTRN02C and COBIL00C move HIGH-VALUES into TRAN-ID, STARTBR and READPREV TRANSACT by it, ENDBR, add 1 to
+    the id read (through WS-TRAN-ID-N / WS-TRAN-ID-NUM, moved from and back to TRAN-ID) and WRITE by it: the key is
+    allocated. The add is a create with key_from allocated (the browse, the MOVE, the ADD and the WRITE its evidence),
+    no list is drafted for the browse and no question asks about one; the request has no key field. The bill payment
+    writes TRANSACT beside its own store, so it drafts nothing on TRANSACT. Every other create's key is typed."""
+    ex = discover.Export(CARDDEMO / "model")
+    for prog, ev in (("prog:COTRN02C", ["ev:c63b06db1819", "ev:3286d97c745e", "ev:8cdc7096503f", "ev:b12a0801f43a"]),
+                     ("prog:COBIL00C", ["ev:6f3b859c80c4", "ev:09df12b6a68f", "ev:647f714323d2", "ev:675aaf807242"])):
+        got = discover.Program(ex, prog).allocated_keys()
+        assert list(got) == [("file:TRANSACT", "cpy:CVTRA05Y#TRAN-ID")], prog
+        assert set(ev) <= set(got[("file:TRANSACT", "cpy:CVTRA05Y#TRAN-ID")])
+    add = ops_of(carddemo, "prog:COTRN02C")
+    assert [(r["store"], o["kind"], o.get("key_from")) for r, o in add] == [("file:TRANSACT", "create", "allocated")]
+    r, o = add[0]
+    assert r["key"] == "cpy:CVTRA05Y#TRAN-ID" and all(q["field"] != r["key"] for q in o["request"])
+    assert {"ev:c63b06db1819", "ev:3286d97c745e", "ev:b12a0801f43a"} <= set(o["evidence"])
+    assert o["decided_by"] == "discovery"
+    assert [r["store"] for r, _ in ops_of(carddemo, "prog:COBIL00C")] == ["file:ACCTDAT", "file:ACCTDAT"]
+    ids = {q["id"] for q in carddemo["decisions.json"]["questions"]}
+    assert not any(i.startswith("kind_transact") for i in ids)
+    users = next(r for r in carddemo["resources.json"]["resources"] if r["store"] == "file:USRSEC")
+    assert [o.get("key_from") for o in users["operations"] if o["kind"] == "create"] == ["request"]
+    assert all("key_from" not in o for r in carddemo["resources.json"]["resources"] for o in r["operations"]
+               if o["kind"] != "create")
+    # the list program's browse is a list (its own READNEXT, typed start key): not an allocation
+    assert discover.Program(ex, "prog:COTRN00C").allocated_keys() == {}
+    assert [(o["kind"], o.get("key_from")) for _, o in ops_of(carddemo, "prog:COTRN00C")] == [("list", None)]
+
+
+def test_reads_before_an_add_do_not_split_the_form(carddemo):
+    """COTRN02C reads the cross-reference (CCXREF by card, CXACAIX by account) before it adds to TRANSACT, and only
+    reads it: the request is about the store it writes, so TRANSACT is its own store and the cross-reference reads are
+    the create's stores[]. One form, no split question, no resource on CCXREF (a table, with the CXACAIX path)."""
+    forms = [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COTRN02C" in f["programs"]]
+    assert forms == ["cotrn02c"]
+    ids = {q["id"] for q in carddemo["decisions.json"]["questions"]}
+    assert "split_cotrn02c_forms" not in ids and "name_resource_ccxref" not in ids
+    assert "file:CCXREF" not in {r["store"] for r in carddemo["resources.json"]["resources"]}
+    assert "file:CCXREF" in {e["store"] for e in carddemo["entities.json"]["entities"]}
+    (_, o), = ops_of(carddemo, "prog:COTRN02C")
+    assert {(s["store"], s["access"]) for s in o["stores"]} == {
+        ("file:CCXREF", "read"), ("file:CXACAIX", "read"), ("file:TRANSACT", "read"), ("file:TRANSACT", "write")}
+    # the bill payment rewrites its account: the WRITE beside it does not make TRANSACT its own store
+    assert {r["store"] for r, _ in ops_of(carddemo, "prog:COBIL00C")} == {"file:ACCTDAT"}
+
+
+def test_a_typed_confirmation_is_found_and_is_no_input(carddemo):
+    """D2 (discovery's part): COTRN02C tests CONFIRMI with EVALUATE ... WHEN 'Y' WHEN 'y' PERFORM ADD-TRANSACTION
+    (which WRITEs); COBIL00C's WHEN 'Y' WHEN 'y' SETs CONF-PAY-YES, which IF CONF-PAY-YES tests before PERFORMing the
+    WRITE and the REWRITE. Neither moves CONFIRMI anywhere. CONFIRM is the typed confirmation: no request field, no
+    form field (the client confirms; the writing exchange types Y). Programs without one have none."""
+    ex = discover.Export(CARDDEMO / "model")
+    for prog, sid in (("prog:COTRN02C", "screen:COTRN02.COTRN2A"), ("prog:COBIL00C", "screen:COBIL00.COBIL0A")):
+        tc = discover.Program(ex, prog).typed_confirm()
+        assert (tc["map_field"], tc["screen"], tc["values"], tc["literal"]) == ("CONFIRM", sid, ["Y", "y"], "Y")
+        assert tc["evidence"] and tc["lines"]["from"] <= tc["lines"]["to"]
+        assert all(q["name"] != "confirm" for _, o in ops_of(carddemo, prog) for q in o["request"])
+        form = next(f for f in carddemo["screens.json"]["forms"] if prog in f["programs"])
+        assert "confirm" not in {f["name"] for f in form["fields"]}
+        assert not any(r["field"] == "confirm" for r in form["rules"])
+        assert all(set(tc["evidence"]) <= set(o["evidence"]) for _, o in ops_of(carddemo, prog))
+    for prog in ("prog:COUSR01C", "prog:COUSR02C", "prog:COACTUPC", "prog:COCRDUPC", "prog:COTRN00C"):
+        assert discover.Program(ex, prog).typed_confirm() is None, prog
+
+
+def test_an_update_that_also_writes_another_store_is_a_proposed_action(carddemo):
+    """COBIL00C reads ACCTDAT for update, REWRITEs it and in the same request WRITEs a TRANSACT record: an action (a
+    payment), proposed with a kind question; its read of the account stays a read. A program running an action keeps
+    its own form: the accounts grouping asks about the view and the update only."""
+    ops = {o["kind"]: o for _, o in ops_of(carddemo, "prog:COBIL00C")}
+    assert set(ops) == {"action", "read"}
+    assert ops["action"]["decided_by"] == "discovery-proposal" and ops["read"]["decided_by"] == "discovery"
+    q = question(carddemo, "kind_acctdat_action")
+    assert q["proposal"] == "action" and "file:TRANSACT" in q["question"]
+    assert question(carddemo, "merge_acctdat_forms")["proposal"] == {"programs": ["prog:COACTUPC", "prog:COACTVWC"]}
+    assert [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COBIL00C" in f["programs"]] == ["cobil00c"]
+
+
+def test_two_maps_do_not_promote_each_others_fields(tmp_path):
+    """Slice-2 follow-up (d): a field a program unprotects on one map is that map's: a second map of the program with
+    a protected field of the same name keeps it protected (the program MOVEs the attribute and reads the input of the
+    first map's symbolic fields only)."""
+    import copy
+    ex = discover.Export(CARDDEMO / "model")
+    prog = "prog:COCRDUPC"
+    first = "screen:COCRDUP.CCRDUPA"
+    # a second map of the program, no other program's: the card view's map (its own symbolic fields, an ACCTSID among
+    # them) under another name, its ACCTSID protected
+    other = "screen:COCRDSL.TWOMAPS"
+    ex.screens[other] = copy.deepcopy(ex.screens["screen:COCRDSL.CCRDSLA"])
+    for f in ex.screens[other]["fields"]:
+        if f.get("name") == "ACCTSID":
+            f["input"] = False
+    ex.units[prog] = copy.deepcopy(ex.units[prog])
+    ex.units[prog]["screens"].append({"screen": other, "layout": "map"})
+    p = discover.Program(ex, prog)
+    assert p.map_screens == [first, other]
+    assert sorted(p.unprotected()) == [(first, "ACCTSID")]
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    acct = {sid: next(f for f in ex.screens[sid]["fields"] if f.get("name") == "ACCTSID") for sid in (first, other)}
+    assert acct[first]["input"] is True and acct[first]["_typable"]
+    assert acct[other]["input"] is False and "_typable" not in acct[other]
+    assert d.progs[prog].unprotected() == p.unprotected()
+
+
+def test_commarea_read_and_return_disagree_is_a_question():
+    """Slice-2 follow-up (c): a program that reads its COMMAREA in pieces (MOVE DFHCOMMAREA(start:length) TO two
+    items) but returns an item built otherwise (here: the MOVE of its own area into the returned item is taken away)
+    gets no commareas[] entry and the question commarea_<program>, citing the program, its pieces and the routines;
+    the fixture's programs, which agree, get none."""
+    ex = discover.Export(CARDDEMO / "model")
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    prog = d.progs["prog:COACTUPC"]
+    pieces = prog.commarea_pieces()
+    assert [x.split("#")[1] for x in pieces] == ["CARDDEMO-COMMAREA", "WS-THIS-PROGCOMMAREA"]
+    assert prog.commarea_layout() is not None
+    prog.scan.slices = [s for s in prog.scan.slices if s[1][0] != pieces[1]]   # the return no longer holds it
+    assert prog.commarea_layout() is None
+    d.run()
+    docs = d.documents()
+    assert "prog:COACTUPC" not in {c["program"] for c in docs["resources.json"]["commareas"]}
+    qs = [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("commarea_")]
+    assert [q["id"] for q in qs] == ["commarea_coactupc"]
+    q = qs[0]
+    assert (q["kind"], q["document"], q["path"]) == ("other", "resources.json", "")
+    assert set(q["model_ids"]) == {"prog:COACTUPC", *pieces} and q["evidence"]
+    assert q["proposal"] == {"commarea": None, "program": "prog:COACTUPC"}
+    d2 = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    d2.run()
+    assert not [q for q in d2.documents()["decisions.json"]["questions"] if q["id"].startswith("commarea_")]
