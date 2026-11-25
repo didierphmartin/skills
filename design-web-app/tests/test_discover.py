@@ -1222,3 +1222,139 @@ def test_commarea_read_and_return_disagree_is_a_question():
     d2 = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
     d2.run()
     assert not [q for q in d2.documents()["decisions.json"]["questions"] if q["id"].startswith("commarea_")]
+
+
+# --------------------------------------------------------------------------- fix round 1: synthetic counter-examples
+
+class SourceProgram(discover.Program):
+    """A Program read from a few lines of COBOL written here (no model export): its data names resolve to ids
+    `x#<NAME>`, its paragraphs are the routines (their PERFORMs the routine calls, `file` the paragraphs that WRITE),
+    and `inputs` are the map inputs {map field: symbolic input id}."""
+
+    def __init__(self, text, inputs, writes):
+        import cobol_scan
+        self.id, self.name = "prog:SYNTH", "SYNTH"
+        lines = [(n, line) for n, line in enumerate(text.splitlines(), start=1)]
+        toks = cobol_scan.tokens(lines)
+        self.special = None
+        self.scan = cobol_scan.Scan(toks, lambda name, quals: f"x#{name}")
+        routines, cur = [], None
+        for n, line in lines:
+            m = re.match(r"^([A-Z0-9-]+)\.$", line.strip())
+            if m:
+                cur = {"id": f"prog:SYNTH#{m.group(1)}", "lines": [n, n], "calls": [], "commands": [],
+                       "evidence": ["ev:000000000001"]}
+                routines.append(cur)
+                if m.group(1) in writes:
+                    cur["commands"].append({"command": "WRITE", "target": "file:SYNTH"})
+            elif cur:
+                cur["lines"][1] = n
+                p = re.search(r"PERFORM ([A-Z0-9-]+)", line)
+                if p:
+                    cur["calls"].append({"target": f"prog:SYNTH#{p.group(1)}", "line": n})
+        self.u = {"routines": routines}
+        self.commands = []
+        self.into, self.lits, self.strings = {}, {}, {}
+        for line, src, targets in self.scan.moves:
+            for t in targets:
+                if src[0] == "id" and src[1]:
+                    self.into.setdefault(t, []).append(src[1])
+        self._inputs = {name: ("screen:SYNTH.MAP", fid) for name, fid in inputs.items()}
+
+    def screen_inputs(self):
+        return self._inputs
+
+
+CONFIRMING = """
+MAIN.
+    EVALUATE CONFI
+        WHEN 'Y'
+        WHEN 'y'
+            PERFORM ADD-REC
+        WHEN SPACES
+        WHEN LOW-VALUES
+            MOVE 'Confirm to add' TO MSG
+        WHEN OTHER
+            MOVE 'Y or N' TO MSG
+    END-EVALUATE.
+ADD-REC.
+    MOVE 1 TO REC.
+"""
+ACTION_CODE = """
+MAIN.
+    EVALUATE FUNCI
+        WHEN 'D'
+            PERFORM DELETE-REC
+        WHEN 'I'
+            PERFORM SHOW-REC
+        WHEN OTHER
+            MOVE 'Bad function' TO MSG
+    END-EVALUATE.
+DELETE-REC.
+    MOVE 1 TO REC.
+SHOW-REC.
+    MOVE REC TO OUT.
+"""
+
+
+def test_an_action_code_field_is_no_typed_confirmation():
+    """Fix round 1 (Important 1): a function code tested only against literals, with one writing branch, is no typed
+    confirmation: a confirmation also has a branch for the blank input that writes nothing (the program asks for it).
+    The same shape with that blank branch is one."""
+    yes = SourceProgram(CONFIRMING, {"CONF": "x#CONFI"}, {"ADD-REC"}).typed_confirm()
+    assert (yes["map_field"], yes["values"], yes["literal"]) == ("CONF", ["Y", "y"], "Y")
+    assert SourceProgram(ACTION_CODE, {"FUNC": "x#FUNCI"}, {"DELETE-REC"}).typed_confirm() is None
+    # a blank branch that itself writes is no prompt either
+    writing_blank = CONFIRMING.replace("MOVE 'Confirm to add' TO MSG", "PERFORM ADD-REC")
+    assert SourceProgram(writing_blank, {"CONF": "x#CONFI"}, {"ADD-REC"}).typed_confirm() is None
+
+
+class _Stub:
+    """The parts of Export that Discovery._primary reads, for two stores written here."""
+    fields = {}
+
+    def all_fields(self, record):
+        return {f"{record}#{n}" for n in ("KEY", "DATA", "USER")}
+
+
+class _Inputs:
+    def __init__(self, flows):
+        self.flows = flows
+
+    def screen_inputs(self):
+        return {name: ("screen:SYNTH.MAP", fid) for name, fid in [("IN", "in:typed")]}
+
+    def reaches(self, fid):
+        return {fid} | self.flows
+
+
+def _primary(flows, writes_fed=True):
+    d = object.__new__(discover.Discovery)
+    d.ex, d.path_base = _Stub(), {}
+    d.progs = {"prog:SYNTH": _Inputs(flows)}
+    read = {"store": "file:MASTER", "record": "rec:MASTER", "command": {"command": "READ"}, "unit": "prog:SYNTH",
+            "key": "rec:MASTER#KEY", "area": None}
+    write = {"store": "file:AUDIT", "record": "rec:AUDIT", "command": {"command": "WRITE"}, "unit": "prog:SYNTH",
+             "key": "rec:AUDIT#KEY", "area": None}
+    return d, d._primary("prog:SYNTH", [read, write])
+
+
+def test_an_inquiry_that_writes_an_audit_record_keeps_its_master_read():
+    """Fix round 1 (Important 2): an inquiry reads a master record by the key typed and WRITEs an audit record. The
+    typed key names the master: the request stays about it, and since the write rule would name the audit store,
+    that choice is a question (own_store_<program>). An add that only looks the typed value up elsewhere (no
+    typed-key read beside) and fills the written record from its inputs stays about the store it writes; one whose
+    inputs fill nothing of the written record is not (no rule picks it)."""
+    # the typed value reaches the master key and an audit field
+    d, own = _primary({"rec:MASTER#KEY", "rec:AUDIT#DATA"})
+    assert own == "file:MASTER"
+    assert [(u, k, w) for u, k, w, _ in d.own_store_asks] == [("prog:SYNTH", "file:MASTER", "file:AUDIT")]
+    # it reaches only the master key: the audit record is not filled from the inputs, no conflict, no question
+    d, own = _primary({"rec:MASTER#KEY"})
+    assert own == "file:MASTER" and not getattr(d, "own_store_asks", [])
+    # no typed key on the master (looked up by stored data), the inputs fill the written record: the written store
+    d, own = _primary({"rec:AUDIT#DATA"})
+    assert own == "file:AUDIT" and not getattr(d, "own_store_asks", [])
+    # neither: no own store (each store a resource)
+    d, own = _primary(set())
+    assert own is None

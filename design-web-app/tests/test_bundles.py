@@ -1057,9 +1057,9 @@ def test_a_typed_confirmation_is_a_confirm_on_the_writing_exchange(carddemo):
 
 
 @pytest.mark.parametrize("change,problem", [
-    ("from_request", "CONFIRM is the program's typed confirmation (lines 171-173): it takes literal:Y or literal:y, "
+    ("from_request", "CONFIRM is the program's typed confirmation (lines 171-182): it takes literal:Y or literal:y, "
                      "not request.trnamt"),
-    ("not_typed", "transactions.create writes only once the confirmation CONFIRM is typed (lines 171-173): its writing "
+    ("not_typed", "transactions.create writes only once the confirmation CONFIRM is typed (lines 171-182): its writing "
                   "exchange sets it to literal:Y, after a confirming exchange"),
     ("no_confirming_exchange", "types the confirmation CONFIRM with no earlier exchange the user confirms"),
 ], ids=["from_request", "not_typed", "no_confirming_exchange"])

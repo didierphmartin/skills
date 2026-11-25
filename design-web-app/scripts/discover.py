@@ -45,6 +45,7 @@ BROWSE = {"STARTBR", "READNEXT", "READPREV", "RESETBR"}
 ACCESS = {"READ": "read", "READNEXT": "read", "READPREV": "read", "STARTBR": "read", "REWRITE": "rewrite",
           "WRITE": "write", "DELETE": "delete"}
 ACCESS_ORDER = ["read", "rewrite", "write", "delete"]
+BLANK = {"SPACE", "SPACES", "LOW-VALUE", "LOW-VALUES"}
 KIND_ORDER = ["action", "list", "create", "read", "update", "delete"]
 ENTRY_KIND = {"list": "list", "create": "add", "read": "view", "update": "edit", "delete": "delete",
               "action": "action"}
@@ -634,7 +635,10 @@ class Program:
         """The map input the program reads as a typed confirmation (D2), or None: an input whose value the program
         never moves anywhere, only tests against literals (`EVALUATE <input> WHEN <literal>...` or `IF <input> =
         <literal> [OR <literal>]`), where exactly one branch so tested leads to a file write: it PERFORMs a routine
-        that writes, or sets a condition (`SET <name> TO TRUE`) that an `IF <name>` tests before PERFORMing one.
+        that writes, or sets a condition (`SET <name> TO TRUE`) that an `IF <name>` tests before PERFORMing one; and
+        the same EVALUATE tests the input blank (`WHEN SPACES` / `WHEN LOW-VALUES`, alone or with other values) in a
+        branch that writes nothing: the program asks for the confirmation when it is left empty. An action-code field
+        (e.g. one letter to delete, another to show) has no such blank branch and is no confirmation.
         -> {map_field, screen, values (the literals of that branch, in order), literal (the first), lines {from,
         to}, evidence}; None when no input or several inputs qualify."""
         inputs = self.screen_inputs()
@@ -645,6 +649,27 @@ class Program:
 
         def writes_in(arm):
             return [line for line, t in performs if t in writing and self.scan.in_arm(line, arm)]
+
+        def leads_to_write(arm):
+            lines = writes_in(arm)
+            if not lines:
+                names = {n for line, ns in self.scan.sets if self.scan.in_arm(line, arm) for n in ns}
+                for other, b in self.scan.arms.items():
+                    if b["kind"] == "if" and [x[1] for x in b["conds"][0]] in ([n] for n in names):
+                        lines += writes_in(other)
+            return lines
+
+        def blank_branch(fid, n):
+            """A WHEN of the EVALUATE n on the input that tests it blank and writes nothing."""
+            for (m, br), b in self.scan.arms.items():
+                if m != n or b["kind"] != "when" or not b["subject"]:
+                    continue
+                f, j = self.scan._ident_in(b["subject"], 0)
+                if f != fid or j != len(b["subject"]):
+                    continue
+                if any(len(c) == 1 and c[0][1] in BLANK for c in b["conds"]) and not leads_to_write((m, br)):
+                    return (m, br)
+            return None
         found = {}
         for arm, a in self.scan.arms.items():
             tested = None
@@ -657,21 +682,17 @@ class Program:
                 tested = self._tested_literals(a["conds"][0])
             if not tested or tested[0] not in by_fid or tested[0] in moved:
                 continue
-            lines = writes_in(arm)
-            if not lines:
-                names = {n for line, ns in self.scan.sets if self.scan.in_arm(line, arm) for n in ns}
-                for other, b in self.scan.arms.items():
-                    if b["kind"] == "if" and [x[1] for x in b["conds"][0]] in ([n] for n in names):
-                        lines += writes_in(other)
-            if lines:
-                found.setdefault(tested[0], []).append((arm, tested[1], lines))
+            lines = leads_to_write(arm)
+            blank = blank_branch(tested[0], arm[0]) if a["kind"] == "when" else None
+            if lines and blank:
+                found.setdefault(tested[0], []).append((arm, tested[1], lines, blank))
         if len(found) != 1:
             return None
         fid, arms = next(iter(found.items()))
         if len(arms) != 1:
             return None
-        arm, values, lines = arms[0]
-        test = sorted(line for line in self.scan.branches if self.scan.in_arm(line, arm))
+        arm, values, lines, blank = arms[0]
+        test = sorted(line for line in self.scan.branches if self.scan.in_arm(line, arm) or self.scan.in_arm(line, blank))
         at = [*test, *lines]
         ev = [x for line in at for x in (self.routine_at(line) or {}).get("evidence") or []]
         name = by_fid[fid]
@@ -977,17 +998,13 @@ class Discovery:
         """The store a screen program's request is about: the one store (a base store, not through an
         alternate-index path) some command of the request reads, rewrites or deletes by a key a map input reaches.
         A store read through a path, or by a key taken from stored data, is a store the request reaches beside it.
-        Before that rule: a request that WRITEs one store and only READs the others (e.g. a cross-reference looked
-        up before an add) is about the store it writes; the others are reads of its stores[]. None when no store or
-        several stores are so keyed (each store is then a resource of the program)."""
+        Beside that rule: a request that WRITEs one store, only READs the others and fills the written record from
+        its map inputs (an input reaches a field of that record other than its key; e.g. a cross-reference looked up
+        before an add) is about the store it writes; the others are reads of its stores[]. When the typed-key rule
+        names another store (e.g. an inquiry reading a master record by the key typed and writing an audit record),
+        the typed key wins and the choice is a question (`own_store_<program>`, self.own_store_asks). None when no
+        store or several stores are so keyed (each store is then a resource of the program)."""
         bases = {self.base_of(e["store"], e["record"]) for e in effects}
-        cmds = {}
-        for e in effects:
-            cmds.setdefault(self.base_of(e["store"], e["record"]), set()).add(
-                (e["command"].get("command") or "").upper())
-        written = [b for b, cs in cmds.items() if "WRITE" in cs]
-        if len(written) == 1 and len(bases) > 1 and all(cs <= {"READ"} for b, cs in cmds.items() if b != written[0]):
-            return written[0]       # an add that looks other records up first: they are its stores[] reads
         typed = self.typed_keys(self.progs[uid])
         keyed = set()
         for e in effects:
@@ -996,7 +1013,28 @@ class Discovery:
                 continue
             if self.aliases(e["key"]) & typed:
                 keyed.add(base)
-        return next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
+        by_key = next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
+        cmds = {}
+        for e in effects:
+            cmds.setdefault(self.base_of(e["store"], e["record"]), set()).add(
+                (e["command"].get("command") or "").upper())
+        written = [b for b, cs in cmds.items() if "WRITE" in cs]
+        by_write = None
+        if len(written) == 1 and len(bases) > 1 and all(cs <= {"READ"} for b, cs in cmds.items() if b != written[0]):
+            w = [e for e in effects if self.base_of(e["store"], e["record"]) == written[0]
+                 and (e["command"].get("command") or "").upper() == "WRITE"]
+            fed = set()
+            for e in w:
+                fields = self.ex.all_fields(e["record"]) | {e["record"]} if e["record"] else set()
+                fed |= (fields & typed) - self.aliases(e["key"] or "") - {e["record"]}
+            if fed:
+                by_write = written[0]   # an add that looks other records up first: they are its stores[] reads
+        if by_write and by_key and by_write != by_key:
+            if not hasattr(self, "own_store_asks"):
+                self.own_store_asks = []
+            self.own_store_asks.append((uid, by_key, by_write, effects))
+            return by_key
+        return by_write or by_key
 
     def stores_of(self, uid):
         """An operation's stores[]: every file command of the units one request of uid runs, per (store, access):
@@ -2100,6 +2138,14 @@ class Discovery:
                          f"resource of its own) name no key field inside the record {r['record']}"
                          + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
                          r["key"], [r["store"], r["record"]], ev)
+        for uid, by_key, by_write, effs in getattr(self, "own_store_asks", []):
+            self.ask(f"own_store_{name_of(self.progs[uid].name)}", "other", "resources.json", "",
+                     f"{uid} reads {by_key} by a key a map input reaches, and in the same request WRITEs {by_write} "
+                     f"from its inputs while it only READs the other stores: is its request about {by_key} (its "
+                     f"operations on {by_key}, the WRITE of {by_write} in their stores[]), or about {by_write} (a "
+                     f"create, the reads in its stores[])? Drafted on {by_key}; answer {{own_store: {by_write}}} to "
+                     f"re-run discovery with the other choice.", {"own_store": by_key}, [uid, by_key, by_write],
+                     [x for e in effs for x in e["command"].get("evidence") or []])
         for uid in sorted(self.progs):
             prog = self.progs[uid]
             pieces = prog.commarea_pieces()

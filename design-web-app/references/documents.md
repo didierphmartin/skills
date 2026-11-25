@@ -198,11 +198,17 @@ form), messages (one `condition` question per program), operations whose rule ho
   key when it reaches the key a command reads by; else null). `conversation` and `paging` are null. A typed confirmation (D2, `Program.typed_confirm`: a map input the program
   never MOVEs anywhere, only tests against literals, `EVALUATE <input> WHEN <literal>...` or `IF <input> = <literal>
   [OR <literal>]`, where exactly one branch so tested PERFORMs a routine that writes (WRITE, REWRITE, DELETE), or SETs
-  a condition an `IF <condition>` tests before PERFORMing one) is no request field and no form field: the
+  a condition an `IF <condition>` tests before PERFORMing one, and the same EVALUATE has a `WHEN SPACES` / `WHEN
+  LOW-VALUES` branch that writes nothing: the program asks for it when it is left empty; an action-code field, one
+  letter per action with no blank branch, is no confirmation) is no request field and no form field: the
   conversation types its literal (the first of that branch's), and the operations' evidence cites the test.
-- **A program's own store.** When a screen program's request reaches several stores and WRITEs exactly one of them
-  while it only READs the others (e.g. a cross-reference looked up before an add), its own store is the one it
-  writes; the others are reads of its operations' `stores[]`. Otherwise its own store is the one base
+- **A program's own store.** When a screen program's request reaches several stores, WRITEs exactly one of them
+  while it only READs the others and fills the written record from its map inputs (an input reaches a field of
+  that record other than its key; e.g. a cross-reference looked up before an add), its own store is the one it
+  writes; the others are reads of its operations' `stores[]`. When the rule below (a typed key) names another
+  store, e.g. an inquiry reading a master record by the key typed and writing an audit record, the typed key's store
+  is drafted and the choice is the question `own_store_<program>` (`resources.json`, path `""`, proposal
+  `{own_store: <the typed key's store>}`). Otherwise its own store is the one base
   store (not through an alternate-index path) some command reads, rewrites or deletes by a key a map input reaches
   (through MOVEs and the fields sharing its bytes by REDEFINES); its operations are on that store's resource, and the
   other stores (read through a path, or by a key taken from stored data, e.g. a customer read by the customer id of a
