@@ -1517,12 +1517,26 @@ def test_approved_report_submission(approved):
     assert [c["literal"] for c in msg["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]
     reports = next(f for f in S["forms"] if f["name"] == "transaction_reports")
     assert reports["resource"] == "jobs" and reports["entries"][0]["operation"] == "jobs.submit"
-    # the selection check and the custom dates' checks (run only when CUSTOM is typed) stay the program's: custom
-    # rules, each kept by the review (Fix round 1, Important 3)
-    custom = [r for r in reports["rules"] if r["origin"] == "program"]
-    assert len(custom) == 15 and {r["kind"] for r in custom} == {"custom"}
+    # P14: the selection check and the custom dates' checks are the client's, each with the condition the program's
+    # EVALUATE TRUE gives it (`when`): the custom dates only when CUSTOM is typed and MONTHLY and YEARLY are not, the
+    # selection when none of the three is typed; the program shows its first failure only
+    checks = [r for r in reports["rules"] if r["origin"] == "program"]
+    assert len(checks) == 15 and "custom" not in {r["kind"] for r in checks}
     texts = {m["id"]: m["text"] for m in R["messages"]}
-    assert {texts[m] for m in (f"corpt00c_{n}" for n in [*range(4, 18), 19])} == {r["message"] for r in custom}
+    assert {texts[m] for m in (f"corpt00c_{n}" for n in [*range(4, 18), 19])} == {r["message"] for r in checks}
+    blank, filled = (lambda f: {"field": f, "test": "blank"}), (lambda f: {"field": f, "test": "filled"})
+    select = next(r for r in checks if r["message"] == texts["corpt00c_19"])
+    assert (select["field"], select["kind"], select["when"]) == \
+        ("monthly", "required", [blank("monthly"), blank("yearly"), blank("custom")])
+    assert all(r["when"] == [blank("monthly"), blank("yearly"), filled("custom")] for r in checks if r is not select)
+    kinds = {texts[f"corpt00c_{n}"]: (r["field"], r["kind"], r["params"]) for r in checks
+             for n in [4, 10, 12, 16] if r["message"] == texts[f"corpt00c_{n}"]}
+    assert kinds == {texts["corpt00c_4"]: ("sdtmm", "required", {}),
+                     texts["corpt00c_10"]: ("sdtmm", "range", {"min": 0, "max": 12}),
+                     texts["corpt00c_12"]: ("sdtyyyy", "numeric", {}),
+                     texts["corpt00c_16"]: ("sdtyyyy", "date", {"format": "YYYYMMDD",
+                                                                "parts": ["sdtyyyy", "sdtmm", "sdtdd"]})}
+    assert reports["first_failure_only"] == ["prog:CORPT00C"]
     access = {a["role"]: a for a in A["access"]}
     assert "jobs.submit" in access["user"]["operations"] and "transaction_reports" in access["user"]["forms"]
     assert "jobs.submit" not in access["admin"]["operations"]
@@ -1612,6 +1626,14 @@ def test_d3_cases_given_by_the_answer_and_the_review_approve(tmp_path, capsys):
     cases = [{"when": {"field": f, "test": "filled"}, "literal": lit, "evidence": [ev]}
              for f, lit in (("MONTHLY", "Monthly"), ("YEARLY", "Yearly"), ("CUSTOM", "Custom"))]
     ans = json.loads(files[-1].read_text())
+    # P14: here the custom dates' checks stand under a WHEN testing two inputs (YEARLY and MONTHLY): no `when` states
+    # it, so the plain rules are refused and the checks stay the program's (custom, each with its question)
+    capsys.readouterr()
+    (tmp_path / "plain.json").write_text(json.dumps(ans))
+    assert place_script.main(["--model", str(m), "--design", str(design), "-i", str(tmp_path / "plain.json")]) == 1
+    assert "a check across fields whose condition no `when` states" in capsys.readouterr().out
+    for r in ans["rules"]:          # the selection check too: its WHEN OTHER negates that WHEN
+        r.update({"kind": "custom", "params": {"description": "a check across the report type's inputs"}})
     msg21 = next(x for x in ans["messages"] if x["id"] == "corpt00c_21")
     ans["review"] = [{"question": "message_values_corpt00c_20", "why": "the review decides the success text"}]
     bad = copy.deepcopy(ans)
@@ -1625,7 +1647,9 @@ def test_d3_cases_given_by_the_answer_and_the_review_approve(tmp_path, capsys):
     (tmp_path / "ans.json").write_text(json.dumps(ans))
     assert place_script.main(["--model", str(m), "--design", str(design), "-i", str(tmp_path / "ans.json")]) == 0
     answers = {**fixture_answers("carddemo"),
-               "message_values_corpt00c_20": {"placeholder": "WS-REPORT-NAME", "cases": cases}}
+               "message_values_corpt00c_20": {"placeholder": "WS-REPORT-NAME", "cases": cases},
+               **{q["id"]: True for q in json.loads((design / "decisions.json").read_text())["questions"]
+                  if q["id"].startswith("rule_transaction_reports")}}
     decide(design, "carddemo", answers)
     capsys.readouterr()
     assert approve.main(["--model", str(m), "--design", str(design)]) == 0, capsys.readouterr().out

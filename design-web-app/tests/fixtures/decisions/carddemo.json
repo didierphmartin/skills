@@ -49,22 +49,7 @@
    "screen": "screen:COTRN02.COTRN2A",
    "does": null
   },
-  "job_corpt00c_step_1": true,
-  "rule_transaction_reports_monthly": true,
-  "rule_transaction_reports_sdtmm": true,
-  "rule_transaction_reports_sdtdd": true,
-  "rule_transaction_reports_sdtyyyy": true,
-  "rule_transaction_reports_edtmm": true,
-  "rule_transaction_reports_edtdd": true,
-  "rule_transaction_reports_edtyyyy": true,
-  "rule_transaction_reports_sdtmm_2": true,
-  "rule_transaction_reports_sdtdd_2": true,
-  "rule_transaction_reports_sdtyyyy_2": true,
-  "rule_transaction_reports_edtmm_2": true,
-  "rule_transaction_reports_edtdd_2": true,
-  "rule_transaction_reports_edtyyyy_2": true,
-  "rule_transaction_reports_sdtmm_3": true,
-  "rule_transaction_reports_edtmm_3": true
+  "job_corpt00c_step_1": true
  },
  "why": {
   "access_roles": {
@@ -178,66 +163,6 @@
   "job_corpt00c_step_1": {
    "judgment": false,
    "text": "CardDemo proc/REPROC.prc: PRC001 EXEC PGM=IDCAMS with FILEIN and FILEOUT and SYSIN DSN=&CNTLLIB(REPROCT), the member ctl/REPROCT.ctl holding `REPRO INFILE(FILEIN) OUTFILE(FILEOUT)` (not in the model export): the step is a REPRO, which the job runner reads from that catalog data set at run time."
-  },
-  "rule_transaction_reports_monthly": {
-   "judgment": false,
-   "text": "CORPT00C lines 437-442: WHEN OTHER of the EVALUATE TRUE over MONTHLYI, YEARLYI and CUSTOMI: no selector typed. A check across the three inputs, server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtmm": {
-   "judgment": false,
-   "text": "CORPT00C lines 259-265 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtdd": {
-   "judgment": false,
-   "text": "CORPT00C lines 266-272 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtyyyy": {
-   "judgment": false,
-   "text": "CORPT00C lines 273-279 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtmm": {
-   "judgment": false,
-   "text": "CORPT00C lines 280-286 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtdd": {
-   "judgment": false,
-   "text": "CORPT00C lines 287-293 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtyyyy": {
-   "judgment": false,
-   "text": "CORPT00C lines 294-300 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtmm_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 329-336 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtdd_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 338-345 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtyyyy_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 347-353 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtmm_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 355-362 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtdd_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 364-371 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtyyyy_2": {
-   "judgment": false,
-   "text": "CORPT00C lines 373-379 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_sdtmm_3": {
-   "judgment": false,
-   "text": "CORPT00C lines 381-406 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
-  },
-  "rule_transaction_reports_edtmm_3": {
-   "judgment": false,
-   "text": "CORPT00C lines 408-426 run only in the WHEN CUSTOMI NOT = SPACES AND LOW-VALUES branch (line 256): the check depends on another input (the custom report selected), so the client cannot run it on the field alone; server only, message shown as returned."
   }
  }
 }

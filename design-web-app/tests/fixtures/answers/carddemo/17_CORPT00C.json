@@ -151,6 +151,7 @@
     "target": null
    }
   },
+  "first_failure_only": true,
   "evidence": [
    "ev:d8b911430430",
    "ev:a701492bfbff",
@@ -419,10 +420,8 @@
  "rules": [
   {
    "field": "monthly",
-   "kind": "custom",
-   "params": {
-    "description": "one report type is typed: Monthly, Yearly or Custom (a check across the three selector inputs)"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_19",
    "lines": {
     "from": 437,
@@ -434,10 +433,8 @@
   },
   {
    "field": "sdtmm",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's month is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_4",
    "lines": {
     "from": 259,
@@ -449,10 +446,8 @@
   },
   {
    "field": "sdtdd",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's day is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_5",
    "lines": {
     "from": 266,
@@ -464,10 +459,8 @@
   },
   {
    "field": "sdtyyyy",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's year is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_6",
    "lines": {
     "from": 273,
@@ -479,10 +472,8 @@
   },
   {
    "field": "edtmm",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's month is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_7",
    "lines": {
     "from": 280,
@@ -494,10 +485,8 @@
   },
   {
    "field": "edtdd",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's day is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_8",
    "lines": {
     "from": 287,
@@ -509,10 +498,8 @@
   },
   {
    "field": "edtyyyy",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's year is not empty"
-   },
+   "kind": "required",
+   "params": {},
    "message": "corpt00c_9",
    "lines": {
     "from": 294,
@@ -524,9 +511,10 @@
   },
   {
    "field": "sdtmm",
-   "kind": "custom",
+   "kind": "range",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's month, read with NUMVAL-C, is numeric and not greater than 12"
+    "min": 0,
+    "max": 12
    },
    "message": "corpt00c_10",
    "lines": {
@@ -539,9 +527,10 @@
   },
   {
    "field": "sdtdd",
-   "kind": "custom",
+   "kind": "range",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's day, read with NUMVAL-C, is numeric and not greater than 31"
+    "min": 0,
+    "max": 31
    },
    "message": "corpt00c_11",
    "lines": {
@@ -554,10 +543,8 @@
   },
   {
    "field": "sdtyyyy",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date's year, read with NUMVAL-C, is numeric"
-   },
+   "kind": "numeric",
+   "params": {},
    "message": "corpt00c_12",
    "lines": {
     "from": 347,
@@ -569,9 +556,10 @@
   },
   {
    "field": "edtmm",
-   "kind": "custom",
+   "kind": "range",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's month, read with NUMVAL-C, is numeric and not greater than 12"
+    "min": 0,
+    "max": 12
    },
    "message": "corpt00c_13",
    "lines": {
@@ -584,9 +572,10 @@
   },
   {
    "field": "edtdd",
-   "kind": "custom",
+   "kind": "range",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's day, read with NUMVAL-C, is numeric and not greater than 31"
+    "min": 0,
+    "max": 31
    },
    "message": "corpt00c_14",
    "lines": {
@@ -599,10 +588,8 @@
   },
   {
    "field": "edtyyyy",
-   "kind": "custom",
-   "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date's year, read with NUMVAL-C, is numeric"
-   },
+   "kind": "numeric",
+   "params": {},
    "message": "corpt00c_15",
    "lines": {
     "from": 373,
@@ -613,10 +600,15 @@
    ]
   },
   {
-   "field": "sdtmm",
-   "kind": "custom",
+   "field": "sdtyyyy",
+   "kind": "date",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the start date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+    "format": "YYYYMMDD",
+    "parts": [
+     "sdtyyyy",
+     "sdtmm",
+     "sdtdd"
+    ]
    },
    "message": "corpt00c_16",
    "lines": {
@@ -629,10 +621,15 @@
    ]
   },
   {
-   "field": "edtmm",
-   "kind": "custom",
+   "field": "edtyyyy",
+   "kind": "date",
    "params": {
-    "description": "when the custom report is selected (CUSTOM typed): the end date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+    "format": "YYYYMMDD",
+    "parts": [
+     "edtyyyy",
+     "edtmm",
+     "edtdd"
+    ]
    },
    "message": "corpt00c_17",
    "lines": {

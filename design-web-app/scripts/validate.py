@@ -919,6 +919,15 @@ class Cross:
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
+                inputs = {x["name"] for x in f["fields"] if x.get("input")
+                          and (r.get("screen") is None or x.get("screen") in (r["screen"], None))}
+                for k, c in enumerate(r.get("when") or []):
+                    if c["field"] not in inputs:
+                        self.bad(f"{fp}/rules/{j}/when/{k}/field",
+                                 f"no input field named {c['field']} in form {f['name']}"
+                                 + (f" on {r['screen']}" if r.get("screen") else ""))
+                if r.get("when") and r["kind"] == "custom":
+                    self.bad(f"{fp}/rules/{j}/when", "a custom rule runs on the server only: it has no `when`")
                 if r["kind"] == "pattern":
                     sizes = [x["length"] for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
                              if x["name"] == r["field"] and (r.get("screen") is None or x.get("screen", r["screen"])

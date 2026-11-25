@@ -8775,7 +8775,9 @@
     {
      "field": "option",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -11592,7 +11594,9 @@
     {
      "field": "option",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12069,7 +12073,9 @@
     {
      "field": "sdtmm",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12099,7 +12105,9 @@
     {
      "field": "sdtdd",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12129,7 +12137,9 @@
     {
      "field": "sdtyyyy",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12159,7 +12169,9 @@
     {
      "field": "edtmm",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12189,7 +12201,9 @@
     {
      "field": "edtdd",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12219,7 +12233,9 @@
     {
      "field": "edtyyyy",
      "kind": "numeric",
-     "params": {},
+     "params": {
+      "allow_blank": true
+     },
      "message": null,
      "origin": "map",
      "model_ids": [
@@ -12232,10 +12248,8 @@
     },
     {
      "field": "monthly",
-     "kind": "custom",
-     "params": {
-      "description": "one report type is typed: Monthly, Yearly or Custom (a check across the three selector inputs)"
-     },
+     "kind": "required",
+     "params": {},
      "message": "Select a report type to print report...",
      "origin": "program",
      "model_ids": [
@@ -12244,7 +12258,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 437,
@@ -12252,14 +12266,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "blank"
+      }
      ]
     },
     {
      "field": "sdtmm",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's month is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "Start Date - Month can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12268,7 +12294,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 259,
@@ -12276,14 +12302,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "sdtdd",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's day is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "Start Date - Day can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12292,7 +12330,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 266,
@@ -12300,14 +12338,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "sdtyyyy",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's year is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "Start Date - Year can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12316,7 +12366,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 273,
@@ -12324,14 +12374,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtmm",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's month is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "End Date - Month can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12340,7 +12402,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 280,
@@ -12348,14 +12410,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtdd",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's day is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "End Date - Day can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12364,7 +12438,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 287,
@@ -12372,14 +12446,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtyyyy",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's year is not empty"
-     },
+     "kind": "required",
+     "params": {},
      "message": "End Date - Year can NOT be empty...",
      "origin": "program",
      "model_ids": [
@@ -12388,7 +12474,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 294,
@@ -12396,13 +12482,28 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "sdtmm",
-     "kind": "custom",
+     "kind": "range",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's month, read with NUMVAL-C, is numeric and not greater than 12"
+      "min": 0,
+      "max": 12
      },
      "message": "Start Date - Not a valid Month...",
      "origin": "program",
@@ -12412,7 +12513,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 329,
@@ -12420,13 +12521,28 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "sdtdd",
-     "kind": "custom",
+     "kind": "range",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's day, read with NUMVAL-C, is numeric and not greater than 31"
+      "min": 0,
+      "max": 31
      },
      "message": "Start Date - Not a valid Day...",
      "origin": "program",
@@ -12436,7 +12552,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 338,
@@ -12444,14 +12560,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "sdtyyyy",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date's year, read with NUMVAL-C, is numeric"
-     },
+     "kind": "numeric",
+     "params": {},
      "message": "Start Date - Not a valid Year...",
      "origin": "program",
      "model_ids": [
@@ -12460,7 +12588,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 347,
@@ -12468,13 +12596,28 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtmm",
-     "kind": "custom",
+     "kind": "range",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's month, read with NUMVAL-C, is numeric and not greater than 12"
+      "min": 0,
+      "max": 12
      },
      "message": "End Date - Not a valid Month...",
      "origin": "program",
@@ -12484,7 +12627,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 355,
@@ -12492,13 +12635,28 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtdd",
-     "kind": "custom",
+     "kind": "range",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's day, read with NUMVAL-C, is numeric and not greater than 31"
+      "min": 0,
+      "max": 31
      },
      "message": "End Date - Not a valid Day...",
      "origin": "program",
@@ -12508,7 +12666,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 364,
@@ -12516,14 +12674,26 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
      "field": "edtyyyy",
-     "kind": "custom",
-     "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date's year, read with NUMVAL-C, is numeric"
-     },
+     "kind": "numeric",
+     "params": {},
      "message": "End Date - Not a valid Year...",
      "origin": "program",
      "model_ids": [
@@ -12532,7 +12702,7 @@
      "evidence": [
       "ev:a701492bfbff"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 373,
@@ -12540,13 +12710,32 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
-     "field": "sdtmm",
-     "kind": "custom",
+     "field": "sdtyyyy",
+     "kind": "date",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the start date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+      "format": "YYYYMMDD",
+      "parts": [
+       "sdtyyyy",
+       "sdtmm",
+       "sdtdd"
+      ]
      },
      "message": "Start Date - Not a valid date...",
      "origin": "program",
@@ -12557,7 +12746,7 @@
       "ev:a701492bfbff",
       "ev:93a2e391c5b0"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 381,
@@ -12565,13 +12754,32 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     },
     {
-     "field": "edtmm",
-     "kind": "custom",
+     "field": "edtyyyy",
+     "kind": "date",
      "params": {
-      "description": "when the custom report is selected (CUSTOM typed): the end date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+      "format": "YYYYMMDD",
+      "parts": [
+       "edtyyyy",
+       "edtmm",
+       "edtdd"
+      ]
      },
      "message": "End Date - Not a valid date...",
      "origin": "program",
@@ -12582,7 +12790,7 @@
       "ev:a701492bfbff",
       "ev:1372b57f0066"
      ],
-     "decided_by": "review",
+     "decided_by": "judgment",
      "lines": {
       "unit": "prog:CORPT00C",
       "from": 408,
@@ -12590,6 +12798,20 @@
      },
      "operations": [
       "jobs.submit"
+     ],
+     "when": [
+      {
+       "field": "monthly",
+       "test": "blank"
+      },
+      {
+       "field": "yearly",
+       "test": "blank"
+      },
+      {
+       "field": "custom",
+       "test": "filled"
+      }
      ]
     }
    ],
@@ -12604,7 +12826,10 @@
     "ev:cf61d52c76ea",
     "ev:bbf88463bda3"
    ],
-   "decided_by": "judgment"
+   "decided_by": "judgment",
+   "first_failure_only": [
+    "prog:CORPT00C"
+   ]
   },
   {
    "name": "sign_on",

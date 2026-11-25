@@ -880,6 +880,116 @@ class Program:
                     out.add(inputs[f])
         return sorted(out)
 
+    def _cond_test(self, cond, inputs):
+        """One condition on one map input, as a rule's `when` states it: {field, test: filled} (`<input> NOT =
+        SPACES [AND LOW-VALUES]`), {field, test: blank} (`<input> = SPACES [OR LOW-VALUES]`), {field, test: equals,
+        value} (`<input> = <literal>`); None for anything else."""
+        fid = self._blank_tested(cond)
+        if fid in inputs:
+            return {"field": inputs[fid], "test": "blank"}
+        f, j = self.scan._ident_in(cond, 0)
+        if f not in inputs:
+            return None
+        rest = cond[j:]
+        if rest and rest[0][1] == "IS":
+            rest = rest[1:]
+        negated = bool(rest) and rest[0][1] == "NOT"
+        if negated:
+            rest = rest[1:]
+        if not rest or rest[0][1] not in ("=", "EQUAL", "EQUALS"):
+            return None
+        rest = rest[1:]
+        if rest and rest[0][1] == "TO":
+            rest = rest[1:]
+        words = [x[1] for x in rest]
+        if negated:
+            if words and len(words) % 2 == 1 and all(w in BLANK for w in words[0::2]) \
+                    and all(w == "AND" for w in words[1::2]):
+                return {"field": inputs[f], "test": "filled"}
+            return None
+        if len(rest) == 1 and rest[0][0] == "lit":
+            return {"field": inputs[f], "test": "equals", "value": rest[0][1]}
+        return None
+
+    def _mentions_input(self, toks, inputs):
+        return any(self.scan._ident_in(toks, j)[0] in inputs for j in range(len(toks)))
+
+    def guard_conditions(self, line):
+        """The conditions on the map inputs under which the statement at `line` runs, as a rule's `when` states them
+        (every one holds): each enclosing IF branch's condition (an ELSE's negated), each enclosing WHEN of an
+        EVALUATE TRUE with the WHENs before it negated (it takes its first true WHEN), a WHEN of an EVALUATE on an
+        input as that input equal to its literal. The IF or WHEN whose condition starts on `line` is the check's own
+        test, no condition of it; the WHENs before it are the program's earlier checks of one chain (the form's
+        first_failure_only orders them), except before a WHEN OTHER, which runs when none of them held (they count,
+        negated). Branches testing no map input (the key pressed, a flag) are
+        no conditions on the inputs: left out. [] when no branch tests an input; None when one does in a way a
+        `when` cannot state (a test of several inputs, OR over inputs, a comparison other than blank / filled /
+        equal, an equality negated by an ELSE or a later WHEN): the check then stays the program's (custom)."""
+        inputs = {fid: name for name, (_, fid) in self.screen_inputs().items()}
+        negate = {"filled": "blank", "blank": "filled"}
+        arms = self.scan.arms
+        mine = {(n, b) for (n, b), a in arms.items() if a["kind"] in ("if", "when") and a["conds"]
+                and a["conds"][0] and a["conds"][0][0][2] == line}
+        enclosing = list(self.scan.branches.get(line, ()))
+        for n, b in sorted(mine):               # the line of a WHEN is read before its branch starts
+            if arms[(n, b)]["kind"] == "when":
+                enclosing = [x for x in enclosing if x[0] != n] + [(n, b)]
+        out = []
+
+        def add(cond, negated):
+            if not self._mentions_input(cond, inputs):
+                return True
+            t = self._cond_test(cond, inputs)
+            if t is None or (negated and t["test"] not in negate):
+                return False
+            out.append({**t, "test": negate[t["test"]]} if negated else t)
+            return True
+
+        for arm in enclosing:
+            a = arms.get(arm)
+            if a is None:
+                continue
+            own = arm in mine
+            if a["kind"] in ("if", "else"):
+                if own and a["kind"] == "if":
+                    continue                    # the check's own test
+                if not add(a["conds"][0], a["kind"] == "else"):
+                    return None
+                continue
+            n, b = arm
+            sub = a.get("subject") or []
+            if sub and [x[1] for x in sub] != ["TRUE"]:
+                if own or not self._mentions_input(sub, inputs):
+                    continue                    # the check's own WHEN on the input, or a key / flag EVALUATE
+                f, j = self.scan._ident_in(sub, 0)
+                if f not in inputs or j != len(sub) or len(a["conds"]) != 1 or len(a["conds"][0]) != 1 \
+                        or a["conds"][0][0][0] != "lit":
+                    return None
+                out.append({"field": inputs[f], "test": "equals", "value": a["conds"][0][0][1]})
+                continue
+            other = [[x[1] for x in c] for c in a["conds"]] == [["OTHER"]]
+            if own and not other:
+                # the check's own WHEN tests its input: the WHENs before it are the program's earlier checks of
+                # the same chain (first_failure_only orders them), no condition of this one
+                continue
+            for k in range(1, b):               # EVALUATE TRUE: the WHENs before this one did not hold
+                for cond in (arms.get((n, k)) or {}).get("conds") or []:
+                    if not add(cond, True):
+                        return None
+            if own:
+                continue
+            conds = [c for c in a["conds"] if [x[1] for x in c] != ["OTHER"]]
+            if len(conds) > 1 and any(self._mentions_input(c, inputs) for c in conds):
+                return None                     # WHEN a WHEN b sharing one body: either holds (OR)
+            for cond in conds:
+                if not add(cond, False):
+                    return None
+        unique = []
+        for c in out:
+            if c not in unique:
+                unique.append(c)
+        return unique
+
     def literal_cases(self, fid):
         """D3: the literals the program MOVEs into fid (a field it STRINGs into a message) and, when the first of them
         that the input typed selects is the one the program moves, the case each literal is chosen by, in the
@@ -1805,7 +1915,9 @@ class Discovery:
         out = [{"field": field_name, "kind": "length", "params": {"max": f["length"]}, "message": None, **cite}]
         attrs = set(f.get("attrb") or []) | {str(v).upper() for v in (f.get("validn") or [])}
         if "NUM" in attrs:
-            out.append({"field": field_name, "kind": "numeric", "params": {}, "message": None, **cite})
+            # NUM limits what is keyed, it asks for nothing (MUSTENTER / MUSTFILL do): a blank field passes
+            out.append({"field": field_name, "kind": "numeric", "params": {"allow_blank": True}, "message": None,
+                        **cite})
         if attrs & {"MUSTENTER", "MUSTFILL"}:
             out.append({"field": field_name, "kind": "required", "params": {}, "message": None, **cite})
         return out

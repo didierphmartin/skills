@@ -745,6 +745,56 @@
                   },
                   "uniqueItems": true
                 },
+                "when": {
+                  "description": "optional (P14): the conditions on the form's other inputs under which the program runs the check, every one holding, from the IF / EVALUATE branches the check stands in (place.py writes it): the client runs the rule only then; absent: always",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "field",
+                      "test"
+                    ],
+                    "properties": {
+                      "field": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "an input field of the form"
+                      },
+                      "test": {
+                        "enum": [
+                          "filled",
+                          "blank",
+                          "equals"
+                        ],
+                        "description": "filled: not blank; blank: spaces or nothing; equals: holds value (trailing spaces aside)"
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "equals only"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "if": {
+                      "properties": {
+                        "test": {
+                          "const": "equals"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "value"
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "value"
+                        ]
+                      }
+                    }
+                  }
+                },
                 "message_values": {
                   "description": "the literal each {NAME} of the rule's messages takes: the program MOVEs it into the field NAME on the path to the check (the client puts it in place of {NAME})",
                   "type": "array",

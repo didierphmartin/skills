@@ -232,7 +232,7 @@ def test_carddemo_forms_from_the_maps(carddemo):
     assert rows["columns"][0]["map_fields"][:2] == ["SEL0001", "SEL0002"] and rows["columns"][0]["input"] is True
     assert [k["aid"] for k in lst["keys"]] == ["ENTER", "PF3", "PF7", "PF8"]
     menu = form(carddemo, "coadm01c")
-    assert {"field": "option", "kind": "numeric", "params": {}} in [
+    assert {"field": "option", "kind": "numeric", "params": {"allow_blank": True}} in [   # NUM asks for nothing
         {k: r[k] for k in ("field", "kind", "params")} for r in menu["rules"]]
 
 
@@ -1649,6 +1649,79 @@ def test_literals_of_separate_ifs_are_no_cases():
     assert [(c["when"], c["literal"]) for c in equals] == [
         ({"field": "SEL", "test": "equals", "value": "M"}, "Monthly"),
         ({"field": "SEL", "test": "equals", "value": "Y"}, "Yearly")]
+
+
+GUARDED = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI NOT = SPACES AND LOW-VALUES
+            MOVE 'Alpha' TO NAME
+        WHEN BI NOT = SPACES
+            EVALUATE TRUE
+                WHEN SELI = SPACES OR LOW-VALUES
+                    MOVE 'Sel empty' TO MSG
+                WHEN SELI = SPACES
+                    MOVE 'Never' TO MSG
+            END-EVALUATE
+            IF SELI > 'X'
+                MOVE 'Too big' TO MSG
+            END-IF
+        WHEN OTHER
+            MOVE 'Pick one' TO MSG
+    END-EVALUATE.
+OTHERS.
+    IF AI = 'K'
+        CONTINUE
+    ELSE
+        MOVE 'Not K' TO MSG
+    END-IF
+    EVALUATE SELI
+        WHEN 'A'
+            MOVE 'Is A' TO MSG
+        WHEN OTHER
+            MOVE 'Not A' TO MSG
+    END-EVALUATE
+    EVALUATE EIBAID
+        WHEN DFHENTER
+            IF AI = SPACES
+                MOVE 'A empty' TO MSG
+            END-IF
+    END-EVALUATE
+    IF AI NOT = SPACES OR BI NOT = SPACES
+        MOVE 'Either' TO MSG
+    END-IF.
+"""
+
+
+def _line_of(text, needle):
+    return next(n for n, line in enumerate(text.splitlines(), start=1) if needle in line)
+
+
+def test_guard_conditions_state_when_a_check_runs():
+    """P14: a check standing under branches on other inputs runs under conditions a rule's `when` states (every one
+    holds): an EVALUATE TRUE takes its first true WHEN (the WHENs before it negated: filled <-> blank), the check's
+    own WHEN counts only through the WHENs before it, a WHEN OTHER is the negation of all; a branch on the key
+    pressed is no input condition. A guard a `when` cannot state (an equality negated by an ELSE or a WHEN OTHER,
+    an OR over inputs) gives None: the check stays custom."""
+    p = SourceProgram(GUARDED, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    at = lambda needle: p.guard_conditions(_line_of(GUARDED, needle))   # noqa: E731
+    filled, blank = (lambda f: {"field": f, "test": "filled"}), (lambda f: {"field": f, "test": "blank"})
+    assert at("WHEN SELI = SPACES OR") == [blank("A"), filled("B")]
+    # the check's own WHEN: the WHENs before it are earlier checks of its chain, no condition
+    second = [n for n, line in enumerate(GUARDED.splitlines(), start=1) if "WHEN SELI = SPACES" in line][1]
+    assert p.guard_conditions(second) == [blank("A"), filled("B")]
+    # a WHEN OTHER's check runs when no WHEN before it held
+    assert p.guard_conditions(_line_of(GUARDED, "WHEN OTHER")) == [blank("A"), blank("B")]
+    # a statement inside a later WHEN: the WHENs before it negated, its own condition holding
+    assert at("MOVE 'Never'") == [blank("A"), filled("B"), filled("SEL"), blank("SEL")]
+    assert at("IF SELI > 'X'") == [blank("A"), filled("B")]
+    assert at("MOVE 'Pick one'") == [blank("A"), blank("B")]
+    assert at("MOVE 'Alpha'") == [filled("A")]
+    assert at("IF AI = SPACES") == []                  # under the key pressed only: no input condition
+    assert at("MOVE 'Is A'") == [{"field": "SEL", "test": "equals", "value": "A"}]
+    assert at("MOVE 'Not K'") is None                  # NOT equal to a literal: no `when` states it
+    assert at("MOVE 'Not A'") is None
+    assert at("MOVE 'Either'") is None                 # OR over two inputs
 
 
 NESTED_PROCS = {

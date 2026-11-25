@@ -1083,14 +1083,29 @@ class Placement:
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
                 self.bad(w + "/lines", f"needs the check's lines {{from, to}} inside {self.p} ({span[0]}-{span[1]})")
                 continue
+            when = None
             if x.get("kind") != "custom":
                 own = {f["map_field"] for f in (self.form or {}).get("fields") or [] if f["name"] == x.get("field")}
                 others = self.d.program(self.p).guarding_inputs(lines["from"], own)
+                conds = self.d.program(self.p).guard_conditions(lines["from"])
+                # the WHENs before the check's own (an EVALUATE TRUE takes its first true WHEN) count too
+                others = others or sorted({c["field"] for c in conds or [] if c["field"] not in own})
                 if others:
-                    self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
-                                          f"{', '.join(others)}: a check across fields, which the client cannot run "
-                                          f"on {x.get('field')} alone; give it as custom (it stays the program's)")
-                    continue
+                    # P14: a check that runs only when other inputs hold something is the client's too, with the
+                    # condition the branches it stands in state (`when`), when they can be stated
+                    when = self.guard_when(lines["from"])
+                    if when is None:
+                        self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
+                                              f"{', '.join(others)}: a check across fields whose condition no `when` "
+                                              f"states (only blank, filled or equal to a literal, every one holding), "
+                                              f"which the client cannot run on {x.get('field')} alone; give it as "
+                                              f"custom (it stays the program's)")
+                        continue
+            if "when" in x and x["when"] != when:
+                self.bad(w + "/when", f"is {x['when']!r}; the branches the check stands in give {when!r} (place.py "
+                                      f"writes it from the program: leave it out)")
+                continue
+            x = {**{k: v for k, v in x.items() if k != "when"}, **({"when": when} if when else {})}
             if msg is not None:
                 moves = message_moves(self.d, self.p, msg)
                 after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
@@ -1158,6 +1173,20 @@ class Placement:
                 continue
             out.append((x, msg, ops, texts, values, unresolved))
         return out
+
+    def guard_when(self, line):
+        """P14: the `when` of a check at `line` (discover's Program.guard_conditions), each map input named by the
+        form field it is typed in on the program's screens; None when the branches cannot be stated or a map input
+        they test is no input field of the form."""
+        conds = self.d.program(self.p).guard_conditions(line)
+        if not conds:
+            return conds
+        screens = set(self.d.screens_of(self.p))
+        by_map = {f["map_field"]: f["name"] for f in (self.form or {}).get("fields") or []
+                  if f["screen"] in screens and f.get("input")}
+        if any(c["field"] not in by_map for c in conds):
+            return None
+        return [{**c, "field": by_map[c["field"]]} for c in conds]
 
     DATE_FAILURES = ("day_31", "february_30", "february_29")
 
@@ -1721,6 +1750,8 @@ class Placement:
                     "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
                     "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},
                     "operations": list(ops)}   # bundle names; renamed below
+            if x.get("when"):
+                rule["when"] = [dict(c) for c in x["when"]]     # P14: the condition the check runs under
             if values:
                 rule["message_values"] = [{"name": v["name"], "value": v["value"],
                                            "lines": {"unit": self.p, "from": v["line"], "to": v["line"]},

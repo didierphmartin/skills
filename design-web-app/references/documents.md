@@ -122,6 +122,11 @@ SPECIAL-NAMES clause"}`: written by place.py from the program, never left implic
 service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex, example}` (the whole value must match it, S29: a test of the first characters is `^(19|20).*$`; only syntax JavaScript reads the same way, no `(?P...)`, lookbehind, atomic or possessive groups, inline flags; `example` a value the program's check accepts, no longer than the field, which the regex matches whole: validate.py refuses a regex that does not compile, uses other syntax, or misses its example, and an example longer than the field); `custom` `{description}`. Every
 kind but `required` and `custom` also takes `allow_blank` (true: a blank value passes, the program checks only a
 non-blank one, e.g. a selection column left empty).
+A rule other than `custom` may have `when` (P14, written by place.py from the program's branches, below):
+`[{field (an input field of the form, on the rule's screen), test: filled | blank | equals, value? (equals only)}]`,
+the conditions on the form's other inputs under which the program runs the check, every one holding (`filled`: the
+input is not blank; `blank`: spaces or nothing; `equals`: it holds `value`, trailing spaces aside), the shape of D3's
+`when`, naming form fields: the client runs the rule only then. Absent: always.
 A rule's message may hold `{NAME}`, a field the program puts in it (STRING ... FUNCTION TRIM(NAME) ...): the rule's
 `message_values` `[{name, value, lines {unit, from, to}, model_ids, evidence}]` gives the literal the program MOVEs into
 NAME on the path to the check (place.py checks the MOVE: in the check's paragraph before it, or before a PERFORM
@@ -284,7 +289,7 @@ form), messages (one `condition` question per program), operations whose rule ho
   program (`commands: [XCTL]`, the options in `reason` and as `options[]`, the menu's form) with its question. A row may hold more
   than the number, label and program (e.g. a user type): the label is its longest other text. XCTL and RETURN
   TRANSID targets that have a form are items with `option` null.
-- **Rules.** From the map, per input field and input list column: `length {max}`, `numeric` for NUM, `required`
+- **Rules.** From the map, per input field and input list column: `length {max}`, `numeric {allow_blank: true}` for NUM (the attribute limits what is keyed and asks for nothing: a blank field passes), `required`
   for MUSTENTER / MUSTFILL (`origin: map`, `message` null). Protected fields are `input: false`, not rules.
 - **Application name.** The question `application_name` (kind `name`, `resources.json`, path `""`) proposes the
   first folder name that is not a generic one (`src`, `model`, `app`, ...) from the model's source folder up, then
@@ -381,10 +386,18 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
 - **Keys:** a key the answer gives `does: null` is taken off the form (e.g. a key the program treats as another
   one: the web form offers that one only).
 - **Messages:** each is kept (its condition, the program's operations or form it comes back from) or dropped.
-- **Checks across fields:** a program rule other than `custom` whose check stands under an IF or WHEN (other than its
-  own test and its sibling WHENs) that tests another map input runs only on that input's value: it is refused, to be
-  given as `custom` (its question proposes "server only, message shown as returned"), e.g. a date checked only when a
-  report type is typed.
+- **Checks under other inputs (P14):** a program rule other than `custom` whose check stands under IF or WHEN
+  branches that test other map inputs runs only when they hold, e.g. a date checked only when a report type is
+  typed. place.py writes those conditions as the rule's `when` (discover's `Program.guard_conditions`): each
+  enclosing IF branch's condition (an ELSE's negated), each enclosing WHEN of an EVALUATE TRUE with the WHENs before
+  it negated (its first true WHEN runs), a WHEN of an EVALUATE on an input as that input equal to its literal; the
+  check's own IF or WHEN is its test, and the WHENs before it are earlier checks of the same chain, except before a
+  WHEN OTHER (it runs when none held: they count, negated); branches on the key or a flag are no input conditions.
+  Each condition names the form field the input is typed in. When the branches test inputs in a way a `when`
+  cannot state (OR over inputs, a comparison other than blank / filled / equal to a literal, an equality negated by
+  an ELSE or a later WHEN, an input that is no field of the form), the rule is refused, to be given as `custom` (its
+  question proposes "server only, message shown as returned"). An answer may leave `when` out; one it gives must be
+  the one the branches give.
 - **D3 values:** the answer's `messages[]` item may give `message_values` for a message whose `message_values_<id>`
   question the bundle asks; it settles that question (a dropped message's question is settled with it).
 - **Typed confirmation:** an operation of a program with a typed confirmation (Discovery, D2) types it only with
