@@ -1,6 +1,7 @@
 // Running an entry: the API input from the form's values, and what the response puts back on the form.
 import type { AnyInput } from './http';
 import { routeOf, type Entry, type Form, type Operation } from './model';
+import { holds } from './rules';
 
 export type Row = Record<string, string>;
 
@@ -18,6 +19,8 @@ export type FormState = {
   /** the bytes a response gave a field, as text (one latin-1 character per byte, NULs kept): sent back as they
    * came while the field shows them unedited (S24) */
   raw: Record<string, string>;
+  /** the job a submission started (`job_id`, D4): the page links to the jobs page */
+  job: string | null;
 };
 
 export const emptyState = (): FormState => ({
@@ -31,6 +34,7 @@ export const emptyState = (): FormState => ({
   cursor: { next: null, previous: null },
   version: null,
   raw: {},
+  job: null,
 });
 
 /** Bytes as the form shows them: a NUL (X'00', never-set bytes) as a blank. */
@@ -138,14 +142,29 @@ export function applyResult(entry: Entry, op: Operation, state: FormState, data:
     };
   }
   if (typeof d.version === 'string') version = d.version;
+  const job = op.job && typeof d.job_id === 'string' ? d.job_id : null;
   // the program's message and information line as returned; an operation whose response has neither says it ran
   const lines = op.response.includes('info_message');
   const info = lines && typeof d.info_message === 'string' && d.info_message.trim() ? d.info_message : null;
   const message = entry.message ? (typeof d.message === 'string' ? d.message : null) : lines ? null : `${entry.label}: done`;
   return {
-    state: { ...state, fields, raw, rows, list, cursor, version, message, info, error: null, errors: {} },
+    state: { ...state, fields, raw, rows, list, cursor, version, message, info, error: null, errors: {}, job },
     next: nextForm(op, data),
   };
+}
+
+/** The program's confirmation as the dialog shows it (C1): each `{NAME}` the entry's confirm_values give is the
+ * literal of the first case whose condition holds on what was typed (D3), as the program's EVALUATE takes its first
+ * true WHEN; null when none holds or a `{NAME}` is left (S13: the client never shows a text it cannot fill). */
+export function confirmText(entry: Entry, op: Operation, fields: Record<string, string>): string | null {
+  if (!op.confirm) return null;
+  let text = op.confirm.text;
+  for (const v of entry.confirm_values ?? []) {
+    const chosen = v.cases.find((c) => holds(c.when, fields));
+    if (!chosen) return null;
+    text = text.split(`{${v.placeholder}}`).join(chosen.literal);
+  }
+  return /\{[A-Za-z0-9][A-Za-z0-9_-]*\}/.test(text) ? null : text;
 }
 
 /** The form the program went to: the response's `next` (a conditional transfer; null: it stays), else the

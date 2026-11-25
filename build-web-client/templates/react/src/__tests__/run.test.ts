@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Entry, Operation } from '../runtime/model';
 import type { Form } from '../runtime/model';
 import {
-  applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, toBase64,
+  applyResult, badBytes, buildInput, confirmText, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, toBase64,
 } from '../runtime/run';
 
 const op: Operation = {
@@ -13,7 +13,7 @@ const op: Operation = {
     { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null },
     { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, bytes: false, cobol: null },
   ],
-  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [], confirm: null,
+  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [], confirm: null, key_from: null, job: null,
 };
 const entry: Entry = {
   name: 'update', kind: 'edit', operation: 'things.update', screen: 's', label: 'Update',
@@ -126,5 +126,23 @@ describe('values on the wire (R40)', () => {
     expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'caf\u00e9' } })).toEqual({});
     expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'snow \u2603' } })).toEqual({
       n: 'Only characters of one byte (latin-1)' });
+  });
+});
+
+describe("the program's confirmation (D3)", () => {
+  const asking: Operation = { ...op, confirm: { message: 'm1', text: 'Print the {KIND} report?' } };
+  const choosing: Entry = { ...entry, confirm_values: [{ placeholder: 'KIND', cases: [
+    { when: { field: 'a', test: 'filled' }, literal: 'Alpha' },
+    { when: { field: 'b', test: 'equals', value: 'Y' }, literal: 'Beta' }] }] };
+
+  it('names what was typed: the first case that holds', () => {
+    expect(confirmText(choosing, asking, { a: 'x', b: 'Y' })).toBe('Print the Alpha report?');
+    expect(confirmText(choosing, asking, { a: ' ', b: 'Y' })).toBe('Print the Beta report?');
+  });
+  it('shows no text it cannot fill', () => {
+    expect(confirmText(choosing, asking, { a: '', b: 'N' })).toBeNull();
+    expect(confirmText(entry, asking, {})).toBeNull();
+    expect(confirmText(entry, { ...op, confirm: { message: null, text: 'Save?' } }, {})).toBe('Save?');
+    expect(confirmText(entry, op, {})).toBeNull();
   });
 });

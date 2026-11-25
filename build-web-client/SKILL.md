@@ -61,7 +61,7 @@ start form after sign-on is the one the sign-on returned, else the sign-on's con
 JWT (memory + sessionStorage; a 401 on any call but the sign-on drops it and goes to the login form), the per-tab
 `X-Session-Id` without a login form, the forms (screens as tabs, fields grid, lists as tables / cards on phones,
 keys as buttons and shortcuts, a list's first page on opening, list filters, row actions, menus, not-available
-options disabled, shown-only fields, bytes shown as text), the program's confirmation before a save, the validators
-(`src/validation/<form>.ts`)
-and when they run, the typed API client (`src/api/operations.ts` over openapi-typescript's `schema.d.ts`), and the
+options disabled, shown-only fields, bytes shown as text), the program's confirmation before a save (its value
+chosen by what was typed, sent once), the validators (`src/validation/<form>.ts`, conditions on other inputs, the
+program's number notation) and when they run, the submitted jobs page and the maintenance page (batch window), the typed API client (`src/api/operations.ts` over openapi-typescript's `schema.d.ts`), and the
 error model shown as returned (field messages beside their fields).

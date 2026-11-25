@@ -4,6 +4,17 @@
  * failure kind, the program's own words for it). */
 export type Test = (value: string) => boolean | string;
 
+/** A condition on an input of the form (P14, the shape of D3's `when`): `filled` not blank, `blank` spaces or
+ * nothing, `equals` holds `value` (trailing spaces aside, as COBOL compares a field with a shorter literal). */
+export type Cond = { field: string; test: 'filled' | 'blank' | 'equals'; value?: string };
+
+export function holds(c: Cond, fields: Record<string, string>): boolean {
+  const v = fields[c.field] ?? '';
+  if (c.test === 'filled') return v.trim() !== '';
+  if (c.test === 'blank') return v.trim() === '';
+  return v.replace(/ +$/, '') === (c.value ?? '').replace(/ +$/, '');
+}
+
 export type Rule = {
   field: string;
   screen: string | null;
@@ -17,6 +28,9 @@ export type Rule = {
   parts?: string[] | null;
   /** the design's params of the rule (what it accepts) */
   params?: Record<string, unknown>;
+  /** P14: the conditions on the form's other inputs under which the program runs the check (every one holds);
+   * null or absent: always */
+  when?: Cond[] | null;
   message: string;
   test: Test;
 };
@@ -30,30 +44,36 @@ export const numeric = (allowBlank = false): Test => (v) => (allowBlank && blank
 export const length = (max: number, min = 0, allowBlank = false): Test => (v) =>
   (allowBlank && blank(v)) || (v.length <= max && v.trimEnd().length >= min);
 
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** The digits of a number as the program's test accepts its text (`format`: FUNCTION TEST-NUMVAL / TEST-NUMVAL-C;
- * null: digits and a decimal point), or null when it refuses it. Spaces around are allowed; a sign (leading or, for
- * numval / numval-c, trailing; CR / DB for numval-c) only when `signed`; numval-c also takes a currency sign before
- * the number and comma separators in its whole part. */
-export function numberText(v: string, signed: boolean, format: string | null): { whole: string; fraction: string } | null {
+ * null: digits and a decimal point), or null when it refuses it, in the program's notation (P9: its `currency` sign
+ * and `point`, `.` or `,`: with a comma point the period separates the thousands). Spaces around are allowed; a sign
+ * (leading or, for numval / numval-c, trailing; CR / DB for numval-c) only when `signed`; numval-c also takes the
+ * currency sign before the number and thousands separators in its whole part (never after the point). */
+export function numberText(v: string, signed: boolean, format: string | null, currency = '$',
+  point = '.'): { whole: string; fraction: string } | null {
   const c = format === 'numval-c';
-  const lead = c ? String.raw`(?:([+-])\s*)?(?:\$\s*)?` : format ? String.raw`(?:([+-])\s*)?` : '([+-])?';
-  const whole = c ? String.raw`(\d[\d,]*)?` : String.raw`(\d*)`;
+  const sep = point === ',' ? '.' : ',';
+  const lead = c ? String.raw`(?:([+-])\s*)?(?:${escaped(currency)}\s*)?` : format ? String.raw`(?:([+-])\s*)?` : '([+-])?';
+  const whole = c ? String.raw`(\d[\d${escaped(sep)}]*)?` : String.raw`(\d*)`;
   const trail = format ? (c ? String.raw`(?:\s*([+-]|CR|DB|cr|db))?` : String.raw`(?:\s*([+-]))?`) : '()';
-  const m = new RegExp(String.raw`^\s*${lead}${whole}(?:\.(\d*))?${trail}\s*$`).exec(v);
+  const m = new RegExp(String.raw`^\s*${lead}${whole}(?:${escaped(point)}(\d*))?${trail}\s*$`).exec(v);
   if (!m) return null;
   const [, before, w = '', fraction = '', after] = m;
   if (before && after) return null;                      // one sign
   if ((before || after) && !signed) return null;
-  const digits = w.replace(/,/g, '');
+  const digits = w.split(sep).join('');
   if (!(digits + fraction).length) return null;
   return { whole: digits, fraction };
 }
 
-/** A number of at most `precision` digits, `scale` of them decimals, typed as the program's test accepts it. */
+/** A number of at most `precision` digits, `scale` of them decimals, typed as the program's test accepts it, in its
+ * notation (`currency`, decimal `point`). */
 export const decimal = (precision: number, scale: number, allowBlank = false, signed = false,
-  format: string | null = null): Test => (v) => {
+  format: string | null = null, currency = '$', point = '.'): Test => (v) => {
   if (allowBlank && blank(v)) return true;
-  const n = numberText(v, signed, format);
+  const n = numberText(v, signed, format, currency, point);
   if (!n) return false;
   return n.whole.replace(/^0+/, '').length <= precision - scale && n.fraction.length <= scale;
 };
@@ -110,6 +130,11 @@ export const pattern = (regex: string, allowBlank = false): Test => {
 /** A custom rule cannot run in the browser: the server's program checks it. */
 export const serverOnly = (): Test => () => true;
 
+/** Does the program run this rule's check on these values (P14: every condition of its `when` holds)? */
+export function applies(rule: Rule, fields: Record<string, string>): boolean {
+  return !rule.when || rule.when.every((c) => holds(c, fields));
+}
+
 export function checkRule(rule: Rule, value: string): string | null {
   const ok = rule.test(value);
   return ok === true ? null : typeof ok === 'string' ? ok : rule.message;
@@ -147,13 +172,13 @@ export function rulesFor(
 export type Values = { fields: Record<string, string>; rows: Record<string, Record<string, string>> };
 
 /** The messages of the failing rules, one per field (`<field>` or `<list column>.<row>`): the first failing rule
- * of each field, and of a first-failure chain only its first failure. `inputs` are the fields and list columns
- * typed on the screen; `rowCount` the rows shown. */
+ * of each field, and of a first-failure chain only its first failure; a rule whose condition does not hold (P14) is
+ * not run. `inputs` are the fields and list columns typed on the screen; `rowCount` the rows shown. */
 export function validate(rules: Rule[], values: Values, inputs: Set<string>, rowCount: number): Record<string, string> {
   const errors: Record<string, string> = {};
   const chains = new Set<string>();
   for (const r of rules) {
-    if (!inputs.has(r.field)) continue;
+    if (!inputs.has(r.field) || !applies(r, values.fields)) continue;
     const cells: [string, string][] = r.field in values.rows
       ? Array.from({ length: rowCount }, (_, i) => [`${r.field}.${i}`, values.rows[r.field][i] ?? ''])
       : [[r.field, ruleValue(r, values.fields)]];

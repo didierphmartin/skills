@@ -217,7 +217,7 @@ def test_routes_and_the_login(built):
         "accounts.pay": ("POST", "/accounts/{key}/pay"), "accounts.read_balance": ("GET", "/accounts/{key}/read_balance"),
         "transactions.list": ("GET", "/transactions"), "transactions.create": ("POST", "/transactions"),
         "transactions.read": ("GET", "/transactions/{key}"),
-        "jobs.submit": ("POST", "/jobs/transaction_report")}         # D4 / P2 (the job routes are Task 7's page)
+        "jobs.submit": ("POST", "/jobs/transaction_report")}         # D4 / P2 (the job routes: the jobs page)
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -424,11 +424,21 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
                       "a view entry has no input",
                       "a changed-since-read answer shows the program's message",
                       "a field the update does not send is shown only once the record is read",
-                      "a bytes value shows as text and goes back as it came unless edited"):
+                      "a bytes value shows as text and goes back as it came unless edited",
+                      # slice 3
+                      "test_report_dates_are_checked_before_the_call",
+                      "the add sends no key and shows the program's message",
+                      "the payment asks the program's confirmation and sends once",
+                      "the report confirmation names the chosen report",
+                      "the jobs page lists the user's jobs and downloads the report",
+                      "a submission links to the jobs page",
+                      "the maintenance answer shows the maintenance page",
+                      "a decimal rule with a comma decimal point accepts 1.234,56"):
             assert any(n.endswith(f"> {title}") for n in names), title
         assert any("accounts.test.ts" in n and "date gives the program message of each failure kind" in n
                    for n in names)
         assert any("accounts.test.ts" in n and "decimal takes its sign and form only" in n for n in names)
+        assert any("transaction_reports.test.ts" in n and "runs only when its condition holds" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]
         assert any("sends the same per-tab session id" in n for n in names)
@@ -566,7 +576,7 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     modes = {f["name"]: f["mode"] for f in upd["fields"]}
     assert (modes["acctsid"], modes["opnmon"], modes["acrdlim"], modes["acsfnam"]) == ("numeric", "numeric", None, None)
     text = (built["carddemo"] / "src" / "validation" / "accounts.ts").read_text()
-    assert 'test: decimal(12, 2, false, true, "numval-c") }' in text
+    assert 'test: decimal(12, 2, false, true, "numval-c", "$", ".") }' in text      # P9: the program's notation
     assert 'parts: ["opnyear", "opnmon", "opnday"]' in text
     assert 'test: date("YYYYMMDD", false, {"day_31": "Open Date:Cannot have 31 days in this month.", ' in text
     assert 'ids: ["account_filter_digits"]' in (built["carddemo"] / "src" / "validation" / "cards.ts").read_text()
@@ -665,3 +675,77 @@ def test_the_generated_tests_prove_each_pattern_accepts_its_example(built):
                          r"\.toBeNull\(\);", tests), (name, r["field"])
     accounts = (built["carddemo"] / "src" / "validation" / "accounts.test.ts").read_text()
     assert 'expect(checkRule(rules[' in accounts and '"2015")).toBeNull();' in accounts
+
+
+# --------------------------------------------------------------------------- slice 3: transactions, payments, reports
+
+
+def test_the_jobs_page_serves_the_job_routes(built):
+    """D5: the job routes (x-jobs, no program) are the jobs page's: the caller's list, one job, an output; the roles
+    the routes are offered to and the jobs the application submits; the submission names its job, the add whose key
+    the program allocates says so (D1)."""
+    m = app_model(built["carddemo"])
+    assert m["jobs"] == {"list": "/jobs", "status": "/jobs/{id}", "output": "/jobs/{id}/output/{dd}",
+                         "roles": ["user"], "names": ["transaction_report"]}
+    ops = m["operations"]
+    assert ops["jobs.submit"]["job"] == "transaction_report" and "job_id" in ops["jobs.submit"]["response"]
+    assert ops["transactions.create"]["key_from"] == "allocated"
+    assert not any(p["in"] == "path" for p in ops["transactions.create"]["params"])
+    assert all(o["job"] is None for r, o in ops.items() if r != "jobs.submit")
+    assert app_model(built["orders-list"])["jobs"] is None
+    # TRNIDIN starts the list at a key (P6): a plain query parameter, no filter
+    tr = form(m, "transactions")
+    assert [(p["in"], p["name"], p["field"]) for p in tr["entries"]["list"]["params"]] == [("query", "tran_id", "trnidin")]
+    assert all(not li["filters"] for s in tr["screens"] for li in s["lists"])
+
+
+def test_a_submission_without_the_job_routes_is_refused(tmp_path, capsys):
+    """A design that submits a job but has no route to list it would leave the user without the job: refused."""
+    design = copy_design("carddemo", tmp_path)
+    api = yaml.safe_load((design / "openapi.yaml").read_text())
+    del api["paths"]["/jobs"]
+    approve_api(design, api)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and not (tmp_path / "client").exists()
+    assert ("openapi.yaml: the jobs page needs GET /jobs, GET /jobs/{id} and GET /jobs/{id}/output/{dd} (x-jobs) for "
+            "jobs.submit; output, status given (write it again with design-web-app's openapi.py)") in out, out
+
+
+def test_the_confirmation_value_is_chosen_by_the_form_fields(built):
+    """D3: the report's confirm text names the report the user chose: each case's map input is the form field it is
+    typed in, in the program's order (its EVALUATE TRUE takes its first true WHEN)."""
+    f = form(app_model(built["carddemo"]), "transaction_reports")
+    assert f["entries"]["submit"]["confirm_values"] == [{"placeholder": "WS-REPORT-NAME", "cases": [
+        {"when": {"field": "monthly", "test": "filled"}, "literal": "Monthly"},
+        {"when": {"field": "yearly", "test": "filled"}, "literal": "Yearly"},
+        {"when": {"field": "custom", "test": "filled"}, "literal": "Custom"}]}]
+    assert "confirm_values" not in form(app_model(built["carddemo"]), "bill_payment")["entries"]["pay"]
+
+
+def test_checks_under_other_inputs_are_the_clients(built):
+    """P14: the report program's date and selection checks run in the browser, each only under the condition its
+    branches give (`when`), with the program's own messages; none is left to the server."""
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    reports = next(f for f in S["forms"] if f["name"] == "transaction_reports")
+    assert not [r for r in reports["rules"] if r["kind"] == "custom"]
+    text = (built["carddemo"] / "src" / "validation" / "transaction_reports.ts").read_text()
+    assert ('when: [{"field": "monthly", "test": "blank"}, {"field": "yearly", "test": "blank"}, '
+            '{"field": "custom", "test": "filled"}],') in text
+    assert 'message: "Start Date - Not a valid date...", test: date("YYYYMMDD", false, {}) },' in text
+    assert 'message: "Select a report type to print report...", test: required() },' in text
+    tests = (built["carddemo"] / "src" / "validation" / "transaction_reports.test.ts").read_text()
+    assert "import { applies, checkRule, rulesFor } from '../runtime/rules';" in tests
+    assert 'expect(applies(rules[' in tests and '.toBe(false);' in tests
+    rules = build.form_rules(reports, app_model(built["carddemo"])["operations"])
+    assert sum(1 for r in rules if r["when"]) == 15
+
+
+def test_a_decimal_samples_follow_the_programs_notation():
+    """P9: the generated tests of a decimal rule type numbers in the program's notation (a comma point: the period
+    groups the thousands, never after the point)."""
+    good, bad = build._decimal_samples({"precision": 12, "scale": 2, "signed": False, "format": "numval-c",
+                                        "currency": "EUR", "decimal_point": ","})
+    assert "1,55" in good and "EUR1,55" in good and "1.000,55" in good
+    assert "1,5.5" in bad and "EUR".join(["", "1,55"]) not in bad
+    assert "decimal(12, 2, false, false, \"numval-c\", \"EUR\", \",\")" == build.CHECKS["decimal"](
+        {"precision": 12, "scale": 2, "format": "numval-c", "currency": "EUR", "decimal_point": ","})

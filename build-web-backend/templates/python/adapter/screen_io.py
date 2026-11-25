@@ -360,7 +360,7 @@ class ScreenIO:
             return
         owner = None
         if api.LOGIN and call is not None:
-            owner = (call.claims.get(api.JOBS["owner_claim"]) or "").rstrip(" ") or None
+            owner = (call.claims.get(api.JOB_ROUTES["owner_claim"]) or "").rstrip(" ") or None
         for recs in done:
             submitted.append(runner.get().submit(job, recs, owner))
 

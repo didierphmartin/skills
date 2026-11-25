@@ -470,7 +470,7 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
   in its request; the program's message (`result.message`) carries the new key as the program wrote it. Two adds
   that allocate the same key at once: the second WRITE is DUPREC in its savepoint and the program answers its own
   message (200, its own screen), as on CICS;
-- a read for update the program never rewrites (a view, a balance shown before a payment) holds its row lock until
+- a read for update the program never rewrites (a view, an amount shown before a payment) holds its row lock until
   its task ends: the call's transaction ends with it, so the lock never outlives the call;
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.

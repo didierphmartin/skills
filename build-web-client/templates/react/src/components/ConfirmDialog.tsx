@@ -1,12 +1,13 @@
 // The program's confirmation (C1): its own message, before the call that saves. The confirm button carries the
-// label of the key that asked (e.g. Save); Cancel, or Escape, sends nothing. Modal: focus starts on the confirm
-// button and stays in the dialog.
+// label of the key that asked (e.g. Save); Cancel, or Escape, sends nothing. Once confirmed, both buttons stay off
+// while the call runs (`sending`): a second press sends nothing. Modal: focus starts on the confirm button and stays
+// in the dialog.
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import css from './ConfirmDialog.module.css';
 
-type Props = { text: string; ok: string; onAnswer: (yes: boolean) => void };
+type Props = { text: string; ok: string; sending?: boolean; onAnswer: (yes: boolean) => void };
 
-export function ConfirmDialog({ text, ok, onAnswer }: Props) {
+export function ConfirmDialog({ text, ok, sending = false, onAnswer }: Props) {
   const yes = useRef<HTMLButtonElement>(null);
   const no = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -18,7 +19,7 @@ export function ConfirmDialog({ text, ok, onAnswer }: Props) {
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
-      onAnswer(false);
+      if (!sending) onAnswer(false);
     } else if (e.key === 'Tab') {
       // two buttons: Tab and Shift+Tab move between them
       e.preventDefault();
@@ -27,12 +28,12 @@ export function ConfirmDialog({ text, ok, onAnswer }: Props) {
   };
   return (
     <div className={css.backdrop}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" className={css.dialog}
-        onKeyDown={onKeyDown}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" aria-busy={sending || undefined}
+        className={css.dialog} onKeyDown={onKeyDown}>
         <p id="confirm-text" className={css.text}>{text}</p>
         <div className={css.buttons}>
-          <button ref={no} type="button" className={css.cancel} onClick={() => onAnswer(false)}>Cancel</button>
-          <button ref={yes} type="button" className={css.ok} onClick={() => onAnswer(true)}>{ok}</button>
+          <button ref={no} type="button" className={css.cancel} disabled={sending} onClick={() => onAnswer(false)}>Cancel</button>
+          <button ref={yes} type="button" className={css.ok} disabled={sending} onClick={() => onAnswer(true)}>{ok}</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 // What the client shows, as build-web-client wrote it from the approved design documents (src/generated/app.json).
 import app from '../generated/app.json';
+import type { Cond } from './rules';
 
 /** A number's picture (openapi.yaml x-cobol-type): every value is a string on the wire (R40), formatted here. */
 export type CobolType = { numeric: boolean; digits: number | null; scale: number; signed: boolean | null };
@@ -33,9 +34,18 @@ export type Operation = {
   next: string | null;
   next_when: { when: unknown; form: string | null }[];
   not_available: string[];
-  /** C1: the program's own confirmation message (openapi.yaml x-confirm), shown in a dialog before the call */
+  /** C1: the program's own confirmation message (openapi.yaml x-confirm), shown in a dialog before the call; a
+   * `{NAME}` in it is filled from what was typed (the entry's confirm_values, D3) */
   confirm: { message: string | null; text: string } | null;
+  /** D1: `allocated` when the program allocates the new record's key (the add sends none) */
+  key_from: string | null;
+  /** D4: the job the operation submits (its response carries `job_id`), or null */
+  job: string | null;
 };
+
+/** D3: the literal a `{placeholder}` of the confirmation takes: the first case whose condition holds on what was
+ * typed (each condition names a field of the form). */
+export type ConfirmValue = { placeholder: string; cases: { when: Cond; literal: string }[] };
 
 export type Entry = {
   name: string;
@@ -48,6 +58,8 @@ export type Entry = {
   rows: { list: string; columns: Record<string, string> } | null;
   message: boolean;
   notes: string[];
+  /** D3: the values of its operation's confirmation chosen by the inputs typed on this form */
+  confirm_values?: ConfirmValue[];
 };
 
 export type Field = {
@@ -122,6 +134,18 @@ export type Login = {
   next_when: { claim: string | null; values: string[] | null; unknown: boolean; form: string | null }[];
 };
 
+/** D5: the routes of the submitted jobs (the jobs page): the caller's list, one job, an output to download; the
+ * roles that may call them (none: everyone signed on); the jobs the application submits. */
+export type Jobs = { list: string; status: string; output: string; roles: string[]; names: string[] };
+
+/** A submitted job as GET /jobs gives it (design/openapi.yaml Job). */
+export type Job = {
+  id: string; job: string; status: 'held' | 'running' | 'ended' | 'jcl_error'; submitted: string;
+  steps: { name: string; condition_code: string | null }[];
+  error: { statement: string; reason: string } | null;
+  outputs: { dd: string; step: string }[];
+};
+
 export type Model = {
   title: string;
   login: Login | null;
@@ -129,6 +153,7 @@ export type Model = {
   landing: string | null;
   forms: Form[];
   operations: Record<string, Operation>;
+  jobs: Jobs | null;
 };
 
 export const model = app as unknown as Model;
@@ -142,6 +167,9 @@ export function screenOf(form: Form, entry: string | null): Screen {
   const id = entry && form.entries[entry] ? form.entries[entry].screen : null;
   return form.screens.find((s) => s.id === id) ?? form.screens[0];
 }
+
+/** The jobs page's route (a form name never holds a `-`). */
+export const JOBS_ROUTE = '/submitted-jobs';
 
 export function routeOf(form: string, entry?: string | null): string {
   return entry ? `/${form}/${entry}` : `/${form}`;
