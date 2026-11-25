@@ -1517,6 +1517,12 @@ def test_approved_report_submission(approved):
     assert [c["literal"] for c in msg["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]
     reports = next(f for f in S["forms"] if f["name"] == "transaction_reports")
     assert reports["resource"] == "jobs" and reports["entries"][0]["operation"] == "jobs.submit"
+    # the selection check and the custom dates' checks (run only when CUSTOM is typed) stay the program's: custom
+    # rules, each kept by the review (Fix round 1, Important 3)
+    custom = [r for r in reports["rules"] if r["origin"] == "program"]
+    assert len(custom) == 15 and {r["kind"] for r in custom} == {"custom"}
+    texts = {m["id"]: m["text"] for m in R["messages"]}
+    assert {texts[m] for m in (f"corpt00c_{n}" for n in [*range(4, 18), 19])} == {r["message"] for r in custom}
     access = {a["role"]: a for a in A["access"]}
     assert "jobs.submit" in access["user"]["operations"] and "transaction_reports" in access["user"]["forms"]
     assert "jobs.submit" not in access["admin"]["operations"]
@@ -1581,3 +1587,48 @@ def test_jobs_cross_checks(approved):
     assert "resources.json/jobs/0/datasets/0/bind: file:NOSUCH has no table and is no path of one" in lines
     assert any(x.endswith("confirm_message/id: corpt00c_21 holds {WS-REPORT-NAME} with no message_values entry: "
                           "the client cannot show the program's words") for x in lines), lines
+
+
+def test_d3_cases_given_by_the_answer_and_the_review_approve(tmp_path, capsys):
+    """Fix round 1 (Important 4): when discovery cannot draft a {NAME}'s cases (here YEARLY's WHEN also tests
+    MONTHLY: the question message_values_<message>), the judgment's answer gives them on the message
+    (`message_values`), or the review answers the question with them; either way the confirm text gets its values
+    and the design approves. A case on a field that is no input is refused."""
+    m = tmp_path / "model"
+    shutil.copytree(model("carddemo"), m)
+    f = m / "items" / "item_prog_CORPT00C.json"
+    f.write_text(f.read_text().replace("WHEN YEARLYI OF CORPT0AI NOT = SPACES AND LOW-VALUES",
+                                       "WHEN YEARLYI OF CORPT0AI NOT = SPACES AND MONTHLYI OF CORPT0AI = 'X'"))
+    design = tmp_path / "design"
+    assert discover.main(["--model", str(m), "--project", str(APPS["carddemo"] / "project"), "--design", str(design),
+                          "--batch-project", str(BATCH["carddemo"])]) == 0
+    files = sorted((FIX / "answers" / "carddemo").glob("*.json"), key=lambda f: int(f.name.split("_", 1)[0]))
+    for a in files[:-1]:
+        assert place_script.main(["--model", str(m), "--design", str(design), "-i", str(a)]) == 0, a.name
+    D = json.loads((design / "decisions.json").read_text())
+    asked = sorted(q["id"] for q in D["questions"] if q["id"].startswith("message_values_"))
+    assert asked == ["message_values_corpt00c_20", "message_values_corpt00c_21"]
+    ev = "ev:a701492bfbff"
+    cases = [{"when": {"field": f, "test": "filled"}, "literal": lit, "evidence": [ev]}
+             for f, lit in (("MONTHLY", "Monthly"), ("YEARLY", "Yearly"), ("CUSTOM", "Custom"))]
+    ans = json.loads(files[-1].read_text())
+    msg21 = next(x for x in ans["messages"] if x["id"] == "corpt00c_21")
+    ans["review"] = [{"question": "message_values_corpt00c_20", "why": "the review decides the success text"}]
+    bad = copy.deepcopy(ans)
+    next(x for x in bad["messages"] if x["id"] == "corpt00c_21")["message_values"] = [
+        {"placeholder": "WS-REPORT-NAME", "cases": [{**cases[0], "when": {"field": "ERRMSG", "test": "filled"}}]}]
+    (tmp_path / "bad.json").write_text(json.dumps(bad))
+    capsys.readouterr()
+    assert place_script.main(["--model", str(m), "--design", str(design), "-i", str(tmp_path / "bad.json")]) == 1
+    assert "ERRMSG is no input field of prog:CORPT00C's screens" in capsys.readouterr().out
+    msg21["message_values"] = [{"placeholder": "WS-REPORT-NAME", "cases": cases}]
+    (tmp_path / "ans.json").write_text(json.dumps(ans))
+    assert place_script.main(["--model", str(m), "--design", str(design), "-i", str(tmp_path / "ans.json")]) == 0
+    answers = {**fixture_answers("carddemo"),
+               "message_values_corpt00c_20": {"placeholder": "WS-REPORT-NAME", "cases": cases}}
+    decide(design, "carddemo", answers)
+    capsys.readouterr()
+    assert approve.main(["--model", str(m), "--design", str(design)]) == 0, capsys.readouterr().out
+    msgs = {x["id"]: x for x in load(design, "resources.json")["messages"]}
+    for mid in ("corpt00c_20", "corpt00c_21"):
+        assert [c["literal"] for c in msgs[mid]["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]

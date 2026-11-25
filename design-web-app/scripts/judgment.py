@@ -44,6 +44,13 @@ COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim
               "trim": "TRIM"}
 
 
+def is_message_values(q):
+    """A D3 question (discover: message_values_<message>): the literal of a {NAME} the input typed does not choose."""
+    t = tokens_of(q["path"])
+    return q["kind"] == "other" and q["document"] == "resources.json" and len(t) == 2 and t[0] == "messages" \
+        and isinstance(q.get("proposal"), dict) and "placeholder" in q["proposal"]
+
+
 class Unreadable(Exception):
     pass
 
@@ -243,6 +250,8 @@ class Design:
             return "kind"
         if kind == "other" and doc == "resources.json" and len(t) == 3 and t[0] == "resources" and t[2] == "key":
             return "key"
+        if is_message_values(q):
+            return "message_values"
         return None
 
     def owner(self, q, role):
@@ -266,7 +275,7 @@ class Design:
         for q in self.D["questions"]:
             role = self.role(q)
             ent = self.owner(q, role) if role else None
-            if role == "messages":
+            if role in ("messages", "message_values"):
                 hit = isinstance(ent, dict) and ent.get("program") == p
             elif role == "merge":
                 hit = p in self.grouping_programs(q)
@@ -978,11 +987,27 @@ class Placement:
                 self.bad(mw + "/id", f"message {mid} is answered twice")
                 continue
             out[mid] = m
+            qv = self.asked("message_values", self.own_msgs[mid])
             if m.get("keep") is False:
                 if not isinstance(m.get("why"), str) or not m["why"].strip():
                     self.bad(mw + "/why", "says not why the message is dropped")
                 self.evidence(mw + "/evidence", m.get("evidence"))
+                if qv:
+                    self.settle(qv, reviewed, mw)       # the message goes: its values are asked no more
                 continue
+            if "message_values" in m:
+                if qv is None:
+                    self.bad(mw + "/message_values", f"the values of {mid} are not asked (discovery drafted them)")
+                else:
+                    values, problems = discover.given_message_values(self.d.program(self.p),
+                                                                     self.own_msgs[mid]["text"], m["message_values"])
+                    for where, problem in problems:
+                        self.bad(f"{mw}/message_values{where}", problem)
+                    for c in [c for v in values or [] for c in v["cases"]]:
+                        self.evidence(f"{mw}/message_values/cases", c["evidence"], self.p)
+                    if values is not None:
+                        m["_values"] = values
+                        self.settle(qv, reviewed, mw + "/message_values")
             if m.get("keep") is not True:
                 self.bad(mw + "/keep", "says not whether the message is kept (true or false)")
                 continue
@@ -1058,6 +1083,14 @@ class Placement:
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
                 self.bad(w + "/lines", f"needs the check's lines {{from, to}} inside {self.p} ({span[0]}-{span[1]})")
                 continue
+            if x.get("kind") != "custom":
+                own = {f["map_field"] for f in (self.form or {}).get("fields") or [] if f["name"] == x.get("field")}
+                others = self.d.program(self.p).guarding_inputs(lines["from"], own)
+                if others:
+                    self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
+                                          f"{', '.join(others)}: a check across fields, which the client cannot run "
+                                          f"on {x.get('field')} alone; give it as custom (it stays the program's)")
+                    continue
             if msg is not None:
                 moves = message_moves(self.d, self.p, msg)
                 after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
@@ -1662,6 +1695,8 @@ class Placement:
                 continue
             msg = self.own_msgs[mid]
             msg["condition"] = m["condition"]
+            if m.get("_values"):
+                msg["message_values"] = m.pop("_values")
             msg["operations"] = list(m.get("operations") or [])   # bundle names; renamed below
             msg["forms"] = list(m.get("forms") or [])
             msg["evidence"] = dedupe(msg["evidence"] + m["evidence"])

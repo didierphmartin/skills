@@ -1593,3 +1593,86 @@ def test_a_confirmation_that_falls_through_to_the_write_is_typed():
     assert _ending(open_branch, {"ADD-REC"}).typed_confirm() is None
     no_blank_test = FALLS_THROUGH.replace("IF CONFI = SPACES OR LOW-VALUES", "IF MSG = SPACES")
     assert _ending(no_blank_test, {"ADD-REC"}).typed_confirm() is None
+
+
+def _named(text):
+    """A SourceProgram over `text` with inputs A and B (and SEL), whose literal MOVEs are its lits (as Program reads
+    them from the model)."""
+    p = SourceProgram(text, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    for line, src, targets in p.scan.moves:
+        for t in targets:
+            if src[0] == "lit":
+                p.lits.setdefault(t, []).append((src[1], line, True))
+    return p
+
+
+SEPARATE_IFS = """
+MAIN.
+    IF AI NOT = SPACES
+        MOVE 'Alpha' TO NAME
+    END-IF
+    IF BI NOT = SPACES
+        MOVE 'Beta' TO NAME
+    END-IF.
+"""
+ELSE_IF_CHAIN = """
+MAIN.
+    IF AI NOT = SPACES AND LOW-VALUES
+        MOVE 'Alpha' TO NAME
+    ELSE
+        IF BI NOT = SPACES
+            MOVE 'Beta' TO NAME
+        END-IF
+    END-IF.
+"""
+EVALUATE_INPUT = """
+MAIN.
+    EVALUATE SELI
+        WHEN 'M'
+            MOVE 'Monthly' TO NAME
+        WHEN 'Y'
+            MOVE 'Yearly' TO NAME
+    END-EVALUATE.
+"""
+
+
+def test_literals_of_separate_ifs_are_no_cases():
+    """Fix round 1 (Important 1): the first case that holds gives the literal, as an EVALUATE takes its first true
+    WHEN and an IF / ELSE IF chain its first true IF. Two separate IFs leave the last true one's MOVE (both typed:
+    Beta), so they give no cases (the question); the chain and an EVALUATE on the input (equals) do."""
+    lc = _named(SEPARATE_IFS).literal_cases("x#NAME")
+    assert lc["literals"] == ["Alpha", "Beta"] and lc["cases"] is None
+    chain = _named(ELSE_IF_CHAIN).literal_cases("x#NAME")["cases"]
+    assert [(c["when"], c["literal"]) for c in chain] == [({"field": "A", "test": "filled"}, "Alpha"),
+                                                         ({"field": "B", "test": "filled"}, "Beta")]
+    equals = _named(EVALUATE_INPUT).literal_cases("x#NAME")["cases"]
+    assert [(c["when"], c["literal"]) for c in equals] == [
+        ({"field": "SEL", "test": "equals", "value": "M"}, "Monthly"),
+        ({"field": "SEL", "test": "equals", "value": "Y"}, "Yearly")]
+
+
+NESTED_PROCS = {
+    "OUTER": {"statements": [{"kind": "proc", "name": "OUTER", "operands": {}, "positional": [], "line": 1},
+                             {"kind": "exec", "name": "IN", "operands": {"PROC": "INNER", "Q": "&HLQ"},
+                              "positional": [], "line": 2}],
+              "evidence": ["ev:000000000001"]},
+    "INNER": {"statements": [{"kind": "proc", "name": "INNER", "operands": {"Q": "DEFAULT"}, "positional": [],
+                              "line": 1},
+                             {"kind": "exec", "name": "RUN", "operands": {"PGM": "PROG1"}, "positional": [], "line": 2},
+                             {"kind": "dd", "name": "INPUT", "operands": {"DSN": "&Q..DATA", "DISP": "SHR"},
+                              "positional": [], "line": 3}],
+              "evidence": ["ev:000000000002"]}}
+
+
+def test_symbols_pass_down_nested_procedures():
+    """Fix round 1 (Important 2): a value an EXEC passes to a procedure is written in the caller's symbols: the
+    job's HLQ=PROD reaches the inner procedure's Q through the outer one (PROD.DATA). Without HLQ the name keeps a
+    symbol with no value: it is no data set name (why given: discovery asks), never the inner default or the text
+    as written."""
+    import jobs
+    given = jobs.read_jcl(["//JOB1 JOB", "//S1 EXEC PROC=OUTER,HLQ=PROD"])
+    ((dsn, _, why, _),) = jobs.datasets(jobs.expand(given, NESTED_PROCS))
+    assert (dsn, why) == ("PROD.DATA", None)
+    bare = jobs.read_jcl(["//JOB1 JOB", "//S1 EXEC PROC=OUTER"])
+    ((dsn, _, why, _),) = jobs.datasets(jobs.expand(bare, NESTED_PROCS))
+    assert why and "&Q" in why and dsn == "&Q..DATA"

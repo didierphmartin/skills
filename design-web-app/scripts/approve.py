@@ -103,6 +103,8 @@ def role(q):
         return "kind"
     if doc == "resources.json" and len(t) == 3 and t[0] == "resources" and t[2] == "key":
         return "key"
+    if judgment.is_message_values(q):
+        return "message_values"
     if doc == "resources.json" and len(t) == 5 and t[0] == "jobs" and (t[2], t[4]) in (("steps", "run"),
                                                                                     ("datasets", "bind")):
         return "job"
@@ -413,6 +415,23 @@ class Approval:
         n["operations"], n["forms"] = [], []
         n.pop("options", None)              # the menu options went with their form
         account(self.docs, self.model, f"left out at review: {n['reason']}", n["evidence"])
+
+    def apply_message_values(self, i, q, value, accepted):
+        """D3: the review gives the cases a {NAME}'s literal is chosen by ({placeholder, cases}); accepting the
+        proposal (no cases) leaves the message with none (it comes back as the program shows it: no confirm text)."""
+        if accepted:
+            return
+        msg = self.entry()
+        if not isinstance(msg, dict) or "text" not in msg:
+            self.cannot(i, q, "the message is gone")
+            return
+        values, problems = discover.given_message_values(discover.Program(self.ex, msg["program"]), msg["text"],
+                                                         value)
+        if problems:
+            self.cannot(i, q, "; ".join(f"answer{w}: {p}" for w, p in problems))
+            return
+        given = {v["placeholder"] for v in values}
+        msg["message_values"] = [v for v in msg.get("message_values") or [] if v["placeholder"] not in given] + values
 
     JOB_VALUES = {"run": (r"program:[A-Za-z0-9@#$-]+|utility:(repro|sort)|refused:.+",
                           "program:<name>, utility:repro, utility:sort or refused:<reason>"),

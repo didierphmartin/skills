@@ -191,8 +191,8 @@ def _finish(s):
 
 
 def substitute(value, symbols):
-    """`&NAME` / `&NAME.` replaced by the symbols' values; None when one has no value (`&&` temporary names are kept
-    as written)."""
+    """`&NAME` / `&NAME.` replaced by the symbols' values; None when one has no value (absent, or None: a value
+    passed down that had none where it was written) (`&&` temporary names are kept as written)."""
     missing = []
 
     def rep(m):
@@ -280,7 +280,11 @@ def expand(statements, procs, symbols=None, prefix="", overrides=None, evidence=
         for s in d.get("statements") or []:
             if s.get("kind") == "proc":
                 values.update({k: unquote(v) for k, v in (s.get("operands") or {}).items()})
-        values.update({k: unquote(v) for k, v in (ex.get("operands") or {}).items() if k != "PROC"})
+        # the EXEC's values are written in the caller's terms: its symbols are the caller's (a procedure calling
+        # another passes its own values down); one with no value there stays without a value (None), so a data
+        # set name using it is a question, never a name made up
+        values.update({k: substitute(unquote(v), symbols) for k, v in (ex.get("operands") or {}).items()
+                       if k != "PROC"})
         steps += expand(d.get("statements") or [], procs, values, prefix + name + ".", inner,
                         d.get("evidence") or [], used, depth + 1)
     return steps

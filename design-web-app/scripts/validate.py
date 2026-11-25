@@ -945,7 +945,8 @@ class Cross:
                                                         f"fills at run time is no client message")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
-                    if not any(q["document"] == "screens.json" and q["path"] == pointer
+                    # the question's place in these documents: final_path when approval moved the entry
+                    if not any(q["document"] == "screens.json" and q.get("final_path", q["path"]) == pointer
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
         for i, f in enumerate(S["forms"]):

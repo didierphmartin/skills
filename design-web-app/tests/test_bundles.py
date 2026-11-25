@@ -198,6 +198,11 @@ def test_judged_carddemo_questions_left(carddemo):
                    "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
                    "path_unique_carddat_cardaix", "path_unique_ccxref_cxacaix", "repeat_cocrdlic_crdstp",
                    "rule_accounts_acsph1a", "rule_accounts_acsph2a", "rule_accounts_acszipc", "rule_accounts_dobyear",
+                   # the report's custom rules (its selection and its custom dates' checks: Fix round 1)
+                   *sorted([*(f"rule_transaction_reports_{f}{n}" for f in ("sdtmm", "sdtdd", "sdtyyyy", "edtmm",
+                                                                          "edtdd", "edtyyyy") for n in ("", "_2")),
+                            "rule_transaction_reports_edtmm_3", "rule_transaction_reports_monthly",
+                            "rule_transaction_reports_sdtmm_3"]),
                    "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
     assert q["path"] == "/resources/3/operations/5" and q["document"] == "resources.json"
@@ -1150,10 +1155,12 @@ def test_the_submission_bundle_and_its_job_name(carddemo, before_corpt00c):
 @pytest.mark.parametrize("change, problem", [
     ("no_confirm", "writes only once the confirmation CONFIRM is typed"),
     ("job_on_other", "submits no job"),
-], ids=["no_confirm", "job_on_other"])
+    ("cross_field", "runs only under a branch testing CUSTOM: a check across fields"),
+], ids=["no_confirm", "job_on_other", "cross_field"])
 def test_a_submission_answer_is_refused_otherwise(change, problem, before_corpt00c, tmp_path, capsys):
     """The submission writes (a job): an answer without the typed confirmation is refused; `job` names the job of an
-    operation that submits one, so it is refused on any other (here the drafts' operation stripped of its job)."""
+    operation that submits one, so it is refused on any other (here the drafts' operation stripped of its job); a
+    check standing under a branch on another input is no plain rule (custom)."""
     design = tmp_path / "design"
     shutil.copytree(before_corpt00c, design)
     ans = copy.deepcopy(answer("carddemo", "CORPT00C"))
@@ -1161,6 +1168,11 @@ def test_a_submission_answer_is_refused_otherwise(change, problem, before_corpt0
         x = ans["operations"][0]["conversation"]
         x["exchanges"] = x["exchanges"][:1]
         del x["exchanges"][0]["confirms"], x["exchanges"][0]["confirm_message"]
+    elif change == "cross_field":
+        # Fix round 1 (Important 3): the start month's emptiness is checked only when CUSTOM is typed: as a plain
+        # required rule the client would refuse a monthly report with no dates; it must be custom
+        rule = next(r for r in ans["rules"] if r["message"] == "corpt00c_4")
+        rule.update({"kind": "required", "params": {}})
     else:
         d = judgment.Design(design, CARDDEMO / "model")
         d.op_by_ref("jobs.submit")[1].pop("job")

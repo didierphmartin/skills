@@ -301,7 +301,9 @@ form), messages (one `condition` question per program), operations whose rule ho
   WRITEQ's FROM area is moved from (an element of a table that REDEFINES the record holding them), laid out in
   records of the FROM area's length (what the program fills at run time blank) and read as JCL; the procedures its
   EXEC PROC= calls are looked up by member in `definitions.proc` and expanded (EXEC values over the PROC statement's
-  defaults; a DD `step.dd` after an EXEC PROC= overrides or adds that step's DD); each program step runs a program of
+  defaults, the EXEC's own `&NAME`s taken in the caller's symbols, so values pass down nested procedures; one with no
+  value there leaves the name it reaches without a value: a question, never a name made up; a DD `step.dd` after an
+  EXEC PROC= overrides or adds that step's DD); each program step runs a program of
   `--batch-project`'s `PROGRAMS`, or `utility:sort` (PGM=SORT or ICEMAN), or `utility:repro` (PGM=IDCAMS whose
   instream SYSIN holds only REPRO; a SYSIN data set the model does not hold proposes REPRO with a question
   `job_<job>_step_<n>`), else it is `refused:<reason>` with that question (without `--batch-project` every program
@@ -319,9 +321,15 @@ form), messages (one `condition` question per program), operations whose rule ho
   conditions. D3: in a program with a typed confirmation, a message whose text holds `{NAME}` gets `message_values`
   when the program MOVEs literals into NAME (and nothing else), each MOVE standing in a branch of its own that tests
   one map input (`IF` / `WHEN <input> NOT = SPACES [AND LOW-VALUES]`: filled; `<input> = <literal>` or `WHEN
-  <literal>` of an EVALUATE on the input: equals) under the same outer branches; literals that are not so chosen
-  are a question `message_values_<message>` (kind `other`, path `/messages/i`, proposal `{placeholder, literals,
-  cases: null}`: no client text, the message comes back as the program shows it), never dropped silently.
+  <literal>` of an EVALUATE on the input: equals), all of them the WHENs of one EVALUATE or the IFs of one IF / ELSE
+  IF chain under the same outer branches (so the first case that holds is the program's: separate IFs leave the last
+  true one's literal and do not qualify); literals that are not so chosen are a question `message_values_<message>`
+  (kind `other`, path `/messages/i`, proposal `{placeholder, literals, cases: null}`), never dropped silently. The
+  program's judgment answer settles it by giving the message's `message_values` (answer.md), or leaves it for the
+  review, whose answer gives `{placeholder, cases}` (approval checks each case: an input field of the program's
+  screens, `filled` or `equals` with a `value`, a literal, evidence). Accepting the proposal leaves the message
+  without values: it can then not be a confirming exchange's message (validation refuses it; the client could not
+  show the program's words).
 - **Login.** A screen program is a candidate when it READs a record with a key taken from one map input, compares a
   field of that record with another map input, XCTLs to another screen program, and moves into the COMMAREA of an
   XCTL the user id and a field of the record that no input fills (the type). One candidate → `auth.json.login`
@@ -373,6 +381,12 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
 - **Keys:** a key the answer gives `does: null` is taken off the form (e.g. a key the program treats as another
   one: the web form offers that one only).
 - **Messages:** each is kept (its condition, the program's operations or form it comes back from) or dropped.
+- **Checks across fields:** a program rule other than `custom` whose check stands under an IF or WHEN (other than its
+  own test and its sibling WHENs) that tests another map input runs only on that input's value: it is refused, to be
+  given as `custom` (its question proposes "server only, message shown as returned"), e.g. a date checked only when a
+  report type is typed.
+- **D3 values:** the answer's `messages[]` item may give `message_values` for a message whose `message_values_<id>`
+  question the bundle asks; it settles that question (a dropped message's question is settled with it).
 - **Typed confirmation:** an operation of a program with a typed confirmation (Discovery, D2) types it only with
   the literal the program tests (`literal:<value>`), on an exchange after one that `confirms`; an operation that
   writes (create, update, delete, action) has such an exchange; anything else is refused.
@@ -457,6 +471,7 @@ applied by what its question is about (its document and path):
 | a grouping (`grouping`) | `true` / `{merge: true, name?, title?}`; `false` / `{merge: false}` | merge: the forms of the question's programs (and of its proposal's `forms`) become one form (the first one's place, the answer's name and title): programs, screens, fields, lists, entries, keys and rules joined (a single-screen form's keys and rules get their `screen`), every reference to the merged forms follows, menu items to a merged-away form open its first entry, one navigation item per target. Apart: the forms stay as drafted; programs already one form are refused (keeping them apart is judged again with place.py) |
 | a blocked command (`/not_available/i`) | `false` / `{keep: false}` | the forms and operations it lists are left out, with what refers to them (entries, keys, navigation, rules whose operations all go, messages left with no operation or form, access, other blocked commands' lists, resources left with no operation), and the operations only those forms offered; a screen program no operation or form uses any more is `left_out` (`left out at review: <reason>`); the entry stays with empty lists (and no `options`); row actions opening a form or entry left out go too. The login's sign-on or form is refused (answer the login first) |
 | the application's name (`application_name`) | a text | the API's and the pages' title |
+| a D3 question (`message_values_<message>`, `/messages/i`) | `{placeholder, cases[] {when {field, test, value?}, literal, evidence}}` | the message's `message_values` for that placeholder (each case checked as Discovery says) |
 | a job step (`/jobs/i/steps/j/run`) or data set (`/jobs/i/datasets/k/bind`) | `program:<name>`, `utility:repro`, `utility:sort`, `refused:<reason>`; `catalog`, `store:<store>` | the step's `run`, the data set's `bind` (another shape is refused) |
 | any other | only the proposal | the drafts as they are; another answer is refused with what to re-run (discover.py and the judgment, with the decision as input) |
 

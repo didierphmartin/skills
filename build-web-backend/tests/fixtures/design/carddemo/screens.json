@@ -12229,6 +12229,368 @@
       "ev:a16d213dfb98"
      ],
      "decided_by": "discovery"
+    },
+    {
+     "field": "monthly",
+     "kind": "custom",
+     "params": {
+      "description": "one report type is typed: Monthly, Yearly or Custom (a check across the three selector inputs)"
+     },
+     "message": "Select a report type to print report...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 437,
+      "to": 442
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's month is not empty"
+     },
+     "message": "Start Date - Month can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 259,
+      "to": 265
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtdd",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's day is not empty"
+     },
+     "message": "Start Date - Day can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 266,
+      "to": 272
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtyyyy",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's year is not empty"
+     },
+     "message": "Start Date - Year can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 273,
+      "to": 279
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's month is not empty"
+     },
+     "message": "End Date - Month can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 280,
+      "to": 286
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtdd",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's day is not empty"
+     },
+     "message": "End Date - Day can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 287,
+      "to": 293
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtyyyy",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's year is not empty"
+     },
+     "message": "End Date - Year can NOT be empty...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 294,
+      "to": 300
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's month, read with NUMVAL-C, is numeric and not greater than 12"
+     },
+     "message": "Start Date - Not a valid Month...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 329,
+      "to": 336
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtdd",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's day, read with NUMVAL-C, is numeric and not greater than 31"
+     },
+     "message": "Start Date - Not a valid Day...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 338,
+      "to": 345
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtyyyy",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date's year, read with NUMVAL-C, is numeric"
+     },
+     "message": "Start Date - Not a valid Year...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 347,
+      "to": 353
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's month, read with NUMVAL-C, is numeric and not greater than 12"
+     },
+     "message": "End Date - Not a valid Month...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 355,
+      "to": 362
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtdd",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's day, read with NUMVAL-C, is numeric and not greater than 31"
+     },
+     "message": "End Date - Not a valid Day...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 364,
+      "to": 371
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtyyyy",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date's year, read with NUMVAL-C, is numeric"
+     },
+     "message": "End Date - Not a valid Year...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 373,
+      "to": 379
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "sdtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the start date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+     },
+     "message": "Start Date - Not a valid date...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff",
+      "ev:93a2e391c5b0"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 381,
+      "to": 406
+     },
+     "operations": [
+      "jobs.submit"
+     ]
+    },
+    {
+     "field": "edtmm",
+     "kind": "custom",
+     "params": {
+      "description": "when the custom report is selected (CUSTOM typed): the end date (year, month, day typed apart) is a valid date for the date service CSUTLDTC (its message 2513 tolerated)"
+     },
+     "message": "End Date - Not a valid date...",
+     "origin": "program",
+     "model_ids": [
+      "prog:CORPT00C#PROCESS-ENTER-KEY"
+     ],
+     "evidence": [
+      "ev:a701492bfbff",
+      "ev:1372b57f0066"
+     ],
+     "decided_by": "review",
+     "lines": {
+      "unit": "prog:CORPT00C",
+      "from": 408,
+      "to": 426
+     },
+     "operations": [
+      "jobs.submit"
+     ]
     }
    ],
    "model_ids": [

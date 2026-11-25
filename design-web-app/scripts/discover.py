@@ -860,13 +860,35 @@ class Program:
             return {"field": inputs[f], "test": "equals", "value": rest[0][1]}
         return None
 
+    def guarding_inputs(self, line, own=()):
+        """The map inputs (map field names, `own` aside) that the IF / WHEN branches enclosing the statement at `line`
+        test: a check standing there runs only on those inputs' values, a check across fields. The branches of the
+        IF or EVALUATE whose condition starts on `line` (the check's own test, its sibling WHENs) are not counted."""
+        inputs = {fid: name for name, (_, fid) in self.screen_inputs().items()}
+        mine = {n for (n, _), a in self.scan.arms.items() if a["conds"] and a["conds"][0]
+                and a["conds"][0][0][2] == line}
+        out = set()
+        for arm in self.scan.branches.get(line, ()):
+            a = self.scan.arms.get(arm)
+            if a is None or arm[0] in mine:
+                continue
+            sub = a.get("subject") or []
+            toks = [t for c in a["conds"] for t in c] + ([] if [x[1] for x in sub] == ["TRUE"] else list(sub))
+            for j in range(len(toks)):
+                f, _ = self.scan._ident_in(toks, j)
+                if f in inputs and inputs[f] not in own:
+                    out.add(inputs[f])
+        return sorted(out)
+
     def literal_cases(self, fid):
-        """D3: the literals the program MOVEs into fid (a field it STRINGs into a message) and, when each MOVE stands
-        in a branch of its own that tests one map input (Program._input_test) under the same outer branches, the
-        case each literal is chosen by, in the program's order (the first case that holds gives the literal, as an
-        EVALUATE TRUE takes its first true WHEN). None when no literal is moved there; cases None when they cannot be
-        told from what was typed (another branch shape, two literals in one branch, a value moved from a field).
-        -> {literals, cases, evidence}"""
+        """D3: the literals the program MOVEs into fid (a field it STRINGs into a message) and, when the first of them
+        that the input typed selects is the one the program moves, the case each literal is chosen by, in the
+        program's order (the first case that holds gives the literal). That holds for the WHENs of one EVALUATE (it
+        takes its first true WHEN) and for one IF / ELSE IF chain (each IF in the ELSE of the one before), each MOVE in
+        its own branch testing one map input (Program._input_test) under the same outer branches. Separate IFs do
+        not qualify: there the last true one's MOVE stays. None when no literal is moved there; cases None when they
+        cannot be told from what was typed (another branch shape, separate IFs, two literals in one branch, a value
+        moved from a field). -> {literals, cases, evidence}"""
         moves = sorted(((text, line) for text, line, explicit in self.lits.get(fid, []) if explicit),
                        key=lambda m: m[1])
         if not moves:
@@ -874,19 +896,27 @@ class Program:
         inputs = {f: name for name, (_, f) in self.screen_inputs().items()}
         routine_ev = lambda line: (self.routine_at(line) or {}).get("evidence") or []   # noqa: E731
         ev = [x for _, line in moves for x in routine_ev(line)]
-        cases, outer, arms = [], None, set()
-        ok = not self.into.get(fid)
-        for text, line in moves:
-            br = self.scan.branches.get(line) or ()
-            when = self._input_test(br[-1], inputs) if br else None
-            if when is None or br[-1] in arms or (outer is not None and br[:-1] != outer):
-                ok = False
-                break
-            outer = br[:-1]
-            arms.add(br[-1])
+        result = {"literals": list(dict.fromkeys(t for t, _ in moves)), "cases": None,
+                  "evidence": list(dict.fromkeys(ev))}
+        branches = [tuple(self.scan.branches.get(line) or ()) for _, line in moves]
+        if self.into.get(fid) or not all(branches):
+            return result
+        outer = branches[0][:-1]
+        one_evaluate = all(b[:-1] == outer and b[-1][0] == branches[0][-1][0]
+                           and self.scan.arms.get(b[-1], {}).get("kind") == "when" for b in branches) \
+            and len({b[-1] for b in branches}) == len(branches)
+        chain = all(b == outer + tuple((x[-1][0], "else") for x in branches[:i]) + (b[-1],)
+                    and b[-1][1] == "then" for i, b in enumerate(branches))
+        if not (one_evaluate or chain):
+            return result
+        cases = []
+        for (text, line), b in zip(moves, branches):
+            when = self._input_test(b[-1], inputs)
+            if when is None:
+                return result
             cases.append({"when": when, "literal": text, "evidence": list(dict.fromkeys(routine_ev(line)))})
-        return {"literals": list(dict.fromkeys(t for t, _ in moves)), "cases": cases if ok else None,
-                "evidence": list(dict.fromkeys(ev))}
+        result["cases"] = cases
+        return result
 
     def file_commands(self):
         return [(r, c) for r, c in self.commands
@@ -2642,6 +2672,54 @@ def _sql(t, f, special):
 
 class EvidenceError(Exception):
     pass
+
+
+def given_message_values(prog, text, value):
+    """D3 values an answer gives for a message of `prog` (a judgment answer's message, or a review's answer to its
+    `message_values_<message>` question): [{placeholder, cases[] {when {field, test, value?}, literal, evidence}}] or
+    one such object. -> (the values as the documents hold them, with model_ids and evidence, or None; [(where,
+    problem)]): each placeholder a {NAME} of the text, each case's field an input map field of the program's screens,
+    `test` filled or equals (`value` with equals only), a literal and evidence."""
+    items = [value] if isinstance(value, dict) else value
+    if not isinstance(items, list) or not items:
+        return None, [("", "is a list of {placeholder, cases[] {when {field, test, value?}, literal, evidence}}")]
+    holes = set(re.findall(r"\{([^{}]+)\}", text))
+    inputs = set(prog.screen_inputs())
+    out, problems = [], []
+    for k, v in enumerate(items):
+        w = f"/{k}"
+        if not isinstance(v, dict) or v.get("placeholder") not in holes:
+            problems.append((w + "/placeholder", f"names no {{NAME}} of {text!r}"))
+            continue
+        cases = v.get("cases")
+        if not isinstance(cases, list) or not cases:
+            problems.append((w + "/cases", "gives no cases (the literal chosen by the input typed)"))
+            continue
+        ev = []
+        for n, c in enumerate(cases):
+            cw = f"{w}/cases/{n}"
+            when = c.get("when") if isinstance(c, dict) else None
+            if not isinstance(when, dict) or set(when) - {"field", "test", "value"}:
+                problems.append((cw + "/when", "is {field, test, value?}"))
+                continue
+            if when.get("field") not in inputs:
+                problems.append((cw + "/when/field", f"{when.get('field')} is no input field of {prog.id}'s screens"))
+            if when.get("test") not in ("filled", "equals"):
+                problems.append((cw + "/when/test", f"{when.get('test')!r} is not filled or equals"))
+            if (when.get("test") == "equals") != isinstance(when.get("value"), str):
+                problems.append((cw + "/when/value", "a value with equals, and only with it"))
+            if not isinstance(c.get("literal"), str):
+                problems.append((cw + "/literal", "is not a text"))
+            if not isinstance(c.get("evidence"), list) or not c["evidence"] \
+                    or not all(isinstance(x, str) and validate.EVIDENCE.match(x) for x in c["evidence"]):
+                problems.append((cw + "/evidence", "cites no evidence"))
+            else:
+                ev += c["evidence"]
+        out.append({"placeholder": v["placeholder"],
+                    "cases": [{"when": c["when"], "literal": c.get("literal"), "evidence": c.get("evidence")}
+                              for c in cases if isinstance(c, dict)],
+                    "model_ids": [prog.id], "evidence": list(dict.fromkeys(ev))})
+    return (None if problems else out), problems
 
 
 def _ev(ids):
