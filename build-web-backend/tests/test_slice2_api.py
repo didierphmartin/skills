@@ -452,8 +452,7 @@ out["stored"] = stored({json.dumps(list(first["stores"]))})
 
 def test_card_list_ends_when_the_program_says_so(venv, carddemo, tmp_path):
     """S17 / C5: exactly 7 cards (one full page): the program sets its end-of-list flag (CA-NEXT-PAGE-NOT-EXISTS,
-    paging.end_when) and the first page has no next cursor, where the short-page rule would offer one; a filtered
-    list (the typed account kept in the cursor) pages both ways."""
+    paging.end_when) and the first page has no next cursor, where the short-page rule would offer one."""
     c = case("COCRDLIC", "first-entry")
     seven = dict(c["stores"])
     seven["file:CARDDAT"] = dict(seven["file:CARDDAT"], before=seven["file:CARDDAT"]["before"][:7])
@@ -465,6 +464,37 @@ out["p1"] = [p1.status_code, len(p1.json()["rows"]), p1.json()["next_cursor"], p
     assert got["p1"] == [200, 7, None, None]
     flag = operation("cards.list")["paging"]["end_when"]
     assert flag["field"].endswith("#WS-CA-NEXT-PAGE-IND") and flag["values"] == ["\u0000"]
+
+
+def test_a_filtered_card_list_pages_both_ways(venv, carddemo, tmp_path):
+    """C5 / C4: a list started from a typed account (9 cards of that account, 3 of another between them) pages next
+    and back with the filter kept in its cursor keys: page 2 holds the account's last 2 cards, page 2 has a previous
+    cursor, and back on page 1 the account's first 7 cards again with no previous cursor (S17); the other account's
+    cards never show."""
+    c = case("COCRDLIC", "first-entry")
+    tpl = c["stores"]["file:CARDDAT"]["before"][0]
+    mine, other = "00000000007", "00000000008"
+    cards = [dict(tpl, **{"CARD-NUM": f"41000000000000{n:02d}", "CARD-ACCT-ID": other if n in (3, 6, 9) else mine})
+             for n in range(1, 13)]
+    stores = {"file:CARDDAT": {"key": "CARD-NUM", "before": cards}}
+    want = [x["CARD-NUM"] for x in cards if x["CARD-ACCT-ID"] == mine]
+    got = run_api(venv, carddemo, tmp_path, PRELUDE + f"""
+seed_all({json.dumps(stores)})
+p1 = api.get("/cards", headers=U, params={{"acctsid": {mine!r}}})
+out["p1"] = [p1.status_code, p1.json()]
+p2 = api.get("/cards", headers=U, params={{"cursor": p1.json()["next_cursor"]}})
+out["p2"] = [p2.status_code, p2.json()]
+p3 = api.get("/cards", headers=U, params={{"cursor": p2.json()["previous_cursor"]}})
+out["p3"] = [p3.status_code, p3.json()]
+""")
+    for page in ("p1", "p2", "p3"):
+        assert got[page][0] == 200, got[page]
+        assert {r["account_id"] for r in got[page][1]["rows"]} == {mine}, page
+    cards_of = {p: [r["card_number"] for r in got[p][1]["rows"]] for p in ("p1", "p2", "p3")}
+    assert cards_of["p1"] == want[:7] and cards_of["p2"] == want[7:] and cards_of["p3"] == want[:7]
+    assert got["p1"][1]["previous_cursor"] is None and got["p1"][1]["next_cursor"]
+    assert got["p2"][1]["previous_cursor"] and got["p2"][1]["next_cursor"] is None
+    assert got["p3"][1]["previous_cursor"] is None and got["p3"][1]["next_cursor"]
 
 
 def test_card_list_as_a_regular_user_follows_the_program(venv, carddemo, tmp_path):
