@@ -239,11 +239,11 @@ store through it.
   indicates the default used if you do not specify any of the alternatives", its "Notational conventions", p. xxi; the
   underscore is in the PDF's drawing, not its text); UPGRADE "Upgrades the cluster's alternate index to reflect
   changed data when the base cluster's records are added to, updated, or erased" (Optional Parameters, p. 139;
-  https://www.ibm.com/docs/SSLTBW_2.1.0/com.ibm.zos.v2r1.idai200/da6i2109.htm). The example application states it too:
-  CardDemo's `app/jcl/XREFFILE.jcl:72-76` (the cross-reference's account index) and `app/jcl/CARDFILE.jcl:83-87` (the
-  card file's) define their alternate indexes `NONUNIQUEKEY UPGRADE`. On TXSeries the alternate indexes are an SFS
-  file's secondary indexes (an FD on the same FileServer and BaseName with its own IndexName); IBM's CICS TX pages on
-  files and on primary and alternate indexes
+  https://www.ibm.com/docs/SSLTBW_2.1.0/com.ibm.zos.v2r1.idai200/da6i2109.htm). The example application the tests use
+  states it too: its IDCAMS JCL defines both alternate indexes the tests read through `NONUNIQUEKEY UPGRADE` (its
+  sources' `app/jcl/XREFFILE.jcl:72-76` and `app/jcl/CARDFILE.jcl:83-87`). On TXSeries the alternate indexes are an
+  SFS file's secondary indexes (an FD on the same FileServer and BaseName with its own IndexName); IBM's CICS TX pages
+  on files and on primary and alternate indexes
   (https://www.ibm.com/docs/en/SSNAQ8_10.1.0/com.ibm.cics.tx.doc/concepts/c_primry_altnate_indexes.html) say a file
   may have secondary indexes giving other sequences of its records but not how they are kept current, and no TXSeries
   page found states an UPGRADE / NOUPGRADE choice: the upgrade set is this backend's reading there too. A path defined
