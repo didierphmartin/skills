@@ -40,7 +40,9 @@ attempt it records, ...) is committed before the 401, as CICS commits at a task'
 Errors: an abend is ProgramAbend (500, its code), after the unit of work rolled back the recoverable stores; a
 runtime refusal goes through as raised (422); a program or store the converted project lacks is NotAvailable
 (501); a token this server did not sign is StaleVersion (409) or InvalidRequest (400, a cursor); anything the
-documents do not say how to read is an internal error naming it (500). Nothing is guessed.
+documents do not say how to read is an internal error naming it (500), a COMMAREA that cannot be placed included
+(each operation's program, and the programs its later exchanges may run that it cites, are placed at the start:
+one that cannot be placed stops it, naming the operation, the program and the fields). Nothing is guessed.
 """
 from __future__ import annotations
 
@@ -56,7 +58,7 @@ from data import config, schema
 from data.keyed_store import open_store
 
 from .commarea import Layout, LayoutError
-from .design import Design, Operation, field_name
+from .design import Design, Operation, field_name, unit_name
 from .tokens import BadToken, Signer
 from .work import Journaled, Sessions, SignOn, UnitOfWork
 
@@ -161,6 +163,12 @@ class ScreenIO:
                     self.design.transid_of(op.program)
                 except ValueError as e:
                     raise RuntimeError(f"{op.ref}: {e}") from None
+                for program, x in self._reached(op):
+                    try:
+                        self.layout(program, self._fields(op, program, x))
+                    except LayoutError as e:
+                        raise RuntimeError(f"{op.ref}: a later exchange runs {program} (RETURN TRANSID, "
+                                           f"resources.json transactions): {e}") from None
 
     # ---- COMMAREA ------------------------------------------------------------------------------------------
     def _fields(self, op: Operation, program: str, exchange: dict | None = None) -> frozenset:
@@ -170,12 +178,26 @@ class ScreenIO:
         out |= {s["field"] for s in (exchange or {}).get("state_from") or []}
         return frozenset(out)
 
+    def _reached(self, op: Operation):
+        """(program, exchange) for each later exchange of the operation and each program it may run there: a
+        program a transaction of resources.json starts (a RETURN TRANSID names it) that the operation's model_ids
+        cite (the units it reaches), other than its own (placed with every field the operation names)."""
+        cited = {unit_name(m) for m in op.op.get("model_ids") or [] if m.startswith("prog:")}
+        programs = sorted((set(self.design.transactions.values()) & cited & set(self.handlers.PROGRAMS))
+                          - {op.program})
+        for x in op.exchanges[1:]:
+            for program in programs:
+                yield program, x
+
     def layout(self, program: str, fields: frozenset) -> Layout | None:
         if not fields:
             return None
         k = (program, fields)
         if k not in self._layouts:
-            self._layouts[k] = Layout(self.handlers, program, set(fields), self.design.commareas.get(program))
+            try:
+                self._layouts[k] = Layout(self.handlers, program, set(fields), self.design.commareas.get(program))
+            except LayoutError as e:
+                raise LayoutError(f"{e}; the fields: {', '.join(sorted(field_name(f) for f in fields))}") from None
         return self._layouts[k]
 
     def _source(self, src: str, call, ctx) -> tuple[str | None, bool]:
@@ -334,6 +356,11 @@ class ScreenIO:
                 uow.finish()
             except errors.SignOnRefused:
                 raise
+            except LayoutError as e:
+                # a later exchange's program the start did not place (not cited by the operation): named, not
+                # an anonymous internal error
+                uow.rollback()
+                raise errors.ApiError(f"{op.ref}: {e}") from None
             except BaseException:
                 uow.rollback()      # by each store's and queue's recoverability (an abend's: already done)
                 raise

@@ -355,7 +355,12 @@ values). Nothing in it names an application: every name comes from `design/` and
   into each, e.g. the shared area then its own after it, and returns them at the same places) has each field
   placed at its part's offset plus its offset in that item, and starts from each item's fresh bytes at its place. A
   field the storage does not hold once, or fields in no single item (nor in the parts), stop the start, naming the
-  operation and the fields.
+  operation and the fields. This covers the programs a later exchange runs too (Ruling S31): for each exchange
+  after the first, every program a `transactions` entry starts (a RETURN TRANSID names it) that the operation's
+  `model_ids` cite (the units it reaches) is placed at the start with that exchange's `state_from` fields and the
+  claims' fields. A later exchange that reaches a program the start did not place (one the operation does not
+  cite) and cannot be placed there answers 500 `internal_error` whose message names the operation, the program
+  and the fields; that task is rolled back, the earlier exchanges' work stays committed (R27).
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
