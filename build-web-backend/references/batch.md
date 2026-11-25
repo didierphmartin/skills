@@ -7,7 +7,7 @@ procedures the design approved, and runs each step: a program of the converted b
 --batch-project`), or one of two utilities, IDCAMS REPRO and DFSORT, in the subset below. **Anything outside the
 subset is refused, never approximated**: the job ends `jcl_error` with the statement and the reason.
 
-Each behaviour cites the IBM manual it comes from (IBM Documentation, z/OS 2.5 library; the topic named):
+Each behaviour cites the IBM manual it comes from (IBM Documentation, z/OS library; the topic named; the IDCAMS quotes are from SC23-6846-60, z/OS 3.1):
 - **JCL**: *z/OS MVS JCL Reference* (SA23-1385);
 - **internal reader**: *z/OS MVS Programming: Authorized Assembler Services Guide*, "Using the internal reader";
 - **IDCAMS**: *z/OS DFSMS Access Method Services Commands* (SC23-6846);
@@ -34,7 +34,7 @@ change it.
 | JOB ("JOB statement") | positional accounting and programmer fields; CLASS, MSGCLASS, MSGLEVEL, NOTIFY (accepted: they direct JES output and notification, nothing here) | any other parameter, COND among them |
 | JCLLIB ("JCLLIB statement") | `ORDER=`: accepted; the procedures are the design's (`jobs[].procs`), whatever library it names | other parameters; a procedure the design does not hold |
 | JOBLIB / STEPLIB DD | ignored: the programs are the converted ones | |
-| EXEC ("EXEC statement") | `PGM=` with `PARM=`; `PROC=` or the procedure as first positional, with symbolic parameters | COND, IF/THEN/ELSE/ENDIF, SET, INCLUDE, OUTPUT, any other EXEC parameter; a step name used twice |
+| EXEC ("EXEC statement") | `PGM=` with `PARM=` (a program's parameter; IDCAMS: `MARGINS(l r)` only; DFSORT: none); `PROC=` or the procedure as first positional, with symbolic parameters | COND, IF/THEN/ELSE/ENDIF, SET, INCLUDE, OUTPUT, any other EXEC parameter; a step name used twice |
 | procedures ("Using cataloged and in-stream procedures") | the design's procedures, nested (up to 15); steps named `jobstep.procstep[.procstep]` | in-stream procedures (PROC / PEND in the job) |
 | symbols ("Using system symbols and JCL symbols") | `&NAME` (a period after it ends it) in a procedure's operands, from the EXEC's value or the PROC statement's default | an undefined symbol; a symbol given but not used by the procedure; a symbol in the job's own statements (NOTIFY's `&SYSUID` aside: NOTIFY is not read); `&&` temporary data sets |
 | overrides ("Modifying a DD statement in a procedure", "Adding a DD statement to a procedure") | `procstep.ddname` after the EXEC PROC: an in-stream (`*`, DATA) or DUMMY override replaces the DD; otherwise each parameter given replaces the procedure's (an empty value nullifies it); a DD name the step does not have is added | an override naming no procedure step, or a step the procedure does not have; an override of a step that calls a procedure |
@@ -56,8 +56,9 @@ set's binding (design D4, ruling P11):
   outside a batch window reads every store it allocates from **one snapshot** taken when it starts (one database
   transaction, REPEATABLE READ on MySQL and Postgres), so the online updates beside it do not mix into it. A step
   that writes a store — REPRO into it, a program opening it for output, I-O or EXTEND — waits: outside a window the
-  job is **`held`** at that step (the steps before it done, its generation numbers kept) and runs again from it when
-  a window starts; inside one, its records are applied to the table at the step's end through the data loader's
+  job is **`held`**: what its earlier steps cataloged is removed (their data sets and generations, outputs and
+  condition codes), and it runs again **from its first step** when a window starts, so it reads the stores as they
+  are then and never writes back records read before the online updates made since; inside one, its records are applied to the table at the step's end through the data loader's
   codec (REPRO: insert, or replace by key with REPLACE; a program: the table made to hold the file it left), in
   the step's database transaction. A store is allocated as it is: DISP=SHR or OLD, no generation, not deleted.
 - **`catalog`** — `DATA_DIR/datasets/<name>/` (`data`: the records back to back; `meta.json`: `lrecl`, `org`
@@ -77,7 +78,8 @@ The generations are all kept (no GDG limit is defined: the site's DEFINE GDG is 
 2. It runs:
    - **a program**: `<batch package>.batch.run(program, parm)` in a process of its own (`python -m batch.step`),
      the converted program unchanged, with `DD_<ddname>` naming each DD's file, the backend's clock (`RUNTIME_CLOCK`
-     when set, D7) and the condition code its RETURN-CODE. Each input is put in the file in the form the program's
+     when set, D7), and of the backend's environment only PATH, the locale (LANG, LC_*), TZ and the temporary
+     folder (never JWT_SECRET, BATCH_WINDOW_TOKEN, DATABASE_URL or any other setting) and the condition code its RETURN-CODE. Each input is put in the file in the form the program's
      file has when it opens it (sequential: records back to back; indexed: each record then a LF; line
      sequential: one per line), after checking that the program's record length is the data set's; a file the step
      has no DD for is not found (status 35); an output's DCB LRECL must be the program's record length. Its DISPLAY
@@ -97,8 +99,13 @@ the limit. The condition codes are the API's strings (R40).
 ## IDCAMS REPRO (`batch/utilities.py`)
 
 *z/OS DFSMS Access Method Services Commands*:
-- "Coding AMS commands" (continuation, comments): SYSIN columns 1-72 (a `/* ... */` comment may start in column 1,
-  as the applications' cataloged control members do), a line ending with `-` or `+` continues on the next.
+- "How to code access method services commands": "For batch processing jobs, the default margins are 2 and 72";
+  comments are strings surrounded by `/*` and `*/`. "PARM command", MARGINS(leftmargin rightmargin): the EXEC's
+  `PARM='MARGINS(l r)'` changes them (the right greater than the left); only the columns between the margins are
+  scanned, and "you can use respecification of margins to cause the /* and */ characters to be omitted from the
+  scan. This causes comments to be treated as commands." So a `/*` starting in column 1 under the default margins
+  is not scanned: the rest of its line is read as a command, which is not REPRO and ends the job `jcl_error` naming
+  the line. Other PARM options (TEST, GRAPHICS) are refused. A line ending with `-` or `+` continues on the next.
 - "REPRO": `REPRO INFILE(dd)|INDATASET(dsn) OUTFILE(dd)|OUTDATASET(dsn) [REPLACE|NOREPLACE]` (abbreviations
   IFILE, OFILE, IDS, ODS, REP, NREP). Into a sequential data set: the records copied (the same record length). Into a
   key-sequenced one (an indexed catalog data set, or a store): each record inserted by key, in ascending key order;
@@ -129,7 +136,8 @@ the limit. The condition codes are the API's strings (R40).
   the unsigned binary number, ZD the zoned decimal value (a digit in each byte's numeric part, the sign in the zone
   of the last: F, C, A, E positive, B, D negative). On a platform whose code page is not EBCDIC only unsigned digits
   are read (no sign convention is assumed); invalid zoned data is refused.
-- MERGE, INREC, OUTREC, OUTFIL, SUM, ALTSEQ and every other statement or format are refused. SORTOUT is a new
+- MERGE, INREC, OUTREC, OUTFIL, SUM, ALTSEQ and every other statement or format are refused, and so is a PARM on
+  the EXEC (DFSORT's run-time options). SORTOUT is a new
   catalog data set (or DUMMY) with SORTIN's record length.
 - SYSOUT: the statements, ICE054I (records in and out), ICE052I.
 
@@ -144,8 +152,10 @@ A job (`Job`): `status` `running` (from its submission to its end), `held` (wait
 `condition_code` as decimal text, null for a step that did not run), `jcl_error` (`error`: `statement`, `reason`);
 `error` also names a program that failed in an `ended` job. The jobs live in `DATA_DIR/jobs/<id>/` (`job.json`,
 the submitted records, the outputs), with the design's definition of the job as it was at its submission, so any
-backend process and the window's command run it. A worker thread in each backend process runs the queued jobs one
-at a time in submission order (a lock file serialises the processes); a job left running by a process that is gone
+backend process and the window's command run it. A worker thread in each backend process runs the queued jobs; a
+lock file (`DATA_DIR/jobs/.run.lock`) held for the whole of each run makes every process sharing `DATA_DIR` (the
+backend's workers, the window's command) run one job at a time, in submission order, so two jobs never take the
+same new generation; a job left running by a process that is gone
 is ended with an error naming it.
 
 ## The batch window (`batch/window.py`, D6)

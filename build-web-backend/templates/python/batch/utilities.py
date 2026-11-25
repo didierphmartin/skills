@@ -54,12 +54,35 @@ REPRO_FLAGS = {"REPLACE": True, "REP": True, "NOREPLACE": False, "NREP": False}
 ERROR_LIMIT = 4
 
 
-def idcams_commands(records: list[bytes]) -> list[tuple[str, str]]:
-    """The commands of an IDCAMS SYSIN (z/OS DFSMS Access Method Services Commands, "Coding AMS commands" /
-    "Continuation", "Comments"): columns 1-72 (a `/* ... */` comment may start in column 1, as the cataloged
-    control members of the applications do; columns 73-80 are not read), a line ending with `-` or `+` continued
-    on the next; [(command text, where)]."""
-    text_lines = [bytes(r).decode("latin-1").ljust(80)[:72] for r in records]
+DEFAULT_MARGINS = (2, 72)
+
+
+def idcams_margins(parm: str) -> tuple[int, int]:
+    """The margins of an IDCAMS step's PARM (z/OS DFSMS Access Method Services Commands, "PARM command":
+    `MARGINS(leftmargin rightmargin)`, the right margin greater than the left; "The usual left and right margins
+    are 2 and 72"). Any other PARM option (TEST, GRAPHICS, ...) is refused."""
+    text = (parm or "").strip().upper()
+    if not text:
+        return DEFAULT_MARGINS
+    m = re.match(r"^MARGINS\(\s*(\d+)[\s,]+(\d+)\s*\)$", text)
+    if not m:
+        raise UtilityError("PARM", f"PARM={parm!r}: only MARGINS(left right) is in the job runner's subset for "
+                                   "IDCAMS")
+    left, right = int(m.group(1)), int(m.group(2))
+    if not 1 <= left < right <= 80:
+        raise UtilityError("PARM", f"MARGINS({left} {right}): the left margin must be 1 or more, the right one "
+                                   "greater than it and at most 80")
+    return left, right
+
+
+def idcams_commands(records: list[bytes], margins: tuple[int, int] = DEFAULT_MARGINS) -> list[tuple[str, str]]:
+    """The commands of an IDCAMS SYSIN (z/OS DFSMS Access Method Services Commands, "How to code access method
+    services commands": "For batch processing jobs, the default margins are 2 and 72", comments are strings
+    surrounded by /* and */; "PARM command", MARGINS: only the columns between the margins are scanned, so a /*
+    outside them is not part of the scan and what follows it is read as a command). A line ending with `-` or `+`
+    continues on the next; [(command text, where)]."""
+    left, right = margins
+    text_lines = [bytes(r).decode("latin-1").ljust(80)[left - 1:right] for r in records]
     out, cur, start, in_comment = [], "", None, False
     for n, line in enumerate(text_lines, 1):
         s, i = "", 0
@@ -121,11 +144,11 @@ class Repro:
     where: str
 
 
-def parse_idcams(records: list[bytes]) -> list[Repro]:
+def parse_idcams(records: list[bytes], margins: tuple[int, int] = DEFAULT_MARGINS) -> list[Repro]:
     """REPRO commands only (z/OS DFSMS Access Method Services Commands, "REPRO"): INFILE|INDATASET, OUTFILE|
     OUTDATASET, REPLACE|NOREPLACE. Any other command or parameter is refused."""
     out = []
-    for text, where in idcams_commands(records):
+    for text, where in idcams_commands(records, margins):
         toks = _tokens(text.upper())
         if not toks or toks[0] != "REPRO":
             raise UtilityError(where, f"the IDCAMS command {toks[0] if toks else ''} is not in the job runner's "
@@ -159,12 +182,12 @@ def parse_idcams(records: list[bytes]) -> list[Repro]:
     return out
 
 
-def idcams(records: list[bytes], ports) -> tuple[int, list[str]]:
+def idcams(records: list[bytes], ports, margins: tuple[int, int] = DEFAULT_MARGINS) -> tuple[int, list[str]]:
     """Runs the SYSIN's REPRO commands; (maximum condition code, SYSPRINT lines). `ports.input(kind, name, where)`
     gives a Dataset; `ports.output(kind, name, where)` a target: `keyed` (a key-sequenced data set or a store:
     `key(record)`, `order(key)`, `has(key)`, `insert(record)`, `replace(record)`, `lrecl`) or not (`lrecl` or None,
     `write(Dataset)`)."""
-    commands = parse_idcams(records)
+    commands = parse_idcams(records, margins)
     lines, maxcc = [], 0
     for c in commands:
         lines.append(c.text)

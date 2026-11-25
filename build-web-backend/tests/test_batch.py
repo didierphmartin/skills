@@ -25,7 +25,10 @@ JULY = "2022/07/18 20:00:00"
 def inputs(tmp_path):
     """The files the tests load: TRANSACT's records (the posted transactions; their FILLER, X'00' as GnuCOBOL left
     it, blank: a text column holds no X'00'), the cross-reference, the transaction types and categories, IDCAMS's
-    control member."""
+    control member. CardDemo's member as shipped (`reproct_shipped`) starts its comments with `/*` in column 1,
+    outside IDCAMS's default margins (2-72): IDCAMS reads the rest of those lines as commands, and the job ends
+    jcl_error (test_idcams_margins_follow_the_parm). The runs load `reproct`: the member's command lines only (its
+    REPRO, as written), the control member a site would load for the job (a data question for the controller)."""
     for p in (REPORT / "case.json", POSTED, CARDDEMO_SRC / "ctl" / "REPROCT.ctl"):
         if not p.is_file():
             pytest.skip(f"{p} is not there (set CARDDEMO_CASES / CARDDEMO_SRC)")
@@ -33,9 +36,12 @@ def inputs(tmp_path):
     recs = [data[i:i + 350] for i in range(0, len(data), 351)]
     tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "transact.dat").write_bytes(b"".join(r[:330] + b" " * 20 for r in recs))
+    shipped = (CARDDEMO_SRC / "ctl" / "REPROCT.ctl").read_text(encoding="latin-1").split("\n")
+    (tmp_path / "reproct.txt").write_text("\n".join(ln for ln in shipped if ln.strip() and not ln.startswith("/*"))
+                                          + "\n", encoding="latin-1")
     return {"transact": str(tmp_path / "transact.dat"), "xref": str(REPORT / "in" / "cardxref.txt"),
             "trantype": str(REPORT / "in" / "trantype.txt"), "trancatg": str(REPORT / "in" / "trancatg.txt"),
-            "reproct": str(CARDDEMO_SRC / "ctl" / "REPROCT.ctl")}
+            "reproct": str(tmp_path / "reproct.txt"), "reproct_shipped": str(CARDDEMO_SRC / "ctl" / "REPROCT.ctl")}
 
 
 HELPERS = """
@@ -427,3 +433,162 @@ out["ids"] = [mine, theirs]
     assert got["u"] == [mine] and got["u2"] == [theirs]
     assert got["peek"] == [404, 404, 200]
     assert got["admin"] == 403 and got["nobody"] == 401
+
+
+# --------------------------------------------------------------------------- fix round 1: margins, PARM, lock, rerun, env
+
+OWN = """
+r = _runner.get()
+ADMIN = {"Authorization": "Bearer %s"}
+
+
+def define(name, steps, datasets):
+    r.jobs[name] = {"name": name, "queue": "JOBS", "procs": [], "steps": steps,
+                    "datasets": [{"dsn": d, "bind": b} for d, b in datasets]}
+
+
+def submit_jcl(name, lines):
+    return r.submit(name, [ln.ljust(80).encode("latin-1") for ln in lines], "USER0001")
+
+
+def window(action):
+    w = api.post("/admin/batch-window", headers=ADMIN, json={"action": action})
+    return [w.status_code, w.json()]
+
+
+def catalog_lines(dsn, path, lrecl):
+    data = [ln.ljust(lrecl)[:lrecl].encode("latin-1") for ln in open(path, encoding="latin-1").read().split("\\n")
+            if ln]
+    r.catalog.write(dsn, _datasets.Dataset(lrecl=lrecl, records=data))
+""" % TOKEN
+
+
+def test_idcams_margins_follow_the_parm(venv, carddemo_jobs, tmp_path):
+    """IDCAMS reads its SYSIN between the default margins 2 and 72 (z/OS DFSMS Access Method Services Commands): CardDemo's
+    control member as shipped, whose comments start with `/*` in column 1, ends the job jcl_error naming its first
+    line; the same member under PARM='MARGINS(1 72)' runs. Any other PARM on IDCAMS, and any PARM on DFSORT, is a
+    jcl_error at submission (nothing run)."""
+    f = inputs(tmp_path)
+    copy = ["//CP JOB 'COPY'", "//STEP1 EXEC PGM=IDCAMS{parm}", "//SYSPRINT DD SYSOUT=*",
+            "//FILEIN DD DISP=SHR,DSN=TEST.XREF.SEQ", "//FILEOUT DD DISP=(NEW,CATLG,DELETE),DSN=TEST.XREF.OUT{n},",
+            "// DCB=(LRECL=50,RECFM=FB)", "//SYSIN DD DISP=SHR,DSN=TEST.CNTL(COPY)", "/*EOF"]
+    sort = ["//SR JOB 'SORT'", "//STEP1 EXEC PGM=SORT,PARM='EQUALS'", "//SYSOUT DD SYSOUT=*",
+            "//SORTIN DD DISP=SHR,DSN=TEST.XREF.SEQ", "//SORTOUT DD DISP=(NEW,CATLG,DELETE),DSN=TEST.XREF.OUT3",
+            "//SYSIN DD *", "  SORT FIELDS=(1,16,CH,A)", "/*", "/*EOF"]
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, OWN + f"""
+define("copy", [{{"name": "STEP1", "run": "utility:repro"}}],
+       [("TEST.XREF.SEQ", "catalog"), ("TEST.CNTL(COPY)", "catalog")] +
+       [("TEST.XREF.OUT" + n, "catalog") for n in ("1", "2", "4")])
+define("sort", [{{"name": "STEP1", "run": "utility:sort"}}], [("TEST.XREF.SEQ", "catalog"), ("TEST.XREF.OUT3", "catalog")])
+catalog_lines("TEST.XREF.SEQ", {f["xref"]!r}, 50)
+catalog_lines("TEST.CNTL(COPY)", {f["reproct_shipped"]!r}, 80)
+lines = {copy!r}
+for key, parm, n in (("default", "", "1"), ("margins", ",PARM='MARGINS(1 72)'", "2"),
+                     ("graphics", ",PARM='GRAPHICS(CHAIN(PN))'", "4")):
+    jid = submit_jcl("copy", [ln.replace("{{parm}}", parm).replace("{{n}}", n) for ln in lines])
+    out[key] = wait(jid, U)
+out["sort"] = wait(submit_jcl("sort", {sort!r}), U)
+out["copied"] = len(r.catalog.read("TEST.XREF.OUT2").records)
+out["not_made"] = [r.catalog.exists("TEST.XREF.OUT" + n) for n in ("1", "4")]
+""")
+    d = got["default"]
+    assert d["status"] == "jcl_error" and codes(d) == [None], d
+    assert d["error"]["statement"].startswith("STEP1.SYSIN line 1: * Copyright"), d["error"]
+    assert "not in the job runner's subset" in d["error"]["reason"]
+    assert got["margins"]["status"] == "ended" and codes(got["margins"]) == ["0"] and got["copied"] == 50
+    g = got["graphics"]
+    assert g["status"] == "jcl_error" and "MARGINS(left right)" in g["error"]["reason"] and codes(g) == [None]
+    assert got["sort"]["status"] == "jcl_error" and "PARM" in got["sort"]["error"]["reason"]
+    assert got["not_made"] == [False, False]
+
+
+def test_jobs_run_one_at_a_time_across_runners(venv, carddemo_jobs, tmp_path):
+    """Two runners (as two backend processes sharing DATA_DIR) and the backend's own worker take the two jobs at
+    once: the run lock makes them run one after the other (their runs do not overlap), each takes a generation of
+    its own (none written over), and both reports are the batch case's."""
+    f = inputs(tmp_path)
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, f"""
+load_all({f!r})
+d = _runner.get().data_dir
+records = [bytes.fromhex(x) for x in {[x for x in case("CORPT00C", "enter-monthly")["expect"]["queues"]["JOBS"]]!r}]
+records = [x.replace(b"2026-11-01", b"2022-07-01").replace(b"2026-11-30", b"2022-07-31") for x in records]
+r1, r2 = _runner.Runner(d), _runner.Runner(d)
+ids = [r1.submit("transaction_report", records, "USER0001") for _ in range(2)]
+ts = [threading.Thread(target=x.run_next) for x in (r1, r2)]
+[t.start() for t in ts]
+[t.join() for t in ts]
+jobs = [wait(i, U) for i in ids]
+out["codes"] = [codes(j) for j in jobs]
+out["ran"] = sorted(_runner.get().store.load(i)["ran"] for i in ids)
+out["gens"] = {{b: r1.catalog.generations(b) for b in ("AWS.M2.CARDDEMO.TRANSACT.BKUP",
+                                                     "AWS.M2.CARDDEMO.TRANSACT.DALY", "AWS.M2.CARDDEMO.TRANREPT")}}
+out["reports"] = [output(i, "TRANREPT", U)[1] for i in ids]
+""", clock=JULY)
+    assert got["codes"] == [["0", "0", "0"], ["0", "0", "0"]]
+    (a0, a1), (b0, b1) = got["ran"]
+    assert a1 <= b0, got["ran"]                        # the second run started after the first ended
+    assert got["gens"] == {"AWS.M2.CARDDEMO.TRANSACT.BKUP": [1, 2], "AWS.M2.CARDDEMO.TRANSACT.DALY": [1, 2],
+                           "AWS.M2.CARDDEMO.TRANREPT": [1, 2]}
+    want = (REPORT / "out" / "TRANREPT").read_bytes().decode("latin-1")
+    assert got["reports"] == [want, want]
+
+
+def test_a_held_job_runs_again_from_its_first_step(venv, carddemo_jobs, tmp_path, database):
+    """A job that unloads a store and loads it back (REPRO REPLACE) is held at its second step: its first step's
+    generation and outputs are undone. A record changed online while it waits is read again when the window runs the
+    job from its first step: the change stays (an older read is never written back)."""
+    f = inputs(tmp_path)
+    jcl = ["//RF JOB 'REFRESH'", "//STEP1 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*",
+           "//XIN DD DISP=SHR,DSN=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+           "//XOUT DD DISP=(NEW,CATLG,DELETE),DSN=TEST.XREF.BKUP(+1),", "// DCB=(LRECL=50,RECFM=FB)",
+           "//SYSIN DD *", "  REPRO INFILE(XIN) OUTFILE(XOUT)", "/*",
+           "//STEP2 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*", "//BIN DD DISP=SHR,DSN=TEST.XREF.BKUP(+1)",
+           "//XST DD DISP=OLD,DSN=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+           "//SYSIN DD *", "  REPRO INFILE(BIN) OUTFILE(XST) REPLACE", "/*", "/*EOF"]
+    got = run(venv, carddemo_jobs, database, tmp_path, OWN + f"""
+load("load", "--store", "file:CCXREF", "--file", {f["xref"]!r}, "--form", "lines")
+define("refresh", [{{"name": "STEP1", "run": "utility:repro"}}, {{"name": "STEP2", "run": "utility:repro"}}],
+       [("AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS", "store:file:CCXREF"), ("TEST.XREF.BKUP", "catalog")])
+jid = submit_jcl("refresh", {jcl!r})
+held = wait(jid, U)
+out["held"] = [held["status"], codes(held), held["outputs"], r.catalog.generations("TEST.XREF.BKUP")]
+out["err"] = held["error"]
+from data import schema as _s
+from sqlalchemy.orm import Session as _S
+e = _s.entities()["file:CCXREF"]
+first = rows("file:CCXREF")[0]
+with _S(_s.engine()) as s:
+    st = _datasets.StoreWriter(s, e)
+    rec = [x for x in _datasets.export_store(s, e).records][0]
+    changed = rec[:16] + b"999999999" + rec[25:]
+    st.replace(changed)
+    s.commit()
+out["start"] = window("start")
+out["end"] = window("end")
+done = api.get("/jobs/" + jid, headers=U).json()
+out["done"] = [done["status"], codes(done), r.catalog.generations("TEST.XREF.BKUP")]
+out["row"] = [x for x in rows("file:CCXREF") if x["XREF-CARD-NUM"] == first["XREF-CARD-NUM"]][0]["XREF-CUST-ID"]
+out["count"] = len(rows("file:CCXREF"))
+""", BATCH_WINDOW_TOKEN=TOKEN)
+    assert got["held"] == ["held", [None, None], [], []], got["err"]
+    assert got["start"][1]["ran"] == [got["start"][1]["ran"][0]] and got["end"][1]["state"] == "open"
+    assert got["done"] == ["ended", ["0", "0"], [1]]
+    assert got["row"] == "999999999" and got["count"] == 50
+
+
+def test_a_step_sees_none_of_the_backends_secrets(venv, carddemo_jobs, tmp_path):
+    """A program step's process gets PATH, the locale, its DDs, its spec and the clock; never JWT_SECRET,
+    BATCH_WINDOW_TOKEN, DATABASE_URL or another setting of the backend."""
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, """
+env = _runner.step_environment({**os.environ, "BATCH_WINDOW_TOKEN": "tok", "SOME_SECRET": "x"},
+                               {"IN": "/tmp/in"}, "/tmp/step.json", "2022/07/18 20:00:00")
+p = _sp.run([_sys.executable, "-c", "import os, json; print(json.dumps(sorted(os.environ)))"], env=env,
+            capture_output=True, text=True)
+out["seen"] = json.loads(p.stdout)
+out["values"] = {k: env[k] for k in ("DD_IN", "BATCH_STEP", "RUNTIME_CLOCK")}
+out["had"] = [k in os.environ for k in ("JWT_SECRET", "DATABASE_URL", "DATA_DIR")]
+""")
+    assert got["had"] == [True, True, True]
+    for k in ("JWT_SECRET", "BATCH_WINDOW_TOKEN", "DATABASE_URL", "DATA_DIR", "SOME_SECRET"):
+        assert k not in got["seen"], k
+    assert got["values"] == {"DD_IN": "/tmp/in", "BATCH_STEP": "/tmp/step.json", "RUNTIME_CLOCK": "2022/07/18 20:00:00"}

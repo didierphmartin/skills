@@ -18,9 +18,10 @@ transaction rolled back, no data set cataloged) and the job ends there. Nothing 
 
 A job reads the stores from one snapshot taken when it starts (every store-bound data set it allocates, exported
 in one database transaction), so the online updates it runs beside do not mix into it. A step that writes a store
-(REPRO into it, a program opening it for output) outside a batch window waits: the job is `held` at that step
-(the steps before it done, their generation numbers kept) and runs again from it, in submission order, when a
-window starts (batch/window.py); inside the window the step's store writes are applied at its end.
+(REPRO into it, a program opening it for output) outside a batch window stops the job: what its earlier steps
+cataloged is removed and the job waits, `held`, to run again from its first step, in submission order, when a
+window starts (batch/window.py); inside the window the step's store writes are applied at its end. Jobs run one at
+a time (`Jobs.running`, a lock file held for the whole run, shared by every process using DATA_DIR).
 
 A data set the catalog does not hold when a step allocates it (P11), a program the converted batch project does not
 hold, a utility control statement outside the subset: the job ends `jcl_error` naming it (the steps before it
@@ -47,7 +48,7 @@ from . import config, jcl
 from .datasets import (Catalog, CatalogError, Dataset, StoreWriter, export_store, key_of, parse_name, read_records,
                        records_file, remove, scratch, snapshot_session, sort_indexed, DUMMY_NAMES)
 from .jcl import JclError
-from .utilities import Platform, UtilityError, dfsort, idcams
+from .utilities import Platform, UtilityError, dfsort, idcams, idcams_margins
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "design"
@@ -92,6 +93,17 @@ class Jobs:
     @contextlib.contextmanager
     def lock(self):
         with open(self.root / ".lock", "a+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f, fcntl.LOCK_UN)
+
+    @contextlib.contextmanager
+    def running(self):
+        """Held for the whole run of a job: every process sharing the folder (the backend's workers, the window's
+        command) runs one job at a time, so two jobs never take the same new generation."""
+        with open(self.root / ".run.lock", "a+") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             try:
                 yield
@@ -238,7 +250,7 @@ class Runner:
         definition = self.jobs.get(job)
         j = {"id": jid, "job": job, "owner": owner, "status": "queued", "submitted": now_text(),
              "steps": [{"name": s["name"], "condition_code": None} for s in (definition or {}).get("steps") or []],
-             "error": None, "outputs": [], "resume": 0, "gdg": {}, "pid": None,
+             "error": None, "outputs": [], "gdg": {}, "made": [], "pid": None, "ran": None,
              # the job's definition as the design gave it at its submission: any backend process, or the window's
              # command, runs it as it was submitted
              "definition": definition}
@@ -279,6 +291,14 @@ class Runner:
                     raise JclError(st.where, f"{st.name}: the converted batch project has no program {st.pgm}")
             elif st.pgm not in UTILITY_PGMS.get(run, set()):
                 raise JclError(st.where, f"{st.name} runs {st.pgm}, the design's step runs {run or 'nothing'}")
+            elif run == "utility:repro":
+                try:
+                    idcams_margins(st.parm)
+                except UtilityError as e:
+                    raise JclError(st.where, f"{st.name}: {e.reason}") from None
+            elif st.parm:
+                raise JclError(st.where, f"{st.name}: PARM={st.parm!r} on {st.pgm}: DFSORT's PARM options are not in "
+                                         "the job runner's subset")
         return job
 
     # -- the API's view --------------------------------------------------------------------------------------
@@ -331,15 +351,23 @@ class Runner:
 
     def _work(self) -> None:
         while True:
-            jid = self._claim("queued")
+            try:
+                jid = self.run_next()
+            except Exception:                   # noqa: BLE001 - a runner failure must not stop the worker
+                log.exception("the job runner failed")
+                jid = None
             if jid is None:
                 self._wake.wait(1.0)
                 self._wake.clear()
-                continue
-            try:
-                self.run(jid, in_window=False)
-            except Exception:                   # noqa: BLE001 - a runner failure must not stop the worker
-                log.exception("job %s: the runner failed", jid)
+
+    def run_next(self, status: str = "queued", in_window: bool = False) -> str | None:
+        """The oldest job of `status` claimed and run, under the run lock (one job at a time across the processes
+        sharing DATA_DIR, in submission order); its id, or None when there is none."""
+        with self.store.running():
+            jid = self._claim(status)
+            if jid is not None:
+                self.run(jid, in_window=in_window)
+            return jid
 
     def _claim(self, status: str) -> str | None:
         with self.store.lock():
@@ -355,11 +383,10 @@ class Runner:
         """Runs the held jobs in submission order, store writes allowed (inside a batch window); their ids."""
         ran = []
         while True:
-            jid = self._claim("held")
+            jid = self.run_next("held", in_window=True)
             if jid is None:
                 return ran
             ran.append(jid)
-            self.run(jid, in_window=True)
 
     # -- a job -----------------------------------------------------------------------------------------------
     def run(self, jid: str, in_window: bool) -> None:
@@ -370,20 +397,20 @@ class Runner:
         except JclError as e:
             self._end(j, "jcl_error", {"statement": e.statement, "reason": e.reason})
             return
+        j["ran"] = [time.time(), None]
         try:
             if not in_window:
                 self._take_snapshot(ctx, job.steps)
-            for i in range(j["resume"], len(job.steps)):
-                step = job.steps[i]
+            for i, step in enumerate(job.steps):
                 try:
                     cc = self._step(ctx, step, i)
                 except Hold:
-                    j["resume"] = i
+                    self._discard(j)
                     self._end(j, "held", None)
-                    log.info("job %s held at %s: it writes a store (waits for the batch window)", jid, step.name)
+                    log.info("job %s held at %s: it writes a store (it runs again from its first step in the batch "
+                             "window)", jid, step.name)
                     return
                 j["steps"][i]["condition_code"] = cc
-                j["resume"] = i + 1
                 self._save(j)
                 if cc > self.limit:
                     self._end(j, "ended", None)
@@ -404,7 +431,22 @@ class Runner:
 
     def _end(self, j: dict, status: str, error: dict | None) -> None:
         j["status"], j["error"], j["pid"] = status, error, None
+        if j.get("ran"):
+            j["ran"][1] = time.time()
         self._save(j)
+
+    def _discard(self, j: dict) -> None:
+        """A held job's attempt undone: the data sets and generations its steps cataloged are removed, its outputs
+        and condition codes dropped; in the window it runs again from its first step, on the stores as they are
+        then (what the online updates changed in between is read again, never overwritten from an older read)."""
+        for name, gen in reversed(j.get("made") or []):
+            self.catalog.delete(name, gen)
+        d = self.store.dir(j["id"]) / "outputs"
+        for o in j["outputs"]:
+            (d / o["file"]).unlink(missing_ok=True)
+        j["outputs"], j["gdg"], j["made"] = [], {}, []
+        for st in j["steps"]:
+            st["condition_code"] = None
 
     def _take_snapshot(self, ctx: Ctx, steps: list) -> None:
         """Every store the job allocates, exported in one database transaction."""
@@ -594,18 +636,25 @@ class Runner:
                     sort_indexed(a.written, self._order)
                 if a.written is not None:
                     if a.normal != "DELETE":
-                        self.catalog.write(a.name.design, a.written, a.gen)
-                        if a.name.rel == 1:
-                            j["gdg"][a.name.base]["made"] = True
+                        self._catalog_new(j, a, a.written)
                     self._out_file(j, step, name, b"".join(bytes(r) for r in a.written.records))
                 elif a.status == "NEW" and a.normal != "DELETE":
                     lrecl = a.lrecl or 80
-                    self.catalog.write(a.name.design, Dataset(lrecl=lrecl), a.gen)   # allocated, never written
-                    if a.name.rel == 1:
-                        j["gdg"][a.name.base]["made"] = True
+                    self._catalog_new(j, a, Dataset(lrecl=lrecl))     # allocated, never written
                 if a.status != "NEW" and a.normal == "DELETE":
                     self.catalog.delete(a.name.design, a.gen)
         self._save(j)
+
+    def _catalog_new(self, j: dict, a: Alloc, ds: Dataset) -> None:
+        """A data set or generation the step made, cataloged (a NEW one must not be there: the run lock makes
+        sure no other job took it); remembered, so a held attempt can be undone."""
+        if a.status == "NEW" and self.catalog.exists(a.name.design, a.gen):
+            raise JclError(a.dd.where, f"the data set {a.name} is in the catalog already (DISP=NEW)")
+        self.catalog.write(a.name.design, ds, a.gen)
+        if a.status == "NEW":
+            j.setdefault("made", []).append([a.name.design, a.gen])
+        if a.name.rel == 1:
+            j["gdg"][a.name.base]["made"] = True
 
     def _order(self, key: bytes) -> bytes:
         from data import config as data_config
@@ -644,7 +693,7 @@ class Runner:
             def output(self, kind, name, where):
                 return runner._target(ctx, self._alloc(kind, name, where), where)
         try:
-            cc, lines = idcams(sysin.records, Ports())
+            cc, lines = idcams(sysin.records, Ports(), idcams_margins(step.parm))
         except UtilityError as e:
             raise JclError(f"{prefix}.{e.statement}", e.reason) from None
         self._print(allocs, "SYSPRINT", lines)
@@ -755,16 +804,9 @@ class Runner:
         result_path = work / "result.json"
         spec_path.write_text(json.dumps({"package": config.PACKAGE, "program": step.pgm, "parm": step.parm,
                                          "dds": dds, "result": str(result_path)}))
-        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("DD_")}
-        env.pop("COB_CURRENT_DATE", None)
-        env.update({f"DD_{n}": s["path"] for n, s in dds.items()})
-        env["BATCH_STEP"] = str(spec_path)
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
         clock = settings.get().RUNTIME_CLOCK
-        if clock is not None:
-            env["RUNTIME_CLOCK"] = clock.strftime(settings.CLOCK_FORMAT)
-        else:
-            env.pop("RUNTIME_CLOCK", None)
+        env = step_environment(os.environ, {n: s["path"] for n, s in dds.items()}, spec_path,
+                               clock.strftime(settings.CLOCK_FORMAT) if clock is not None else None)
         p = subprocess.run([sys.executable, "-m", "batch.step"], cwd=ROOT, env=env, capture_output=True)
         try:
             result = json.loads(result_path.read_text())
@@ -823,6 +865,24 @@ class Runner:
             return read_records(data, n)
         except CatalogError as e:
             raise JclError(where, str(e)) from None
+
+
+# What a step's process sees of the backend's environment: what Python and the runtime need to run (the program
+# search path, the locale and time zone, the temporary folder), never the backend's settings (JWT_SECRET,
+# BATCH_WINDOW_TOKEN, DATABASE_URL, ...): the step gets its DDs, its clock and its spec, nothing else.
+STEP_ENV = {"PATH", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT"}
+
+
+def step_environment(base: dict, dds: dict, spec_path, clock: str | None) -> dict:
+    """The environment of a program step's process: the allowed names of `base` (STEP_ENV, LC_*), DD_<name> for
+    each DD, BATCH_STEP, and RUNTIME_CLOCK when the backend runs at a fixed time (D7)."""
+    env = {k: v for k, v in base.items() if k in STEP_ENV or k.startswith("LC_")}
+    env.update({f"DD_{n}": str(path) for n, path in dds.items()})
+    env["BATCH_STEP"] = str(spec_path)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if clock is not None:
+        env["RUNTIME_CLOCK"] = clock
+    return env
 
 
 def _alive(pid: int) -> bool:
