@@ -491,6 +491,10 @@ def test_no_fixture_name_in_the_three_skills():
     names live in tests and fixtures only."""
     names, texts = fixture_names()
     assert {"COSGN00C", "ORDLIST", "USRSEC", "ORDERS", "OLOG"} <= set(names)      # the fixtures were read
+    # every program of every fixture design's forms is looked for (slice 2's among them), read from the designs
+    programs = {p.split(":", 1)[1] for d in [*DESIGNS.values(), KEEPER, GATE]
+                for f in json.loads((d / "screens.json").read_text())["forms"] for p in f["programs"]}
+    assert len(programs) > 7 and programs <= set(names), sorted(programs - set(names))
     hits = []
     for skill in SKILLS:
         files = [skill / "SKILL.md", *(skill / "scripts").rglob("*.py"), *(skill / "references").rglob("*.md"),

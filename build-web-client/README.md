@@ -29,14 +29,16 @@ build and Vitest tests (npm), and the end-to-end runs in `tests/e2e/`.
 
 **End to end** (`tests/e2e/`): Playwright (Chromium, pinned in `tests/e2e/package.json`) against the generated
 backend on SQLite (`alembic upgrade head`, the loader with the written cases' records) and the generated client
-served by `vite preview`, both started and stopped by `tests/e2e/test_e2e.py` on free local ports, for slice 1's
-two applications at 390 px and 1280 px. Once:
+served by `vite preview`, both started and stopped by `tests/e2e/test_e2e.py` on free local ports, at 390 px and
+1280 px: slice 1's two applications (CardDemo's users, the order list) and slice 2's CardDemo accounts and cards
+(`specs/carddemo-accounts-cards.spec.ts`: account view and update with the program's confirmation and a change made
+through the API meanwhile, the card list with a filter and paging, card view and update, the admin refused). Once:
 
 ```bash
 cd tests/e2e && npm ci && npx playwright install chromium && cd ../..
 ```
 
-then `~/tools/py312-convert/bin/python -m pytest tests/e2e` (about two minutes; the backend's venv needs the
+then `~/tools/py312-convert/bin/python -m pytest tests/e2e` (about three minutes; the backend's venv needs the
 network). Skipped, and said, without Node/npx or the Chromium browser. CardDemo's converted project and cases are
 where build-web-backend's tests find them (`CARDDEMO_PY`, `CARDDEMO_CASES`). A failed run keeps the Playwright
 trace (`results/` in the test's temp folder: `npx playwright show-trace <trace.zip>`).
