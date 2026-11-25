@@ -6303,5 +6303,132 @@
    ]
   }
  ],
- "queues": []
+ "queues": [],
+ "commareas": [
+  {
+   "program": "prog:COACTUPC",
+   "parts": [
+    {
+     "field": "prog:COACTUPC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COACTUPC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 873
+    }
+   ],
+   "model_ids": [
+    "prog:COACTUPC",
+    "prog:COACTUPC#CARDDEMO-COMMAREA",
+    "prog:COACTUPC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:2d4a47786013",
+    "ev:3954c3d5a17e",
+    "ev:e2a5c6de7f70"
+   ]
+  },
+  {
+   "program": "prog:COACTVWC",
+   "parts": [
+    {
+     "field": "prog:COACTVWC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COACTVWC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 12
+    }
+   ],
+   "model_ids": [
+    "prog:COACTVWC",
+    "prog:COACTVWC#CARDDEMO-COMMAREA",
+    "prog:COACTVWC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:008cb1e8a457",
+    "ev:5c1a1d2fbde3",
+    "ev:dad94c70d6bf"
+   ]
+  },
+  {
+   "program": "prog:COCRDLIC",
+   "parts": [
+    {
+     "field": "prog:COCRDLIC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDLIC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 254
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDLIC",
+    "prog:COCRDLIC#CARDDEMO-COMMAREA",
+    "prog:COCRDLIC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:0a886554bca3",
+    "ev:0d482b1487fb",
+    "ev:43ee0644f79d"
+   ]
+  },
+  {
+   "program": "prog:COCRDSLC",
+   "parts": [
+    {
+     "field": "prog:COCRDSLC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDSLC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 12
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDSLC",
+    "prog:COCRDSLC#CARDDEMO-COMMAREA",
+    "prog:COCRDSLC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:1d0008d56b9e",
+    "ev:550157d05727",
+    "ev:d7731e7ed298"
+   ]
+  },
+  {
+   "program": "prog:COCRDUPC",
+   "parts": [
+    {
+     "field": "prog:COCRDUPC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDUPC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 329
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDUPC",
+    "prog:COCRDUPC#CARDDEMO-COMMAREA",
+    "prog:COCRDUPC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:2077d4e66b05",
+    "ev:32a218fd9a2c",
+    "ev:36b13f52a37b"
+   ]
+  }
+ ]
 }

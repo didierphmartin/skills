@@ -58,6 +58,7 @@ commit; every document refuses keys outside its schema.
 | `messages[]` | `id`; `text` (as the program writes it); `program` (*unit*); `field` (*model id* of the field the text is moved to, or null); `map_fields` (optional, drafted: the map fields that field reaches, where the program shows the text); `condition` (text: when the program sends it, or null until judged); `operations[]` (opRefs it can come back from) and `forms[]` (form names whose page shows it without an operation, e.g. a menu's "invalid option"): at least one of the two is non-empty; citations; `decided_by` |
 | `left_out[]` | `program` (*unit*); `reason` (e.g. the `order.json` blocker reason); citations |
 | `transactions[]` | the model's transactions (model.json `transactions`) whose program is a unit of the export: `transid`; `program` (*unit*: the program it starts); citations (`model_ids`: the transaction and the program; `evidence`: the RETURN TRANSID commands naming it, else the program's). The backend runs a conversation's next exchange, and reads where a program went, through them: a RETURN TRANSID names the program that runs next |
+| `commareas[]` | optional: each program whose COMMAREA is several items laid end to end: `program` (*unit*); `parts[]` `{field (*field*: an item of the program), offset, length}` in byte order, at least two; citations (`model_ids`: the program and the items; `evidence`: the routines of the MOVEs and the RETURNs). Discovery writes one when the program reads its COMMAREA in pieces, `MOVE DFHCOMMAREA(start:length) TO <item>` (start and length integers or `LENGTH OF <name>` sums), and every RETURN COMMAREA names one item it builds from the same items at the same places (`MOVE <item> TO <returned>(start:length)`). The backend places the COMMAREA fields an operation names in these parts (their offset plus the field's in its item). A program not listed reads its COMMAREA into one item, which holds every field the operation names; a COMMAREA that is neither cannot be placed and the backend does not start (naming the operation and its fields) |
 | `queues[]` | the TS and TD queues the region defines (model.json `definitions.queue`: TXSeries TSD / TDD, ...): `name`; `kind` `ts` or `td`; `dest_type` (a TD queue's destination type, e.g. `intrapartition`, `extrapartition`; null for TS); `recoverable` as the model states it (TSD `RecoverFlag`, TDD `RecoveryType`; null: not stated); citations (`model_ids`: `queue:<name>`). The backend rolls a queue back with an abended task only when it is recoverable: an unstated TS queue is not (IBM's default), an unstated TD queue follows its TDD default (not recoverable) |
 | `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; `options[]` (a menu's options that transfer to programs outside the model, drafted by discovery: `{option, label, program, evidence}`; the client shows them disabled with their label; `program` is developer metadata, never shown to users); citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
 
@@ -277,6 +278,9 @@ form), messages (one `condition` question per program), operations whose rule ho
   login (`session.scope: browser_tab`), and when a program met the keyed-READ and comparison tests only (a near
   miss), a `login` question naming it with what it lacks.
 - **Queues.** model.json `definitions.queue` of kind `ts` or `td`, sorted by name, recoverability as stated.
+- **COMMAREA layout.** A program reading `DFHCOMMAREA(start:length)` into two or more items and returning one item
+  built from them at the same places gets a `commareas[]` entry (above); any start or length it cannot read, or two
+  sides that differ, gives none.
 - **Transactions.** model.json `transactions` whose program is a unit of the export, sorted by transaction id;
   evidence: the RETURN TRANSID commands that name the transaction, else the program's.
 - **Access.** Per role: the forms reachable (navigation) from the form of the program the login XCTLs to under
@@ -500,7 +504,8 @@ At approval the operations get this shape (`approve.py`, after the answers):
    form's entries are operations of its resource.
 5. Every message is attached to at least one operation or form, each of which exists; every `not_available`
    entry names a unit and existing operations and forms, its `options` distinct and belonging to a form; every `transactions` entry names a unit, once, and is the
-   model's (`model.json` `transactions` maps it to that program).
+   model's (`model.json` `transactions` maps it to that program). Every `commareas` entry names a unit, once; its parts
+   are items of that unit, in byte order and not overlapping.
 6. Names are unique: resources, operations within a resource, request fields, cursor keys and version values within
    an operation, response fields (`result.fields`, and `rows.columns` apart), messages, forms, tables, columns
    within a table, roles, claims, questions.

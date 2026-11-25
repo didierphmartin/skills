@@ -436,6 +436,22 @@ class Cross:
             elif (d.get("attributes") or {}).get("queue_kind") != q["kind"] or d.get("recoverable") != q["recoverable"]:
                 self.bad(qp, f"the model's queue {q['name']} is {(d.get('attributes') or {}).get('queue_kind')} with "
                              f"recoverable {d.get('recoverable')}")
+        cseen = set()
+        for i, c in enumerate(R.get("commareas") or []):
+            cp = f"resources.json/commareas/{i}"
+            self.dup(cseen, cp + "/program", "COMMAREA of", c["program"])
+            self.unit(cp + "/program", c["program"])
+            end = 0
+            for k, part in enumerate(c["parts"]):
+                pp = f"{cp}/parts/{k}"
+                if part["field"] not in self.m.ids:
+                    self.bad(pp + "/field", f"unknown model id {part['field']}")
+                elif part["field"].split("#", 1)[0] != c["program"]:
+                    self.bad(pp + "/field", f"{part['field']} is not an item of {c['program']}")
+                if part["offset"] < end:
+                    self.bad(pp + "/offset", f"the part starts at {part['offset']}, inside the part before it "
+                                             f"(which ends at {end}): the parts are laid end to end, in order")
+                end = max(end, part["offset"] + part["length"])
         model_tx = self.m.root.get("transactions") or {}
         seen = set()
         for i, t in enumerate(R.get("transactions") or []):

@@ -40,7 +40,11 @@
   "message_accounts_dobyear": true,
   "repeat_cocrdlic_crdstp": true,
   "path_carddat_cardaix": true,
-  "path_unique_carddat_cardaix": true
+  "path_unique_carddat_cardaix": true,
+  "bytes_acctdat_acct_group_id": true,
+  "bytes_acctdat_filler": true,
+  "bytes_custdat_filler": true,
+  "bytes_carddat_filler": true
  },
  "why": {
   "access_roles": {
@@ -134,6 +138,22 @@
   "path_unique_carddat_cardaix": {
    "judgment": false,
    "text": "Not unique, as proposed. The model export carries no JCL evidence, so it is cited here: CardDemo's app/jcl/CARDFILE.jcl lines 83-86 (sources/carddemo, outside the converted folder the model was made from) define the alternate index AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX over the CARDDATA KSDS with KEYS(11 16) (CARD-ACCT-ID) and NONUNIQUEKEY: an account may have several cards."
+  },
+  "bytes_acctdat_acct_group_id": {
+   "judgment": false,
+   "text": "COACTUPC 9600-WRITE-PROCESSING INITIALIZEs ACCT-UPDATE-RECORD (line 3956) and REWRITEs ACCTDAT FROM it (4067); that record (lines 418-433) has no ADDR-ZIP field: its GROUP-ID lands on ACCT-ADDR-ZIP and its FILLER PIC X(188) (line 433), never moved to (INITIALIZE leaves FILLER alone), on ACCT-GROUP-ID. The rewritten record holds LOW-VALUES there (written case COACTUPC pf5-update): kept byte for byte."
+  },
+  "bytes_acctdat_filler": {
+   "judgment": false,
+   "text": "The same REWRITE FROM ACCT-UPDATE-RECORD puts the rest of its never-set FILLER on the record's FILLER: LOW-VALUES, kept byte for byte."
+  },
+  "bytes_custdat_filler": {
+   "judgment": false,
+   "text": "COACTUPC 9600-WRITE-PROCESSING INITIALIZEs CUST-UPDATE-RECORD (line 4007) and REWRITEs CUSTDAT FROM it (4087); its FILLER PIC X(168) (line 456) is never moved to (INITIALIZE leaves FILLER alone): the record's FILLER gets LOW-VALUES, kept byte for byte."
+  },
+  "bytes_carddat_filler": {
+   "judgment": false,
+   "text": "COCRDUPC 9200-WRITE-PROCESSING INITIALIZEs CARD-UPDATE-RECORD (line 1461) and REWRITEs CARDDAT FROM it (1479): its FILLER PIC X(59) (line 321) is never moved to (INITIALIZE leaves FILLER alone; the COMMAREA brings back only the program's own earlier bytes), so the record's FILLER gets LOW-VALUES, kept byte for byte."
   }
  }
 }

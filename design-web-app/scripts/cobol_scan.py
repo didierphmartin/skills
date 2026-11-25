@@ -157,6 +157,9 @@ class Scan:
     - sets: [(line, [names])] for `SET name [name]... TO TRUE` (condition names, upper case, unresolved: an 88
       level is no data name).
     - compares: [(line, id, id)] for `A = B`, `A NOT = B` (both data names).
+    - slices: [(line, (source id, refmod), [(target id, refmod)])] for each MOVE from a data name, where refmod is
+      None or the reference modification `(start:length)` as two token lists (`length` [] when left out): which
+      bytes of a field a MOVE reads or writes (DFHCOMMAREA(LENGTH OF X + 1:...)).
     - execs: [(line, [words], guards)] for each EXEC ... END-EXEC; guards is the list of enclosing conditions, each
       {"kind": "if", "cond": [tokens], "branch": "then" | "else"} or {"kind": "when", "subject": [tokens],
       "cond": [tokens]}.
@@ -169,6 +172,7 @@ class Scan:
         self.resolve = resolve
         self.moves, self.compares, self.execs = [], [], []
         self.sets = []      # [(line, [condition names])] for SET <condition name>... TO TRUE
+        self.slices = []    # [(line, (source id, refmod), [(target id, refmod)])] for MOVE <data name> TO ...
         self.branches = {}
         self._walk()
 
@@ -178,6 +182,25 @@ class Scan:
         return any(n in gb and gb[n] != br for n, br in ga.items())
 
     # -- operands
+    def _refmod(self, i, end):
+        """The reference modification of the data name at t[i:end] (`name [OF q]... (start:length)`):
+        (start tokens, length tokens), or None (no `(... : ...)` at depth 1)."""
+        j = i + 1
+        while j < end:
+            if self.t[j][1] == "(":
+                depth, k, colon = 1, j + 1, None
+                while k < end and depth:
+                    depth += {"(": 1, ")": -1}.get(self.t[k][1], 0)
+                    if depth == 1 and self.t[k][1] == ":" and colon is None:
+                        colon = k
+                    k += 1
+                if colon is not None:
+                    return ([x[1] for x in self.t[j + 1:colon]], [x[1] for x in self.t[colon + 1:k - 1]])
+                j = k
+            else:
+                j += 1
+        return None
+
     def _ident(self, i):
         """(field id or None, next index) for `name [( ... )] [OF|IN name]...`; (None, i) when no data name."""
         if i >= len(self.t) or self.t[i][0] != "word" or self.t[i][1] in VERBS or self.t[i][1] in FIGURATIVE:
@@ -315,8 +338,20 @@ class Scan:
             elif text == "MOVE" and i + 1 < len(t):
                 src, j = self._operand(i + 1)
                 if j < len(t) and t[j][1] == "TO":
+                    src_rm = self._refmod(i + 1, j) if src[0] == "id" else None
+                    k = j + 1
                     targets, j = self._targets(j + 1)
                     self.moves.append((line, src, targets))
+                    if src[0] == "id" and src[1]:
+                        sliced = []
+                        while k < j:        # each target's own span: its name up to the next one's
+                            fid, n = self._ident(k)
+                            if n == k:
+                                break
+                            if fid:
+                                sliced.append((fid, self._refmod(k, n)))
+                            k = n + (1 if n < j and t[n][1] == "," else 0)
+                        self.slices.append((line, (src[1], src_rm), sliced))
                 i = max(j, i + 1)
             elif text == "SET":
                 names, j = [], i + 1

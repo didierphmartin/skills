@@ -308,7 +308,7 @@ def test_a_group_write_covers_the_records_fields(edit, tmp_path, capsys):
              if x["store"] == "file:USRSEC")
     assert next(c["type"] for c in e["columns"] if c["name"] == "sec_usr_filler") == {"sql": "char", "length": 23}
     qs = json.loads((tmp_path / "d" / "decisions.json").read_text())["questions"]
-    assert not [q for q in qs if q["id"].startswith("bytes_")]
+    assert not [q for q in qs if q["id"].startswith("bytes_usrsec")]
 
 
 def test_records_no_program_writes_keep_their_text_columns(orders):
@@ -653,6 +653,39 @@ def test_queues_with_their_recoverability(carddemo, orders):
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
             for q in orders["resources.json"]["queues"]] == [
         ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]
+
+
+def test_a_commarea_of_several_items_is_laid_out_as_the_program_reads_and_returns_it(carddemo, orders):
+    """A program that reads DFHCOMMAREA(1:LENGTH OF A) into A and DFHCOMMAREA(LENGTH OF A + 1:LENGTH OF B) into B,
+    and returns the item it builds from A and B at the same places, has its COMMAREA laid out as those parts; a
+    program reading its COMMAREA into one item has none (the backend's own rule)."""
+    got = {c["program"]: [(p["field"].split("#")[1], p["offset"], p["length"]) for p in c["parts"]]
+           for c in carddemo["resources.json"]["commareas"]}
+    own = {"prog:COACTUPC": 873, "prog:COACTVWC": 12, "prog:COCRDLIC": 254, "prog:COCRDSLC": 12,
+           "prog:COCRDUPC": 329}
+    assert got == {p: [("CARDDEMO-COMMAREA", 0, 160), ("WS-THIS-PROGCOMMAREA", 160, n)] for p, n in own.items()}
+    for c in carddemo["resources.json"]["commareas"]:
+        assert c["evidence"] and c["program"] in c["model_ids"]
+    ex = discover.Export(CARDDEMO / "model")
+    lines = {line for line, (src, _), _ in discover.Program(ex, "prog:COACTUPC").scan.slices
+             if src.endswith("#DFHCOMMAREA")}
+    assert lines == {888, 890}                      # MOVE DFHCOMMAREA (1:...) / DFHCOMMAREA(LENGTH OF ... + 1:...)
+    assert orders["resources.json"]["commareas"] == []
+
+
+def test_a_rewrite_from_another_area_with_unset_bytes_proposes_bytes(carddemo):
+    """A REWRITE FROM the program's own area of the record's length (not the record type) fills the record's text
+    fields from that area's bytes at the same place: where they are a FILLER no MOVE, READ INTO or VALUE reaches
+    (INITIALIZE leaves FILLER alone), the record carries LOW-VALUES there: bytes is proposed, with a question citing
+    the area's field (COACTUPC's ACCT-UPDATE-RECORD has no ADDR-ZIP, so its FILLER lands on ACCT-GROUP-ID)."""
+    acct = next(e for e in carddemo["entities.json"]["entities"] if e["store"] == "file:ACCTDAT")
+    types = {c["name"]: c["type"]["sql"] for c in acct["columns"]}
+    assert types["acct_group_id"] == "bytes" and types["filler"] == "bytes" and types["acct_addr_zip"] == "char"
+    q = question(carddemo, "bytes_acctdat_acct_group_id")
+    assert "REWRITE" in q["question"] and "prog:COACTUPC#FILLER-13" in q["model_ids"]
+    assert q["path"] == f"/entities/{carddemo['entities.json']['entities'].index(acct)}/columns/11/type"
+    card = next(e for e in carddemo["entities.json"]["entities"] if e["store"] == "file:CARDDAT")
+    assert {c["name"]: c["type"]["sql"] for c in card["columns"]}["card_embossed_name"] == "char"
 
 
 # --------------------------------------------------------------------------- R33: a map name is never a label

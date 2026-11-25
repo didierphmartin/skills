@@ -185,7 +185,7 @@
     {
      "name": "acct_group_id",
      "type": {
-      "sql": "char",
+      "sql": "bytes",
       "length": 10
      },
      "nullable": false,
@@ -200,7 +200,7 @@
     {
      "name": "filler",
      "type": {
-      "sql": "char",
+      "sql": "bytes",
       "length": 178
      },
      "nullable": false,
@@ -225,7 +225,7 @@
    "evidence": [
     "ev:20efb5749ffa"
    ],
-   "decided_by": "discovery"
+   "decided_by": "review"
   },
   {
    "table": "carddat",
@@ -328,7 +328,7 @@
     {
      "name": "filler",
      "type": {
-      "sql": "char",
+      "sql": "bytes",
       "length": 59
      },
      "nullable": false,
@@ -361,7 +361,7 @@
    "evidence": [
     "ev:d41a97710ae5"
    ],
-   "decided_by": "discovery",
+   "decided_by": "review",
    "paths": [
     {
      "store": "file:CARDAIX",
@@ -904,7 +904,7 @@
     {
      "name": "filler",
      "type": {
-      "sql": "char",
+      "sql": "bytes",
       "length": 168
      },
      "nullable": false,

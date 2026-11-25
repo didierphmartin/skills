@@ -881,6 +881,57 @@
         },
         "additionalProperties": false
       }
+    },
+    "commareas": {
+      "type": "array",
+      "description": "each program whose COMMAREA is several items laid end to end, as it reads it (MOVE DFHCOMMAREA(start:length) TO <item>) and returns it (the item RETURN COMMAREA names, built from the same items at the same places): the backend places the COMMAREA fields an operation names in these parts. A program not listed reads its COMMAREA into one item",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "parts",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "offset",
+                "length"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,

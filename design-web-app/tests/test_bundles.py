@@ -184,7 +184,8 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
-    assert ids == ["access_roles", "application_name", "bytes_usrsec_sec_usr_filler", "key_custdat",
+    assert ids == ["access_roles", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
+                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler", "key_custdat",
                    "login_form", "menu_option_comen01c_8",
                    *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
                    "not_available_coadm01c",

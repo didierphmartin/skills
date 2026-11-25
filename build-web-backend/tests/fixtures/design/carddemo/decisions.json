@@ -41,6 +41,52 @@
    ]
   },
   {
+   "id": "bytes_acctdat_acct_group_id",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/0/columns/11/type",
+   "question": "cpy:CVACT01Y#ACCT-GROUP-ID (acct_group_id): prog:COACTUPC REWRITE the record of file:ACCTDAT FROM prog:COACTUPC#ACCT-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-13, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 10
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT01Y#ACCT-GROUP-ID",
+    "file:ACCTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-13"
+   ],
+   "evidence": [
+    "ev:dbffe489fd32",
+    "ev:694d37761800"
+   ],
+   "final_path": "/entities/0/columns/11"
+  },
+  {
+   "id": "bytes_acctdat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/0/columns/12/type",
+   "question": "cpy:CVACT01Y#FILLER-1 (filler): prog:COACTUPC REWRITE the record of file:ACCTDAT FROM prog:COACTUPC#ACCT-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-13, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 178
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT01Y#FILLER-1",
+    "file:ACCTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-13"
+   ],
+   "evidence": [
+    "ev:0d6eebe8123c",
+    "ev:694d37761800"
+   ],
+   "final_path": "/entities/0/columns/12"
+  },
+  {
    "id": "path_carddat_cardaix",
    "kind": "other",
    "document": "entities.json",
@@ -112,6 +158,29 @@
     "ev:d41a97710ae5",
     "ev:a625b4ac5026"
    ]
+  },
+  {
+   "id": "bytes_carddat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/columns/6/type",
+   "question": "cpy:CVACT02Y#FILLER-1 (filler): prog:COCRDUPC REWRITE the record of file:CARDDAT FROM prog:COCRDUPC#CARD-UPDATE-RECORD, whose bytes there are prog:COCRDUPC#FILLER-9, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 59
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y#FILLER-1",
+    "file:CARDDAT",
+    "prog:COCRDUPC",
+    "prog:COCRDUPC#FILLER-9"
+   ],
+   "evidence": [
+    "ev:d44df7e1a412",
+    "ev:15264a2c88c4"
+   ],
+   "final_path": "/entities/1/columns/6"
   },
   {
    "id": "bytes_usrsec_sec_usr_filler",
@@ -199,6 +268,29 @@
     "ev:32f1e8e9b4ca",
     "ev:f104f413789e"
    ]
+  },
+  {
+   "id": "bytes_custdat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/4/columns/18/type",
+   "question": "cpy:CVCUS01Y#FILLER-1 (filler): prog:COACTUPC REWRITE the record of file:CUSTDAT FROM prog:COACTUPC#CUST-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-14, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 168
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVCUS01Y#FILLER-1",
+    "file:CUSTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-14"
+   ],
+   "evidence": [
+    "ev:de9ca0be54a1",
+    "ev:e49e0c6c39e2"
+   ],
+   "final_path": "/entities/4/columns/18"
   },
   {
    "id": "access_roles",
@@ -585,10 +677,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "8e92e858054dd6335005b58a4e9f211f677c4a4967c6a0f2e6b7a7fa1282452c",
-  "entities.json": "13a64f94232430a37aadd12d7bd57e7576155537fc9d9e88838fd6a267106dea",
+  "resources.json": "3c889d0b690e8d9a280059f5cb63ad016aa3bc803ba9d7a2030afa19d562b8ec",
+  "entities.json": "70caa33257bc01c773ec3d35c474f7db2cbcc3bab43c24981361c0c4a29d7b96",
   "screens.json": "0061e587b67ba2945399a86a1055bef1765b09b1b6d6c87af02dd7295ab75772",
   "auth.json": "76af4bbfe73493e2bcf545cdcc3785b665cb2c26a11be1649fd53307c074ab2f",
-  "openapi.yaml": "0d2ce0fc87a9ff9c2f1282438db38abda8279b738cdc83c9ef2bab5d81d8c3f9"
+  "openapi.yaml": "5d61b6602d43ed5b868857db367db38a7cade3e68323071476523a0e05b36be3"
  }
 }

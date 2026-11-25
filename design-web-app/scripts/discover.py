@@ -413,6 +413,98 @@ class Program:
                     out[names[f["name"] + "O"]] = (sid, f)
         return out
 
+    def length_of(self, fid):
+        """The bytes a field takes (the model's length, its named type's, or its elementary type's); None if not
+        stated."""
+        f = self.ex.fields.get(fid) or {}
+        if f.get("length") is not None:
+            return f["length"]
+        t = f.get("type") or {}
+        if t.get("t") == "named":
+            return (self.ex.types.get(t.get("ref")) or {}).get("length")
+        return t.get("length")
+
+    def _bytes(self, toks):
+        """The value of a reference modification's start or length: a sum of integers and `LENGTH OF <name>`
+        (the field's bytes); None for anything else (EIBCALEN, a variable, ...)."""
+        total, i = 0, 0
+        if not toks:
+            return None
+        while i < len(toks):
+            if re.fullmatch(r"\d+", toks[i]):
+                total, i = total + int(toks[i]), i + 1
+            elif toks[i:i + 2] == ["LENGTH", "OF"] and i + 2 < len(toks):
+                j, quals = i + 3, []
+                while j + 1 < len(toks) and toks[j] in ("OF", "IN"):
+                    quals.append(toks[j + 1])
+                    j += 2
+                fid = self.resolve(toks[i + 2], quals)
+                n = self.length_of(fid) if fid else None
+                if n is None:
+                    return None
+                total, i = total + n, j
+            else:
+                return None
+            if i < len(toks):
+                if toks[i] != "+":
+                    return None
+                i += 1
+        return total
+
+    def commarea_layout(self):
+        """The COMMAREA as several items laid end to end, as the program reads it and returns it: each `MOVE
+        DFHCOMMAREA(start:length) TO <item>` (the unit's CICS COMMAREA, lang_kind cobol.cics-commarea) gives a part
+        {field: item, offset: start - 1, length: the item's}; the one item every RETURN COMMAREA names must be
+        built from the same parts (`MOVE <item> TO <returned>(start:length)`, offset 0 without one). None when the
+        program reads its COMMAREA into one item (the backend's own rule: that item is the COMMAREA), or when a
+        start, a length or the two sides cannot be read the same (the backend then refuses the operation's
+        COMMAREA at its start, naming the fields: nothing is guessed). Evidence: the MOVEs' routines and the
+        RETURNs."""
+        ca = next((f["id"] for f in self.u.get("fields") or [] if f.get("lang_kind") == "cobol.cics-commarea"),
+                  None)
+        rets = [(r, c) for r, c in self.commands if c.get("command") == "RETURN"
+                and ((c.get("options") or {}).get("COMMAREA") or {}).get("field")]
+        returned = {c["options"]["COMMAREA"]["field"] for _, c in rets}
+        if not ca or len(returned) != 1:
+            return None
+        ret = next(iter(returned))
+        reads, writes, lines = {}, {}, []
+
+        def part(item, rm):
+            n = self.length_of(item)
+            if n is None:
+                return None
+            if rm is None:
+                return (0, n)
+            start = self._bytes(rm[0])
+            if start is None or start < 1:
+                return None
+            if rm[1] and rm[1] != ["EIBCALEN"] and self._bytes(rm[1]) != n:
+                return None
+            return (start - 1, n)
+        for line, (src, src_rm), targets in self.scan.slices:
+            for t, t_rm in targets:
+                if src == ca:
+                    if t_rm is not None or t in reads:
+                        return None
+                    reads[t] = part(t, src_rm)
+                    lines.append(line)
+                elif t == ret:
+                    if src in writes:
+                        return None
+                    writes[src] = part(src, t_rm)
+                    lines.append(line)
+        if len(reads) < 2 or reads != writes or None in reads.values():
+            return None
+        parts = sorted(({"field": f, "offset": o, "length": n} for f, (o, n) in reads.items()),
+                       key=lambda p: p["offset"])
+        if any(a["offset"] + a["length"] > b["offset"] for a, b in zip(parts, parts[1:])):
+            return None
+        ev = [x for line in lines for x in (self.routine_at(line) or {}).get("evidence") or []]
+        ev += [x for _, c in rets for x in c.get("evidence") or []]
+        return {"program": self.id, "parts": parts, "model_ids": sorted({self.id, *(p["field"] for p in parts)}),
+                "evidence": sorted(set(ev))}
+
     def file_commands(self):
         return [(r, c) for r, c in self.commands
                 if c.get("command") in FILE_COMMANDS and str(c.get("target") or "").startswith("file:")]
@@ -1309,13 +1401,14 @@ class Discovery:
         for r in self.resources + self.table_only:
             cols, taken, decisions = [], set(), []
             unwritten = self._unwritten(r)
+            unset = self._unset_from(r)
             asks = []
             for fid, f, special in self.ex.leaves(r["record"]):
                 t = f.get("type") or {}
                 ev = _ev(f.get("evidence"))
-                if fid in unwritten and special is None:
+                if (fid in unwritten or fid in unset) and special is None:
                     t = {**t, "t": "opaque"}       # the proposal: bytes (a question, decided at review)
-                    asks.append((len(cols), fid, f, unwritten[fid]))
+                    asks.append((len(cols), fid, f, unwritten.get(fid) or unset[fid]))
                 if special == "redefines":
                     decisions.append({"field": fid, "kind": "redefines", "choice": "not stored: the field it "
                                       "redefines holds the bytes", "why": "one column per stored byte range",
@@ -1342,15 +1435,21 @@ class Discovery:
             group = self.path_group(r["store"], r["record"])
             if group:
                 self._draft_paths(i, self.entities[i], group)
-            for j, fid, f, (writes, units) in asks:
+            for j, fid, f, (writes, units, *src) in asks:
                 col = cols[j]
+                why = (f"{', '.join(units)} {'/'.join(sorted({c['command'] for c in writes}))} the record of "
+                       f"{r['store']} FROM {src[0]}, whose bytes there are {', '.join(src[1])}, which no statement "
+                       "sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a "
+                       "field nothing writes)" if src else
+                       f"{', '.join(units)} WRITE{'s' if len(units) == 1 else ''} the record of {r['store']} and no "
+                       "statement writes this text field (nor a group holding it)")
                 self.ask(f"bytes_{r['name']}_{col['name']}", "other", "entities.json", f"/entities/{i}/columns/{j}/type",
-                         f"{fid} ({col['name']}): {', '.join(units)} WRITE{'s' if len(units) == 1 else ''} the "
-                         f"record of {r['store']} and no statement writes this text field (nor a group holding it): "
-                         "the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a "
-                         "text column cannot hold on every database. Proposed: store it as bytes (byte for byte); "
-                         "answer a char type to keep it text (a record holding X'00' there is then refused).",
-                         col["type"], [fid, r["store"], *units],
+                         f"{fid} ({col['name']}): {why}: the {'' if src else 'new '}record carries in it what the "
+                         "program's fresh storage "
+                         "holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it "
+                         "as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there "
+                         "is then refused).",
+                         col["type"], [fid, r["store"], *units, *src[1:2][0]] if src else [fid, r["store"], *units],
                          [*(f.get("evidence") or []), *(x for c in writes for x in c.get("evidence") or [])])
 
     def _draft_paths(self, i, entity, group):
@@ -1405,6 +1504,57 @@ class Discovery:
                      f"states no uniqueness for it. Proposed: not unique (several records may share a key; in which "
                      f"order a read through it gets them is the data layer's). Answer {{\"unique\": true}} if each "
                      f"key names one record.", {"unique": False}, model_ids, ev)
+
+    def _unset_from(self, r):
+        """{field id: (commands, units, area, [area fields])} of the record's text fields (the key apart) that a WRITE
+        or REWRITE FROM another area of the program (the area of the record's length, Task 4's rule) fills from bytes
+        no statement of that unit sets: a FILLER of the area no MOVE (to it or a group holding it), READ INTO or
+        VALUE reaches (INITIALIZE leaves FILLER alone; a MOVE from the COMMAREA only brings back the program's own
+        bytes of its previous task), or an area field no statement writes and no VALUE gives. Those bytes are the
+        fresh storage's (X'00')."""
+        out = {}
+        for e in r["effects"]:
+            cmd = (e["command"].get("command") or "").upper()
+            area = e.get("area")
+            if cmd not in ("WRITE", "REWRITE") or not area or self.ex.record_of(area) == r["record"] \
+                    or area not in self.ex.fields:
+                continue
+            p = self.progs[e["unit"]]
+            moved, written = set(), set()
+            ca = {f["id"] for f in p.u.get("fields") or [] if f.get("lang_kind") == "cobol.cics-commarea"}
+            for _, src, targets in p.scan.moves:
+                if src[0] == "id" and src[1] in ca:
+                    continue        # the program's own bytes back from its COMMAREA: set by nothing else either
+                for t in targets:
+                    moved |= {t} | self.ex.all_fields(t)
+            for _, c in p.file_commands():
+                if (c.get("command") or "").upper() in self.READS:
+                    into = ((c.get("options") or {}).get("INTO") or {}).get("field")
+                    if into:
+                        moved |= {into} | self.ex.all_fields(into)
+            for rt in p.u.get("routines") or []:
+                for w in rt.get("writes") or []:
+                    written |= {w} | self.ex.all_fields(w)
+            base = self.ex.fields[area].get("offset") or 0
+            holes = []
+            for fid, f, _ in self.ex.leaves(area):
+                if f.get("initial") is not None:
+                    continue
+                if (f["name"].upper() == "FILLER" and fid not in moved) or fid not in written:
+                    o = (f.get("offset") or 0) - base
+                    holes.append((o, o + (f.get("length") or 0), fid))
+            for fid, f, special in self.ex.leaves(r["record"]):
+                if special is not None or (f.get("type") or {}).get("t") != "text" or fid == r.get("key"):
+                    continue
+                o = f.get("offset") or 0
+                n = f.get("length") or 0
+                hit = sorted({h for a, b, h in holes if a < o + n and o < b})
+                if hit:
+                    cmds, units, _, fields = out.setdefault(fid, ([], [], area, []))
+                    cmds.append(e["command"])
+                    units[:] = sorted(set(units) | {e["unit"]})
+                    fields[:] = sorted(set(fields) | set(hit))
+        return out
 
     def _unwritten(self, r):
         """{field id: (WRITE commands, units)} of the record's text fields that a program creating records (a WRITE
@@ -1533,6 +1683,11 @@ class Discovery:
             out.append({"transid": tx, "program": unit, "model_ids": [f"transaction:{tx}", unit],
                         "evidence": _ev(ev or self.ex.units[unit].get("evidence"))})
         return out
+
+    def commareas(self):
+        """Each program's COMMAREA made of several items laid end to end (Program.commarea_layout): the backend
+        places the COMMAREA fields an operation names in those parts."""
+        return [c for c in (self.progs[uid].commarea_layout() for uid in sorted(self.progs)) if c]
 
     def queues(self):
         """The TS and TD queues the region defines (model.json definitions.queue: TXSeries TSD / TDD, ...) with their
@@ -1727,7 +1882,8 @@ class Discovery:
         return {
             "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
                                "left_out": self.left_out, "not_available": self.not_available,
-                               "transactions": self.transactions(), "queues": self.queues()},
+                               "transactions": self.transactions(), "queues": self.queues(),
+                               "commareas": self.commareas()},
             "entities.json": {**self.header("entities"), "entities": self.entities},
             "screens.json": {**self.header("screens"), "forms": self.forms},
             "auth.json": {**self.header("auth"), **self.auth},
