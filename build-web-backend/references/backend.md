@@ -374,8 +374,10 @@ values). Nothing in it names an application: every name comes from `design/` and
   operation and the fields. This covers the programs a later exchange runs too (Ruling S31 as worded, slice-2
   recommendation (b)): for each exchange after the first, every program a `transactions` entry starts (a RETURN
   TRANSID names it; which one is the program's choice at run time), whether the operation's `model_ids` cite it or
-  not, is placed at the start with that exchange's `state_from` fields and the claims' fields: one that cannot be
-  placed stops the start, naming the operation, the program and the fields. (Should a later exchange still meet a
+  not, is placed at the start with the claims' fields and those of that exchange's `state_from` its storage holds
+  (a program whose storage has no field of that name cannot be the one running the exchange: the field is another
+  program's own, e.g. the operation program's area): one that cannot be placed stops the start, naming the
+  operation, the program and the fields. (Should a later exchange still meet a
   COMMAREA it cannot place, it answers 500 `internal_error` naming the operation, the program and the fields; that
   task is rolled back, the earlier exchanges' work stays committed, R27.)
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did

@@ -59,7 +59,7 @@ from app import errors, settings
 from data import config, schema
 from data.keyed_store import open_store
 
-from .commarea import Layout, LayoutError
+from .commarea import Layout, LayoutError, holds
 from .design import Design, Operation, field_name, unit_name
 from .tokens import BadToken, Signer
 from .work import Journaled, Sessions, SignOn, UnitOfWork
@@ -184,7 +184,7 @@ class ScreenIO:
                     raise RuntimeError(f"{op.ref}: {e}") from None
                 for program, x in self._reached(op):
                     try:
-                        self.layout(program, self._fields(op, program, x))
+                        self.layout(program, self._start_fields(op, program, x))
                     except LayoutError as e:
                         raise RuntimeError(f"{op.ref}: a later exchange runs {program} (RETURN TRANSID, "
                                            f"resources.json transactions): {e}") from None
@@ -195,6 +195,15 @@ class ScreenIO:
             return frozenset(op.commarea_fields(self.design.claims))
         out = {c["commarea_field"] for c in self.design.claims}
         out |= {s["field"] for s in (exchange or {}).get("state_from") or []}
+        return frozenset(out)
+
+    def _start_fields(self, op: Operation, program: str, exchange: dict) -> frozenset:
+        """The fields a later exchange's program is placed with at the start: the claims', and those of the
+        exchange's state_from its storage holds. A program whose storage has no field of a state_from's name is not
+        one that exchange can run (the field is another program's own, e.g. the operation program's area): it is
+        placed with the rest; should it run the exchange after all, that is the named 500 of run time."""
+        out = {c["commarea_field"] for c in self.design.claims}
+        out |= {s["field"] for s in exchange.get("state_from") or [] if holds(self.handlers, program, s["field"])}
         return frozenset(out)
 
     def _reached(self, op: Operation):

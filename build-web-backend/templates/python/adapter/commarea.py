@@ -70,6 +70,32 @@ def _views(obj, depth=0, seen=None):
                 yield from _views(v, depth + 1, seen)
 
 
+def holds(handlers, program: str, mid: str) -> bool:
+    """Whether the program's storage has a field of that name anywhere (in any item): a program whose storage has
+    none cannot be the one an exchange setting it runs (a program without a storage cannot be placed at all: True,
+    so the placement says so)."""
+    try:
+        storage = storage_class(handlers, program)()
+    except LayoutError:
+        return True
+    attr = _attr(field_name(mid))
+    for klass in type(storage).__mro__:
+        for name, prop in vars(klass).items():
+            if not isinstance(prop, property) or name.startswith("_"):
+                continue
+            try:
+                v = prop.fget(storage)
+            except Exception:     # noqa: BLE001
+                continue
+            if getattr(getattr(v, "_area", None), "buf", None) is None:
+                continue
+            for _, view in [(name, v), *_views(v)]:
+                f = getattr(type(view), attr, None)
+                if f is not None and hasattr(f, "offset") and hasattr(f, "pic"):
+                    return True
+    return False
+
+
 class Layout:
     """The COMMAREA group of `program` holding the named fields (model ids)."""
 

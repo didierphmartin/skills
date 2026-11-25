@@ -484,8 +484,13 @@ for ref, method, url, query, body in {json.dumps(calls)}:
 def test_every_transaction_target_is_placed_at_start(venv, carddemo, tmp_path):
     """Slice-2 recommendation (b), S31 as worded: for each later exchange the start places every program a
     transaction of resources.json starts (a RETURN TRANSID may name any), not only those the operation's model_ids
-    cite; a later exchange whose state names a field one of them does not hold stops the start, naming the operation,
-    the program and the field."""
+    cite, each with the claims' fields and the exchange's state fields its storage holds (fix round 1).
+    - A later exchange setting a field of the operation program's own area (COBIL00C's CDEMO-CB00-TRN-SELECTED,
+      which COBIL00C itself, running pay's second exchange, holds) starts: the programs whose storage has no such
+      field cannot be the one running it, and nothing is refused for them.
+    - A program that can run the exchange (its storage holds the field) but whose COMMAREA cannot be placed (here a
+      menu program given a COMMAREA part its storage does not have) stops the start, naming the operation, that
+      program and the fields."""
     got = run_on(venv, carddemo, f"sqlite:///{tmp_path / 'app.db'}", """
 import os, json as j, shutil, pathlib
 from adapter.design import Design, DESIGN
@@ -493,25 +498,45 @@ from adapter.screen_io import ScreenIO
 io = ScreenIO()
 out["placed"] = sorted({p for p, _ in io._layouts})
 out["programs"] = sorted(set(io.design.transactions.values()) & set(io.handlers.PROGRAMS))
-d = pathlib.Path(os.environ["TMP_DESIGN"])
-shutil.copytree(DESIGN, d)
-r = j.loads((d / "resources.json").read_text())
-pay = next(o for x in r["resources"] for o in x["operations"] if o["name"] == "pay")
-pay["conversation"]["exchanges"][1]["state_from"] = [{"field": "prog:COBIL00C#CDEMO-CB00-TRN-SELECTED",
-                                                      "from": "literal:X"}]
-(d / "resources.json").write_text(j.dumps(r))
-try:
-    ScreenIO(Design(d))
-    out["r"] = "started"
-except RuntimeError as e:
-    out["r"] = str(e)
+
+
+def variant(name, change):
+    d = pathlib.Path(os.environ["TMP_DESIGN"]) / name
+    shutil.copytree(DESIGN, d)
+    r = j.loads((d / "resources.json").read_text())
+    change(r, next(o for x in r["resources"] for o in x["operations"] if o["name"] == "pay"))
+    (d / "resources.json").write_text(j.dumps(r))
+    try:
+        started = ScreenIO(Design(d))
+        out[name] = ["started", sorted(f for p, fs in started._layouts if p == "COBIL00C" for f in fs)]
+    except RuntimeError as e:
+        out[name] = str(e)
+
+
+def own_field(r, pay):
+    pay["conversation"]["exchanges"][1]["state_from"] = [{"field": "prog:COBIL00C#CDEMO-CB00-TRN-SELECTED",
+                                                          "from": "literal:X"}]
+
+
+def unplaceable(r, pay):
+    pay["conversation"]["exchanges"][1]["state_from"] = [{"field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+                                                          "from": "literal:1"}]
+    r["commareas"].append({"program": "prog:COMEN01C",
+                           "parts": [{"field": "prog:COMEN01C#CARDDEMO-COMMAREA", "offset": 0, "length": 160},
+                                     {"field": "prog:COMEN01C#WS-NOPE", "offset": 160, "length": 4}],
+                           "model_ids": ["prog:COMEN01C"], "evidence": ["ev:000000000001"]})
+
+
+variant("own", own_field)
+variant("bad", unplaceable)
 """, env={"TMP_DESIGN": str(tmp_path / "design")})
     assert got["placed"] == got["programs"], got
     cited = {m.split(":", 1)[1] for r in RESOURCES["resources"] for o in r["operations"]
              if len(o["conversation"]["exchanges"]) > 1 for m in o["model_ids"] if m.startswith("prog:")}
     assert set(got["programs"]) - cited, "the design's later exchanges cite every transaction program"
-    assert got["r"].startswith("accounts.pay: a later exchange runs "), got
-    assert "CDEMO-CB00-TRN-SELECTED" in got["r"], got
+    assert got["own"][0] == "started" and "prog:COBIL00C#CDEMO-CB00-TRN-SELECTED" in got["own"][1], got["own"]
+    assert got["bad"].startswith("accounts.pay: a later exchange runs COMEN01C "), got["bad"]
+    assert "WS-NOPE" in got["bad"] and "CDEMO-PGM-CONTEXT" in got["bad"], got["bad"]
 
 
 def test_a_number_is_read_in_the_programs_notation(venv, carddemo, tmp_path):
