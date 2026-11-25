@@ -15,6 +15,7 @@
 .actions { white-space: nowrap; }
 /* a job's outputs: as many buttons as the job wrote, wrapping within the cell */
 .outputs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.outputs > .action { margin-right: 0; }
 .action { margin-right: 0.35rem; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 4px;
   background: transparent; color: var(--accent); cursor: pointer; }
 .action:disabled { opacity: 0.5; cursor: default; }

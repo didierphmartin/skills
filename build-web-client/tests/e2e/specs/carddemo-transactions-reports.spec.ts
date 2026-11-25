@@ -44,6 +44,9 @@ async function shows(page: Page, shown: Input) {
   for (const [name, value] of Object.entries(shown)) await expect(field(page, name), name).toHaveValue(value);
 }
 
+/** A text as a literal in a RegExp. */
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** A shown amount's value: sign, digits and point only. */
 const amount = (text: string) => Number(text.replace(/[^0-9.-]/g, ''));
 
@@ -85,11 +88,13 @@ async function fromMenu(page: Page, to: string) {
   await expect(page).toHaveURL(new RegExp(`/${to}$`));
 }
 
-/** The operator's batch window command (python -m app.batch window <action>): its JSON answer. */
+/** The operator's batch window command (python -m app.batch window <action>): its JSON answer (also printed, for
+ * the run's log). */
 function operator(action: string): { state: string } {
   const [cmd, ...args] = S.operator.argv;
   const out = execFileSync(cmd, [...args, action], { cwd: S.operator.cwd, env: { ...process.env, ...S.operator.env },
     encoding: 'utf8', timeout: 120_000 });
+  console.log(`operator: window ${action} -> ${out.trim()}`);
   return JSON.parse(out.trim().split('\n').pop() as string);
 }
 
@@ -185,15 +190,22 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
     await expect.poll(async () => amount(await field(page, 'ACURBAL').inputValue())).toBe(0);
     await expect(field(page, 'ACURBAL')).not.toHaveValue('');
 
-    // ---- the add and the payment are in the list, started at the added id
+    // ---- the add and the payment are in the list, started at the added id: the list's opening load (its first
+    // page) has ended before the id is typed, and the search sends that id
+    const opened = answer(page, 'GET', new RegExp(`^${S.transactions_api}$`));
     await fromMenu(page, `${S.transactions_form}/list`);
+    expect(new URL((await opened).url()).searchParams.get(S.start_at_param)).toBeNull();
+    await expect.poll(() => rowsShown(page, S.first_page)).toEqual(S.first_page);
+    await expect(button(page, 'Search')).toBeEnabled();
     await type(page, { TRNIDIN: S.added.trnid });
-    const mineListed = answer(page, 'GET', new RegExp(`^${S.transactions_api}$`));
+    const mineListed = page.waitForResponse((r) => r.request().method() === 'GET'
+      && new URL(r.url()).pathname === S.transactions_api && new URL(r.url()).searchParams.has(S.start_at_param));
     await button(page, 'Search').click();
-    expect((await mineListed).status()).toBe(200);
+    const ml = await mineListed;
+    expect(ml.status()).toBe(200);
+    expect(new URL(ml.url()).searchParams.get(S.start_at_param)).toBe(S.added.trnid);
     const mine = [S.added, S.paid];
-    await expect(page.locator('tbody tr')).toHaveCount(mine.length);
-    expect(await rowsShown(page, mine)).toEqual(mine);
+    await expect.poll(() => rowsShown(page, mine)).toEqual(mine);
     await fits(page);
 
     // ---- a monthly report: the confirmation names it, the job's id, the jobs page, its end, its report
@@ -219,7 +231,8 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
       if (now !== 'ended') await button(page, 'Refresh').click();
       return now;
     }, { timeout: 180_000, intervals: [1_000] }).toBe('ended');
-    for (const step of S.steps) await expect(row.locator('td[data-label="Steps"]')).toContainText(`${step}: 0`);
+    // each step's line, exactly: its name and its condition code
+    await expect(row.locator('td[data-label="Steps"] > div')).toHaveText(S.steps.map((x) => new RegExp(`^${esc(x)}$`)));
     await fits(page);
     const download = page.waitForEvent('download');
     const fetched = answer(page, 'GET', new RegExp(`^${S.jobs_api}/${jobId}/output/`));
@@ -232,6 +245,7 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
 
     // ---- the batch window: the operator starts it, every call is answered 503 maintenance, the page says so
     expect(operator('start').state).toBe('closed');
+    expect(operator('status').state).toBe('closed');
     const closed = answer(page, 'GET', new RegExp(`^${S.jobs_api}$`));
     await button(page, 'Refresh').click();
     const c = await closed;
@@ -248,6 +262,7 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
     await expect(page.getByRole('heading', { name: 'Maintenance' })).toBeVisible();
     // the operator ends it: Retry shows the page again, and the work carries on
     expect(operator('end').state).toBe('open');
+    expect(operator('status').state).toBe('open');
     const open = answer(page, 'GET', new RegExp(`^${S.jobs_api}$`));
     await button(page, 'Retry').click();
     expect((await open).status()).toBe(200);
@@ -279,6 +294,7 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
         out.push((await fetch(path, { method, headers, body: method === 'POST' ? '{}' : undefined })).status);
       return out;
     }, { jwt: admin, calls: [['GET', S.transactions_api], ['GET', `${S.accounts_api}/${key}/read_balance`],
+      ['POST', S.transactions_api], ['POST', `${S.accounts_api}/${key}/pay`],
       ['POST', `${S.jobs_api}/${S.job}`], ['GET', S.jobs_api]] });
-    expect(refused).toEqual([403, 403, 403, 403]);
+    expect(refused).toEqual([403, 403, 403, 403, 403, 403]);
   });

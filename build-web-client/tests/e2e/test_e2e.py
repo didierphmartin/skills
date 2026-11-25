@@ -397,11 +397,22 @@ def carddemo_transactions_reports_scenario(tmp_path):
     paid_id = str(int(added[key]) + 1).zfill(len(added[key]))
     desc_len = next(col["length"] for col in tran_list["columns"] if col["name"] == "tdesc")
     (job,) = resources["jobs"]
-    report_in = CARDDEMO_CASES / "CBTRN03C" / "report" / "in"
+    batch = CARDDEMO_CASES / "CBTRN03C" / "report"
     control = CARDDEMO_SRC / "ctl" / "REPROCT.ctl"
-    for f in (report_in / "trantype.txt", report_in / "trancatg.txt", control):
+    for f in (batch / "case.json", batch / "out" / "rc", control):
         if not f.is_file():
             unavailable(f"{f} is not there (CARDDEMO_CASES / CARDDEMO_SRC)")
+    # the batch case's transaction types and categories: its files, with their record length and key
+    files = {f["dd"]: f for f in json.loads((batch / "case.json").read_text())["files"]}
+
+    def catalog(dsn, dd):
+        f = files[dd]
+        return ["--dsn", dsn, "--file", str(batch / f["load_from"]), "--form", "lines",
+                "--lrecl", str(f["record_length"]), "--key", ",".join(str(n) for n in f["key"])]
+    # each step's condition code: the batch case's return code for the program's step; IDCAMS REPRO and DFSORT
+    # end 0 when every record is copied / sorted (the job runner's contract, build-web-backend test_batch.py)
+    program_rc = (batch / "out" / "rc").read_text().strip()
+    codes = [program_rc if st["run"].startswith("program:") else "0" for st in job["steps"]]
     shipped = control.read_text(encoding="latin-1").split("\n")
     (tmp_path / "reproct.txt").write_text("\n".join(ln for ln in shipped if ln.strip() and not ln.startswith("/*"))
                                           + "\n", encoding="latin-1")
@@ -409,10 +420,8 @@ def carddemo_transactions_reports_scenario(tmp_path):
         "records": records,
         "settings": {"RUNTIME_CLOCK": first["clock"].replace("-", "/").replace("T", " ")},
         "datasets": [
-            ["--dsn", "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS", "--file", str(report_in / "trantype.txt"), "--form",
-             "lines", "--lrecl", "60", "--key", "0,2"],
-            ["--dsn", "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS", "--file", str(report_in / "trancatg.txt"), "--form",
-             "lines", "--lrecl", "60", "--key", "0,6"],
+            catalog("AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS", "TRANTYPE"),
+            catalog("AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS", "TRANCATG"),
             ["--dsn", "AWS.M2.CARDDEMO.CNTL(REPROCT)", "--file", str(tmp_path / "reproct.txt"), "--form", "lines",
              "--lrecl", "80"],
         ],
@@ -443,7 +452,7 @@ def carddemo_transactions_reports_scenario(tmp_path):
             "account_form": form_of(account), "account": mi(account),
             "report_form": form_of(monthly), "report": mi(monthly), "report_confirm": mo(monthly_ask)["ERRMSG"],
             "report_message": mo(monthly)["ERRMSG"], "jobs_api": "/api/jobs",
-            "job": job["name"], "steps": [st["name"] for st in job["steps"]],
+            "job": job["name"], "steps": [f"{st['name']}: {cc}" for st, cc in zip(job["steps"], codes)],
             # the report: the job's last output (the report program's step); a monthly report at the cases' clock
             # holds this month's transactions, the add and the payment, and none of the earlier months'
             "report_step": job["steps"][-1]["name"], "report_dd": "TRANREPT",
@@ -598,6 +607,7 @@ def run(app, width, apps, backend_python, playwright, tmp_path, data, spec=None)
             cwd=playwright, capture_output=True, text=True, timeout=600,
             env={**os.environ, "E2E_BASE_URL": f"http://127.0.0.1:{web_port}",
                  "E2E_SCENARIO": str(tmp_path / "scenario.json"), "E2E_OUTPUT": str(tmp_path / "results")})
+        (tmp_path / "playwright.log").write_text(p.stdout + p.stderr)
         assert p.returncode == 0, (p.stdout + p.stderr)[-6000:] + "\n--- backend\n" + be_log.read_text()[-3000:]
         assert " passed" in p.stdout and " failed" not in p.stdout and "skipped" not in p.stdout, p.stdout[-3000:]
     finally:
