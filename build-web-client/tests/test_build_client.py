@@ -439,6 +439,7 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
                    for n in names)
         assert any("accounts.test.ts" in n and "decimal takes its sign and form only" in n for n in names)
         assert any("transaction_reports.test.ts" in n and "runs only when its condition holds" in n for n in names)
+        assert any("transactions.test.ts" in n and "numeric takes every position as a digit" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]
         assert any("sends the same per-tab session id" in n for n in names)
@@ -668,7 +669,7 @@ def test_the_generated_tests_prove_each_pattern_accepts_its_example(built):
     message)."""
     S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
     patterns = [(f["name"], r) for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern"]
-    assert len(patterns) == 24
+    assert len(patterns) == 27          # P18: the add program's amount and two date formats
     for name, r in patterns:
         tests = (built["carddemo"] / "src" / "validation" / f"{name}.test.ts").read_text()
         assert re.search(rf"expect\(checkRule\(rules\[\d+\], {re.escape(json.dumps(r['params']['example']))}\)\)"
@@ -738,6 +739,15 @@ def test_checks_under_other_inputs_are_the_clients(built):
     assert 'expect(applies(rules[' in tests and '.toBe(false);' in tests
     rules = build.form_rules(reports, app_model(built["carddemo"])["operations"])
     assert sum(1 for r in rules if r["when"]) == 15
+    # P18: the add program's entry checks (after its cross-reference read) are the client's too; a class test on a
+    # field as typed reads every position (size)
+    adds = (built["carddemo"] / "src" / "validation" / "transactions.ts").read_text()
+    for message, test in [("Account ID must be Numeric...", "numeric(true, 11)"),
+                          ("Type CD must be Numeric...", "numeric(false, 2)"),
+                          ("Amount should be in format -99999999.99", 'pattern("[-+][0-9]{8}[.][0-9]{2}", false)'),
+                          ("Orig Date - Not a valid date...", 'date("YYYY-MM-DD", false, {})'),
+                          ("Merchant Zip can NOT be empty...", "required()")]:
+        assert f"message: {json.dumps(message)}, test: {test} }}," in adds, message
 
 
 def test_a_decimal_samples_follow_the_programs_notation():

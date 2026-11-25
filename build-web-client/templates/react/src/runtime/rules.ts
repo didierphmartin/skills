@@ -39,7 +39,11 @@ const blank = (v: string) => v.trim() === '';
 
 export const required = (): Test => (v) => !blank(v);
 
-export const numeric = (allowBlank = false): Test => (v) => (allowBlank && blank(v)) || /^\d+$/.test(v.trim());
+/** Digits. With `size` (the program's class test, NOT NUMERIC, on the field as typed): every one of its `size`
+ * positions a digit, so a shorter value, which the field holds padded with spaces, fails as it does in the program;
+ * without: digits, spaces around allowed (a value the program reads with NUMVAL first). */
+export const numeric = (allowBlank = false, size: number | null = null): Test => (v) =>
+  (allowBlank && blank(v)) || (size ? v.length === size && /^\d+$/.test(v) : /^\d+$/.test(v.trim()));
 
 export const length = (max: number, min = 0, allowBlank = false): Test => (v) =>
   (allowBlank && blank(v)) || (v.length <= max && v.trimEnd().length >= min);

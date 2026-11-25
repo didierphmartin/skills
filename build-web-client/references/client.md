@@ -165,7 +165,7 @@ routes built from the design.
 
 `src/validation/<form>.ts` holds one validator per distinct rule (field, screen, kind, params, message) of the
 form's `screens.json` rules, with its original message (a map rule with none gets a short default, e.g. "At most 8
-characters"). Kinds: `required` (non-blank), `numeric` (digits), `length` (`max`, `min`), `decimal`
+characters"). Kinds: `required` (non-blank), `numeric` (digits; with `size`, the program's class test on the field as typed: every one of its positions a digit, so a shorter number fails), `length` (`max`, `min`), `decimal`
 (`precision`, `scale`), `date` (`format` of `CCYY`/`YYYY`, `YY`, `MM`, `DD`), `in` (`values`, compared trimmed),
 `range` (`min`..`max`), `pattern` (the whole value matches `regex`, S29; its `example`, a value it accepts, is checked by the generated tests, and build.py refuses a pattern rule without one), each with `allow_blank`; `custom` runs on the server only.
 `decimal` takes `signed` (a sign may be typed; absent: none) and `format`, the program's test of the text:

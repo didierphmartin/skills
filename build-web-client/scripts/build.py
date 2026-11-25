@@ -624,7 +624,7 @@ def ts(value):
 
 CHECKS = {
     "required": lambda p: "required()",
-    "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))})",
+    "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))}, {ts(p.get('size'))})",
     "length": lambda p: f"length({ts(p['max'])}, {ts(p.get('min', 0))}, {ts(bool(p.get('allow_blank')))})",
     "decimal": lambda p: f"decimal({ts(p['precision'])}, {ts(p['scale'])}, {ts(bool(p.get('allow_blank')))}, "
                          f"{ts(bool(p.get('signed')))}, {ts(p.get('format'))}, {ts(p.get('currency', '$'))}, "
@@ -704,7 +704,7 @@ def samples(rule):
     if k == "required":
         return "", "x"
     if k == "numeric":
-        return "x", "1"
+        return "x", "1" * (p.get("size") or 1)
     if k == "length":
         return "x" * (p["max"] + 1), "x" * max(p["max"], p.get("min", 0))
     if k == "decimal":
@@ -765,6 +765,12 @@ def render_validation_test(form, rules, screen_ops):
             lines.append(f"  it({ts(title + ' takes its sign and form only')}, () => {{")
             lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBeNull();" for v in goods]
             lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBe({ts(r['message'])});" for v in bads]
+            lines.append("  });")
+        if r["kind"] == "numeric" and (r["params"].get("size") or 0) > 1:
+            # the program's class test on the field as typed: a shorter number is no number there
+            lines.append(f"  it({ts(title + ' takes every position as a digit')}, () => {{")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts('1' * (r['params']['size'] - 1))})).toBe({ts(r['message'])});")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts(' ' + '1' * (r['params']['size'] - 1))})).toBe({ts(r['message'])});")
             lines.append("  });")
         if r["kind"] == "date" and r["params"].get("messages"):
             lines.append(f"  it({ts(title + ' gives the program message of each failure kind')}, () => {{")

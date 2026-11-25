@@ -206,6 +206,10 @@ function validValue(form: Form, sc: Screen, field: string, operation: string, ex
     if (Array.isArray(p.values)) candidates.push(...(p.values as string[]));
     if (r.kind === 'range') candidates.push(String(p.min), String(p.max));
     if (r.kind === 'decimal') candidates.push('0');
+    if (r.kind === 'pattern' && typeof p.example === 'string') candidates.unshift(p.example);   // S29: it accepts it
+    if (r.kind === 'date' && !r.parts?.length) {
+      candidates.push(String(p.format ?? '').replace(TOKENS, (t) => DATE_PART[t]));
+    }
   }
   candidates.push('1'.repeat(n), 'A'.repeat(n), '1', 'A');
   return candidates.find((v) => v.length <= n && own.every((r) => checkRule(r, v) === null)) ?? null;
@@ -650,14 +654,25 @@ function condValue(form: Form, sc: Screen, operation: string, c: Cond, hold: boo
   return hold ? c.value ?? '' : '';
 }
 
-const conditionalDates = entriesWhere((rules) => rules.some((r) => r.kind === 'date' && (r.parts?.length ?? 0) > 1
-  && (r.when?.length ?? 0) > 0));
+/** A date typed apart that the program checks only under a condition, with that condition's checks of its month
+ * part (empty, out of range): every section of the test below runs, none is optional. */
+const conditionalDay = (rules: Rule[]) => rules.find((r) => r.kind === 'date' && (r.parts?.length ?? 0) > 1
+  && (r.when?.length ?? 0) > 0);
+const monthPart = (day: Rule) => {
+  const tokens: string[] = String((day.params as { format: string }).format).match(TOKENS) ?? [];
+  return day.parts![tokens.indexOf('MM')];
+};
+const conditionalDates = entriesWhere((rules) => {
+  const day = conditionalDay(rules);
+  return !!day && ['required', 'range'].every((kind) => rules.some((r) => r.kind === kind && r.field === monthPart(day)
+    && (r.when?.length ?? 0) > 0));
+});
 
 describe.skipIf(conditionalDates.length === 0)('checks the program makes only when other inputs hold something', () => {
   it('test_report_dates_are_checked_before_the_call', async () => {
     const { form, sc, en } = conditionalDates[0];
     const rules = rulesOn(form, sc, en.operation);
-    const day = rules.find((r) => r.kind === 'date' && (r.parts?.length ?? 0) > 1 && (r.when?.length ?? 0) > 0)!;
+    const day = conditionalDay(rules)!;
     signInFor(form.name);
     const fetch = mockFetch(200, { message: null });
     show(routeOf(form.name, en.name));
@@ -669,21 +684,17 @@ describe.skipIf(conditionalDates.length === 0)('checks the program makes only wh
     const part = (t: string) => day.parts![tokens.indexOf(t)];
 
     // a part of the date left empty: the program's own message for it, nothing sent
-    const empty = rules.find((r) => r.kind === 'required' && r.field === part('MM') && (r.when?.length ?? 0) > 0);
-    if (empty) {
-      type(form, part('MM'), '');
-      pressEntry(form, sc, en.name);
-      expect(await screen.findByText(empty.message)).toBeTruthy();
-      expect(callsOf(fetch).length).toBe(before);
-    }
+    const empty = rules.find((r) => r.kind === 'required' && r.field === part('MM') && (r.when?.length ?? 0) > 0)!;
+    type(form, part('MM'), '');
+    pressEntry(form, sc, en.name);
+    expect(await screen.findByText(empty.message)).toBeTruthy();
+    expect(callsOf(fetch).length).toBe(before);
     // a month the program refuses before its date service: its message, nothing sent
-    const month = rules.find((r) => r.kind === 'range' && r.field === part('MM') && (r.when?.length ?? 0) > 0);
-    if (month) {
-      type(form, part('MM'), '13');
-      pressEntry(form, sc, en.name);
-      expect(await screen.findByText(month.message)).toBeTruthy();
-      expect(callsOf(fetch).length).toBe(before);
-    }
+    const month = rules.find((r) => r.kind === 'range' && r.field === part('MM') && (r.when?.length ?? 0) > 0)!;
+    type(form, part('MM'), '13');
+    pressEntry(form, sc, en.name);
+    expect(await screen.findByText(month.message)).toBeTruthy();
+    expect(callsOf(fetch).length).toBe(before);
     // February 30th: the date check's message (the program's own words), nothing sent
     const set = (y: string, m: string, d: string) => day.parts!.forEach((field, i) => type(form, field,
       tokens[i] === 'MM' ? m : tokens[i] === 'DD' ? d : tokens[i] === 'YY' ? y.slice(-2) : y));
@@ -830,9 +841,9 @@ describe.skipIf(!jobs)('the submitted jobs', () => {
     expect(await screen.findByText('REPORT of STEP2 downloaded')).toBeTruthy();
   });
 
-  it('a submission links to the jobs page', async () => {
-    const at = entriesWhere((_, en) => !!model.operations[en.operation].job)[0];
-    if (!at) return;
+  const submitting = entriesWhere((_, en) => !!model.operations[en.operation].job)[0];
+  it.skipIf(!submitting)('a submission links to the jobs page', async () => {
+    const at = submitting!;
     if (model.login) signIn(jwt({ ...claimsOf(at.form.name), ...jobClaims() }), null);
     mockFetch(200, { message: 'submitted', job_id: 'j-9' });
     show(routeOf(at.form.name, at.en.name));

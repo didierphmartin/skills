@@ -14,6 +14,8 @@ describe('rule kinds', () => {
     ['required', required(), ['', '   '], ['a']],
     ['numeric', numeric(), ['', 'a1', '1.5', '-1'], ['0', '42']],
     ['numeric allow_blank', numeric(true), ['x'], ['', '7']],
+    // the program's class test on a 4-position field as typed: a shorter number is padded with spaces, no number
+    ['numeric size', numeric(false, 4), ['24', ' 024', '0024 ', '', 'x024'], ['0024', '2024']],
     ['length', length(3, 2), ['abcd', 'a'], ['ab', 'abc']],
     ['decimal', decimal(5, 2), ['1234', '1.234', 'x', '.', '-1.5', '1,000', '$1'], ['123.45', '0', '.5', ' 1.5 ']],
     ['decimal signed', decimal(5, 2, false, true), ['- 1', '1-', '+-1'], ['-1.5', '+123.45']],
