@@ -394,7 +394,10 @@ drafts). An answer settles the bundle's judgment questions or leaves them for th
   the conditions of the PERFORMs that reach the check's paragraph (every PERFORM site must give the same ones). The
   check's own IF or WHEN is its test; the WHENs before it count negated too, except those that are other checks of
   the answer when the answer says `first_failure_only` (the chain orders them). Branches on the key or a flag are no
-  input conditions. Each condition names the form field the input is typed in. When the branches or PERFORM sites
+  input conditions. An input the program never receives blank through the API (an update of the login's user
+  store typing the login's password field from its request: an empty one is passed as the store's placeholder)
+  makes a `filled` condition on it always hold (left out) and a `blank` one never (the check never runs so: custom).
+  Each condition names the form field the input is typed in. When the branches or PERFORM sites
   test other inputs in a way a `when` cannot state (OR over inputs, a comparison other than blank / filled / equal
   to a literal, an equality negated by an ELSE or a later WHEN, PERFORM sites under different conditions, an input
   that is no field of the form), the rule is refused, to be given as `custom` (its question proposes "server only,

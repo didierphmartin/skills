@@ -914,16 +914,16 @@ class Program:
     def _mentions_input(self, toks, inputs):
         return any(self.scan._ident_in(toks, j)[0] in inputs for j in range(len(toks)))
 
-    def guard_conditions(self, line, chained=frozenset()):
+    def guard_conditions(self, line, chained=frozenset(), filled=frozenset()):
         """See _guards: the conditions alone."""
-        return self._guards(line, frozenset(chained), ())[0]
+        return self._guards(line, frozenset(chained), frozenset(filled), ())[0]
 
-    def guard_inputs(self, line, chained=frozenset()):
+    def guard_inputs(self, line, chained=frozenset(), filled=frozenset()):
         """The map inputs (map field names) the branches and PERFORM sites guarding the statement at `line` test, as
         guard_conditions reads them (stated or not)."""
-        return sorted(self._guards(line, frozenset(chained), ())[1])
+        return sorted(self._guards(line, frozenset(chained), frozenset(filled), ())[1])
 
-    def _guards(self, line, chained, _seen):
+    def _guards(self, line, chained, filled, _seen):
         """The conditions on the map inputs under which the statement at `line` runs, as a rule's `when` states them
         (every one holds):
         - each enclosing IF branch's condition (an ELSE's negated);
@@ -934,6 +934,9 @@ class Program:
         The IF or WHEN whose condition starts on `line` is the check's own test, no condition of it; the WHENs
         before it count negated too, except a WHEN whose condition starts on a line of `chained` (the first lines of
         the other checks of the same first-failure chain: the program's earlier checks, which the chain orders).
+        `filled`: map inputs the program never receives blank (the design gives them a value when the user leaves them
+        empty, e.g. an update's empty password passed as the store's placeholder): a condition that such an input is
+        filled always holds and is left out; one that it is blank never holds (None: the check never runs so).
         Branches testing no map input (the key pressed, a flag) are no conditions on the inputs: left out. [] when no
         branch tests an input; None when one does in a way a `when` cannot state (a test of several inputs, OR over
         inputs, a comparison other than blank / filled / equal, an equality negated by an ELSE or a later WHEN), or
@@ -962,7 +965,10 @@ class Program:
             t = self._cond_test(cond, inputs)
             if t is None or (negated and t["test"] not in negate):
                 return False
-            out.append({**t, "test": negate[t["test"]]} if negated else t)
+            t = {**t, "test": negate[t["test"]]} if negated else t
+            if t["field"] in filled and t["test"] in negate:
+                return t["test"] == "filled"    # never blank: filled always holds, blank never does
+            out.append(t)
             return True
 
         for arm in enclosing:
@@ -1010,7 +1016,7 @@ class Program:
         if routine is not None and routine["id"] not in _seen:
             sites = [site for calls in self.performs().values() for site, target in calls if target == routine["id"]]
             if sites:
-                results = [self._guards(site, frozenset(), _seen + (routine["id"],)) for site in sites]
+                results = [self._guards(site, frozenset(), filled, _seen + (routine["id"],)) for site in sites]
                 for _, m in results:
                     mentioned |= m
                 found = [f for f, _ in results]

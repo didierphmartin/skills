@@ -705,6 +705,7 @@ class Placement:
                             if isinstance(r, dict) and isinstance(r.get("lines"), dict)
                             and isinstance(r["lines"].get("from"), int)) \
             if isinstance(a.get("form"), dict) and a["form"].get("first_failure_only") is True else frozenset()
+        self.filled = self.never_blank(a)
         rules = self.check_rules(a.get("rules", []), kept, chained)
         actions = self.check_row_actions(a.get("row_actions", []))
         filters = self.check_filters(a.get("filters", []), a.get("rules", []))
@@ -1128,13 +1129,14 @@ class Placement:
                 prog = self.d.program(self.p)
                 # the inputs the branches around the check and the PERFORMs reaching it test (an EVALUATE TRUE's
                 # WHENs before the check's own too, unless they are checks of the same chain)
+                filled = getattr(self, "filled", frozenset())
                 others = sorted((set(prog.guarding_inputs(lines["from"], own))
-                                 | set(prog.guard_inputs(lines["from"], chained))) - own)
+                                 | set(prog.guard_inputs(lines["from"], chained, filled))) - own - filled)
                 if others:
                     # P14: a check that runs only when other inputs hold something is the client's too, with the
                     # condition the branches it stands in state (`when`), when they can be stated; never an
                     # unconditioned rule (an empty `when` there is refused too)
-                    when = self.guard_when(lines["from"], chained)
+                    when = self.guard_when(lines["from"], chained, filled)
                     if not when:
                         self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
                                               f"{', '.join(others)}: a check across fields whose condition no `when` "
@@ -1224,6 +1226,32 @@ class Placement:
             out.append((x, msg, ops, texts, values, unresolved))
         return out
 
+    def never_blank(self, a):
+        """The map inputs the program never receives blank through the API (map field names): those an update of the
+        login's user store types from a request field holding the login's password field, which the backend passes
+        as the store's placeholder when the form leaves it empty (documents.md: entities `password_hash`; the user's
+        current password is kept), and no other operation of the answer types from a request field as is."""
+        login = self.d.A.get("login") if isinstance(self.d.A, dict) else None
+        if not login:
+            return frozenset()
+        given, raw = set(), set()
+        for item in a.get("operations") or [] if isinstance(a.get("operations"), list) else []:
+            if not isinstance(item, dict):
+                continue
+            r, o = self.d.op_by_ref(item.get("operation"))
+            if o is None:
+                continue
+            kind = item.get("kind") or o.get("kind")
+            conv = item.get("conversation") or o.get("conversation") or {}
+            secret = {q["name"] for q in o.get("request") or [] if q.get("field") == login.get("password")} \
+                if kind == "update" and r.get("store") == login.get("user_store") else set()
+            for x in conv.get("exchanges") or [] if isinstance(conv, dict) else []:
+                for f in x.get("fields_from") or []:
+                    src = str(f.get("from") or "")
+                    if src.startswith("request."):
+                        (given if src[len("request."):] in secret else raw).add(f.get("map_field"))
+        return frozenset(given - raw)
+
     def numeric_size(self, line, field):
         """The positions a numeric check tests when the program's condition at `line` is `<input> [IS] NOT NUMERIC` on
         the map input of `field`, as typed (no MOVE into it earlier in the check's paragraph): every position of the
@@ -1259,11 +1287,11 @@ class Placement:
             return None
         return f["length"]
 
-    def guard_when(self, line, chained=frozenset()):
+    def guard_when(self, line, chained=frozenset(), filled=frozenset()):
         """P14: the `when` of a check at `line` (discover's Program.guard_conditions), each map input named by the
         form field it is typed in on the program's screens; None when the branches cannot be stated or a map input
         they test is no input field of the form."""
-        conds = self.d.program(self.p).guard_conditions(line, chained)
+        conds = self.d.program(self.p).guard_conditions(line, chained, filled)
         if not conds:
             return conds
         screens = set(self.d.screens_of(self.p))

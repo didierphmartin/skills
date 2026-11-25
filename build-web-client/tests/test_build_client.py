@@ -739,6 +739,11 @@ def test_checks_under_other_inputs_are_the_clients(built):
     assert 'expect(applies(rules[' in tests and '.toBe(false);' in tests
     rules = build.form_rules(reports, app_model(built["carddemo"])["operations"])
     assert sum(1 for r in rules if r["when"]) == 15
+    # fix round 2: the update's empty password is passed as the placeholder: the user type is checked with a blank
+    # password too (its condition does not name the password)
+    users = (built["carddemo"] / "src" / "validation" / "users.ts").read_text()
+    assert ('when: [{"field": "usridin", "test": "filled"}],\n    message: "User Type can NOT be empty...", '
+            'test: required() },') in users
     # P18: the add program's entry checks (after its cross-reference read) are the client's too; a class test on a
     # field as typed reads every position (size)
     adds = (built["carddemo"] / "src" / "validation" / "transactions.ts").read_text()

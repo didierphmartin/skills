@@ -1810,3 +1810,32 @@ def test_guard_conditions_negate_earlier_whens_that_are_no_checks():
     assert p.guard_conditions(b) == [{"field": "A", "test": "blank"}, {"field": "SEL", "test": "filled"}]
     # the SEL check is a rule of the chain: only the selector before it counts
     assert p.guard_conditions(b, chained={sel}) == [{"field": "A", "test": "blank"}]
+
+
+NEVER_BLANK = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI = SPACES OR LOW-VALUES
+            MOVE 'A empty' TO MSG
+        WHEN PWI = SPACES OR LOW-VALUES
+            MOVE 'PW empty' TO MSG
+        WHEN BI = SPACES OR LOW-VALUES
+            MOVE 'B empty' TO MSG
+    END-EVALUATE.
+    IF PWI = SPACES
+        IF CI = SPACES
+            MOVE 'C empty' TO MSG
+        END-IF
+    END-IF.
+"""
+
+
+def test_guard_conditions_know_an_input_the_program_never_gets_blank():
+    """Fix round 2: an input the design never passes blank (e.g. an update's empty password sent as the store's
+    placeholder) makes `filled` always hold (no condition) and `blank` never (the check never runs so: None)."""
+    p = SourceProgram(NEVER_BLANK, {"A": "x#AI", "B": "x#BI", "C": "x#CI", "PW": "x#PWI"}, set())
+    b = _line_of(NEVER_BLANK, "WHEN BI")
+    a = _line_of(NEVER_BLANK, "WHEN AI")
+    assert p.guard_conditions(b, chained={a}) == [{"field": "PW", "test": "filled"}]
+    assert p.guard_conditions(b, chained={a}, filled={"PW"}) == []
+    assert p.guard_conditions(_line_of(NEVER_BLANK, "IF CI = SPACES"), filled={"PW"}) is None

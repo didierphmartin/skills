@@ -17078,10 +17078,6 @@
       {
        "field": "usridin",
        "test": "filled"
-      },
-      {
-       "field": "passwd",
-       "test": "filled"
       }
      ],
      "screen": "screen:COUSR02.COUSR2A"

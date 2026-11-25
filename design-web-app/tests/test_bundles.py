@@ -1186,7 +1186,7 @@ def test_a_rule_guarded_by_other_inputs_is_never_left_unconditioned(before_corpt
     (custom), never placed as a client rule that runs always."""
     design = tmp_path / "design"
     shutil.copytree(before_corpt00c, design)
-    monkeypatch.setattr(discover.Program, "guard_conditions", lambda self, line, chained=frozenset(): [])
+    monkeypatch.setattr(discover.Program, "guard_conditions", lambda self, line, chained=frozenset(), filled=frozenset(): [])
     code, out = place(CARDDEMO, design, answer("carddemo", "CORPT00C"), tmp_path, capsys)
     assert code == 1
     assert any("runs only under a branch testing" in x and "give it as custom" in x for x in out), out
@@ -1207,3 +1207,12 @@ def test_entry_checks_after_a_read_are_client_rules(carddemo):
                                                    {"field": "cardnin", "test": "blank"}]
     assert by[("torigdt", "date")]["params"] == {"format": "YYYY-MM-DD"}
     assert "when" not in by[("tcatcd", "required")]          # an earlier check of the chain is no condition
+
+
+def test_an_input_passed_as_the_placeholder_is_no_condition(carddemo):
+    """Fix round 2: the user update's empty password reaches the program as the store's placeholder (never blank),
+    so the program's password-empty WHEN never holds and the user type is always checked: its rule's `when` does not
+    name the password."""
+    usrtype = next(r for r in form(carddemo, "users")["rules"] if r.get("lines", {}).get("unit") == "prog:COUSR02C"
+                   and r["field"] == "usrtype" and r["kind"] == "required")
+    assert usrtype["when"] == [{"field": "usridin", "test": "filled"}]
