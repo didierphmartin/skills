@@ -656,9 +656,10 @@ def test_the_login_comparison_is_left_to_the_judgment(carddemo):
 
 def test_queues_with_their_recoverability(carddemo, orders):
     """R29: the region's TS and TD queues with the recoverability the model states (null: not stated). CardDemo's
-    CSD defines one, JOBS (DEFINE TDQUEUE: extrapartition, the internal reader), which states none."""
+    CSD defines one, JOBS (DEFINE TDQUEUE: extrapartition, the internal reader): not recoverable, as CICS recovers
+    no extrapartition data set."""
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
-            for q in carddemo["resources.json"]["queues"]] == [("JOBS", "td", "extrapartition", None, ["queue:JOBS"])]
+            for q in carddemo["resources.json"]["queues"]] == [("JOBS", "td", "extrapartition", False, ["queue:JOBS"])]
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
             for q in orders["resources.json"]["queues"]] == [
         ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]

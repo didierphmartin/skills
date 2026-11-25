@@ -5,8 +5,8 @@
   "plugins": {
    "bms": "0.1.0",
    "cobol": "0.8.9",
-   "csd": "0.3.0",
-   "jcl": "0.1.0"
+   "csd": "0.3.1",
+   "jcl": "0.1.1"
   }
  },
  "index_id": "eacc89881846",
@@ -8613,6 +8613,7 @@
      "recordformat": "FIXED",
      "description": "SUBMIT JOBS FROM CICS"
     },
+    "recoverable": false,
     "evidence": [
      "ev:a7e1b61e6761"
     ]

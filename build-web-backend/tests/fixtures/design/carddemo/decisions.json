@@ -749,10 +749,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "c4015b84eaceb4438f4ac47f1ec3ee5486abf10be6ec5fd6be27825606795587",
+  "resources.json": "4b7ea84742a3e87c0e88f8cd48d63709e7787b7b207f2012c56dcf946c2d1372",
   "entities.json": "05c5134072c209cd4ddd2e3bf8ed35e10e7f82b6a7220e03313db79eb49f9798",
   "screens.json": "311ec91d4ad86ca7c1abe2b69d42bc88037c57c0910cfba008aba0c521f3ef21",
   "auth.json": "0a0a25f894a3e2fa4037a45dd5aedf1634d974ea738dd6d4d16c411959e3519a",
-  "openapi.yaml": "ab5c7c4c70b309cb7a0df3d2e15872268e317a7e43c84a88571e0ad1b5a240bb"
+  "openapi.yaml": "8c61bcfe14ccfadec594d91bdf1afad152a972c6cb88a1e86bf2f4bb0f8c98af"
  }
 }

@@ -6361,7 +6361,7 @@
    "name": "JOBS",
    "kind": "td",
    "dest_type": "extrapartition",
-   "recoverable": null,
+   "recoverable": false,
    "model_ids": [
     "queue:JOBS"
    ],
