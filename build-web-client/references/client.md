@@ -123,7 +123,8 @@ routes built from the design.
 2. The confirmation (C1): an operation with `x-confirm` (an update whose program answers "validated, press F5 to
    save" before its save key) shows that message, the program's own words, in a dialog first; its confirm button
    carries the label of the key pressed (e.g. Save), Cancel or Escape sends nothing. One call then runs every
-   exchange; no confirmed flag is sent (S25).
+   exchange; no confirmed flag is sent (S25). build.py refuses an `x-confirm` without text, or whose text still
+   holds a `{NAME}` the program fills at run time (S30): the update would otherwise go unconfirmed.
 3. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
    `x-request-field`) takes the form field typed into the map field the operation's exchanges fill from that request
    field (`fields_from` `request.<f>`); a list adds `cursor`, an update with a version token adds `version` (the
@@ -146,7 +147,7 @@ routes built from the design.
 form's `screens.json` rules, with its original message (a map rule with none gets a short default, e.g. "At most 8
 characters"). Kinds: `required` (non-blank), `numeric` (digits), `length` (`max`, `min`), `decimal`
 (`precision`, `scale`), `date` (`format` of `CCYY`/`YYYY`, `YY`, `MM`, `DD`), `in` (`values`, compared trimmed),
-`range` (`min`..`max`), `pattern` (the whole value), each with `allow_blank`; `custom` runs on the server only.
+`range` (`min`..`max`), `pattern` (the whole value matches `regex`, S29; its `example`, a value it accepts, is checked by the generated tests, and build.py refuses a pattern rule without one), each with `allow_blank`; `custom` runs on the server only.
 `decimal` takes `signed` (a sign may be typed; absent: none) and `format`, the program's test of the text:
 `numval` (spaces around, a leading or trailing sign) or `numval-c` (also a currency sign before the number, comma
 separators in the whole part, a trailing CR / DB); absent: digits with a decimal point, and a leading sign when

@@ -595,3 +595,51 @@ def test_a_filter_the_list_does_not_send_is_refused(tmp_path, capsys):
     assert (f"screens.json/forms/{i}/lists/rows/filters/0: pageno is no query parameter the list's operation takes "
             "from the form: the filter would not be sent") in out
     assert f"screens.json/forms/{i}/lists/rows/filters/1: rule 'no_such_rule' is not a rule of the form" in out
+
+
+def test_a_confirmation_without_its_text_is_refused(tmp_path, capsys):
+    """S30: an x-confirm with no text would send the update unconfirmed, and one holding a value the program fills
+    at run time cannot be shown: both refused, naming the operation."""
+    for text, expect in [(None, "openapi.yaml/paths/{p}/put/x-confirm: accounts.update confirms with no text: the "
+                                "program's confirmation message is needed before the call"),
+                         ("Press {WS-KEY} to save", "openapi.yaml/paths/{p}/put/x-confirm: the confirmation of "
+                          "accounts.update holds a value the program fills at run time ('Press {WS-KEY} to save'): "
+                          "the client cannot show it")]:
+        design = copy_design("carddemo", tmp_path / str(bool(text)))
+        api = yaml.safe_load((design / "openapi.yaml").read_text())
+        confirm = api["paths"]["/accounts/{key}"]["put"]["x-confirm"]
+        if text is None:
+            del confirm["text"]
+        else:
+            confirm["text"] = text
+        approve_api(design, api)
+        code, out = run_build(design, tmp_path / str(bool(text)) / "client", capsys)
+        assert code == 1 and expect.replace("{p}", "/accounts/{key}") in out, out
+
+
+def test_a_pattern_rule_without_an_example_is_refused(tmp_path, capsys):
+    """S29: every pattern rule carries an example the generated tests prove it accepts."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    j = next(k for k, r in enumerate(S["forms"][i]["rules"]) if r["kind"] == "pattern")
+    del S["forms"][i]["rules"][j]["params"]["example"]
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert (f"screens.json/forms/{i}/rules/{j}/params: form cards, field acctsid: a pattern rule needs an example "
+            "(S29: a value it accepts, which the generated tests check)") in out
+
+
+def test_the_generated_tests_prove_each_pattern_accepts_its_example(built):
+    """S29: each pattern rule's generated test checks its example is accepted (and a value it refuses gets its
+    message)."""
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    patterns = [(f["name"], r) for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern"]
+    assert len(patterns) == 24
+    for name, r in patterns:
+        tests = (built["carddemo"] / "src" / "validation" / f"{name}.test.ts").read_text()
+        assert re.search(rf"expect\(checkRule\(rules\[\d+\], {re.escape(json.dumps(r['params']['example']))}\)\)"
+                         r"\.toBeNull\(\);", tests), (name, r["field"])
+    accounts = (built["carddemo"] / "src" / "validation" / "accounts.test.ts").read_text()
+    assert 'expect(checkRule(rules[' in accounts and '"2015")).toBeNull();' in accounts

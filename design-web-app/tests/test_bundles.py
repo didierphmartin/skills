@@ -319,6 +319,13 @@ def _other_programs_evidence(a):
     a["rules"][0]["evidence"] = ["ev:340ae4ccd2d6"]
 
 
+def _pattern(regex, example=None):
+    def edit(a):
+        a["rules"][0]["kind"] = "pattern"
+        a["rules"][0]["params"] = {"regex": regex, **({} if example is None else {"example": example})}
+    return edit
+
+
 def _unknown_field(a):
     a["rules"][0]["field"] = "nosuch"
 
@@ -417,6 +424,13 @@ REFUSALS = {
     "rule_cites_no_evidence": (_drop_evidence, "answer/rules/0/evidence: cites no evidence"),
     "rule_cites_another_program": (_other_programs_evidence, "answer/rules/0/evidence/0: ev:340ae4ccd2d6 is no evidence of prog:COUSR01C"),
     "rule_unknown_field": (_unknown_field, "answer/rules/0/field: nosuch is no field of the form on prog:COUSR01C's screens (unknown field)"),
+    # S29: a pattern is matched against the whole value, in syntax JavaScript reads the same way, and proves itself
+    # on an example no longer than the field
+    "rule_pattern_prefix": (_pattern("^[A-Z]", "Ada"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '^[A-Z]' does not match the whole example 'Ada' (a pattern is matched against the whole value)"),
+    "rule_pattern_no_compile": (_pattern("[A-Z", "A"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '[A-Z' does not compile (unterminated character set at position 0)"),
+    "rule_pattern_not_portable": (_pattern("(?P<n>[A-Za-z]+)", "Ada"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '(?P<n>[A-Za-z]+)' uses a Python named group (?P...), which JavaScript does not read the same way"),
+    "rule_pattern_no_example": (_pattern("[A-Za-z]+"), "answer/rules/0/params: form users, field fname, pattern rule: needs an example: a value the program's check accepts (the whole value matches the regex)"),
+    "rule_pattern_example_too_long": (_pattern("[A-Za-z]+", "A" * 21), f"answer/rules/0/params: form users, field fname, pattern rule: the example {'A' * 21!r} is longer than the field (20 characters)"),
     "rule_unknown_message": (_unknown_rule_message, "answer/rules/0/message: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
     "rule_dropped_message": (_dropped_rule_message, "answer/rules/0/message: message cousr01c_2 is dropped by the answer"),
     "unknown_message": (_unknown_message, "answer/messages/9/id: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
@@ -472,6 +486,20 @@ def test_the_unedited_answer_places(before_cousr01c, tmp_path, capsys):
     shutil.copytree(before_cousr01c, design)
     code, out = place(CARDDEMO, design, answer("carddemo", "COUSR01C"), tmp_path, capsys)
     assert code == 0, "\n".join(out)
+
+
+def test_a_pattern_rule_with_its_example_places(before_cousr01c, tmp_path, capsys):
+    """S29: a whole-value regex in portable syntax with an example it matches, within the field, is placed with
+    its example."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = copy.deepcopy(answer("carddemo", "COUSR01C"))
+    _pattern("^[A-Za-z ]*$", "Ada")(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    S = json.loads((design / "draft" / "screens.json").read_text())
+    placed = [r for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern" and r["field"] == "fname"]
+    assert [r["params"] for r in placed] == [{"regex": "^[A-Za-z ]*$", "example": "Ada"}]
 
 
 def test_an_answer_is_placed_once(before_cousr01c, tmp_path, capsys):

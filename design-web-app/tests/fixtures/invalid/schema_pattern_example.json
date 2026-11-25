@@ -1,0 +1,27 @@
+{
+ "why": "a pattern rule gives an example: a value the program's check accepts",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "pattern",
+    "params": {
+     "regex": "[0-9]+"
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params: missing 'example'"
+}

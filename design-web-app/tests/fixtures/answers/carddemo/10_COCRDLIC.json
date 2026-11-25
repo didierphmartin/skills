@@ -613,7 +613,8 @@
    "kind": "pattern",
    "params": {
     "regex": "^[0-9]{11}$",
-    "allow_blank": true
+    "allow_blank": true,
+    "example": "00000000002"
    },
    "message": "cocrdlic_5",
    "lines": {
@@ -640,7 +641,8 @@
    "kind": "pattern",
    "params": {
     "regex": "^[0-9]{16}$",
-    "allow_blank": true
+    "allow_blank": true,
+    "example": "4000000000000001"
    },
    "message": "cocrdlic_6",
    "lines": {

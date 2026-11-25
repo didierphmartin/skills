@@ -380,7 +380,8 @@
    "field": "acctsid",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!0{11}$).*$"
+    "regex": "^(?!0{11}$).*$",
+    "example": "00000000001"
    },
    "message": "cocrdslc_4",
    "lines": {
@@ -405,7 +406,8 @@
    "field": "acctsid",
    "kind": "pattern",
    "params": {
-    "regex": "^[0-9]{11}$"
+    "regex": "^[0-9]{11}$",
+    "example": "00000000001"
    },
    "message": "cocrdslc_5",
    "lines": {
@@ -453,7 +455,8 @@
    "field": "cardsid",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!0{16}$).*$"
+    "regex": "^(?!0{16}$).*$",
+    "example": "4000000000000001"
    },
    "message": "cocrdslc_6",
    "lines": {
@@ -478,7 +481,8 @@
    "field": "cardsid",
    "kind": "pattern",
    "params": {
-    "regex": "^[0-9]{16}$"
+    "regex": "^[0-9]{16}$",
+    "example": "4000000000000001"
    },
    "message": "cocrdslc_7",
    "lines": {

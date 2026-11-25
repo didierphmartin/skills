@@ -992,6 +992,14 @@ class Placement:
                     self.bad(w + "/id", f"another rule of the form has the id {x['id']}")
             if not isinstance(x.get("params"), dict):
                 self.bad(w + "/params", "is not an object")
+            elif x.get("kind") == "pattern":
+                form = self.form or {}
+                sizes = [y["length"] for y in [*(form.get("fields") or []),
+                                               *(c for li in form.get("lists") or [] for c in li["columns"])]
+                         if y["name"] == x.get("field")]
+                for problem in validate.pattern_problems(x["params"].get("regex"), x["params"].get("example"),
+                                                         max(sizes) if sizes else None):
+                    self.bad(w + "/params", f"form {form.get('name')}, field {x.get('field')}, pattern rule: {problem}")
             msg = None
             if x.get("message") is not None:
                 if x["message"] not in self.own_msgs:

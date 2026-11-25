@@ -257,6 +257,41 @@ def _say(err):
     return err.message
 
 
+# S29: a pattern rule's regex is matched against the whole value, in the browser (JavaScript) as here: only the
+# syntax both read the same way is taken
+NOT_PORTABLE = [
+    (re.compile(r"\(\?P[<=>]"), "a Python named group (?P...)"),
+    (re.compile(r"\(\?<[=!]"), "a lookbehind (?<= / (?<!"),
+    (re.compile(r"\(\?>"), "an atomic group (?>...)"),
+    (re.compile(r"(?<!\\)(?:[*+?}])\+"), "a possessive quantifier (*+, ++, ?+, }+)"),
+    (re.compile(r"\(\?[aiLmsux-]+[:)]"), "inline flags such as (?i)"),
+    (re.compile(r"\(\?#"), "a comment group (?#...)"),
+    (re.compile(r"\\[AZzQEG]"), "an anchor or escape JavaScript reads otherwise (\\A, \\Z, \\z, \\Q, \\E, \\G)"),
+]
+
+
+def pattern_problems(regex, example, length):
+    """What is wrong with a pattern rule's regex and example (S29), [] when nothing: the regex compiles, uses only
+    syntax JavaScript reads the same way, and matches its example whole; the example fits the field (`length`, or
+    None when unknown)."""
+    if not isinstance(regex, str) or not regex:
+        return ["the regex is missing"]
+    try:
+        compiled = re.compile(regex)
+    except re.error as e:
+        return [f"the regex {regex!r} does not compile ({e})"]
+    out = [f"the regex {regex!r} uses {what}, which JavaScript does not read the same way"
+           for pat, what in NOT_PORTABLE if pat.search(regex)]
+    if not isinstance(example, str):
+        return out + ["needs an example: a value the program's check accepts (the whole value matches the regex)"]
+    if length is not None and len(example) > length:
+        out.append(f"the example {example!r} is longer than the field ({length} characters)")
+    if not compiled.fullmatch(example):
+        out.append(f"the regex {regex!r} does not match the whole example {example!r} (a pattern is matched "
+                   "against the whole value)")
+    return out
+
+
 def _locate(design, name, draft):
     path = Path(design) / name
     if draft and name == "decisions.json" and not path.exists():
@@ -814,6 +849,14 @@ class Cross:
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
+                if r["kind"] == "pattern":
+                    sizes = [x["length"] for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
+                             if x["name"] == r["field"] and (r.get("screen") is None or x.get("screen", r["screen"])
+                                                            in (r["screen"], None))]
+                    for problem in pattern_problems(r["params"].get("regex"), r["params"].get("example"),
+                                                    max(sizes) if sizes else None):
+                        self.bad(f"{fp}/rules/{j}/params", f"form {f['name']}, field {r['field']}, pattern rule: "
+                                                           f"{problem}")
                 for k, part in enumerate((r["params"].get("parts") or []) if r["kind"] == "date" else []):
                     if part not in fields:
                         self.bad(f"{fp}/rules/{j}/params/parts/{k}", f"no field named {part} in form {f['name']}")

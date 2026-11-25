@@ -679,7 +679,7 @@
  "approved_hash": {
   "resources.json": "3c889d0b690e8d9a280059f5cb63ad016aa3bc803ba9d7a2030afa19d562b8ec",
   "entities.json": "70caa33257bc01c773ec3d35c474f7db2cbcc3bab43c24981361c0c4a29d7b96",
-  "screens.json": "631ceaf7fe713a7897a243686e5a9b046d96243c0ce1e7f745ce44aa173e4df3",
+  "screens.json": "ef73638152da132d541167ef01692171abe23b056258d61351262af46b102531",
   "auth.json": "76af4bbfe73493e2bcf545cdcc3785b665cb2c26a11be1649fd53307c074ab2f",
   "openapi.yaml": "5d61b6602d43ed5b868857db367db38a7cade3e68323071476523a0e05b36be3"
  }

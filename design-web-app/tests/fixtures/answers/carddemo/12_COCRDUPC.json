@@ -727,7 +727,8 @@
    "field": "acctsid",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!0{11}$).*$"
+    "regex": "^(?!0{11}$).*$",
+    "example": "00000000001"
    },
    "message": "cocrdupc_4",
    "lines": {
@@ -752,7 +753,8 @@
    "field": "acctsid",
    "kind": "pattern",
    "params": {
-    "regex": "^[0-9]{11}$"
+    "regex": "^[0-9]{11}$",
+    "example": "00000000001"
    },
    "message": "cocrdupc_5",
    "lines": {
@@ -800,7 +802,8 @@
    "field": "cardsid",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!0{16}$).*$"
+    "regex": "^(?!0{16}$).*$",
+    "example": "4000000000000001"
    },
    "message": "cocrdupc_6",
    "lines": {
@@ -825,7 +828,8 @@
    "field": "cardsid",
    "kind": "pattern",
    "params": {
-    "regex": "^[0-9]{16}$"
+    "regex": "^[0-9]{16}$",
+    "example": "4000000000000001"
    },
    "message": "cocrdupc_7",
    "lines": {
@@ -873,7 +877,8 @@
    "field": "crdname",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "Ada Lovelace"
    },
    "message": "cocrdupc_9",
    "lines": {

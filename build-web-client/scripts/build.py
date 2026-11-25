@@ -181,7 +181,22 @@ def api_operations(docs):
             response = sorted((ok.get("properties") or {}).keys())
             response_bytes = sorted(n for n, x in (ok.get("properties") or {}).items() if _wire(api, x)["bytes"])
             nxt = op.get("x-next") or {}
-            confirm = op.get("x-confirm") or None
+            confirm = op.get("x-confirm")
+            if confirm is not None:
+                # C1 / S30: the dialog shows the program's own words; without them the call would go unconfirmed
+                text = shown_message(confirm.get("text"), None) if isinstance(confirm, dict) else None
+                if not isinstance(confirm, dict) or not isinstance(confirm.get("text"), str) \
+                        or not confirm["text"].strip():
+                    problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: {ref} confirms with no text: the "
+                                    "program's confirmation message is needed before the call")
+                    confirm = None
+                elif text is None:
+                    problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: the confirmation of {ref} holds a "
+                                    f"value the program fills at run time ({confirm['text']!r}): the client cannot "
+                                    "show it")
+                    confirm = None
+                else:
+                    confirm = {"message": confirm.get("message"), "text": text}
             out[ref] = {
                 "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
                 "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],
@@ -191,8 +206,7 @@ def api_operations(docs):
                 "next_when": [{"when": x.get("when"), "form": x.get("form")} for x in op.get("x-next-when") or []],
                 "not_available": [x.get("reason") for x in op.get("x-not-available") or []],
                 # C1: the program's own confirmation message, shown in a dialog before the call (cancel: no call)
-                "confirm": {"message": confirm.get("message"), "text": confirm.get("text")}
-                           if isinstance(confirm, dict) and confirm.get("text") else None,
+                "confirm": confirm,
             }
     for ref in known:
         if ref not in out:
@@ -378,6 +392,10 @@ def form_model(form, docs, api_ops, at, problems):
             "keys": keys,
             "buttons": [en["name"] for en in on if en["name"] not in targeted],
         })
+    for j, r in enumerate(form["rules"]):
+        if r["kind"] == "pattern" and not isinstance(r["params"].get("example"), str):
+            problems.append(f"{at}/rules/{j}/params: form {form['name']}, field {r['field']}: a pattern rule needs "
+                            "an example (S29: a value it accepts, which the generated tests check)")
     for s in screens:
         for li in s["lists"]:
             lister = next((en for en in entries if en["rows"] and en["rows"]["list"] == li["name"]), None)
@@ -629,6 +647,13 @@ def samples(rule):
         return next(v + "#" for v in p["values"]), p["values"][0]
     if k == "range":
         return str(p["max"] + 1), str(p["min"])
+    if k == "pattern" and isinstance(p.get("example"), str):
+        # S29: the example the design gives is accepted; a refused value is drawn when Python's reading of the
+        # (portable) regex refuses one
+        regex = re.compile(p["regex"])
+        bad = next((v for v in ["\n", p["example"] + "\n", "#", "x", "0", ""] if not regex.fullmatch(v)
+                    and not (p.get("allow_blank") and not v.strip())), None)
+        return bad, p["example"]
     return None
 
 
@@ -653,7 +678,8 @@ def render_validation_test(form, rules, screen_ops):
         elif s is not None:
             bad, good = s
             lines.append(f"  it({ts(title + ' gives its message')}, () => {{")
-            lines.append(f"    expect(checkRule(rules[{i}], {ts(bad)})).toBe({ts(r['message'])});")
+            if bad is not None:
+                lines.append(f"    expect(checkRule(rules[{i}], {ts(bad)})).toBe({ts(r['message'])});")
             lines.append(f"    expect(checkRule(rules[{i}], {ts(good)})).toBeNull();")
             lines.append("  });")
         if r["kind"] == "decimal":

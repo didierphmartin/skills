@@ -2563,7 +2563,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{11}$)[0-9]{11}$"
+      "regex": "^(?!0{11}$)[0-9]{11}$",
+      "example": "00000000001"
      },
      "message": "Account Number if supplied must be a 11 digit Non-Zero Number",
      "origin": "program",
@@ -2889,7 +2890,8 @@
      "field": "opnyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20).*$"
+      "regex": "^(19|20).*$",
+      "example": "2015"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -3283,7 +3285,8 @@
      "field": "expyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20).*$"
+      "regex": "^(19|20).*$",
+      "example": "2028"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -3677,7 +3680,8 @@
      "field": "risyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20).*$"
+      "regex": "^(19|20).*$",
+      "example": "2025"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -4071,7 +4075,8 @@
      "field": "dobyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20).*$"
+      "regex": "^(19|20).*$",
+      "example": "1980"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -5308,7 +5313,8 @@
      "field": "actssn1",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$"
+      "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$",
+      "example": "123"
      },
      "message": "{WS-EDIT-VARIABLE-NAME}: should not be 000, 666, or between 900 and 999",
      "origin": "program",
@@ -5606,7 +5612,8 @@
      "field": "acsfnam",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "Ada"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -5690,7 +5697,8 @@
      "field": "acslnam",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "Lovelace"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -5774,7 +5782,8 @@
      "field": "acsstte",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "NY"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -5858,7 +5867,8 @@
      "field": "acscity",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "New York"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -5942,7 +5952,8 @@
      "field": "acsctry",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "USA"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -5986,7 +5997,8 @@
      "kind": "pattern",
      "params": {
       "regex": "^[A-Za-z ]*$",
-      "allow_blank": true
+      "allow_blank": true,
+      "example": "M"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
      "origin": "program",
@@ -8363,7 +8375,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{11}$)[0-9]{11}$"
+      "regex": "^(?!0{11}$)[0-9]{11}$",
+      "example": "00000000001"
      },
      "message": "Account Filter must  be a non-zero 11 digit number",
      "origin": "program",
@@ -9415,7 +9428,8 @@
      "kind": "pattern",
      "params": {
       "regex": "^[0-9]{11}$",
-      "allow_blank": true
+      "allow_blank": true,
+      "example": "00000000002"
      },
      "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
      "origin": "program",
@@ -9441,7 +9455,8 @@
      "kind": "pattern",
      "params": {
       "regex": "^[0-9]{16}$",
-      "allow_blank": true
+      "allow_blank": true,
+      "example": "4000000000000001"
      },
      "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
      "origin": "program",
@@ -9867,7 +9882,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{11}$).*$"
+      "regex": "^(?!0{11}$).*$",
+      "example": "00000000001"
      },
      "message": "Account number not provided",
      "origin": "program",
@@ -9891,7 +9907,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^[0-9]{11}$"
+      "regex": "^[0-9]{11}$",
+      "example": "00000000001"
      },
      "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
      "origin": "program",
@@ -9937,7 +9954,8 @@
      "field": "cardsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{16}$).*$"
+      "regex": "^(?!0{16}$).*$",
+      "example": "4000000000000001"
      },
      "message": "Card number not provided",
      "origin": "program",
@@ -9961,7 +9979,8 @@
      "field": "cardsid",
      "kind": "pattern",
      "params": {
-      "regex": "^[0-9]{16}$"
+      "regex": "^[0-9]{16}$",
+      "example": "4000000000000001"
      },
      "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
      "origin": "program",
@@ -10517,7 +10536,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{11}$).*$"
+      "regex": "^(?!0{11}$).*$",
+      "example": "00000000001"
      },
      "message": "Account number not provided",
      "origin": "program",
@@ -10541,7 +10561,8 @@
      "field": "acctsid",
      "kind": "pattern",
      "params": {
-      "regex": "^[0-9]{11}$"
+      "regex": "^[0-9]{11}$",
+      "example": "00000000001"
      },
      "message": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
      "origin": "program",
@@ -10587,7 +10608,8 @@
      "field": "cardsid",
      "kind": "pattern",
      "params": {
-      "regex": "^(?!0{16}$).*$"
+      "regex": "^(?!0{16}$).*$",
+      "example": "4000000000000001"
      },
      "message": "Card number not provided",
      "origin": "program",
@@ -10611,7 +10633,8 @@
      "field": "cardsid",
      "kind": "pattern",
      "params": {
-      "regex": "^[0-9]{16}$"
+      "regex": "^[0-9]{16}$",
+      "example": "4000000000000001"
      },
      "message": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
      "origin": "program",
@@ -10657,7 +10680,8 @@
      "field": "crdname",
      "kind": "pattern",
      "params": {
-      "regex": "^[A-Za-z ]*$"
+      "regex": "^[A-Za-z ]*$",
+      "example": "Ada Lovelace"
      },
      "message": "Card name can only contain alphabets and spaces",
      "origin": "program",

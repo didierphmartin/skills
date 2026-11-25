@@ -1697,7 +1697,8 @@
    "field": "acctsid",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!0{11}$)[0-9]{11}$"
+    "regex": "^(?!0{11}$)[0-9]{11}$",
+    "example": "00000000001"
    },
    "message": "coactupc_5",
    "lines": {
@@ -1974,7 +1975,8 @@
    "field": "opnyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20).*$"
+    "regex": "^(19|20).*$",
+    "example": "2015"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2305,7 +2307,8 @@
    "field": "expyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20).*$"
+    "regex": "^(19|20).*$",
+    "example": "2028"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2636,7 +2639,8 @@
    "field": "risyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20).*$"
+    "regex": "^(19|20).*$",
+    "example": "2025"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2967,7 +2971,8 @@
    "field": "dobyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20).*$"
+    "regex": "^(19|20).*$",
+    "example": "1980"
    },
    "message": "coactupc_41",
    "lines": {
@@ -4008,7 +4013,8 @@
    "field": "actssn1",
    "kind": "pattern",
    "params": {
-    "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$"
+    "regex": "^(?!000$|666$|9[0-9][0-9]$)[0-9]{3}$",
+    "example": "123"
    },
    "message": "coactupc_23",
    "lines": {
@@ -4257,7 +4263,8 @@
    "field": "acsfnam",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "Ada"
    },
    "message": "coactupc_8",
    "lines": {
@@ -4327,7 +4334,8 @@
    "field": "acslnam",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "Lovelace"
    },
    "message": "coactupc_8",
    "lines": {
@@ -4397,7 +4405,8 @@
    "field": "acsstte",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "NY"
    },
    "message": "coactupc_8",
    "lines": {
@@ -4467,7 +4476,8 @@
    "field": "acscity",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "New York"
    },
    "message": "coactupc_8",
    "lines": {
@@ -4537,7 +4547,8 @@
    "field": "acsctry",
    "kind": "pattern",
    "params": {
-    "regex": "^[A-Za-z ]*$"
+    "regex": "^[A-Za-z ]*$",
+    "example": "USA"
    },
    "message": "coactupc_8",
    "lines": {
@@ -4574,7 +4585,8 @@
    "kind": "pattern",
    "params": {
     "regex": "^[A-Za-z ]*$",
-    "allow_blank": true
+    "allow_blank": true,
+    "example": "M"
    },
    "message": "coactupc_8",
    "lines": {

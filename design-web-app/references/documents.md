@@ -113,7 +113,7 @@ signed?, format?}` (`signed`: a sign may be typed; `format`: `numval` or `numval
 FUNCTION TEST-NUMVAL / TEST-NUMVAL-C: spaces around, a leading or trailing sign, a decimal point, and for `numval-c` a
 currency sign, comma separators, CR / DB; absent: digits with an optional decimal point, and a sign when signed);
 `date` `{format, parts?}` (`format` as the program's date check states it, e.g. `YYYYMMDD` for a call to a date
-service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex}` (the whole value must match it); `custom` `{description}`. Every
+service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex, example}` (the whole value must match it, S29: a test of the first characters is `^(19|20).*$`; only syntax JavaScript reads the same way, no `(?P...)`, lookbehind, atomic or possessive groups, inline flags; `example` a value the program's check accepts, no longer than the field, which the regex matches whole: validate.py refuses a regex that does not compile, uses other syntax, or misses its example, and an example longer than the field); `custom` `{description}`. Every
 kind but `required` and `custom` also takes `allow_blank` (true: a blank value passes, the program checks only a
 non-blank one, e.g. a selection column left empty).
 A rule's message may hold `{NAME}`, a field the program puts in it (STRING ... FUNCTION TRIM(NAME) ...): the rule's

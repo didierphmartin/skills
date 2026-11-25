@@ -1223,7 +1223,7 @@ def test_card_list_filters_are_query_parameters(approved):
     first = ops["list"]["conversation"]["exchanges"][0]
     assert {"map_field": "ACCTSID", "from": "request.acctsid"} in first["fields_from"]
     rules = {r["field"]: r for r in card_form(design, "cards")["rules"] if r["origin"] == "program"}
-    assert rules["acctsid"]["params"] == {"regex": "^[0-9]{11}$", "allow_blank": True}
+    assert rules["acctsid"]["params"] == {"regex": "^[0-9]{11}$", "allow_blank": True, "example": "00000000002"}
     assert rules["cardsid"]["operations"] == ["cards.list"]
     get = api_of(design)["paths"]["/cards"]["get"]
     params = {p["name"]: p for p in get["parameters"] if "name" in p}
@@ -1337,7 +1337,7 @@ def test_card_update_conversation_and_version(approved):
     assert ("expmon", "range", {"min": 1, "max": 12}, ["cards.update"]) in rules
     assert ("expyear", "range", {"min": 1950, "max": 2099}, ["cards.update"]) in rules
     assert ("crdstcd", "in", {"values": ["Y", "N"]}, ["cards.update"]) in rules
-    assert ("acctsid", "pattern", {"regex": "^[0-9]{11}$"}, ["cards.read_for_update"]) in rules
+    assert ("acctsid", "pattern", {"regex": "^[0-9]{11}$", "example": "00000000001"}, ["cards.read_for_update"]) in rules
     assert card_form(design, "card_update")["first_failure_only"] == ["prog:COCRDUPC"]
     for mid in ("Record changed by some one else. Please review", "Could not lock record for update"):
         assert "cards.update" in next(m for m in R["messages"] if m["text"] == mid

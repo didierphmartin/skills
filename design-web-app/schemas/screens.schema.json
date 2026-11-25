@@ -1068,12 +1068,18 @@
                       "params": {
                         "type": "object",
                         "required": [
-                          "regex"
+                          "regex",
+                          "example"
                         ],
                         "properties": {
                           "regex": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "matched against the whole value (S29), in syntax JavaScript reads the same way: no (?P...), lookbehind, atomic or possessive groups, inline flags"
+                          },
+                          "example": {
+                            "type": "string",
+                            "description": "a value the program's check accepts, no longer than the field: the regex matches it whole"
                           },
                           "allow_blank": {
                             "type": "boolean",
