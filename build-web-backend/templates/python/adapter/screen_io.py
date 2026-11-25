@@ -17,6 +17,9 @@ converted project's `handlers.run` with
   4 characters allocated when the session starts, unique among the live sessions: adapter/work.py Sessions, R39),
   its temporary storage and transient data queues (kept per session across requests),
   APPLID / SYSID (settings), and the unit of work as the task's commit collaborator.
+An exchange the user confirms (`confirms`, C1: an update's changes before its save key) lets the next run only when
+the program shows its confirmation message (`confirm_message`): else its own checks answered, and the operation is
+NotConfirmed (422) with the program's message, nothing after it run.
 An XCTL to a program of the converted project runs it in the same task and unit of work (same transaction id and
 key, no screen input); an XCTL to a program the converted project does not hold ends the task there (logged).
 Each task commits when its XCTL chain ends (a later exchange's abend does not undo it); the last one once the
@@ -25,7 +28,9 @@ refusal, an error) rolls it back by each store's and queue's recoverability (ada
 
 The response is read from the last exchange's own program: the map fields `result.fields` names (those of the
 API document's response), its message and information line (trailing spaces dropped, null when not sent), a list's rows (the screen
-list's rows that hold a value) and its cursors, a read's version token, the form of a conditional transfer.
+list's rows that hold a value) and its cursors (no next one when the program's end-of-list flag says so,
+`paging.end_when`, else after a short page; no previous one on the page the list started from, counted in the
+cursor), a read's version token, the form of a conditional transfer.
 The sign-on (auth.json login): the typed password is verified against the stored hash before the program reads
 the user (as the program compares it: compare_as), the program's transfer to another program is a sign-on (the
 JWT's claims are read from the COMMAREA it passed, trailing spaces dropped: R37), staying on its screen is a
@@ -146,14 +151,12 @@ class ScreenIO:
         self.sessions = Sessions(self.new_ts, getattr(self.handlers, "TD_DEFINITIONS", {}) or {},
                                  idle_seconds=s.SESSION_IDLE_SECONDS, limit=s.SESSION_LIMIT)
         self._layouts: dict = {}
-        for op in self.design.operations.values():      # a transaction that cannot be chosen stops the start
+        for op in self.design.operations.values():      # what cannot be placed or chosen stops the start
             if op.program in self.handlers.PROGRAMS:
                 try:
                     self.layout(op.program, self._fields(op, op.program))
                 except LayoutError as e:
-                    # the operation's COMMAREA cannot be placed: that operation answers 500 naming it (run), the
-                    # others serve
-                    log.error("%s: %s", op.ref, e)
+                    raise RuntimeError(f"{op.ref}: {e}") from None
                 try:
                     self.design.transid_of(op.program)
                 except ValueError as e:
@@ -172,7 +175,7 @@ class ScreenIO:
             return None
         k = (program, fields)
         if k not in self._layouts:
-            self._layouts[k] = Layout(self.handlers, program, set(fields))
+            self._layouts[k] = Layout(self.handlers, program, set(fields), self.design.commareas.get(program))
         return self._layouts[k]
 
     def _source(self, src: str, call, ctx) -> tuple[str | None, bool]:
@@ -292,15 +295,16 @@ class ScreenIO:
             raise errors.NotAvailable(f"{call.operation}: no such operation in design/resources.json")
         if op.program not in self.handlers.PROGRAMS:
             raise errors.NotAvailable(f"{call.operation}: its program {op.program} is not in the converted project")
-        ctx = {"cursor": {}, "version": {}, "direction": None}
+        ctx = {"cursor": {}, "version": {}, "direction": None, "page": 0}
         if op.kind == "list" and call.cursor:
             try:
                 c = self.signer.verify("cursor", call.cursor)
             except BadToken as e:
                 raise errors.InvalidRequest(f"cursor: {e}", {"cursor": str(e)}) from None
-            if c.get("op") != op.ref or c.get("dir") not in ("next", "previous"):
+            if c.get("op") != op.ref or c.get("dir") not in ("next", "previous") or \
+                    not isinstance(c.get("page"), int):
                 raise errors.InvalidRequest("cursor: not a cursor of this list", {"cursor": "not of this list"})
-            ctx["cursor"], ctx["direction"] = dict(c.get("keys") or {}), c["dir"]
+            ctx["cursor"], ctx["direction"], ctx["page"] = dict(c.get("keys") or {}), c["dir"], c["page"]
         if op.uses_version:
             ctx["version"] = self._version(op, call)
         with self.sessions.use(call.session_id) as state, Session(self.engine) as db:
@@ -330,9 +334,6 @@ class ScreenIO:
                 uow.finish()
             except errors.SignOnRefused:
                 raise
-            except LayoutError as e:
-                uow.rollback()
-                raise errors.ApiError(str(e)) from None
             except BaseException:
                 uow.rollback()      # by each store's and queue's recoverability (an abend's: already done)
                 raise
@@ -358,7 +359,28 @@ class ScreenIO:
                               uow, state, call)
             if chain.abend:
                 break
+            if x.get("confirms"):
+                self._confirmed(op, x, chain, uow)
         return chain
+
+    def _confirmed(self, op, x, chain, uow) -> None:
+        """An exchange the user confirms (C1): what follows runs only when the program shows its confirmation
+        message (`confirm_message`, in its map field); else its own checks answered: its task ended normally (its
+        work committed, R27) and the operation is 422 not_confirmed with the program's message, nothing after it
+        run."""
+        cm = x["confirm_message"]
+        m = self.design.messages.get(cm["id"])
+        if m is None:
+            raise errors.ApiError(f"{op.ref}: the confirmation message {cm['id']} is no message of "
+                                  "design/resources.json")
+        out_map = chain.own.map_output or {}
+        shown = _shown(out_map.get(cm["map_field"]))
+        if shown is not None and shown == m["text"].rstrip(" "):
+            return
+        uow.finish()
+        said = [_shown(out_map.get(f)) for f in (op.result.get("message"), op.result.get("info_message")) if f]
+        raise errors.NotConfirmed(next((t for t in said if t), None)
+                                  or f"{chain.runs[0][0]} did not confirm the change (it showed no message)")
 
     def _exchanges(self, op, ctx):
         if ctx["direction"]:
@@ -513,20 +535,29 @@ class ScreenIO:
                 rows.append(row)
         size = op.paging["page_size"]
         end = len(rows) < size                    # a page shorter than the screen's: the browse reached the end
+        # the pages this list went through from its first one (the cursor counts them): page 0 is the first
+        page = 0 if ctx["direction"] is None else ctx["page"] + (1 if ctx["direction"] == "next" else -1)
 
         def cursor(direction):
             keys = {k["key"]: self._read_back(op, program, res.commarea, k["field"])
                     for k in op.paging.get(f"{direction}_from") or []}
-            return self.signer.sign("cursor", {"op": op.ref, "dir": direction, "keys": keys})
+            return self.signer.sign("cursor", {"op": op.ref, "dir": direction, "keys": keys, "page": page})
         d = ctx["direction"]
         out = {"rows": rows}
-        # forward (the first page, a next page): no next page after a short one; backward: no next page only when
-        # nothing is shown. No previous page before the first page, nor before a short page read backward.
+        # the program's end-of-list flag, when the design names it (C5): no next page exactly when it says so.
+        # Without it: forward (the first page, a next page), no next page after a short one; backward, no next page
+        # only when nothing is shown. No previous page on the first page (the one the list started from, back on it
+        # too), nor before a short page read backward.
         if "next_cursor" in op.response:
-            last = (not rows) if d == "previous" else end
+            flag = op.paging.get("end_when")
+            if flag:
+                v = self._read_back(op, program, res.commarea, flag["field"])
+                last = v in flag["values"] or v.rstrip(" ") in [x.rstrip(" ") for x in flag["values"]]
+            else:
+                last = (not rows) if d == "previous" else end
             out["next_cursor"] = None if last else cursor("next")
         if "previous_cursor" in op.response:
-            first = d is None or (d == "previous" and end)
+            first = page <= 0 or (d == "previous" and end)
             out["previous_cursor"] = None if first else cursor("previous")
         return out
 

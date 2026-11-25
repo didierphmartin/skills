@@ -321,22 +321,6 @@ out["r"] = [r.status_code, r.json()]
     assert status == 422 and body["code"].startswith("Refused") and "DUMP TRANSACTION" in body["message"].upper()
 
 
-def test_an_operation_whose_commarea_cannot_be_placed_answers_500_and_the_others_serve(venv, carddemo, tmp_path):
-    """The account update keeps its own COMMAREA area after the shared one (DFHCOMMAREA(LENGTH OF ... + 1:)), which
-    the adapter does not place yet: that operation answers 500 naming the fields, the start is not stopped and the
-    users' operations serve (the adapter on accounts is slice 2's next step)."""
-    c = case("COUSR00C", "first-entry")
-    got = run_api(venv, carddemo, tmp_path, seeded(c) + """
-r = api.get("/accounts/00000000001/read_for_update", headers=U)
-out["update_read"] = [r.status_code, r.json()]
-out["users"] = api.get("/users", headers=A).status_code
-""")
-    status, body = got["update_read"]
-    assert status == 500 and body["code"] == "internal_error" and "COACTUPC" in body["message"], body
-    assert "ACUP-OLD-ACCT-ID-X" in body["message"]
-    assert got["users"] == 200
-
-
 def test_the_account_view_returns_the_programs_message_and_information_line(venv, carddemo, tmp_path):
     """S14: COACTVWC (the account view, offered to the regular role) runs: an account in no cross-reference record
     gets the program's message (COACTVWC case enter-not-in-xref) and its information line."""
@@ -367,25 +351,3 @@ out["tampered"] = [api.get("/accounts/00000000001", headers={"Authorization": ta
                    api.put("/accounts/00000000001", headers={"Authorization": tampered}, json={}).status_code]
 """)
     assert got["expired"] == [401] and got["tampered"] == [401, 401]
-
-
-def test_card_operations_whose_commarea_cannot_be_placed_answer_500(venv, carddemo, tmp_path):
-    """S11 on the card programs: the list keeps its paging keys and the update its fetched values in their own
-    COMMAREA area after the shared one (DFHCOMMAREA(LENGTH OF ... + 1:)), which the adapter does not place yet: those
-    operations answer 500 naming the fields, and the start is not stopped (Task 6 places the area)."""
-    c = case("COUSR00C", "first-entry")
-    got = run_api(venv, carddemo, tmp_path, seeded(c) + """
-r = api.get("/cards", headers=U)
-out["list"] = [r.status_code, r.json()]
-r = api.get("/cards/4000000000000001/read_for_update", headers=U, params={"acctsid": "00000000001"})
-out["update_read"] = [r.status_code, r.json()]
-out["users"] = api.get("/users", headers=A).status_code
-out["admin_cards"] = api.get("/cards", headers=A).status_code
-""")
-    status, body = got["list"]
-    assert status == 500 and body["code"] == "internal_error" and "COCRDLIC" in body["message"], body
-    assert "WS-CA-NEXT-PAGE-IND" in body["message"]
-    status, body = got["update_read"]
-    assert status == 500 and "COCRDUPC" in body["message"] and "CCUP-OLD-ACCTID" in body["message"], body
-    assert got["users"] == 200
-    assert got["admin_cards"] == 403                     # S3: the admin menu offers no card program

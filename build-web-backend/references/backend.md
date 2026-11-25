@@ -350,10 +350,12 @@ values). Nothing in it names an application: every name comes from `design/` and
   `version.`, `claim.` and `session.id` byte for byte), then every claim's field the JWT's value, padded to the
   field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
   refuses a `state_from` on a claim's field). A later exchange starts from the
-  COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A field the
-  storage does not hold once, or fields in no single item, are logged at the start and that operation answers 500
-  naming them; the other operations serve (S11: a program keeping its own COMMAREA area after the shared one, moved
-  by reference modification, is not placed yet; once the layout places such an area, the start fails fast again).
+  COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A program
+  whose COMMAREA is several items laid end to end (`resources.json` `commareas`: it reads `DFHCOMMAREA(start:length)`
+  into each, e.g. the shared area then its own after it, and returns them at the same places) has each field
+  placed at its part's offset plus its offset in that item, and starts from each item's fresh bytes at its place. A
+  field the storage does not hold once, or fields in no single item (nor in the parts), stop the start, naming the
+  operation and the fields.
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
@@ -405,12 +407,22 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
   (null when not sent);
 - a list's `rows`: the `screens.json` list's rows that hold a value (each column under its `to`); `next_cursor`
   and `previous_cursor` carry the paging keys (`next_from` / `previous_from`, read from the COMMAREA the program
-  returned) and the direction, signed: no next page after a page shorter than the screen's (the program reached
-  the end of the store) or, going back, after an empty one; no previous page before the first page or before a
-  short page read backward. A cursor this server did not sign, or of another list, is 400;
+  returned), the direction and the page's place from the first one, signed. No next page exactly when the
+  program's end-of-list flag says so (`paging.end_when`, C5: the field holds one of its values); without one, after
+  a page shorter than the screen's (the program reached the end of the store) or, going back, after an empty one.
+  No previous page on the page the list started from (its first page, and that page again after going back to it:
+  S17), nor before a short page read backward. A list started from typed filters (its query parameters, typed
+  through the exchange's `fields_from`; the server never checks them) keeps them in its cursor keys, so it pages
+  both ways. A cursor this server did not sign, or of another list, is 400;
 - a read's `version` (when it has one): the values it keeps (`version[]`, from its COMMAREA), signed and bound to
   the read and the record's key; the update replays them (`version.<v>`) so the program's own "changed since
   read" check runs; a token not signed here, of another read or another record is 409 `stale_version`;
+- an update's exchange the user confirms (`confirms`, C1; e.g. the changes before the save key, one call running
+  both in one task chain, R27): the exchanges after it run only when the program shows its `confirm_message` in
+  that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
+  operation is 422 `not_confirmed` with the program's message (`result.message`, else its information line):
+  nothing after that exchange ran, its own task ended normally. A failure the save itself meets (the record
+  changed since the read, or gone when it is locked for update) is the program's message on its own screen (200);
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.
 - **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
@@ -419,7 +431,8 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
   with its message. That refusal is the program's normal end on its own screen: its task's work (e.g. a failed
   attempt it records) is committed first (R35), as CICS commits at a task's normal end.
 
-**Errors:** an abend is 500 `ABEND` with its code; a runtime refusal (a command the translation does not run, a
+**Errors:** an abend is 500 `ABEND` with its code; a confirmation the program did not give is 422
+`not_confirmed` with its message; a runtime refusal (a command the translation does not run, a
 value it cannot hold) is raised as it is (422, its kind); a program or store the converted project lacks is 501;
 whatever the documents do not say how to read (a TRANSID no transaction names, a transfer the design does not
 expect) is 500 naming it. The adapter needs `JWT_SECRET` (32 bytes) when an operation has a cursor or a version
