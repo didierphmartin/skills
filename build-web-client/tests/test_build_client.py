@@ -200,14 +200,19 @@ def test_routes_and_the_login(built):
     assert L["next_when"] == [{"claim": "role", "values": ["A"], "unknown": False, "form": "admin_menu"},
                               {"claim": None, "values": None, "unknown": False, "form": "main_menu"}]
     assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
-    assert L["access"] == {"admin": ["admin_menu", "users"], "user": ["main_menu"]}
+    assert L["access"] == {"admin": ["admin_menu", "users"],
+                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update"]}
     ops = m["operations"]
     assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
         ("POST", "/session")
     assert {r: (o["method"], o["path"]) for r, o in ops.items() if not o["sign_on"]} == {
         "users.list": ("GET", "/users"), "users.create": ("POST", "/users"), "users.read": ("GET", "/users/{key}"),
         "users.update": ("PUT", "/users/{key}"), "users.delete": ("DELETE", "/users/{key}"),
-        "users.read_for_delete": ("GET", "/users/{key}/read_for_delete")}     # R36: the delete program's own read
+        "users.read_for_delete": ("GET", "/users/{key}/read_for_delete"),    # R36: the delete program's own read
+        "accounts.read": ("GET", "/accounts/{key}"), "accounts.update": ("PUT", "/accounts/{key}"),
+        "accounts.read_for_update": ("GET", "/accounts/{key}/read_for_update"),
+        "cards.list": ("GET", "/cards"), "cards.read": ("GET", "/cards/{key}"), "cards.update": ("PUT", "/cards/{key}"),
+        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update")}
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -259,8 +264,9 @@ def test_menus_and_not_available_options(built):
         ("4", "users", "read_for_delete")]
     assert [(u["option"], u["label"]) for u in admin["unavailable"]] == [
         ("5", "Transaction Type List/Update (Db2)"), ("6", "Transaction Type Maintenance (Db2)")]
-    assert [u["option"] for u in main["unavailable"]] == [str(i) for i in range(1, 12)]
-    assert main["unavailable"][0]["label"] == "Account View"
+    # options 1-5 and 8 lead to programs of the model left out of the approved slice (no form, not offered)
+    assert [u["option"] for u in main["unavailable"]] == ["6", "7", "9", "10", "11"]
+    assert main["unavailable"][0]["label"] == "Transaction List"
     assert admin["screens"][0]["lists"] == []          # the option table is the navigation, not a list
     assert all(set(u) == {"option", "label"} for f in m["forms"] for u in f["unavailable"])
     R = json.loads((DESIGNS["carddemo"] / "resources.json").read_text())
@@ -277,9 +283,14 @@ def test_row_actions_replace_the_selection_column(built):
     assert [c["name"] for c in lst["columns"]] == ["usrid", "fname", "lname", "utype"]
     assert lst["actions"] == [
         {"label": "Update", "values": ["U", "u"], "form": "users", "entry": "read_for_update", "key_from": "usrid",
-         "field": "usridin"},
+         "field": "usridin", "fill": []},
         {"label": "Delete", "values": ["D", "d"], "form": "users", "entry": "read_for_delete", "key_from": "usrid",
-         "field": "usridin"}]
+         "field": "usridin", "fill": []}]
+    cards = next(li for s in form(app_model(built["carddemo"]), "cards")["screens"] for li in s["lists"])
+    assert [c["name"] for c in cards["columns"]] == ["acctno", "crdnum", "crdsts"]
+    assert [(a["label"], a["form"], a["entry"], a["key_from"], a["field"], a["fill"]) for a in cards["actions"]] == [
+        ("View", "card_view", "read", "crdnum", "cardsid", [{"column": "acctno", "field": "acctsid"}]),
+        ("Update", "card_update", "read_for_update", "crdnum", "cardsid", [{"column": "acctno", "field": "acctsid"}])]
 
 
 def test_refuses_a_required_input_no_field_fills(tmp_path, capsys):
@@ -321,7 +332,9 @@ def test_validators_are_the_design_rules_with_their_messages(built):
         want = [r["message"] if r["message"] is not None else build.DEFAULT_MESSAGE[r["kind"]](r["params"])
                 for r in build.form_rules(f, app_model(built["carddemo"])["operations"])]
         assert got == want, f["name"]
-        assert {r["message"] for r in f["rules"] if r["message"]} <= set(got)
+        # the design's message, each {NAME} replaced by the literal the program moves there (S12)
+        assert {build.with_values(r["message"], r.get("message_values")) for r in f["rules"] if r["message"]} <= set(got)
+        assert not any("{" in m for m in got if m)
     others = {m["text"] for m in R["messages"]} - rule_texts
     assert "User not found. Try again ..." in others and "User ID already exist..." in others
     every = "\n".join(p.read_text() for p in (built["carddemo"] / "src" / "validation").glob("*.ts"))
@@ -367,7 +380,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 7
+    assert text.count('as unknown as Call,') == 14
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -398,6 +411,18 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
         assert any("a 401 on any call but the sign-on shows the login form" in n for n in names)
         assert any("a screen starts with its own fields empty" in n for n in names)
         assert any("sign_on.test.ts" in n and "userid required gives its message" in n for n in names)
+        for title in ("test_signed_decimal_and_date_rules_block_the_call",
+                      "the update asks the program's confirmation before sending",
+                      "filters are sent as query parameters and their rules run first",
+                      "a row action opens another form with the key and runs its read",
+                      "a view entry has no input",
+                      "a changed-since-read answer shows the program's message",
+                      "a field the update does not send is shown only once the record is read",
+                      "a bytes value shows as text and goes back as it came unless edited"):
+            assert any(n.endswith(f"> {title}") for n in names), title
+        assert any("accounts.test.ts" in n and "date gives the program message of each failure kind" in n
+                   for n in names)
+        assert any("accounts.test.ts" in n and "decimal takes its sign and form only" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]
         assert any("sends the same per-tab session id" in n for n in names)
@@ -418,8 +443,10 @@ def fixture_names():
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
+               "cards",                            # English word (the client shows a list as cards on phones)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
-               "read_for_update"}                  # the converted runtime's KeyedStore call
+               "read_for_update",                  # the converted runtime's KeyedStore call
+               "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)
     names, texts, maps = set(), set(), set()
     for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
@@ -464,6 +491,10 @@ def test_no_fixture_name_in_the_three_skills():
     names live in tests and fixtures only."""
     names, texts = fixture_names()
     assert {"COSGN00C", "ORDLIST", "USRSEC", "ORDERS", "OLOG"} <= set(names)      # the fixtures were read
+    # every program of every fixture design's forms is looked for (slice 2's among them), read from the designs
+    programs = {p.split(":", 1)[1] for d in [*DESIGNS.values(), KEEPER, GATE]
+                for f in json.loads((d / "screens.json").read_text())["forms"] for p in f["programs"]}
+    assert len(programs) > 7 and programs <= set(names), sorted(programs - set(names))
     hits = []
     for skill in SKILLS:
         files = [skill / "SKILL.md", *(skill / "scripts").rglob("*.py"), *(skill / "references").rglob("*.md"),
@@ -475,3 +506,144 @@ def test_no_fixture_name_in_the_three_skills():
             hits += [f"{where} names {n}" for n in sorted(names) if names[n].search(text)]
             hits += [f"{where} holds the message {t!r}" for t in sorted(texts) if len(t) >= 8 and t in text]
     assert not hits, "\n".join(hits)
+
+
+def test_a_rule_message_takes_the_values_the_program_moves():
+    """S12: a message the program builds with STRING over a field ({NAME}) shows the literal the design cites for
+    it: the client's message reads as the program's."""
+    f = {"name": "x", "rules": [
+        {"field": "a", "kind": "required", "params": {}, "message": "{VAR-NAME} must be supplied.", "origin": "program",
+         "lines": {"unit": "u", "from": 5, "to": 6}, "operations": ["r.x"],
+         "message_values": [{"name": "VAR-NAME", "value": "Account Status", "lines": {"unit": "u", "from": 4, "to": 4},
+                             "model_ids": ["u#VAR-NAME"], "evidence": ["ev:000000000001"]}]}]}
+    (rule,) = build.form_rules(f, {"r.x": {}})
+    assert rule["message"] == "Account Status must be supplied."
+
+
+# --------------------------------------------------------------------------- slice 2: accounts and cards
+
+
+def approve_doc(design, name, doc):
+    """Write an edited design document and its hash into approved_hash (as if approved so)."""
+    (design / name).write_text(json.dumps(doc, indent=1))
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    D["approved_hash"][name] = build._validate_module().document_hash(doc)
+    d.write_text(json.dumps(D, indent=1))
+
+
+def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
+    """C1: an operation with a confirming exchange carries the program's own message (x-confirm); C4: a list's
+    filters with the ids of their rules (S21); a field's keyboard from its x-cobol-type or rules (a signed amount
+    gets the full keyboard: a number pad has no minus)."""
+    m = app_model(built["carddemo"])
+    ops = m["operations"]
+    assert ops["accounts.update"]["confirm"] == {"message": "coactupc_29", "text": "Changes validated.Press F5 to save"}
+    assert ops["cards.update"]["confirm"]["text"] == "Changes validated.Press F5 to save"
+    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.update", "cards.update"]
+    cards = next(li for s in form(m, "cards")["screens"] for li in s["lists"])
+    assert cards["filters"] == [{"field": "acctsid", "query": "acctsid", "rules": ["account_filter_digits"]},
+                                {"field": "cardsid", "query": "cardsid", "rules": ["card_filter_digits"]}]
+    upd = next(s for s in form(m, "accounts")["screens"] if s["primary"] == "update")
+    modes = {f["name"]: f["mode"] for f in upd["fields"]}
+    assert (modes["acctsid"], modes["opnmon"], modes["acrdlim"], modes["acsfnam"]) == ("numeric", "numeric", None, None)
+    text = (built["carddemo"] / "src" / "validation" / "accounts.ts").read_text()
+    assert 'test: decimal(12, 2, false, true, "numval-c") }' in text
+    assert 'parts: ["opnyear", "opnmon", "opnday"]' in text
+    assert 'test: date("YYYYMMDD", false, {"day_31": "Open Date:Cannot have 31 days in this month.", ' in text
+    assert 'ids: ["account_filter_digits"]' in (built["carddemo"] / "src" / "validation" / "cards.ts").read_text()
+
+
+def test_a_message_with_a_run_time_value_is_never_the_clients():
+    """S13: a {NAME} no literal fills (a value the program computes, e.g. a date service's codes) leaves the rule
+    the client's default message, and a date failure kind with one is not shown; the others are, filled (S12)."""
+    values = [{"name": "V", "value": "Due Date"}]
+    f = {"name": "x", "rules": [
+        {"field": "y", "kind": "date", "origin": "program", "lines": {"unit": "u", "from": 1, "to": 2},
+         "operations": ["r.x"], "message": "{V} error {SEV}", "message_values": values,
+         "params": {"format": "YYYYMMDD", "parts": ["y", "m", "d"],
+                    "messages": {"day_31": "{V}: no 31st", "february_29": "{V}: {CODE}"}}},
+        {"field": "z", "kind": "required", "origin": "program", "lines": {"unit": "u", "from": 3, "to": 3},
+         "operations": ["r.x"], "message": "{V} must be supplied.", "message_values": values, "params": {}}]}
+    date_rule, required = build.form_rules(f, {"r.x": {}})
+    assert date_rule["message"] == "A date as YYYYMMDD"
+    assert date_rule["params"]["messages"] == {"day_31": "Due Date: no 31st"}
+    assert required["message"] == "Due Date must be supplied."
+
+
+def test_a_row_action_fill_its_entry_does_not_send_is_refused(tmp_path, capsys):
+    """S18: a `fill` field that is not an input the target entry sends would drop the row's value: refused, as the
+    key field is."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    S["forms"][i]["lists"][0]["actions"][0]["fill"][0]["field"] = "crdname"
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and not (tmp_path / "client").exists()
+    assert (f"screens.json/forms/{i}/lists/rows/actions/0/fill/0: crdname is not an input of the screen of "
+            "card_view/read that the entry sends: the row's acctno would be dropped") in out
+
+
+def test_a_filter_the_list_does_not_send_is_refused(tmp_path, capsys):
+    """C4: a filter field the list's operation does not take as a query parameter, or a rule id that is not the
+    form's, would filter or check nothing: refused."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    S["forms"][i]["lists"][0]["filters"][0]["field"] = "pageno"
+    S["forms"][i]["lists"][0]["filters"][1]["rules"] = ["no_such_rule"]
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert (f"screens.json/forms/{i}/lists/rows/filters/0: pageno is no query parameter the list's operation takes "
+            "from the form: the filter would not be sent") in out
+    assert f"screens.json/forms/{i}/lists/rows/filters/1: rule 'no_such_rule' is not a rule of the form" in out
+
+
+def test_a_confirmation_without_its_text_is_refused(tmp_path, capsys):
+    """S30: an x-confirm with no text would send the update unconfirmed, and one holding a value the program fills
+    at run time cannot be shown: both refused, naming the operation."""
+    for text, expect in [(None, "openapi.yaml/paths/{p}/put/x-confirm: accounts.update confirms with no text: the "
+                                "program's confirmation message is needed before the call"),
+                         ("Press {WS-KEY} to save", "openapi.yaml/paths/{p}/put/x-confirm: the confirmation of "
+                          "accounts.update holds a value the program fills at run time ('Press {WS-KEY} to save'): "
+                          "the client cannot show it")]:
+        design = copy_design("carddemo", tmp_path / str(bool(text)))
+        api = yaml.safe_load((design / "openapi.yaml").read_text())
+        confirm = api["paths"]["/accounts/{key}"]["put"]["x-confirm"]
+        if text is None:
+            del confirm["text"]
+        else:
+            confirm["text"] = text
+        approve_api(design, api)
+        code, out = run_build(design, tmp_path / str(bool(text)) / "client", capsys)
+        assert code == 1 and expect.replace("{p}", "/accounts/{key}") in out, out
+
+
+def test_a_pattern_rule_without_an_example_is_refused(tmp_path, capsys):
+    """S29: every pattern rule carries an example the generated tests prove it accepts."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    j = next(k for k, r in enumerate(S["forms"][i]["rules"]) if r["kind"] == "pattern")
+    del S["forms"][i]["rules"][j]["params"]["example"]
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert (f"screens.json/forms/{i}/rules/{j}/params: form cards, field acctsid: a pattern rule needs an example "
+            "(S29: a value it accepts, which the generated tests check)") in out
+
+
+def test_the_generated_tests_prove_each_pattern_accepts_its_example(built):
+    """S29: each pattern rule's generated test checks its example is accepted (and a value it refuses gets its
+    message)."""
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    patterns = [(f["name"], r) for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern"]
+    assert len(patterns) == 24
+    for name, r in patterns:
+        tests = (built["carddemo"] / "src" / "validation" / f"{name}.test.ts").read_text()
+        assert re.search(rf"expect\(checkRule\(rules\[\d+\], {re.escape(json.dumps(r['params']['example']))}\)\)"
+                         r"\.toBeNull\(\);", tests), (name, r["field"])
+    accounts = (built["carddemo"] / "src" / "validation" / "accounts.test.ts").read_text()
+    assert 'expect(checkRule(rules[' in accounts and '"2015")).toBeNull();' in accounts

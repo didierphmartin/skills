@@ -1,10 +1,8 @@
 ---
 name: design-web-app
-description: "Design the client-server web application of a COBOL/CICS application from its codemap transformation model (an export folder with model.json, order.json, units/, types/, screens/): which resources and CRUD operations the screen programs perform, which web forms the terminal screens become, the data-entry validation rules, the login form (or none). Writes the language-neutral design documents (resources.json, entities.json, screens.json, auth.json, decisions.json) that build-web-backend and build-web-client read, and stops for a person's approval. USE THIS when the user, or a workflow node, asks to turn a CICS/BMS application into a web application, a REST API plus web forms, or to design that application, and a codemap model of it exists. The scripts own everything deterministic; you are asked for judgment one bundle at a time. Do NOT use for: converting the programs to another language (convert-to-python, convert-to-java), generating the backend or the client (build-web-backend, build-web-client), building the model itself (codemap)."
+description: "Design the client-server web application of a COBOL/CICS application from its codemap transformation model (an export folder with model.json, order.json, units/, types/, screens/): the resources and CRUD operations the screen programs perform, the web forms the terminal screens become, the validation rules, the login form (or none). Writes the language-neutral design documents (resources.json, entities.json, screens.json, auth.json, decisions.json) that build-web-backend and build-web-client read, and stops for approval. USE THIS when the user, or a workflow node, asks to turn a CICS/BMS application into a web application, a REST API plus web forms, or to design that application, and a codemap model of it exists. The scripts own everything deterministic; you give judgment one bundle at a time. Do NOT use for: converting the programs (convert-to-python, convert-to-java), generating the backend or the client (build-web-backend, build-web-client), building the model itself (codemap)."
 license: MIT
-requires-skills: []
 dependencies: [jsonschema, PyYAML, openapi-spec-validator]
-uses-mcp: false
 metadata:
   version: 0.1.0
   origin: synergyAI custom

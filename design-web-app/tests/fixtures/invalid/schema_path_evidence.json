@@ -1,0 +1,12 @@
+{
+ "why": "a path cites its evidence",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/paths",
+   "value": [{"store": "file:PARTNAME", "index": "parts_by_name", "unique": false, "model_ids": ["file:PARTNAME", "file:PARTS"], "evidence": [], "decided_by": "review"}]
+  }
+ ],
+ "expect": "entities.json/entities/1/paths/0/evidence: needs at least 1 item"
+}

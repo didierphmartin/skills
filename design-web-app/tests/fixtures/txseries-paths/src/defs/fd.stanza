@@ -1,0 +1,16 @@
+* File definitions (FD), written from IBM's TXSeries 9.1 FD attribute list (r_file_defns): BaseName is "the name
+* of the file as it is known by the file server", IndexName "the server index name". ORDERS and ORDBYCUS name one
+* SFS file (BaseName orders on the same FileServer) through two of its indexes. Stanza form (unverified).
+ORDERS:
+	ResourceDescription="Orders"
+	ActivateOnStartup=yes
+	FileServer="/.:/cics/sfs/ordhost"
+	BaseName=orders
+	IndexName=ordidx
+
+ORDBYCUS:
+	ResourceDescription="Orders by customer"
+	ActivateOnStartup=yes
+	FileServer="/.:/cics/sfs/ordhost"
+	BaseName=orders
+	IndexName=ordcusidx

@@ -1,8 +1,8 @@
 // The validators of every rule kind, with the rule's message (generic: the rules here are made up).
 import { describe, expect, it } from 'vitest';
 import {
-  checkRule, date, decimal, length, numeric, oneOf, pattern, range, required, rulesFor, serverOnly, validate,
-  type Rule, type Test,
+  checkRule, date, decimal, length, numeric, oneOf, pattern, range, required, ruleValue, rulesFor, serverOnly,
+  validate, type Rule, type Test,
 } from '../runtime/rules';
 
 const rule = (test: Test, extra: Partial<Rule> = {}): Rule => ({
@@ -15,7 +15,13 @@ describe('rule kinds', () => {
     ['numeric', numeric(), ['', 'a1', '1.5', '-1'], ['0', '42']],
     ['numeric allow_blank', numeric(true), ['x'], ['', '7']],
     ['length', length(3, 2), ['abcd', 'a'], ['ab', 'abc']],
-    ['decimal', decimal(5, 2), ['1234', '1.234', 'x', '.'], ['123.45', '0', '-1.5', '.5']],
+    ['decimal', decimal(5, 2), ['1234', '1.234', 'x', '.', '-1.5', '1,000', '$1'], ['123.45', '0', '.5', ' 1.5 ']],
+    ['decimal signed', decimal(5, 2, false, true), ['- 1', '1-', '+-1'], ['-1.5', '+123.45']],
+    ['decimal numval signed', decimal(5, 2, false, true, 'numval'), ['1CR', '$1', '-1-'], [' - 1.5 ', '1.5-', '+1']],
+    ['decimal numval-c signed', decimal(12, 2, false, true, 'numval-c'),
+      ['12,34x.5', '$-1', '-1-', '1.234', '12345678901', 'CR'],
+      ['-$1,000.50', '$ 1,234.56 CR', '1,500.00-', ' + 1,500.00', '1db', '.5', '9999999999.99']],
+    ['decimal numval-c unsigned', decimal(12, 2, false, false, 'numval-c'), ['-1', '1CR'], ['$1,000.50']],
     ['date', date('YYYY-MM-DD'), ['2024-02-30', '2024/01/01', 'x'], ['2024-02-29']],
     ['date CCYYMMDD', date('CCYYMMDD'), ['20230229'], ['20240229']],
     ['date MM/DD/YY', date('MM/DD/YY'), ['13/01/24'], ['12/31/24']],
@@ -31,6 +37,28 @@ describe('rule kinds', () => {
       for (const v of good) expect(checkRule(rule(test), v), `${name} ${JSON.stringify(v)}`).toBeNull();
     });
   }
+});
+
+describe('a date the program checks itself', () => {
+  const messages = { day_31: 'no 31st', february_30: 'no Feb 30', february_29: 'not leap' };
+  const d = rule(date('YYYYMMDD', false, messages), { message: 'the date service refuses it' });
+  it('gives the program message of each failure kind it names, else the rule message', () => {
+    expect(checkRule(d, '20240631')).toBe('no 31st');
+    expect(checkRule(d, '20240230')).toBe('no Feb 30');
+    expect(checkRule(d, '20230229')).toBe('not leap');
+    expect(checkRule(d, '19000229')).toBe('not leap');
+    expect(checkRule(d, '20240229')).toBeNull();
+    expect(checkRule(d, '20240001')).toBe('the date service refuses it');
+    expect(checkRule(rule(date('YYYYMMDD')), '20240631')).toBe('the message');
+  });
+  it('checks a date typed apart from its parts, a short part as its number', () => {
+    const parts = rule(date('YYYYMMDD', false, messages), { field: 'y', parts: ['y', 'm', 'd'], params: { format: 'YYYYMMDD' } });
+    const fields = (y: string, m: string, dd: string) => ({ fields: { y, m, d: dd }, rows: {} });
+    const all = new Set(['y', 'm', 'd']);
+    expect(validate([parts], fields('2024', '2', '30'), all, 0)).toEqual({ y: 'no Feb 30' });
+    expect(validate([parts], fields('2024', '2', '9'), all, 0)).toEqual({});
+    expect(ruleValue(parts, { y: '2024', m: '2', d: '9' })).toBe('20240209');
+  });
 });
 
 describe('when rules run (R13)', () => {

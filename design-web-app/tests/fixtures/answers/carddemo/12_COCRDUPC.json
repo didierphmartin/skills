@@ -1,0 +1,1054 @@
+{
+ "program": "prog:COCRDUPC",
+ "operations": [
+  {
+   "operation": "cards.read_cocrdupc",
+   "name": "read_for_update",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       },
+       {
+        "map_field": "CARDSID",
+        "from": "request.cardsid"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+        "from": "literal: "
+       }
+      ],
+      "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it for changes, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "ACCTSID",
+       "to": "account_number"
+      },
+      {
+       "map_field": "CARDSID",
+       "to": "card_number"
+      },
+      {
+       "map_field": "CRDNAME",
+       "to": "embossed_name"
+      },
+      {
+       "map_field": "CRDSTCD",
+       "to": "active_status"
+      },
+      {
+       "map_field": "EXPMON",
+       "to": "expiry_month"
+      },
+      {
+       "map_field": "EXPYEAR",
+       "to": "expiry_year"
+      }
+     ],
+     "message": "ERRMSG",
+     "info_message": "INFOMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": [
+    {
+     "name": "change_action",
+     "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION"
+    },
+    {
+     "name": "old_account",
+     "field": "prog:COCRDUPC#CCUP-OLD-ACCTID"
+    },
+    {
+     "name": "old_card",
+     "field": "prog:COCRDUPC#CCUP-OLD-CARDID"
+    },
+    {
+     "name": "old_cvv",
+     "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD"
+    },
+    {
+     "name": "old_name",
+     "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME"
+    },
+    {
+     "name": "old_expiry_year",
+     "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR"
+    },
+    {
+     "name": "old_expiry_month",
+     "field": "prog:COCRDUPC#CCUP-OLD-EXPMON"
+    },
+    {
+     "name": "old_expiry_day",
+     "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY"
+    },
+    {
+     "name": "old_status",
+     "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD"
+    }
+   ],
+   "evidence": [
+    "ev:2077d4e66b05",
+    "ev:94c1e7647971",
+    "ev:b484d45475f7",
+    "ev:92d7b77c23c0"
+   ]
+  },
+  {
+   "operation": "cards.update",
+   "name": "update",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "version.old_account"
+       },
+       {
+        "map_field": "CARDSID",
+        "from": "request.cardsid"
+       },
+       {
+        "map_field": "CRDNAME",
+        "from": "request.crdname"
+       },
+       {
+        "map_field": "CRDSTCD",
+        "from": "request.crdstcd"
+       },
+       {
+        "map_field": "EXPMON",
+        "from": "request.expmon"
+       },
+       {
+        "map_field": "EXPYEAR",
+        "from": "request.expyear"
+       },
+       {
+        "map_field": "EXPDAY",
+        "from": "version.old_expiry_day"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+        "from": "version.change_action"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-ACCTID",
+        "from": "version.old_account"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-CARDID",
+        "from": "version.old_card"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD",
+        "from": "version.old_cvv"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME",
+        "from": "version.old_name"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR",
+        "from": "version.old_expiry_year"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-EXPMON",
+        "from": "version.old_expiry_month"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY",
+        "from": "version.old_expiry_day"
+       },
+       {
+        "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD",
+        "from": "version.old_status"
+       }
+      ],
+      "ends_when": "the program checks the changes and asks to press F5 to save them, or says why not (an input error, or no change)",
+      "confirms": true,
+      "confirm_message": {
+       "id": "cocrdupc_15",
+       "map_field": "INFOMSG"
+      }
+     },
+     {
+      "aid": "PF5",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "version.old_account"
+       },
+       {
+        "map_field": "CARDSID",
+        "from": "request.cardsid"
+       },
+       {
+        "map_field": "CRDNAME",
+        "from": "request.crdname"
+       },
+       {
+        "map_field": "CRDSTCD",
+        "from": "request.crdstcd"
+       },
+       {
+        "map_field": "EXPMON",
+        "from": "request.expmon"
+       },
+       {
+        "map_field": "EXPYEAR",
+        "from": "request.expyear"
+       },
+       {
+        "map_field": "EXPDAY",
+        "from": "version.old_expiry_day"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "the program reads the card for update, rewrites it when nobody changed it since the read and says so, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "ACCTSID",
+       "to": "account_number"
+      },
+      {
+       "map_field": "CARDSID",
+       "to": "card_number"
+      },
+      {
+       "map_field": "CRDNAME",
+       "to": "embossed_name"
+      },
+      {
+       "map_field": "CRDSTCD",
+       "to": "active_status"
+      },
+      {
+       "map_field": "EXPMON",
+       "to": "expiry_month"
+      },
+      {
+       "map_field": "EXPYEAR",
+       "to": "expiry_year"
+      }
+     ],
+     "message": "ERRMSG",
+     "info_message": "INFOMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "uses_version": "cards.read_cocrdupc",
+   "evidence": [
+    "ev:2077d4e66b05",
+    "ev:94c1e7647971",
+    "ev:432b7fd26899",
+    "ev:d7df35d5ed70",
+    "ev:b663805eb543"
+   ]
+  }
+ ],
+ "form": {
+  "name": "card_update",
+  "title": "Update Credit Card Details",
+  "labels": {
+   "trnname": "Tran",
+   "title01": null,
+   "curdate": "Date",
+   "pgmname": "Prog",
+   "title02": null,
+   "curtime": "Time",
+   "acctsid": "Account Number",
+   "cardsid": "Card Number",
+   "crdname": "Name on card",
+   "crdstcd": "Card Active (Y/N)",
+   "expmon": "Expiry (month)",
+   "expyear": "year",
+   "expday": null,
+   "infomsg": null,
+   "errmsg": null,
+   "fkeys": null,
+   "fkeysc": null
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Fetch",
+    "does": "entry",
+    "target": "read_cocrdupc"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF15": {
+    "label": "PF15",
+    "does": null,
+    "target": null
+   },
+   "PF5": {
+    "label": "Save",
+    "does": "entry",
+    "target": "update"
+   },
+   "PF17": {
+    "label": "PF17",
+    "does": null,
+    "target": null
+   },
+   "PF12": {
+    "label": "Cancel",
+    "does": "entry",
+    "target": "read_cocrdupc"
+   },
+   "PF24": {
+    "label": "PF24",
+    "does": null,
+    "target": null
+   },
+   "CLEAR": {
+    "label": "CLEAR",
+    "does": null,
+    "target": null
+   },
+   "PA1": {
+    "label": "PA1",
+    "does": null,
+    "target": null
+   },
+   "PA2": {
+    "label": "PA2",
+    "does": null,
+    "target": null
+   },
+   "PF1": {
+    "label": "PF1",
+    "does": null,
+    "target": null
+   },
+   "PF2": {
+    "label": "PF2",
+    "does": null,
+    "target": null
+   },
+   "PF4": {
+    "label": "PF4",
+    "does": null,
+    "target": null
+   },
+   "PF6": {
+    "label": "PF6",
+    "does": null,
+    "target": null
+   },
+   "PF7": {
+    "label": "PF7",
+    "does": null,
+    "target": null
+   },
+   "PF8": {
+    "label": "PF8",
+    "does": null,
+    "target": null
+   },
+   "PF9": {
+    "label": "PF9",
+    "does": null,
+    "target": null
+   },
+   "PF10": {
+    "label": "PF10",
+    "does": null,
+    "target": null
+   },
+   "PF11": {
+    "label": "PF11",
+    "does": null,
+    "target": null
+   },
+   "PF13": {
+    "label": "PF13",
+    "does": null,
+    "target": null
+   },
+   "PF14": {
+    "label": "PF14",
+    "does": null,
+    "target": null
+   },
+   "PF16": {
+    "label": "PF16",
+    "does": null,
+    "target": null
+   },
+   "PF18": {
+    "label": "PF18",
+    "does": null,
+    "target": null
+   },
+   "PF19": {
+    "label": "PF19",
+    "does": null,
+    "target": null
+   },
+   "PF20": {
+    "label": "PF20",
+    "does": null,
+    "target": null
+   },
+   "PF21": {
+    "label": "PF21",
+    "does": null,
+    "target": null
+   },
+   "PF22": {
+    "label": "PF22",
+    "does": null,
+    "target": null
+   },
+   "PF23": {
+    "label": "PF23",
+    "does": null,
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:2077d4e66b05",
+   "ev:5ee6108ab7b5"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cocrdupc_1",
+   "keep": true,
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:82105351b8e1"
+   ]
+  },
+  {
+   "id": "cocrdupc_2",
+   "keep": true,
+   "condition": "the information line when the card is shown for changes (fetched, or changed by someone else since)",
+   "operations": [
+    "cards.read_cocrdupc",
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_3",
+   "keep": true,
+   "condition": "the values typed are the ones fetched (1200-EDIT-MAP-INPUTS finds no change)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:82105351b8e1"
+   ]
+  },
+  {
+   "id": "cocrdupc_4",
+   "keep": true,
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ]
+  },
+  {
+   "id": "cocrdupc_5",
+   "keep": true,
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ]
+  },
+  {
+   "id": "cocrdupc_6",
+   "keep": true,
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ]
+  },
+  {
+   "id": "cocrdupc_7",
+   "keep": true,
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ]
+  },
+  {
+   "id": "cocrdupc_8",
+   "keep": true,
+   "condition": "the name on the card is blank",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:84d050099d91"
+   ]
+  },
+  {
+   "id": "cocrdupc_9",
+   "keep": true,
+   "condition": "the name on the card holds other characters than letters and spaces",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:84d050099d91"
+   ]
+  },
+  {
+   "id": "cocrdupc_10",
+   "keep": true,
+   "condition": "the card status is blank or not Y or N",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:6ab6ba2eecc2"
+   ]
+  },
+  {
+   "id": "cocrdupc_11",
+   "keep": true,
+   "condition": "the expiry month is blank or not between 1 and 12",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:313d9aaf4be7"
+   ]
+  },
+  {
+   "id": "cocrdupc_12",
+   "keep": true,
+   "condition": "the expiry year is blank or not between 1950 and 2099",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b7751fddcb67"
+   ]
+  },
+  {
+   "id": "cocrdupc_13",
+   "keep": true,
+   "condition": "the information line when no card is fetched (the keys are missing or wrong, or no card found)",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_14",
+   "keep": true,
+   "condition": "the information line when a change is refused by a check (CCUP-CHANGES-NOT-OK)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_15",
+   "keep": true,
+   "condition": "the changes pass every check: the program asks to press F5 to save them",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_16",
+   "keep": true,
+   "condition": "the card is rewritten (F5 after the changes were validated)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_17",
+   "keep": true,
+   "condition": "the save failed: the card could not be locked or the rewrite failed",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:782a705d1caa"
+   ]
+  },
+  {
+   "id": "cocrdupc_18",
+   "keep": true,
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read_cocrdupc"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:567eb9ce5e64"
+   ]
+  },
+  {
+   "id": "cocrdupc_19",
+   "keep": true,
+   "condition": "the READ UPDATE of the card fails at save time (e.g. the record is locked)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ]
+  },
+  {
+   "id": "cocrdupc_20",
+   "keep": true,
+   "condition": "the REWRITE of the card fails",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ]
+  },
+  {
+   "id": "cocrdupc_21",
+   "keep": true,
+   "condition": "the stored card differs from the one fetched (9300-CHECK-CHANGE-IN-REC): nothing is written, the stored values are shown",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b663805eb543"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "acctsid",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_4",
+   "lines": {
+    "from": 725,
+    "to": 735
+   },
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:8c71cb146ffa"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{11}$).*$",
+    "example": "00000000001"
+   },
+   "message": "cocrdupc_4",
+   "lines": {
+    "from": 725,
+    "to": 735
+   },
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:8c71cb146ffa"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "acctsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{11}$",
+    "example": "00000000001"
+   },
+   "message": "cocrdupc_5",
+   "lines": {
+    "from": 740,
+    "to": 750
+   },
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:8c71cb146ffa"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_6",
+   "lines": {
+    "from": 768,
+    "to": 779
+   },
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:feacaf93d77f"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^(?!0{16}$).*$",
+    "example": "4000000000000001"
+   },
+   "message": "cocrdupc_6",
+   "lines": {
+    "from": 768,
+    "to": 779
+   },
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:feacaf93d77f"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{16}$",
+    "example": "4000000000000001"
+   },
+   "message": "cocrdupc_7",
+   "lines": {
+    "from": 784,
+    "to": 794
+   },
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "operations": [
+    {
+     "operation": "cards.read_cocrdupc",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:feacaf93d77f"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "crdname",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_8",
+   "lines": {
+    "from": 811,
+    "to": 819
+   },
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:34a8ed28db98"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "crdname",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[A-Za-z ]*$",
+    "example": "Ada Lovelace"
+   },
+   "message": "cocrdupc_9",
+   "lines": {
+    "from": 823,
+    "to": 836
+   },
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:34a8ed28db98"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "crdstcd",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_10",
+   "lines": {
+    "from": 850,
+    "to": 858
+   },
+   "evidence": [
+    "ev:6ab6ba2eecc2"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:30a680a146a9"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "crdstcd",
+   "kind": "in",
+   "params": {
+    "values": [
+     "Y",
+     "N"
+    ]
+   },
+   "message": "cocrdupc_10",
+   "lines": {
+    "from": 861,
+    "to": 871
+   },
+   "evidence": [
+    "ev:6ab6ba2eecc2"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:30a680a146a9"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expmon",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_11",
+   "lines": {
+    "from": 883,
+    "to": 891
+   },
+   "evidence": [
+    "ev:313d9aaf4be7"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:0ef4954fc4e8"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expmon",
+   "kind": "range",
+   "params": {
+    "min": 1,
+    "max": 12
+   },
+   "message": "cocrdupc_11",
+   "lines": {
+    "from": 896,
+    "to": 906
+   },
+   "evidence": [
+    "ev:313d9aaf4be7"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:0ef4954fc4e8"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "required",
+   "params": {},
+   "message": "cocrdupc_12",
+   "lines": {
+    "from": 916,
+    "to": 924
+   },
+   "evidence": [
+    "ev:b7751fddcb67"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:7f9a9713864d"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "expyear",
+   "kind": "range",
+   "params": {
+    "min": 1950,
+    "max": 2099
+   },
+   "message": "cocrdupc_12",
+   "lines": {
+    "from": 932,
+    "to": 943
+   },
+   "evidence": [
+    "ev:b7751fddcb67"
+   ],
+   "operations": [
+    {
+     "operation": "cards.update",
+     "evidence": [
+      "ev:94c1e7647971",
+      "ev:6cd1bbebb5d4",
+      "ev:7f9a9713864d"
+     ]
+    }
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

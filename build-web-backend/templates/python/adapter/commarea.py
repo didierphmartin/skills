@@ -7,8 +7,11 @@ as its next COMMAREA: the bytes it reads have that group's layout. The converted
 elementary items are `Field`s named `_F_<NAME>`) gives each field's offset, length and picture. The group is the
 top-level item of the storage holding every COMMAREA field the operation names (design/resources.json, auth.json
 claims); its fresh bytes (the initial values the model states) are the COMMAREA an exchange starts from, "as if
-the user had come through the menus". A field the storage does not hold once, or fields in no single group, stop
-the operation with a message naming them (nothing is guessed).
+the user had come through the menus". A program whose COMMAREA is several items laid end to end
+(design/resources.json `commareas`: it reads DFHCOMMAREA(start:length) into each and returns them at the same
+places) has its fields placed in those parts instead: each at its part's offset plus its offset in the part's item,
+the fresh bytes being each item's at its place. A field the storage does not hold once, or fields in no single group
+(nor in the parts), stop the start with a message naming them (nothing is guessed).
 """
 from __future__ import annotations
 
@@ -70,7 +73,7 @@ def _views(obj, depth=0, seen=None):
 class Layout:
     """The COMMAREA group of `program` holding the named fields (model ids)."""
 
-    def __init__(self, handlers, program: str, fields: set[str]):
+    def __init__(self, handlers, program: str, fields: set[str], parts: list[dict] | None = None):
         self.program = program
         storage = storage_class(handlers, program)()
         names = {field_name(f) for f in fields}
@@ -84,6 +87,8 @@ class Layout:
                         continue
                     if getattr(getattr(v, "_area", None), "buf", None) is not None:
                         tops.append((name, v))
+        if parts:
+            tops = self._parts(program, tops, parts)
         found: dict[str, list] = {n: [] for n in names}     # name -> [(top name, top area, Placed)]
         for top_name, top in tops:
             ta = top._area
@@ -94,13 +99,29 @@ class Layout:
                 for n in names:
                     f = getattr(type(view), _attr(n), None)
                     if f is not None and hasattr(f, "offset") and hasattr(f, "pic"):
-                        p = Placed(va.off - ta.off + f.offset, f.length, f)
+                        at = self._at.get(top_name, 0) if parts else 0
+                        p = Placed(at + va.off - ta.off + f.offset, f.length, f)
                         if not any(x[0] == top_name and x[2].offset == p.offset for x in found[n]):
                             found[n].append((top_name, ta, p))
         missing = sorted(n for n, hits in found.items() if not hits)
         if missing:
-            raise LayoutError(f"{program}: its storage holds no field {', '.join(missing)} (the COMMAREA fields "
-                              "the operation names)")
+            where = (f"no part of its COMMAREA ({', '.join(field_name(p['field']) for p in parts)}: "
+                     "design/resources.json commareas) holds" if parts else "its storage holds no field")
+            raise LayoutError(f"{program}: {where} {', '.join(missing)} (the COMMAREA fields the operation names)")
+        if parts:
+            self.group = "+".join(n for n, _ in tops)
+            self.fields = {}
+            for n, hits in found.items():
+                if len({(h[2].offset, h[2].length) for h in hits}) != 1:
+                    raise LayoutError(f"{program}: {n} is in its COMMAREA's parts more than once (which one is not "
+                                      "known)")
+                self.fields[n] = hits[0][2]
+            buf = bytearray(max(p["offset"] + p["length"] for p in parts))
+            for name, top in tops:
+                at = self._at[name]
+                buf[at:at + len(top._area)] = top._area.bytes()
+            self.initial, self.length = bytes(buf), len(buf)
+            return
         groups = None
         for n, hits in found.items():
             g = {h[0] for h in hits}
@@ -123,6 +144,24 @@ class Layout:
         top = dict(tops)[self.group]
         self.initial = top._area.bytes()
         self.length = len(self.initial)
+
+    def _parts(self, program, tops, parts):
+        """The storage's items the design's COMMAREA parts name, each with its offset in the COMMAREA (`_at`)."""
+        by = dict(tops)
+        out, self._at = [], {}
+        for p in parts:
+            item = field_name(p["field"])
+            name = item.lower().replace("-", "_")
+            top = by.get(name)
+            if top is None:
+                raise LayoutError(f"{program}: its storage holds no item {item} (a part of its COMMAREA, "
+                                  "design/resources.json commareas)")
+            if len(top._area) != p["length"]:
+                raise LayoutError(f"{program}: its storage's {item} is {len(top._area)} bytes, its COMMAREA part "
+                                  f"{p['length']} (design/resources.json commareas)")
+            out.append((name, top))
+            self._at[name] = p["offset"]
+        return out
 
     def place(self, mid: str) -> Placed:
         return self.fields[field_name(mid)]

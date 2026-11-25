@@ -1,10 +1,9 @@
 ---
 name: build-web-client
-description: "Generate the front end (React client) of a client-server web application from the approved design documents of a COBOL/CICS application (design-web-app's design/ folder: resources.json, entities.json, screens.json, auth.json, decisions.json, openapi.yaml). A Vite + React 18 + TypeScript + React Router project with plain CSS modules: one route per web form, the login form as the entry and every other route guarded by the JWT when the design has a login form (none otherwise, with a per-tab session id), menus from the navigation, terminal keys as buttons with keyboard shortcuts, the data-entry validators from the design's rules with their original messages, a typed API client from openapi.yaml (openapi-typescript), server messages shown as returned. USE THIS when the user, or a workflow node, asks to build, generate or regenerate the web client / front end / React app of an application whose design documents are approved. Refuses documents that changed since their approval. Do NOT use for: designing or approving the application (design-web-app), the backend / REST API (build-web-backend), converting the programs (convert-to-python, convert-to-java)."
+description: "Generate the front end (React client) of a client-server web application from the approved design documents of a COBOL/CICS application (design-web-app's design/ folder: resources, entities, screens, auth and decisions .json, openapi.yaml). Vite + React 18 + TypeScript + React Router, CSS modules: one route per web form, the login form as entry, other routes JWT-guarded when the design has a login form (otherwise a per-tab session id), menus, terminal keys as buttons with shortcuts, validators from the design's rules, original messages kept, a typed API client from openapi.yaml, server messages shown as returned. USE THIS when the user, or a workflow node, asks to build or regenerate the web client / front end / React app from approved design documents. Refuses documents changed since approval. Do NOT use for: designing or approving (design-web-app), the backend / REST API (build-web-backend), converting the programs (convert-to-python, convert-to-java)."
 license: MIT
 requires-skills: [design-web-app]
 dependencies: [PyYAML, jsonschema]
-uses-mcp: false
 metadata:
   version: 0.1.0
   origin: synergyAI custom
@@ -61,6 +60,8 @@ login form: no JWT → the login form; a role not offered a form by `auth.json` 
 start form after sign-on is the one the sign-on returned, else the sign-on's conditional next on the claims), the
 JWT (memory + sessionStorage; a 401 on any call but the sign-on drops it and goes to the login form), the per-tab
 `X-Session-Id` without a login form, the forms (screens as tabs, fields grid, lists as tables / cards on phones,
-keys as buttons and shortcuts, a list's first page on opening, row actions, menus, not-available options disabled), the validators (`src/validation/<form>.ts`)
+keys as buttons and shortcuts, a list's first page on opening, list filters, row actions, menus, not-available
+options disabled, shown-only fields, bytes shown as text), the program's confirmation before a save, the validators
+(`src/validation/<form>.ts`)
 and when they run, the typed API client (`src/api/operations.ts` over openapi-typescript's `schema.d.ts`), and the
 error model shown as returned (field messages beside their fields).

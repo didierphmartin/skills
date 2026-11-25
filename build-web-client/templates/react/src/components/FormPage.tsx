@@ -1,6 +1,7 @@
 // One web form of design/screens.json: its screens (one per entry group, as tabs), fields, list, keys and
 // messages. Entries run their operation; a list shows its first page on opening, as the program's first show
-// does; menus pick their navigation item; server messages show as returned.
+// does; menus pick their navigation item; server messages show as returned; an operation the program asks to
+// confirm (C1) asks first, in the program's words.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { operations } from '../api/operations';
@@ -8,6 +9,7 @@ import { ApiError } from '../runtime/http';
 import { shortcutLabel, useShortcuts } from '../runtime/keys';
 import { model, routeOf, screenOf, type Form, type Key, type RowAction } from '../runtime/model';
 import { rulesFor, validate, type Rule } from '../runtime/rules';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, menuChoice, nextForm, pickKey, without,
   type FormState, type Row,
@@ -46,13 +48,39 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     () => new Set([...screen.fields.filter((f) => f.input).map((f) => f.name), ...listInputs]),
     [screen, listInputs],
   );
+  const filters = useMemo(() => screen.lists.flatMap((l) => l.filters ?? []), [screen]);
+  const [asking, setAsking] = useState<{ text: string; ok: string; answer: (yes: boolean) => void } | null>(null);
 
+  /** The rules that run before `operation`: the screen's (R13), and before a list's operation the rules its
+   * filters name (S21: the filter field's own map checks run as the field's). */
   const check = (s: FormState, operation: string | null | undefined) => {
     const rows: Record<string, Record<string, string>> = {};
     for (const c of listInputs) rows[c] = Object.fromEntries(s.rows.map((r, i) => [i, r[c] ?? '']));
-    return validate(rulesFor(rules, { screen: screen.id, operation, screenOperations: screenOps }),
-      { fields: s.fields, rows }, inputs, s.rows.length);
+    const active = rulesFor(rules, { screen: screen.id, operation, screenOperations: screenOps });
+    const lister = operation ? Object.values(form.entries).find((e) => e.screen === screen.id && e.operation === operation
+      && e.rows && screen.lists.some((l) => l.name === e.rows!.list && (l.filters ?? []).length)) : undefined;
+    const named = new Set(lister ? screen.lists.filter((l) => l.name === lister.rows!.list)
+      .flatMap((l) => (l.filters ?? []).flatMap((x) => x.rules)) : []);
+    const extra = rules.filter((r) => !active.includes(r) && (r.ids ?? []).some((id) => named.has(id)));
+    return validate([...active, ...extra], { fields: s.fields, rows }, inputs, s.rows.length);
   };
+
+  // The fields typed on this screen: an input no entry of the screen sends is shown only (a view's record), and
+  // once a record is read for an update the fields that update does not send are shown only (S19: they come back
+  // from the version token, as the program's protected fields do).
+  const locked = useMemo(() => {
+    const here = Object.values(form.entries).filter((e) => e.screen === screen.id);
+    if (here.length === 0) return new Set<string>();
+    const sent = (es: typeof here) => new Set(es.flatMap((e) => e.params.map((p) => p.field).filter(Boolean)));
+    const all = sent(here);
+    const versioned = here.filter((e) => model.operations[e.operation]?.version);
+    const update = state.version !== null && versioned.length ? sent(versioned) : null;
+    return new Set(screen.fields.filter((f) => f.input && (!all.has(f.name) || (update && !update.has(f.name))))
+      .map((f) => f.name));
+  }, [form, screen, state.version]);
+
+  /** The program's confirmation (C1): resolves true when the user confirms, false on cancel. */
+  const confirmed = (text: string, ok: string) => new Promise<boolean>((resolve) => setAsking({ text, ok, answer: resolve }));
 
   const goBack = () => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -83,6 +111,8 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     }
     setBusy(true);
     try {
+      // the program's own confirmation before the call that runs its save (cancel: nothing is sent)
+      if (op.confirm && !(await confirmed(op.confirm.text, key?.label ?? en.label))) return;
       const data = await operations[en.operation](buildInput(en, op, from, cursor));
       if (op.sign_on) {
         const d = data as { token: string; next: string | null };
@@ -101,7 +131,7 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       if (e.status === 401 && model.login && !op.sign_on) return;     // http.ts signed out: the login form shows it
       const { placed, rest } = fieldErrors(en, e.fields);
       const text = [e.message, ...rest].join(' ') + (e.abend ? ` (abend ${e.abend})` : '');
-      setState((s) => ({ ...s, errors: placed, error: text, message: null }));
+      setState((s) => ({ ...s, errors: placed, error: text, message: null, info: null }));
     } finally {
       setBusy(false);
     }
@@ -122,11 +152,15 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       s = emptyState();
       setTouched(new Set());
     }
+    // a row action's values go into their fields; one with no field on this screen stops the run, named
+    const lost = Object.keys(arrival?.fill ?? {}).filter((n) => !screen.fields.some((f) => f.name === n && f.input));
     if (arrival?.fill) s = { ...s, fields: { ...s.fields, ...arrival.fill } };
+    if (lost.length) s = { ...s, error: `The selected row's values have no field here: ${lost.join(', ')}` };
     if (s !== current.current) {
       current.current = s;
       setState(s);
     }
+    if (lost.length) return;
     const target = arrival?.run ?? (shown && form.entries[shown]?.kind === 'list' ? shown : null);
     if (target && form.entries[target]) void run(target, null, null, s);
     // run, arrival and shown are read for this visit only
@@ -203,8 +237,12 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       `${column}.${row}`));
   };
   const rowAction = (a: RowAction, row: Row) => {
-    navigate(routeOf(a.form, a.entry), { state: { fill: { [a.field]: row[a.key_from] ?? '' }, run: a.entry } });
+    const fill: Record<string, string> = { [a.field]: row[a.key_from] ?? '' };
+    for (const x of a.fill ?? []) fill[x.field] = row[x.column] ?? '';
+    navigate(routeOf(a.form, a.entry), { state: { fill, run: a.entry } });
   };
+  const filterFields = screen.fields.filter((f) => filters.some((x) => x.field === f.name));
+  const otherFields = screen.fields.filter((f) => !filterFields.includes(f));
 
   const disabled = (k: Key) =>
     busy || (k.does === 'page_next' && !state.cursor.next) || (k.does === 'page_previous' && !state.cursor.previous);
@@ -224,9 +262,20 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
         </nav>
       )}
       <form className={css.form} onSubmit={onSubmit} noValidate>
-        {state.message && <p className={css.message} role="status">{state.message}</p>}
+        {(state.message || state.info) && (
+          <div className={css.message} role="status">
+            {state.info && <p className={css.line}>{state.info}</p>}
+            {state.message && <p className={css.line}>{state.message}</p>}
+          </div>
+        )}
         {state.error && <p className={css.error} role="alert">{state.error}</p>}
-        <Fields form={form} fields={screen.fields} values={state.fields} errors={state.errors}
+        {filterFields.length > 0 && (
+          <div role="search" aria-label="Filters" className={css.filters}>
+            <Fields form={form} fields={filterFields} values={state.fields} errors={state.errors} locked={locked}
+              onChange={setField} onBlur={blurField} />
+          </div>
+        )}
+        <Fields form={form} fields={otherFields} values={state.fields} errors={state.errors} locked={locked}
           onChange={setField} onBlur={blurField} />
         {screen.lists.map((l) => (state.list === l.name || l.columns.some((c) => c.input)) && (
           <ListTable key={l.name} form={form.name} list={l} rows={state.list === l.name ? state.rows : []}
@@ -251,6 +300,10 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
           )}
         </div>
       </form>
+      {asking && (
+        <ConfirmDialog text={asking.text} ok={asking.ok}
+          onAnswer={(yes) => { asking.answer(yes); setAsking(null); }} />
+      )}
     </section>
   );
 }

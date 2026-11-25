@@ -1,0 +1,749 @@
+{
+ "program": "prog:COCRDLIC",
+ "resources": [
+  {
+   "resource": "carddat",
+   "name": "cards",
+   "key": "cpy:CVACT02Y#CARD-NUM",
+   "evidence": [
+    "ev:77251789dd07",
+    "ev:2b9e715e5a09"
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "operation": "carddat.list",
+   "name": "list",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACCTSID",
+        "from": "request.acctsid"
+       },
+       {
+        "map_field": "CARDSID",
+        "from": "request.cardsid"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+        "from": "literal:COCRDLIC"
+       },
+       {
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+        "from": "literal:1"
+       },
+       {
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+        "from": "literal:9"
+       }
+      ],
+      "ends_when": "the program sends the first 7 cards from the start of the card file, only those of the account and the card number typed when they are, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "PAGENO",
+       "to": "page"
+      }
+     ],
+     "message": "ERRMSG",
+     "info_message": "INFOMSG",
+     "next": null,
+     "state_to": [],
+     "rows": {
+      "list": "rows",
+      "columns": [
+       {
+        "column": "acctno",
+        "to": "account_id"
+       },
+       {
+        "column": "crdnum",
+        "to": "card_number"
+       },
+       {
+        "column": "crdsts",
+        "to": "active"
+       }
+      ]
+     }
+    }
+   },
+   "paging": {
+    "page_size": 7,
+    "order": [
+     {
+      "field": "cpy:CVACT02Y#CARD-NUM",
+      "direction": "asc"
+     }
+    ],
+    "cursor_keys": [
+     {
+      "name": "first_card",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+     },
+     {
+      "name": "first_account",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+     },
+     {
+      "name": "last_card",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+     },
+     {
+      "name": "last_account",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+     },
+     {
+      "name": "page",
+      "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+     },
+     {
+      "name": "last_page_shown",
+      "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+     },
+     {
+      "name": "more",
+      "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+     },
+     {
+      "name": "account_filter",
+      "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+     },
+     {
+      "name": "card_filter",
+      "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+     }
+    ],
+    "next_from": [
+     {
+      "key": "first_card",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+     },
+     {
+      "key": "first_account",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+     },
+     {
+      "key": "last_card",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+     },
+     {
+      "key": "last_account",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+     },
+     {
+      "key": "page",
+      "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+     },
+     {
+      "key": "last_page_shown",
+      "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+     },
+     {
+      "key": "more",
+      "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+     },
+     {
+      "key": "account_filter",
+      "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+     },
+     {
+      "key": "card_filter",
+      "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+     }
+    ],
+    "previous_from": [
+     {
+      "key": "first_card",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+     },
+     {
+      "key": "first_account",
+      "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+     },
+     {
+      "key": "last_card",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+     },
+     {
+      "key": "last_account",
+      "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+     },
+     {
+      "key": "page",
+      "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+     },
+     {
+      "key": "last_page_shown",
+      "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+     },
+     {
+      "key": "more",
+      "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+     },
+     {
+      "key": "account_filter",
+      "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+     },
+     {
+      "key": "card_filter",
+      "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+     }
+    ],
+    "next_exchange": {
+     "aid": "PF8",
+     "fields_from": [
+      {
+       "map_field": "ACCTSID",
+       "from": "cursor.account_filter"
+      },
+      {
+       "map_field": "CARDSID",
+       "from": "cursor.card_filter"
+      }
+     ],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+       "from": "literal:COCRDLIC"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+       "from": "cursor.first_card"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+       "from": "cursor.first_account"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+       "from": "cursor.last_card"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+       "from": "cursor.last_account"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+       "from": "cursor.last_page_shown"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the 7 cards (of the filters typed) after the last one shown, or says there are no more pages"
+    },
+    "previous_exchange": {
+     "aid": "PF7",
+     "fields_from": [
+      {
+       "map_field": "ACCTSID",
+       "from": "cursor.account_filter"
+      },
+      {
+       "map_field": "CARDSID",
+       "from": "cursor.card_filter"
+      }
+     ],
+     "state_from": [
+      {
+       "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+       "from": "literal:COCRDLIC"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+       "from": "cursor.first_card"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+       "from": "cursor.first_account"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+       "from": "cursor.last_card"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+       "from": "cursor.last_account"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+       "from": "cursor.page"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+       "from": "cursor.last_page_shown"
+      },
+      {
+       "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+       "from": "cursor.more"
+      }
+     ],
+     "ends_when": "the program sends the 7 cards (of the filters typed) before the first one shown, or says there are no previous pages"
+    },
+    "end_when": {
+     "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+     "values": [
+      "\u0000"
+     ],
+     "model_ids": [
+      "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+      "prog:COCRDLIC#9000-READ-FORWARD"
+     ],
+     "evidence": [
+      "ev:d431213b2a76",
+      "ev:b545725e0135"
+     ]
+    }
+   },
+   "evidence": [
+    "ev:0a886554bca3",
+    "ev:b545725e0135",
+    "ev:ad6993adc23f",
+    "ev:df82226699f4"
+   ]
+  }
+ ],
+ "merge": {
+  "question": "merge_carddat_forms",
+  "merge": false,
+  "why": "three screens with their own inputs and keys: the list browses the cards (filters, paging), the view shows one card, the update changes one; the list transfers to the other two by its S and U selections (row actions opening the view and the update forms), as the main menu's options 3, 4 and 5 open each one",
+  "evidence": [
+   "ev:8b8837d3c664",
+   "ev:baf42021c038"
+  ]
+ },
+ "form": {
+  "name": "cards",
+  "title": "List Credit Cards",
+  "labels": {
+   "trnname": "Tran",
+   "title01": null,
+   "curdate": "Date",
+   "pgmname": "Prog",
+   "title02": null,
+   "curtime": "Time",
+   "pageno": "Page",
+   "acctsid": "Account Number",
+   "cardsid": "Credit Card Number",
+   "crdstp2": null,
+   "crdstp3": null,
+   "crdstp4": null,
+   "crdstp5": null,
+   "crdstp6": null,
+   "crdstp7": null,
+   "infomsg": null,
+   "errmsg": null
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Search",
+    "does": "entry",
+    "target": "list"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF15": {
+    "label": "PF15",
+    "does": null,
+    "target": null
+   },
+   "PF7": {
+    "label": "Previous",
+    "does": "page_previous",
+    "target": null
+   },
+   "PF19": {
+    "label": "PF19",
+    "does": null,
+    "target": null
+   },
+   "PF8": {
+    "label": "Next",
+    "does": "page_next",
+    "target": null
+   },
+   "PF20": {
+    "label": "PF20",
+    "does": null,
+    "target": null
+   },
+   "CLEAR": {
+    "label": "CLEAR",
+    "does": null,
+    "target": null
+   },
+   "PA1": {
+    "label": "PA1",
+    "does": null,
+    "target": null
+   },
+   "PA2": {
+    "label": "PA2",
+    "does": null,
+    "target": null
+   },
+   "PF1": {
+    "label": "PF1",
+    "does": null,
+    "target": null
+   },
+   "PF2": {
+    "label": "PF2",
+    "does": null,
+    "target": null
+   },
+   "PF4": {
+    "label": "PF4",
+    "does": null,
+    "target": null
+   },
+   "PF5": {
+    "label": "PF5",
+    "does": null,
+    "target": null
+   },
+   "PF6": {
+    "label": "PF6",
+    "does": null,
+    "target": null
+   },
+   "PF9": {
+    "label": "PF9",
+    "does": null,
+    "target": null
+   },
+   "PF10": {
+    "label": "PF10",
+    "does": null,
+    "target": null
+   },
+   "PF11": {
+    "label": "PF11",
+    "does": null,
+    "target": null
+   },
+   "PF12": {
+    "label": "PF12",
+    "does": null,
+    "target": null
+   },
+   "PF13": {
+    "label": "PF13",
+    "does": null,
+    "target": null
+   },
+   "PF14": {
+    "label": "PF14",
+    "does": null,
+    "target": null
+   },
+   "PF16": {
+    "label": "PF16",
+    "does": null,
+    "target": null
+   },
+   "PF17": {
+    "label": "PF17",
+    "does": null,
+    "target": null
+   },
+   "PF18": {
+    "label": "PF18",
+    "does": null,
+    "target": null
+   },
+   "PF21": {
+    "label": "PF21",
+    "does": null,
+    "target": null
+   },
+   "PF22": {
+    "label": "PF22",
+    "does": null,
+    "target": null
+   },
+   "PF23": {
+    "label": "PF23",
+    "does": null,
+    "target": null
+   },
+   "PF24": {
+    "label": "PF24",
+    "does": null,
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:0a886554bca3",
+   "ev:f40dc81845b1"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cocrdlic_1",
+   "keep": false,
+   "why": "set with PF3 just before the XCTL to the menu (lines 384-405): the program sends no screen with it",
+   "evidence": [
+    "ev:0a886554bca3"
+   ]
+  },
+  {
+   "id": "cocrdlic_2",
+   "keep": true,
+   "condition": "PF7 on the first page (CA-FIRST-PAGE): the program shows the first page again",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:329c843be678"
+   ]
+  },
+  {
+   "id": "cocrdlic_3",
+   "keep": true,
+   "condition": "PF8 when no next page exists and the last page was already shown",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:329c843be678"
+   ]
+  },
+  {
+   "id": "cocrdlic_4",
+   "keep": true,
+   "condition": "the information line shown with a page of cards (no filter error)",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:329c843be678"
+   ]
+  },
+  {
+   "id": "cocrdlic_5",
+   "keep": true,
+   "condition": "the account filter typed is not an 11-digit number",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:550e2531a429"
+   ]
+  },
+  {
+   "id": "cocrdlic_6",
+   "keep": true,
+   "condition": "the card filter typed is not a 16-digit number (and the account filter was valid)",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f40dc81845b1"
+   ]
+  },
+  {
+   "id": "cocrdlic_7",
+   "keep": false,
+   "why": "replaced by row actions: 2250-EDIT-ARRAY (INSPECT ... TALLYING FOR ALL 'S' ALL 'U', lines 1079-1095) refuses more than one selection typed in CRDSEL1..7; on the web form the selection column is the rows' View and Update buttons, one row and one action per click, and the API never types a selection, so the program cannot send it",
+   "evidence": [
+    "ev:3901e3a2f348"
+   ]
+  },
+  {
+   "id": "cocrdlic_8",
+   "keep": false,
+   "why": "replaced by row actions: 2250-EDIT-ARRAY's WHEN OTHER (lines 1108-1113) refuses a selection other than S, U or blank; the web form offers only the S (View) and U (Update) buttons, and the API never types a selection, so the program cannot send it",
+   "evidence": [
+    "ev:3901e3a2f348"
+   ]
+  },
+  {
+   "id": "cocrdlic_9",
+   "keep": true,
+   "condition": "the browse reaches the end of the card file (READNEXT ENDFILE) while filling the page",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b545725e0135"
+   ]
+  },
+  {
+   "id": "cocrdlic_10",
+   "keep": true,
+   "condition": "the first page finds no card for the filters typed (ENDFILE on page 1 with no row)",
+   "operations": [
+    "carddat.list"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:b545725e0135"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "acctsid",
+   "id": "account_filter_digits",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{11}$",
+    "allow_blank": true,
+    "example": "00000000002"
+   },
+   "message": "cocrdlic_5",
+   "lines": {
+    "from": 1017,
+    "to": 1025
+   },
+   "evidence": [
+    "ev:550e2531a429"
+   ],
+   "operations": [
+    {
+     "operation": "carddat.list",
+     "evidence": [
+      "ev:ef77e9b1c731",
+      "ev:bbca7e2ed464",
+      "ev:234bde380421"
+     ]
+    }
+   ]
+  },
+  {
+   "field": "cardsid",
+   "id": "card_filter_digits",
+   "kind": "pattern",
+   "params": {
+    "regex": "^[0-9]{16}$",
+    "allow_blank": true,
+    "example": "4000000000000001"
+   },
+   "message": "cocrdlic_6",
+   "lines": {
+    "from": 1052,
+    "to": 1062
+   },
+   "evidence": [
+    "ev:f40dc81845b1"
+   ],
+   "operations": [
+    {
+     "operation": "carddat.list",
+     "evidence": [
+      "ev:ef77e9b1c731",
+      "ev:bbca7e2ed464",
+      "ev:234bde380421"
+     ]
+    }
+   ]
+  }
+ ],
+ "row_actions": [
+  {
+   "list": "rows",
+   "column": "crdsel",
+   "values": [
+    "S"
+   ],
+   "label": "View",
+   "program": "prog:COCRDSLC",
+   "key_from": "crdnum",
+   "fill": [
+    {
+     "column": "acctno",
+     "field": "acctsid"
+    }
+   ],
+   "lines": {
+    "from": 517,
+    "to": 541
+   },
+   "evidence": [
+    "ev:8b8837d3c664"
+   ]
+  },
+  {
+   "list": "rows",
+   "column": "crdsel",
+   "values": [
+    "U"
+   ],
+   "label": "Update",
+   "program": "prog:COCRDUPC",
+   "key_from": "crdnum",
+   "fill": [
+    {
+     "column": "acctno",
+     "field": "acctsid"
+    }
+   ],
+   "lines": {
+    "from": 545,
+    "to": 569
+   },
+   "evidence": [
+    "ev:baf42021c038"
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "list": "rows",
+   "field": "acctsid",
+   "query": "acctsid",
+   "rules": [
+    "account_filter_digits"
+   ],
+   "lines": {
+    "from": 1385,
+    "to": 1394
+   },
+   "evidence": [
+    "ev:df82226699f4"
+   ]
+  },
+  {
+   "list": "rows",
+   "field": "cardsid",
+   "query": "cardsid",
+   "rules": [
+    "card_filter_digits"
+   ],
+   "lines": {
+    "from": 1396,
+    "to": 1405
+   },
+   "evidence": [
+    "ev:df82226699f4"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

@@ -55,12 +55,42 @@ def _strip_inline_comment(code):
     return code
 
 
-def code_lines(parts, fmt):
-    """[(line number, code text)] of the source parts [{lines: [first, last], text}], comments and directives
-    dropped, the sequence and indicator areas removed."""
+def in_place(parts, own=None):
+    """The source parts in the program's text order. A part of another file than `own` (the unit's own file: a
+    copybook a COPY statement brings into the PROCEDURE DIVISION) stands right after the part of the own file the
+    item lists before it, and each of its lines takes the line of that COPY statement (the line the model gives the
+    copybook's paragraphs), so that line numbers stay those of the program's file. Without `own`, the parts are
+    ordered by their first line."""
+    if not own:
+        return sorted(parts, key=lambda p: p["lines"][0])
+    anchored, anchor = [], None
+    for part in parts:
+        if part.get("file", own) == own:
+            anchor = (part, [])
+            anchored.append(anchor)
+        elif anchor is not None:
+            anchor[1].append(part)
     out = []
-    for part in sorted(parts, key=lambda p: p["lines"][0]):
+    for part, brought in sorted(anchored, key=lambda a: a[0]["lines"][0]):
+        out.append(part)
+        if brought:
+            rows = part["text"].split("\n")
+            at = next((part["lines"][0] + i for i in range(len(rows) - 1, -1, -1)
+                       if re.search(r"\bCOPY\b", rows[i][6:72] if len(rows[i]) > 6 else rows[i], re.I)),
+                      part["lines"][1])
+            out += [{**b, "at": at} for b in brought]
+    return out
+
+
+def code_lines(parts, fmt, own=None):
+    """[(line number, code text)] of the source parts [{lines: [first, last], text}], comments and directives
+    dropped, the sequence and indicator areas removed; `own`: the unit's own file (a copybook's lines take the line
+    of its COPY statement, see in_place)."""
+    out = []
+    for part in in_place(parts, own):
+        at = part.get("at")
         for n, raw in enumerate(part["text"].split("\n"), start=part["lines"][0]):
+            n = at or n
             if fmt == "free":
                 s = raw.lstrip()
                 if raw[:1] in ("*", "/", "$") or s.startswith("*>") or s.startswith("$"):
@@ -122,8 +152,14 @@ class Scan:
     qualifiers) -> id or None`.
 
     - moves: [(line, source, [target ids])]; source is ("lit", text), ("fig", word), ("id", field id) or
-      ("fn", [field ids]) (a FUNCTION over fields); STRING ... INTO gives ("string", [("lit", text) | ("id", id)]).
+      ("fn", [field ids]) (a FUNCTION over fields); STRING ... INTO gives ("string", [("lit", text) | ("id", id) | ("fid", id)]) (`fid`: a FUNCTION over one
+      field, e.g. TRIM: shown as that field, no value flow of its own).
+    - sets: [(line, [names])] for `SET name [name]... TO TRUE` (condition names, upper case, unresolved: an 88
+      level is no data name).
     - compares: [(line, id, id)] for `A = B`, `A NOT = B` (both data names).
+    - slices: [(line, (source id, refmod), [(target id, refmod)])] for each MOVE from a data name, where refmod is
+      None or the reference modification `(start:length)` as two token lists (`length` [] when left out): which
+      bytes of a field a MOVE reads or writes (DFHCOMMAREA(LENGTH OF X + 1:...)).
     - execs: [(line, [words], guards)] for each EXEC ... END-EXEC; guards is the list of enclosing conditions, each
       {"kind": "if", "cond": [tokens], "branch": "then" | "else"} or {"kind": "when", "subject": [tokens],
       "cond": [tokens]}.
@@ -135,6 +171,8 @@ class Scan:
         self.t = toks
         self.resolve = resolve
         self.moves, self.compares, self.execs = [], [], []
+        self.sets = []      # [(line, [condition names])] for SET <condition name>... TO TRUE
+        self.slices = []    # [(line, (source id, refmod), [(target id, refmod)])] for MOVE <data name> TO ...
         self.branches = {}
         self._walk()
 
@@ -144,6 +182,25 @@ class Scan:
         return any(n in gb and gb[n] != br for n, br in ga.items())
 
     # -- operands
+    def _refmod(self, i, end):
+        """The reference modification of the data name at t[i:end] (`name [OF q]... (start:length)`):
+        (start tokens, length tokens), or None (no `(... : ...)` at depth 1)."""
+        j = i + 1
+        while j < end:
+            if self.t[j][1] == "(":
+                depth, k, colon = 1, j + 1, None
+                while k < end and depth:
+                    depth += {"(": 1, ")": -1}.get(self.t[k][1], 0)
+                    if depth == 1 and self.t[k][1] == ":" and colon is None:
+                        colon = k
+                    k += 1
+                if colon is not None:
+                    return ([x[1] for x in self.t[j + 1:colon]], [x[1] for x in self.t[colon + 1:k - 1]])
+                j = k
+            else:
+                j += 1
+        return None
+
     def _ident(self, i):
         """(field id or None, next index) for `name [( ... )] [OF|IN name]...`; (None, i) when no data name."""
         if i >= len(self.t) or self.t[i][0] != "word" or self.t[i][1] in VERBS or self.t[i][1] in FIGURATIVE:
@@ -281,8 +338,31 @@ class Scan:
             elif text == "MOVE" and i + 1 < len(t):
                 src, j = self._operand(i + 1)
                 if j < len(t) and t[j][1] == "TO":
+                    src_rm = self._refmod(i + 1, j) if src[0] == "id" else None
+                    k = j + 1
                     targets, j = self._targets(j + 1)
                     self.moves.append((line, src, targets))
+                    if src[0] == "id" and src[1]:
+                        sliced = []
+                        while k < j:        # each target's own span: its name up to the next one's
+                            fid, n = self._ident(k)
+                            if n == k:
+                                break
+                            if fid:
+                                sliced.append((fid, self._refmod(k, n)))
+                            k = n + (1 if n < j and t[n][1] == "," else 0)
+                        self.slices.append((line, (src[1], src_rm), sliced))
+                i = max(j, i + 1)
+            elif text == "SET":
+                names, j = [], i + 1
+                while j < len(t) and t[j][0] == "word" and t[j][1] not in VERBS:
+                    names.append(t[j][1])
+                    j += 1
+                    while j < len(t) and t[j][1] in (",", "OF", "IN") and j + 1 < len(t):
+                        j += 2 if t[j][1] in ("OF", "IN") else 1
+                if names and j + 1 < len(t) and t[j][1] == "TO" and t[j + 1][1] == "TRUE":
+                    self.sets.append((line, names))
+                    j += 2
                 i = max(j, i + 1)
             elif text == "STRING":
                 parts, j = [], i + 1
@@ -291,7 +371,9 @@ class Scan:
                         j += 2 if j + 1 < len(t) and t[j + 1][1] != "BY" else 3
                         continue
                     src, k = self._operand(j)
-                    if src[0] in ("lit", "id"):
+                    if src[0] == "fn" and len(src[1]) == 1:
+                        src = ("fid", src[1][0])     # a FUNCTION over one field (TRIM, UPPER-CASE): its value
+                    if src[0] in ("lit", "id", "fid"):
                         parts.append(src)
                     j = max(k, j + 1)
                 if j < len(t) and t[j][1] == "INTO":

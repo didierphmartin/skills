@@ -1,0 +1,38 @@
+{
+ "why": "a list filter's rules check the filter's field",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/1/id",
+   "value": "part_id_required"
+  },
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/filters",
+   "value": [
+    {
+     "field": "start",
+     "query": "start",
+     "rules": [
+      "part_id_required"
+     ],
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/filters/0/rules/0: the rule part_id_required checks part_id, not start"
+}

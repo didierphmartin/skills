@@ -28,6 +28,7 @@ import report  # noqa: E402
 import validate  # noqa: E402
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
+USERS = 2       # the CardDemo users resource's index (the accounts and cards resources come first)
 
 
 def model(app):
@@ -264,6 +265,25 @@ def test_approval_refuses_while_not_approved(fresh, capsys):
     assert not (design / "resources.json").exists()
 
 
+def test_approval_of_invalid_documents_lists_the_problems(fresh, capsys, monkeypatch):
+    """Final documents that do not validate stop the approval before the API document is generated."""
+    design = fresh("carddemo")
+    decide(design, "carddemo")
+    real = validate.validate_documents
+
+    def invalid(docs, model, draft=False, api=False):
+        return real(docs, model, draft=draft, api=api) if draft else ["resources.json/x: broken on purpose"]
+
+    def generate(*a, **k):
+        raise AssertionError("generate must not run on invalid documents")
+    monkeypatch.setattr(validate, "validate_documents", invalid)
+    monkeypatch.setattr(approve.openapi, "generate", generate)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 1
+    assert out == ["after approval, the documents do not validate:", "resources.json/x: broken on purpose"]
+    assert not (design / "resources.json").exists() and not (design / "openapi.yaml").exists()
+
+
 def test_approval_refuses_unanswered_questions(fresh, capsys):
     design = fresh("carddemo")
     answers = dict(json.loads((FIX / "decisions" / "carddemo.json").read_text())["answers"])
@@ -393,7 +413,8 @@ def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
     menus = [f for f in S["forms"] if f["kind"] == "menu"]
     answers = fixture_answers("carddemo")
     answers["merge_menus"] = inject(design, {
-        "id": "merge_menus", "kind": "grouping", "document": "screens.json", "path": "/forms/0",
+        "id": "merge_menus", "kind": "grouping", "document": "screens.json",
+        "path": f"/forms/{S['forms'].index(menus[0])}",
         "question": "One page?", "proposal": {"programs": [p for f in menus for p in f["programs"]]},
         "model_ids": [p for f in menus for p in f["programs"]], "evidence": menus[0]["evidence"]},
         {"merge": True, "name": "menus", "title": "Menus"})
@@ -406,7 +427,8 @@ def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
     assert not any(f["name"] in ("admin_menu", "main_menu") for f in S["forms"])
     sign_on = next(f for f in S["forms"] if f["kind"] == "login")
     assert [n["to"] for n in sign_on["navigation"]] == ["menus"]
-    assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == ["menus"]
+    assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == [
+        "menus", "accounts", "cards", "card_view", "card_update"]
 
 
 def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
@@ -415,7 +437,8 @@ def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
     users = next(f for f in S["forms"] if f["name"] == "users")
     answers = fixture_answers("carddemo")
     answers["split_users"] = inject(design, {
-        "id": "split_users", "kind": "grouping", "document": "screens.json", "path": "/forms/3",
+        "id": "split_users", "kind": "grouping", "document": "screens.json",
+        "path": f"/forms/{S['forms'].index(users)}",
         "question": "One page?", "proposal": {"programs": users["programs"]}, "model_ids": users["programs"],
         "evidence": users["evidence"]}, {"merge": False})
     decide(design, "carddemo", answers)
@@ -438,7 +461,8 @@ def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
     assert ("prog:COMEN01C", True) in [(x["program"], x["reason"].startswith("left out at review"))
                                        for x in R["left_out"]]
     assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
-    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == []
+    # its pages stay the role's
+    assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts", "cards", "card_view", "card_update"]
     na = next(n for n in R["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["forms"] == [] and "options" not in na          # the menu's options went with it (R30)
     validate_openapi(api_of(design))
@@ -577,6 +601,9 @@ def test_openapi_is_resource_shaped(approved):
     api = api_of(approved["carddemo"])
     routes = {(m, p): o["operationId"] for p, item in api["paths"].items() for m, o in item.items()}
     assert routes == {
+        ("get", "/accounts/{key}"): "accounts_read",
+        ("put", "/accounts/{key}"): "accounts_update",
+        ("get", "/accounts/{key}/read_for_update"): "accounts_read_for_update",   # R36: the update program's read
         ("post", "/session"): "users_sign_on",
         ("get", "/users"): "users_list",
         ("post", "/users"): "users_create",
@@ -584,6 +611,10 @@ def test_openapi_is_resource_shaped(approved):
         ("put", "/users/{key}"): "users_update",
         ("delete", "/users/{key}"): "users_delete",
         ("get", "/users/{key}/read_for_delete"): "users_read_for_delete",     # R36: the delete program's own read
+        ("get", "/cards"): "cards_list",
+        ("get", "/cards/{key}"): "cards_read",
+        ("put", "/cards/{key}"): "cards_update",
+        ("get", "/cards/{key}/read_for_update"): "cards_read_for_update",
     }
     read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
@@ -602,7 +633,7 @@ def test_reads_by_different_programs_never_merge(approved):
     runs its own program, whose messages are its own: two reads; the first by program has the plain route, the
     other its named one, and the delete entry runs the delete program's read (its x-messages are that program's)."""
     R = load(approved["carddemo"], "resources.json")
-    reads = [o for o in R["resources"][0]["operations"] if o["kind"] == "read"]
+    reads = [o for o in R["resources"][USERS]["operations"] if o["kind"] == "read"]
     assert [(o["name"], o["program"]) for o in reads] == [("read", "prog:COUSR02C"),
                                                           ("read_for_delete", "prog:COUSR03C")]
     assert not any(o.get("merged") for o in reads)
@@ -621,7 +652,7 @@ def test_reads_by_one_program_with_one_key_and_response_are_one_read(approved):
     """R20 as R36 keeps it: two reads by the same program with the same key and response are one read (the first
     by name keeps its conversation, the other is recorded in its `merged`), every reference following."""
     docs = {n: load(approved["carddemo"], n) for n in [*DOCS, "decisions.json"]}
-    r = docs["resources.json"]["resources"][0]
+    r = docs["resources.json"]["resources"][USERS]
     first = next(o for o in r["operations"] if o["name"] == "read")
     r["operations"].append({**copy.deepcopy(first), "name": "read_again"})
     users = next(f for f in docs["screens.json"]["forms"] if f["name"] == "users")
@@ -638,7 +669,7 @@ def test_routes_do_not_depend_on_other_operations(approved, fresh, capsys):
     design = fresh("carddemo")
     p = design / "draft" / "resources.json"
     R = json.loads(p.read_text())
-    ops = {o["name"]: o for o in R["resources"][0]["operations"]}
+    ops = {o["name"]: o for o in R["resources"][USERS]["operations"]}
     ops["read_for_update"]["version"] = [{"name": "fname", "field": "cpy:CSUSR01Y#SEC-USR-FNAME"}]
     p.write_text(json.dumps(R))
     decide(design, "carddemo")
@@ -655,7 +686,7 @@ def test_routes_do_not_depend_on_other_operations(approved, fresh, capsys):
     assert every["users_read_for_delete"] == ("get", "/users/{key}/read_for_delete")
     for drop in ("read", "read_for_delete", "list", "create"):
         d = copy.deepcopy(docs)
-        r = d["resources.json"]["resources"][0]
+        r = d["resources.json"]["resources"][USERS]
         r["operations"] = [o for o in r["operations"] if o["name"] != drop]
         got = routes(d)
         assert got == {k: v for k, v in every.items() if k != f"users_{drop}"}, drop
@@ -747,7 +778,7 @@ def test_openapi_version_token(approved, fresh, capsys):
     design = fresh("carddemo")
     p = design / "draft" / "resources.json"
     R = json.loads(p.read_text())
-    ops = {o["name"]: o for o in R["resources"][0]["operations"]}
+    ops = {o["name"]: o for o in R["resources"][USERS]["operations"]}
     ops["read_for_update"]["version"] = [{"name": "fname", "field": "cpy:CSUSR01Y#SEC-USR-FNAME"}]
     ops["update"]["uses_version"] = "users.read_for_update"
     p.write_text(json.dumps(R))
@@ -762,6 +793,21 @@ def test_openapi_version_token(approved, fresh, capsys):
     upd = api["paths"]["/users/{key}"]["put"]
     assert "version" in body_of(upd)["required"] and "409" in upd["responses"]
     validate_openapi(api)
+
+
+def test_a_response_field_showing_a_bytes_column_is_base64(approved):
+    """A map field fed from a bytes entity column goes out as base64 (as the record's column does); its sibling
+    text fields stay text."""
+    docs = {n: load(approved["carddemo"], n) for n in [*DOCS, "decisions.json"]}
+    ex = discover.Export(model("carddemo"))
+    fid = "cpy:CSUSR01Y#SEC-USR-FNAME"
+    col = next(c for e in docs["entities.json"]["entities"] for c in e["columns"] if c["field"] == fid)
+    col["type"] = {"sql": "bytes", "length": 20}
+    api = openapi.generate(docs, ex)
+    read = api["paths"]["/users/{key}"]["get"]
+    props = ok_of(read)["properties"]
+    assert props["first_name"] == {"type": "string", "contentEncoding": "base64", "x-max-bytes": 20}
+    assert "contentEncoding" not in props["last_name"] and props["last_name"]["type"] == "string"
 
 
 def test_openapi_cli_regenerates_and_refuses_changed_documents(approved, tmp_path, capsys):
@@ -834,3 +880,490 @@ def test_approval_notes_each_rename_to_the_kind(fresh, capsys):
     assert code == 0, out
     notes = [x for x in out if x.startswith("NOTE: ")]
     assert any(x.startswith("NOTE: users.read_for_update (prog:COUSR02C) is renamed users.read") for x in notes), out
+
+
+def _path_approval(tmp, app=FIX / "txseries-paths", project="project"):
+    """An Approval of drafts with paths (default: tests/fixtures/txseries-paths), its answers applied one by one."""
+    design = tmp / "design"
+    assert discover.main(["--model", str(app / "model"), "--project", str(app / project),
+                          "--design", str(design)]) == 0
+    drafts = {n: load(design / "draft", n) for n in DOCS}
+    decisions = load(design, "decisions.json")
+    a = approve.Approval(drafts, decisions, validate.Model(app / "model"), discover.Export(app / "model"))
+    a.pre = [a.anchor(q) for q in a.D["questions"]]
+    return a
+
+
+@pytest.mark.parametrize("answer, unique", [(True, False), ({"unique": False}, False), ({"unique": True}, True)])
+def test_approval_applies_a_path_unique_answer(answer, unique, tmp_path):
+    """The path's unique question: true accepts the proposal ({unique: false}); {unique: true} makes the path and
+    its index unique."""
+    a = _path_approval(tmp_path)
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_unique_orders_ordbycus")
+    q = a.D["questions"][i]
+    q["answer"] = answer
+    a.cur = i
+    a.apply(i, q)
+    assert a.problems == []
+    (e,) = a.docs["entities.json"]["entities"]
+    assert e["paths"][0]["unique"] is unique and e["indexes"][0]["unique"] is unique
+
+
+def test_approval_refuses_a_path_unique_answer_of_another_shape(tmp_path):
+    a = _path_approval(tmp_path)
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_unique_orders_ordbycus")
+    q = a.D["questions"][i]
+    q["answer"] = "yes"
+    a.cur = i
+    a.apply(i, q)
+    assert a.problems == [f'decisions.json/questions/{i}: path_unique_orders_ordbycus: the answer is true (the '
+                          f'proposal) or {{"unique": true | false}}']
+
+
+def test_approval_refuses_a_rejected_path_proposal(tmp_path):
+    """A path proposal answered false is no edit approve.py makes (the store would need a table and resource of
+    its own): it says to re-run discovery with the decision as input."""
+    a = _path_approval(tmp_path, FIX / "carddemo", "project-full")
+    i = next(k for k, q in enumerate(a.D["questions"]) if q["id"] == "path_ccxref_cxacaix")
+    q = a.D["questions"][i]
+    q["answer"] = False
+    a.cur = i
+    a.apply(i, q)
+    assert len(a.problems) == 1
+    assert a.problems[0].startswith(f"decisions.json/questions/{i}: path_ccxref_cxacaix: approve.py cannot apply")
+    assert "re-run discover.py" in a.problems[0]
+
+
+def test_report_shows_a_tables_paths(tmp_path, capsys):
+    app = FIX / "txseries-paths"
+    design = tmp_path / "design"
+    assert discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
+                          "--design", str(design)]) == 0
+    out = tmp_path / "report.html"
+    assert report.main(["--model", str(app / "model"), "--project", str(app / "project"), "--design", str(design),
+                        "-o", str(out)]) == 0
+    html = out.read_text()
+    assert "index <code>orders_ordbycus</code> on ord_cust (not unique)" in html
+    assert ("path <code>file:ORDBYCUS</code>: no table of its own, it reads orders through the index "
+            "<code>orders_ordbycus</code> (not unique)") in html
+    assert "path_unique_orders_ordbycus" in html
+
+
+# --------------------------------------------------------------------------- slice 2: accounts (view, update)
+
+def account_ops(design):
+    R = load(design, "resources.json")
+    res = next(r for r in R["resources"] if r["name"] == "accounts")
+    return R, res, {o["name"]: o for o in res["operations"]}
+
+
+def unit_routines(unit):
+    m = json.loads((model("carddemo") / "model.json").read_text())
+    u = json.loads((model("carddemo") / m["files"]["units"][unit]).read_text())
+    return {r["name"]: r for r in u["routines"]}
+
+
+def test_account_resource_from_view_and_update_programs(approved):
+    """The view program and the update program act on one resource, on the account store; the other stores their
+    requests reach (the cross-reference read through its alternate index, the customer) are no resources."""
+    design = approved["carddemo"]
+    R, res, ops = account_ops(design)
+    assert (res["store"], res["record"], res["key"]) == ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID")
+    assert {n: (o["kind"], o["program"]) for n, o in ops.items()} == {
+        "read": ("read", "prog:COACTVWC"), "read_for_update": ("read", "prog:COACTUPC"),
+        "update": ("update", "prog:COACTUPC")}
+    assert not any(o.get("merged") for o in ops.values())                  # R36: reads by two programs stay apart
+    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
+    tables = {e["store"]: e for e in load(design, "entities.json")["entities"]}
+    assert {"file:ACCTDAT", "file:CUSTDAT", "file:CCXREF"} <= set(tables)
+    assert [p["store"] for p in tables["file:CCXREF"]["paths"]] == ["file:CXACAIX"]
+    form = next(f for f in load(design, "screens.json")["forms"] if f["resource"] == "accounts")
+    assert form["programs"] == ["prog:COACTUPC", "prog:COACTVWC"]
+    assert {e["name"]: e["kind"] for e in form["entries"]} == {"read_for_update": "view", "update": "edit",
+                                                                "read": "view"}
+    # the keys the programs map to ENTER (every other PF key) are taken off the form (an answer's does: null)
+    assert [(k["aid"], k["does"]) for k in form["keys"] if k["screen"] == "screen:COACTUP.CACTUPA"] == [
+        ("ENTER", "entry"), ("PF3", "back"), ("PF5", "entry"), ("PF12", "entry")]
+    assert [k["aid"] for k in form["keys"] if k["screen"] == "screen:COACTVW.CACTVWA"] == ["ENTER", "PF3"]
+    menu = next(f for f in load(design, "screens.json")["forms"] if f["name"] == "main_menu")
+    assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"] in ("1", "2")] == [
+        ("1", "accounts", "read"), ("2", "accounts", "read_for_update")]
+    paths = api_of(design)["paths"]
+    assert set(paths["/accounts/{key}"]) >= {"get", "put"}
+    assert "get" in paths["/accounts/{key}/read_for_update"]
+    assert paths["/accounts/{key}"]["get"]["x-program"] == "prog:COACTVWC"
+    assert paths["/accounts/{key}/read_for_update"]["get"]["x-program"] == "prog:COACTUPC"
+    put = paths["/accounts/{key}"]["put"]
+    body = body_of(put)
+    assert "version" in body["required"]
+    assert all(s.get("type") == "string" for s in body["properties"].values())          # R40: strings
+    record = api_of(design)["components"]["schemas"]["accounts_record"]["properties"]
+    assert record["acct_curr_bal"]["x-cobol-type"] == {"numeric": True, "digits": 12, "scale": 2, "signed": True}
+
+
+def test_update_conversation_has_its_confirmation_exchange(approved):
+    """C1: changes + ENTER (the program answers 'validated, press F5'), then F5: one update; the confirming exchange
+    names the program's own message, attached to the update, so the client can show it before sending."""
+    design = approved["carddemo"]
+    R, _, ops = account_ops(design)
+    xs = ops["update"]["conversation"]["exchanges"]
+    assert [(x["aid"], x.get("confirms", False)) for x in xs] == [("ENTER", True), ("PF5", False)]
+    cm = xs[0]["confirm_message"]
+    msg = next(m for m in R["messages"] if m["id"] == cm["id"])
+    assert msg["text"] == "Changes validated.Press F5 to save" and cm["map_field"] == "INFOMSG"
+    assert "accounts.update" in msg["operations"] and msg["program"] == "prog:COACTUPC"
+    request = {q["name"] for q in ops["update"]["request"]}
+    for x in xs:                                    # every editable field goes in, on the changes and on the save
+        assert {f["from"].split(".", 1)[1] for f in x["fields_from"]} == request
+    put = api_of(design)["paths"]["/accounts/{key}"]["put"]
+    assert put["x-confirm"] == {"message": cm["id"], "text": msg["text"], "map_field": "INFOMSG"}
+    assert "not_confirmed" in put["responses"]["422"]["description"]
+
+
+def test_an_operation_rewriting_a_second_store_lists_it(approved):
+    """C3: the update rewrites the customer as well as the account: its stores[] lists every store its program
+    reads or rewrites (the path read included), each with evidence; the customer is a table, no resource."""
+    design = approved["carddemo"]
+    _, _, ops = account_ops(design)
+    got = {(s["store"], s["access"]) for s in ops["update"]["stores"]}
+    assert got == {("file:ACCTDAT", "read"), ("file:ACCTDAT", "rewrite"), ("file:CUSTDAT", "read"),
+                   ("file:CUSTDAT", "rewrite"), ("file:CXACAIX", "read")}
+    rewrite = next(s for s in ops["update"]["stores"] if s["store"] == "file:CUSTDAT" and s["access"] == "rewrite")
+    assert rewrite["evidence"] == unit_routines("prog:COACTUPC")["9600-WRITE-PROCESSING"]["commands"][3]["evidence"]
+    assert {(s["store"], s["access"]) for s in ops["read"]["stores"]} == {
+        ("file:ACCTDAT", "read"), ("file:CUSTDAT", "read"), ("file:CXACAIX", "read")}
+    custdat = next(e for e in load(design, "entities.json")["entities"] if e["store"] == "file:CUSTDAT")
+    assert custdat["record"] == "cpy:CVCUS01Y" and custdat["primary_key"] == ["cust_id"]
+    assert api_of(design)["paths"]["/accounts/{key}"]["put"]["x-stores"] == [
+        {"store": s["store"], "access": s["access"]} for s in ops["update"]["stores"]]
+
+
+def test_account_version_holds_the_values_kept_between_show_and_save(approved):
+    """R11: the update program keeps the values it fetched (compared again before its REWRITEs), its state and the
+    customer key in its COMMAREA between show and save: they are the read's version, and the update puts each back."""
+    design = approved["carddemo"]
+    _, _, ops = account_ops(design)
+    version = {v["field"]: v["name"] for v in ops["read_for_update"]["version"]}
+    assert ops["read"].get("version") is None
+    assert ops["update"]["uses_version"] == "accounts.read_for_update"
+    # every old value 9700-CHECK-CHANGE-IN-REC compares with the record read for update is in the version
+    lines = unit_routines("prog:COACTUPC")["9700-CHECK-CHANGE-IN-REC"]["lines"]
+    text = " ".join(source_line("prog:COACTUPC", n) for n in range(lines[0], lines[1] + 1))
+    compared = set(re.findall(r"ACUP-OLD-[A-Z0-9-]+", text))
+    ex = discover.Export(model("carddemo"))
+    d = discover.Discovery(ex, discover.Project(APPS["carddemo"] / "project"))
+    kept = set()                                    # the version fields, the fields sharing their bytes, inside them
+    for fid in version:
+        for a in d.aliases(fid):
+            kept |= {ex.fields[x]["name"] for x in {a} | ex.all_fields(a) if x in ex.fields}
+    assert compared and compared <= kept, compared - kept
+    assert {"prog:COACTUPC#ACUP-CHANGE-ACTION", "cpy:COCOM01Y#CDEMO-CUST-ID"} <= set(version)
+    first = ops["update"]["conversation"]["exchanges"][0]
+    put_back = {s["from"]: s["field"] for s in first["state_from"] if s["from"].startswith("version.")}
+    assert put_back == {f"version.{n}": f for f, n in version.items()}
+    get = api_of(design)["paths"]["/accounts/{key}/read_for_update"]["get"]
+    assert "version" in ok_of(get)["properties"]
+
+
+def test_cross_field_check_is_a_server_only_question(approved):
+    """The state <-> zip prefix check is no rule the client can run: a custom rule, asked with 'server only, message
+    shown as returned' proposed."""
+    design = approved["carddemo"]
+    form = next(f for f in load(design, "screens.json")["forms"] if f["name"] == "accounts")
+    i, rule = next((i, r) for i, r in enumerate(form["rules"]) if r["kind"] == "custom" and r["field"] == "acszipc")
+    assert rule["message"] == "Invalid zip code for state"
+    assert (rule["lines"]["from"], rule["lines"]["to"]) == tuple(
+        unit_routines("prog:COACTUPC")["1280-EDIT-US-STATE-ZIP-CD"]["lines"])
+    S_index = next(k for k, f in enumerate(load(design, "screens.json")["forms"]) if f["name"] == "accounts")
+    q = next(q for q in load(design, "decisions.json")["questions"]
+             if q["document"] == "screens.json" and q.get("final_path", q["path"]) == f"/forms/{S_index}/rules/{i}")
+    assert q["kind"] == "rule" and q["proposal"]["runs"] == "server only, message shown as returned"
+    assert "server only" in q["question"]
+
+
+def test_date_check_by_a_called_routine_becomes_a_date_rule(approved):
+    """The program checks a date typed in three fields with a CALL to a date service (CSUTLDTC, 'YYYYMMDD'): a date
+    rule over the three fields, citing the CALL."""
+    design = approved["carddemo"]
+    form = next(f for f in load(design, "screens.json")["forms"] if f["name"] == "accounts")
+    dates = [r for r in form["rules"] if r["kind"] == "date"]
+    assert [{k: v for k, v in r["params"].items() if k != "messages"} for r in dates] == [
+        {"format": "YYYYMMDD", "parts": ["opnyear", "opnmon", "opnday"]},
+        {"format": "YYYYMMDD", "parts": ["expyear", "expmon", "expday"]},
+        {"format": "YYYYMMDD", "parts": ["risyear", "rismon", "risday"]},
+        {"format": "YYYYMMDD", "parts": ["dobyear", "dobmon", "dobday"]}]
+    call = next(c for c in unit_routines("prog:COACTUPC")["EDIT-DATE-LE"]["calls"] if "CSUTLDTC" in c["expr"])
+    for r in dates:
+        assert call["evidence"][0] in r["evidence"]
+        assert r["lines"]["from"] == call["line"] and r["operations"] == ["accounts.update"]
+        assert r["screen"] == "screen:COACTUP.CACTUPA"
+    signed = [r for r in form["rules"] if r["kind"] == "decimal"]
+    assert {r["field"] for r in signed} == {"acrdlim", "acshlim", "acurbal", "acrcycr", "acrcydb"}
+    assert all(r["params"] == {"precision": 12, "scale": 2, "signed": True, "format": "numval-c"} for r in signed)
+    states = next(r for r in form["rules"] if r["kind"] == "in" and r["field"] == "acsstte")
+    assert "NY" in states["params"]["values"] and len(states["params"]["values"]) > 50
+
+
+def test_approval_applies_a_table_key_answer(fresh, capsys):
+    """A table with no resource (the customer store the account update reaches) gets its key from the answer."""
+    design = fresh("carddemo")
+    answers = fixture_answers("carddemo")
+    answers["key_custdat"] = "cpy:CVCUS01Y#CUST-SSN"
+    decide(design, "carddemo", answers)
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    custdat = next(e for e in load(design, "entities.json")["entities"] if e["store"] == "file:CUSTDAT")
+    assert custdat["primary_key"] == ["cust_ssn"]
+    answers["key_custdat"] = "cpy:CVACT01Y#ACCT-ID"              # a field of another record: refused
+    decide(design, "carddemo", answers)                       # approval works from the drafts again
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 1 and any("key_custdat" in x and "a field id of the record cpy:CVCUS01Y" in x for x in out), out
+
+
+def test_a_rule_message_takes_the_literal_the_program_moves_on_the_path(approved):
+    """S12: COACTUPC's edits STRING FUNCTION TRIM(WS-EDIT-VARIABLE-NAME) into their messages; each rule cites the
+    literal the program MOVEs there before performing the check (MOVE 'Account Status' ..., then 1220-EDIT-YESNO)."""
+    form = next(f for f in load(approved["carddemo"], "screens.json")["forms"] if f["name"] == "accounts")
+    req = next(r for r in form["rules"] if r["field"] == "acsttus" and r["kind"] == "required")
+    assert req["message"] == "{WS-EDIT-VARIABLE-NAME} must be supplied."
+    (v,) = req["message_values"]
+    assert (v["name"], v["value"], v["lines"]["from"]) == ("WS-EDIT-VARIABLE-NAME", "Account Status", 1472)
+    assert "MOVE 'Account Status'" in source_line("prog:COACTUPC", 1472)
+    ssn = next(r for r in form["rules"] if r["field"] == "actssn1" and r["kind"] == "pattern")
+    assert ssn["message_values"][0]["value"] == "SSN: First 3 chars"     # moved in the check's own paragraph
+    for r in form["rules"]:                                             # no client message keeps a hole
+        names = set(re.findall(r"\{([^}]+)\}", r["message"] or ""))
+        assert names <= {v["name"] for v in r.get("message_values") or []}, r
+
+
+def test_a_message_with_run_time_values_is_no_client_message(approved):
+    """S13: the date service's message carries the severity and message number it returns: no client message (a
+    question); the date rule carries the program's own messages for the failures it checks before the call."""
+    design = approved["carddemo"]
+    S = load(design, "screens.json")
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "accounts")
+    j, date = next((j, r) for j, r in enumerate(S["forms"][i]["rules"]) if r["kind"] == "date"
+                   and r["field"] == "opnyear")
+    assert date["message"] is None
+    assert date["params"]["messages"] == {
+        "day_31": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+        "february_30": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+        "february_29": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month."}
+    assert date["message_values"][0]["value"] == "Open Date"
+    q = next(q for q in load(design, "decisions.json")["questions"] if q["id"] == "message_accounts_opnyear")
+    assert q["kind"] == "rule" and q.get("final_path", q["path"]) == f"/forms/{i}/rules/{j}"
+    assert "{WS-SEVERITY}" in q["question"] and q["proposal"]["message"] is None
+
+
+def test_the_information_line_is_returned(approved):
+    """S14: the account programs show their information line in INFOMSG (the save's 'Changes committed to database'):
+    the result names it and the API returns info_message."""
+    _, _, ops = account_ops(approved["carddemo"])
+    assert {n: o["conversation"]["result"].get("info_message") for n, o in ops.items()} == {
+        "read": "INFOMSG", "read_for_update": "INFOMSG", "update": "INFOMSG"}
+    put = api_of(approved["carddemo"])["paths"]["/accounts/{key}"]["put"]
+    assert {"message", "info_message"} <= set(ok_of(put)["properties"])
+    users = api_of(approved["carddemo"])["paths"]["/users/{key}"]["put"]
+    assert "info_message" not in ok_of(users)["properties"]      # the user programs have no information line
+
+
+# --------------------------------------------------------------------------- slice 2: cards (Task 5)
+
+def card_ops(design):
+    R = load(design, "resources.json")
+    res = next(r for r in R["resources"] if r["name"] == "cards")
+    return R, res, {o["name"]: o for o in res["operations"]}
+
+
+def card_form(design, name):
+    return next(f for f in load(design, "screens.json")["forms"] if f["name"] == name)
+
+
+def test_card_resource_and_its_three_forms(approved):
+    """The card list, view and update programs act on one resource on the card file, keyed by the card number; three
+    forms (not merged: their screens differ), each opened from the main menu's card options."""
+    design = approved["carddemo"]
+    _, res, ops = card_ops(design)
+    assert (res["store"], res["record"], res["key"]) == ("file:CARDDAT", "cpy:CVACT02Y", "cpy:CVACT02Y#CARD-NUM")
+    assert {n: (o["kind"], o["program"]) for n, o in ops.items()} == {
+        "list": ("list", "prog:COCRDLIC"), "read": ("read", "prog:COCRDSLC"),
+        "read_for_update": ("read", "prog:COCRDUPC"), "update": ("update", "prog:COCRDUPC")}
+    assert not any(o.get("merged") for o in ops.values())                  # R36
+    assert {f["name"]: f["programs"] for f in load(design, "screens.json")["forms"] if f["resource"] == "cards"} == {
+        "cards": ["prog:COCRDLIC"], "card_view": ["prog:COCRDSLC"], "card_update": ["prog:COCRDUPC"]}
+    menu = card_form(design, "main_menu")
+    assert [(n["option"], n["label"], n["to"]) for n in menu["navigation"] if n["option"] in ("3", "4", "5")] == [
+        ("3", "Credit Card List", "cards"), ("4", "Credit Card View", "card_view"),
+        ("5", "Credit Card Update", "card_update")]
+    na = next(n for n in load(design, "resources.json")["not_available"] if n["program"] == "prog:COMEN01C")
+    assert not {"3", "4", "5"} & {o["option"] for o in na["options"]}
+    carddat = next(e for e in load(design, "entities.json")["entities"] if e["store"] == "file:CARDDAT")
+    assert carddat["paths"] == [{**carddat["paths"][0], "store": "file:CARDAIX", "index": "carddat_cardaix",
+                                 "unique": False}]
+    user = next(a for a in load(design, "auth.json")["access"] if a["role"] == "user")
+    assert {"cards", "card_view", "card_update"} <= set(user["forms"])
+    assert {"cards.list", "cards.read", "cards.read_for_update", "cards.update"} <= set(user["operations"])
+
+
+def test_card_list_filters_are_query_parameters(approved):
+    """C4: the account and card numbers typed on the list's screen are the list's filters: optional query
+    parameters of GET /cards, checked by the form's rules first; COCRDLIC compares each record read with them
+    (9500-FILTER-RECORDS)."""
+    design = approved["carddemo"]
+    _, _, ops = card_ops(design)
+    lst = card_form(design, "cards")["lists"][0]
+    assert [(f["field"], f["query"], f["rules"], f["lines"]) for f in lst["filters"]] == [
+        ("acctsid", "acctsid", ["account_filter_digits"], {"unit": "prog:COCRDLIC", "from": 1385, "to": 1394}),
+        ("cardsid", "cardsid", ["card_filter_digits"], {"unit": "prog:COCRDLIC", "from": 1396, "to": 1405})]
+    # S21: the filter's rules are references to the form's rules on its field
+    for flt in lst["filters"]:
+        assert all(next(r for r in card_form(design, "cards")["rules"] if r.get("id") == rid)["field"] == flt["field"]
+                   for rid in flt["rules"])
+    assert source_line("prog:COCRDLIC", 1386).strip() == "IF  CARD-ACCT-ID = CC-ACCT-ID"
+    first = ops["list"]["conversation"]["exchanges"][0]
+    assert {"map_field": "ACCTSID", "from": "request.acctsid"} in first["fields_from"]
+    rules = {r["field"]: r for r in card_form(design, "cards")["rules"] if r["origin"] == "program"}
+    assert rules["acctsid"]["params"] == {"regex": "^[0-9]{11}$", "allow_blank": True, "example": "00000000002"}
+    assert rules["cardsid"]["operations"] == ["cards.list"]
+    get = api_of(design)["paths"]["/cards"]["get"]
+    params = {p["name"]: p for p in get["parameters"] if "name" in p}
+    assert set(params) == {"acctsid", "cardsid"}
+    assert all(p["in"] == "query" and p["required"] is False for p in params.values())
+    assert params["acctsid"]["x-filter"] == {"form": "cards", "list": "rows", "field": "acctsid"}
+    assert {"$ref": "#/components/parameters/cursor"} in get["parameters"]
+    users = api_of(design)["paths"]["/users"]["get"]       # the user list's typed id is where it starts, no filter
+    assert not any("x-filter" in p for p in users["parameters"] if "name" in p)
+
+
+def test_end_of_list_flag_from_the_program(approved):
+    """C5: COCRDLIC sets CA-NEXT-PAGE-NOT-EXISTS (WS-CA-NEXT-PAGE-IND LOW-VALUES) when its browse reaches the end of
+    the card file: the list's end_when; the cursor keys hold the filters, so a filtered list pages both ways."""
+    design = approved["carddemo"]
+    _, _, ops = card_ops(design)
+    paging = ops["list"]["paging"]
+    end = paging["end_when"]
+    assert (end["field"], end["values"]) == ("prog:COCRDLIC#WS-CA-NEXT-PAGE-IND", ["\u0000"])
+    flag = discover.Export(model("carddemo")).fields[end["field"]]
+    assert {"name": "CA-NEXT-PAGE-NOT-EXISTS", "values": [{"text": "LOW-VALUES", "kind": "figurative"}]} in \
+        flag["conditions"]
+    assert source_line("prog:COCRDLIC", 1235).strip() == "SET CA-NEXT-PAGE-NOT-EXISTS     TO TRUE"
+    assert end["evidence"] and end["model_ids"]
+    assert paging["page_size"] == 7
+    keys = {k["name"]: k["field"] for k in paging["cursor_keys"]}
+    assert keys["account_filter"] == "cpy:COCOM01Y#CDEMO-ACCT-ID" and keys["card_filter"] == "cpy:COCOM01Y#CDEMO-CARD-NUM"
+    for side, aid in (("next_exchange", "PF8"), ("previous_exchange", "PF7")):
+        x = paging[side]
+        assert x["aid"] == aid
+        assert {"map_field": "ACCTSID", "from": "cursor.account_filter"} in x["fields_from"]
+        assert {"map_field": "CARDSID", "from": "cursor.card_filter"} in x["fields_from"]
+    assert {k["key"] for k in paging["previous_from"]} == set(keys) == {k["key"] for k in paging["next_from"]}
+    get = api_of(design)["paths"]["/cards"]["get"]
+    assert get["x-paging"]["end_when"] == {"field": end["field"], "values": ["\u0000"]}
+    assert {"next_cursor", "previous_cursor"} <= set(ok_of(get)["properties"])
+    users = api_of(design)["paths"]["/users"]["get"]
+    assert "end_when" not in users["x-paging"]                  # slice 1's short-page rule stays
+
+
+def test_row_actions_open_other_forms(approved):
+    """R31/R32: S and U on a row transfer to the view and the update programs with the row's account and card
+    numbers in the COMMAREA: buttons opening the view form's read and the update form's read for update, the card
+    number as the key and the account number typed into the target's account field."""
+    design = approved["carddemo"]
+    lst = card_form(design, "cards")["lists"][0]
+    sel = next(c for c in lst["columns"] if c["name"] == "crdsel")
+    assert sel["input"] is True                    # PROT in the map, unprotected (DFHBMFSE) and read by the program
+    got = [(a["values"], a["label"], a["form"], a["entry"], a["key_from"], a.get("fill"), a["lines"]["from"],
+            a["lines"]["to"]) for a in lst["actions"]]
+    fill = [{"column": "acctno", "field": "acctsid"}]
+    assert got == [(["S"], "View", "card_view", "read", "crdnum", fill, 517, 541),
+                   (["U"], "Update", "card_update", "read_for_update", "crdnum", fill, 545, 569)]
+    for a, target in zip(lst["actions"], ("card_view", "card_update")):
+        entry = next(e for e in card_form(design, target)["entries"] if e["name"] == a["entry"])
+        op = card_ops(design)[2][entry["operation"].split(".")[1]]
+        assert op["kind"] == "read"
+        assert any(f["name"] == "acctsid" and f["input"] for f in card_form(design, target)["fields"])
+    assert source_line("prog:COCRDLIC", 531).strip() == "MOVE WS-ROW-ACCTNO (I-SELECTED)"
+    assert not [q for q in load(design, "decisions.json")["questions"] if q["id"].startswith("row_action_cocrdlic")]
+
+
+def test_selection_checks_replaced_by_row_actions_are_reported(approved):
+    """COCRDLIC's 'select only one' and 'invalid action' checks (2250-EDIT-ARRAY) cannot fail once the selection
+    column is the rows' buttons: their messages are dropped in the judgment record with why (replaced by row
+    actions) and evidence; no rule stands for them."""
+    design = approved["carddemo"]
+    rec = json.loads((design / "judgment" / "prog_COCRDLIC.json").read_text())
+    dropped = {m["id"]: m for m in rec["answer"]["messages"] if m["keep"] is False}
+    routine = unit_routines("prog:COCRDLIC")["2250-EDIT-ARRAY"]
+    for mid, text in (("cocrdlic_7", "PLEASE SELECT ONLY ONE RECORD TO VIEW OR UPDATE"),
+                      ("cocrdlic_8", "INVALID ACTION CODE")):
+        assert dropped[mid]["why"].startswith("replaced by row actions")
+        assert routine["evidence"][0] in dropped[mid]["evidence"]
+        assert not any(m["text"] == text for m in load(design, "resources.json")["messages"])
+    assert not [r for r in card_form(design, "cards")["rules"] if r["field"] == "crdsel" and r["origin"] == "program"]
+    # every value the program accepts (88 SELECT-OK VALUES 'S', 'U') is a row action
+    select = discover.Export(model("carddemo")).fields["prog:COCRDLIC#WS-EDIT-SELECT"]["conditions"]
+    assert next(c for c in select if c["name"] == "SELECT-OK")["values"] == [
+        {"text": "S", "kind": "literal"}, {"text": "U", "kind": "literal"}]
+    assert sorted(v for a in card_form(design, "cards")["lists"][0]["actions"] for v in a["values"]) == ["S", "U"]
+
+
+def test_card_update_conversation_and_version(approved):
+    """COCRDUPC as COACTUPC: read for update (the version: the state and every CCUP-OLD-* value 9300 compares before
+    the REWRITE), then changes + ENTER (confirms: 'Changes validated.Press F5 to save'), then PF5. The account
+    number and the expiry day, protected while the card is changed, come back from the version."""
+    design = approved["carddemo"]
+    R, _, ops = card_ops(design)
+    rfu, upd = ops["read_for_update"], ops["update"]
+    version = {v["field"]: v["name"] for v in rfu["version"]}
+    lines = unit_routines("prog:COCRDUPC")["9300-CHECK-CHANGE-IN-REC"]["lines"]
+    text = " ".join(source_line("prog:COCRDUPC", n) for n in range(lines[0], lines[1] + 1))
+    compared = {f"prog:COCRDUPC#{n}" for n in re.findall(r"CCUP-OLD-[A-Z0-9-]+", text)}
+    assert compared and compared <= set(version)
+    assert "prog:COCRDUPC#CCUP-CHANGE-ACTION" in version
+    assert upd["uses_version"] == "cards.read_for_update"
+    xs = upd["conversation"]["exchanges"]
+    assert [(x["aid"], x.get("confirms", False)) for x in xs] == [("ENTER", True), ("PF5", False)]
+    msg = next(m for m in R["messages"] if m["id"] == xs[0]["confirm_message"]["id"])
+    assert (msg["text"], xs[0]["confirm_message"]["map_field"]) == ("Changes validated.Press F5 to save", "INFOMSG")
+    put_back = {s["from"]: s["field"] for s in xs[0]["state_from"] if s["from"].startswith("version.")}
+    assert put_back == {f"version.{n}": f for f, n in version.items()}
+    for x in xs:
+        typed = {f["map_field"]: f["from"] for f in x["fields_from"]}
+        assert typed["ACCTSID"] == "version.old_account" and typed["EXPDAY"] == "version.old_expiry_day"
+        assert typed["CRDNAME"] == "request.crdname"
+    assert {r["conversation"]["result"]["info_message"] for r in (rfu, upd, ops["read"], ops["list"])} == {"INFOMSG"}
+    rules = [(r["field"], r["kind"], r["params"], r["operations"]) for r in card_form(design, "card_update")["rules"]
+             if r["origin"] == "program"]
+    assert ("expmon", "range", {"min": 1, "max": 12}, ["cards.update"]) in rules
+    assert ("expyear", "range", {"min": 1950, "max": 2099}, ["cards.update"]) in rules
+    assert ("crdstcd", "in", {"values": ["Y", "N"]}, ["cards.update"]) in rules
+    assert ("acctsid", "pattern", {"regex": "^[0-9]{11}$", "example": "00000000001"}, ["cards.read_for_update"]) in rules
+    assert card_form(design, "card_update")["first_failure_only"] == ["prog:COCRDUPC"]
+    for mid in ("Record changed by some one else. Please review", "Could not lock record for update"):
+        assert "cards.update" in next(m for m in R["messages"] if m["text"] == mid
+                                      and m["program"] == "prog:COCRDUPC")["operations"]
+
+
+def test_card_routes(approved):
+    """The card routes: GET /cards (filters and cursor), GET /cards/{key} (the view program's read, the account
+    number as a query parameter), GET /cards/{key}/read_for_update (its version), PUT /cards/{key} (the version
+    required, x-confirm; no account number in the body: it comes back from the version)."""
+    design = approved["carddemo"]
+    paths = api_of(design)["paths"]
+    assert {p for p in paths if p.startswith("/cards")} == {"/cards", "/cards/{key}", "/cards/{key}/read_for_update"}
+    assert set(paths["/cards"]) == {"get"} and set(paths["/cards/{key}"]) == {"get", "put"}
+    get = paths["/cards/{key}"]["get"]
+    assert get["x-program"] == "prog:COCRDSLC"
+    assert [(p["name"], p["in"]) for p in get["parameters"] if "name" in p] == [("key", "path"), ("acctsid", "query")]
+    assert {"embossed_name", "expiry_month", "expiry_year", "active_status", "message", "info_message"} <= set(
+        ok_of(get)["properties"])
+    rfu = paths["/cards/{key}/read_for_update"]["get"]
+    assert rfu["x-program"] == "prog:COCRDUPC" and "version" in ok_of(rfu)["properties"]
+    put = paths["/cards/{key}"]["put"]
+    body = body_of(put)
+    assert "version" in body["required"] and "acctsid" not in body["properties"]
+    assert set(body["properties"]) == {"crdname", "crdstcd", "expmon", "expyear", "version"}
+    assert put["x-confirm"]["text"] == "Changes validated.Press F5 to save"
+    assert {(s["store"], s["access"]) for s in put["x-stores"]} == {("file:CARDDAT", "read"), ("file:CARDDAT", "rewrite")}
+    assert "409" in put["responses"] and "not_confirmed" in put["responses"]["422"]["description"]
+    assert paths["/cards"]["get"]["x-roles"] == ["user"]

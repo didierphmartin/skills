@@ -9,7 +9,7 @@ operation whose conversation ends on the case's exchange, and expects the case's
 the last (a list's first page before its next one) are checked for no abend (R2)."""
 import json
 
-from conftest import case, run_api
+from conftest import CARDDEMO_CASES, case, run_api
 
 USERS = "file:USRSEC"
 FIELDS = ("SEC-USR-ID", "SEC-USR-FNAME", "SEC-USR-LNAME", "SEC-USR-TYPE")
@@ -319,3 +319,35 @@ out["r"] = [r.status_code, r.json()]
 """)
     status, body = got["r"]
     assert status == 422 and body["code"].startswith("Refused") and "DUMP TRANSACTION" in body["message"].upper()
+
+
+def test_the_account_view_returns_the_programs_message_and_information_line(venv, carddemo, tmp_path):
+    """S14: COACTVWC (the account view, offered to the regular role) runs: an account in no cross-reference record
+    gets the program's message (COACTVWC case enter-not-in-xref) and its information line."""
+    c = case("COUSR00C", "first-entry")
+    v = json.loads((CARDDEMO_CASES / "COACTVWC" / "enter-not-in-xref" / "case.json").read_text())
+    got = run_api(venv, carddemo, tmp_path, seeded(c) + """
+r = api.get("/accounts/00000000099", headers=U)
+out["view"] = [r.status_code, r.json()]
+""")
+    status, body = got["view"]
+    mo = v["expect"]["map_output"]
+    assert status == 200, body
+    assert body["message"] == mo["ERRMSG"].rstrip(" ") and body["info_message"] == mo["INFOMSG"].rstrip(" ")
+
+
+def test_a_bad_token_never_runs_an_account_operation(venv, carddemo, tmp_path):
+    """A tampered or expired token on an operation the regular role holds is 401; the program never runs."""
+    c = case("COUSR00C", "first-entry")
+    got = run_api(venv, carddemo, tmp_path, seeded(c) + """
+import jwt, time
+KEY = settings.key("jwt")
+now = int(time.time())
+good = {"user_id": "USER0001", "role": "U", "session_id": "s1", "iat": now, "exp": now + 600, "iss": auth.ISSUER}
+expired = jwt.encode({**good, "iat": now - 7200, "exp": now - 3600}, KEY, algorithm="HS256")
+tampered = U["Authorization"][:-2] + "AA"
+out["expired"] = [api.get("/accounts/00000000001", headers={"Authorization": "Bearer " + expired}).status_code]
+out["tampered"] = [api.get("/accounts/00000000001", headers={"Authorization": tampered}).status_code,
+                   api.put("/accounts/00000000001", headers={"Authorization": tampered}, json={}).status_code]
+""")
+    assert got["expired"] == [401] and got["tampered"] == [401, 401]

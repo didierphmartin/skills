@@ -227,6 +227,17 @@
                             }
                           },
                           "additionalProperties": false
+                        },
+                        "info_message": {
+                          "description": "optional: the map field of the program's information line (e.g. a success or 'presented above' text), returned as info_message beside message",
+                          "anyOf": [
+                            {
+                              "$ref": "common.schema.json#/$defs/mapField"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -351,6 +362,43 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "end_when": {
+                      "description": "the program's own end-of-list flag (C5): the COMMAREA field it sets when its browse reaches the end of the store, and the values meaning so; after an exchange the next cursor is null exactly when the field holds one of them. A value is the field's text, a byte X'00' (LOW-VALUES) written U+0000. Null or absent: a page shorter than page_size ends the list",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "field",
+                            "values",
+                            "model_ids",
+                            "evidence"
+                          ],
+                          "properties": {
+                            "field": {
+                              "$ref": "common.schema.json#/$defs/modelId"
+                            },
+                            "values": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "uniqueItems": true
+                            },
+                            "model_ids": {
+                              "$ref": "common.schema.json#/$defs/modelIds"
+                            },
+                            "evidence": {
+                              "$ref": "common.schema.json#/$defs/evidence"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -410,6 +458,39 @@
                       "why": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "stores": {
+                  "description": "the stores the operation's program and the units it reaches may touch (read, rewrite, write, delete), one entry per store and access; consumers must not infer read-only access or a transaction's scope from it",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "store",
+                      "access",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "store": {
+                        "$ref": "common.schema.json#/$defs/modelId"
+                      },
+                      "access": {
+                        "enum": [
+                          "read",
+                          "rewrite",
+                          "write",
+                          "delete"
+                        ]
                       },
                       "model_ids": {
                         "$ref": "common.schema.json#/$defs/modelIds"
@@ -599,6 +680,13 @@
           },
           "decided_by": {
             "$ref": "common.schema.json#/$defs/decidedBy"
+          },
+          "map_fields": {
+            "description": "the map fields the message's field reaches (where the program shows it); drafted by discovery",
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/mapField"
+            }
           }
         },
         "additionalProperties": false
@@ -793,6 +881,57 @@
         },
         "additionalProperties": false
       }
+    },
+    "commareas": {
+      "type": "array",
+      "description": "each program whose COMMAREA is several items laid end to end, as it reads it (MOVE DFHCOMMAREA(start:length) TO <item>) and returns it (the item RETURN COMMAREA names, built from the same items at the same places): the backend places the COMMAREA fields an operation names in these parts. A program not listed reads its COMMAREA into one item",
+      "items": {
+        "type": "object",
+        "required": [
+          "program",
+          "parts",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "program": {
+            "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "offset",
+                "length"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,
@@ -850,9 +989,57 @@
         "ends_when": {
           "type": "string",
           "minLength": 1
+        },
+        "confirms": {
+          "description": "true: the exchange whose outcome the user confirms before the operation is sent (the program answers it with confirm_message, e.g. 'validated, press F5'); the client shows that message in a confirm dialog first, the backend runs the next exchanges only when the program showed it",
+          "type": "boolean"
+        },
+        "confirm_message": {
+          "description": "with confirms: the message the program shows when the exchange is accepted (a message of the operation) and the map field it shows it in",
+          "type": "object",
+          "required": [
+            "id",
+            "map_field"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "common.schema.json#/$defs/name"
+            },
+            "map_field": {
+              "$ref": "common.schema.json#/$defs/mapField"
+            }
+          },
+          "additionalProperties": false
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "confirms": {
+                "const": true
+              }
+            },
+            "required": [
+              "confirms"
+            ]
+          },
+          "then": {
+            "required": [
+              "confirm_message"
+            ]
+          },
+          "else": {
+            "properties": {
+              "confirm_message": {
+                "not": {},
+                "description": "only with confirms: true"
+              }
+            }
+          }
+        }
+      ]
     },
     "nextWhen": {
       "type": "object",

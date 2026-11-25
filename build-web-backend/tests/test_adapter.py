@@ -195,6 +195,22 @@ with s.use(None) as one, s.use(None) as two:
     assert got["own"] == [True, 1]            # no session id: a state of its own, never kept
 
 
+def test_session_limit_above_the_terminal_id_capacity_stops_the_start(venv, keeper, tmp_path):
+    got = run_api(venv, keeper, tmp_path, """
+import os
+from adapter.work import Sessions
+for limit in (839808, 839809):
+    os.environ["SESSION_LIMIT"] = str(limit)
+    try:
+        main.create_app()
+        out[limit] = "started"
+    except RuntimeError as e:
+        out[limit] = str(e)
+""")
+    assert got["839808"] == "started"
+    assert "SESSION_LIMIT" in got["839809"] and "839809" in got["839809"] and "839808" in got["839809"], got
+
+
 def test_the_session_id_is_required_without_a_login(venv, keeper, tmp_path):
     got = run_api(venv, keeper, tmp_path, ACCTS + """
 r = api.get("/accounts/A001")
@@ -232,3 +248,58 @@ out["accts"] = rows("file:ACCTS")
 """)
     assert got["r"] == [500, {"code": "internal_error", "message": "the response cannot be read"}]
     assert got["accts"][0]["ACCT-NAME"].strip() == "ALICE"
+
+
+# A design variant whose stamp's later exchange (TRANSID(KP02) -> KPSTAMP) names a COMMAREA field and KPSTAMP's
+# COMMAREA is given parts its storage does not hold (WS-NOPE): KPSTAMP's COMMAREA cannot be placed. `cited` keeps
+# KPSTAMP among the stamp's model_ids (the programs it reaches) or drops it.
+UNPLACEABLE_LATER = """
+import os, json as j, shutil, pathlib
+from adapter.design import Design, DESIGN
+from adapter.screen_io import ScreenIO
+d = pathlib.Path(os.environ["TMP_DESIGN"])
+shutil.copytree(DESIGN, d)
+r = j.loads((d / "resources.json").read_text())
+stamp = next(o for x in r["resources"] for o in x["operations"] if o["name"] == "stamp")
+stamp["conversation"]["exchanges"][1]["state_from"] = [{"field": "cpy:KPCOMM#KP-CTX", "from": "literal:2"}]
+if not CITED:
+    stamp["model_ids"] = [m for m in stamp["model_ids"] if m != "prog:KPSTAMP"]
+r["commareas"] = [{"program": "prog:KPSTAMP", "parts": [{"field": "cpy:KPCOMM#KP-COMM", "offset": 0, "length": 20},
+                                                       {"field": "prog:KPSTAMP#WS-NOPE", "offset": 20, "length": 4}],
+                   "model_ids": ["prog:KPSTAMP"], "evidence": ["ev:000000000001"]}]
+(d / "resources.json").write_text(j.dumps(r))
+"""
+
+
+def test_a_later_exchanges_program_that_cannot_be_placed_stops_the_start(venv, keeper, tmp_path):
+    """S31 / S23: a program the operation reaches by RETURN TRANSID (a transaction's program its model_ids cite,
+    run by a later exchange) has its COMMAREA placed at the start, with that exchange's state_from fields and the
+    claims': when it cannot be placed the backend does not start, naming the operation, the program and the
+    fields."""
+    got = run_api(venv, keeper, tmp_path, "CITED = True\n" + UNPLACEABLE_LATER + """
+try:
+    ScreenIO(Design(d))
+    out["r"] = "started"
+except RuntimeError as e:
+    out["r"] = str(e)
+""", env={"TMP_DESIGN": str(tmp_path / "design")})
+    assert got["r"].startswith("accounts.stamp: "), got
+    assert "KPSTAMP" in got["r"] and "WS-NOPE" in got["r"] and "KP-CTX" in got["r"], got
+
+
+def test_a_later_exchanges_program_that_cannot_be_placed_at_run_time_is_a_named_500(venv, keeper, tmp_path):
+    """backend.md: a COMMAREA that cannot be placed when a later exchange reaches a program the start did not place
+    (one the operation's model_ids do not cite) answers 500 naming the operation, the program and the fields,
+    never an anonymous internal error; the task that failed is rolled back, the earlier exchange's is kept (R27)."""
+    got = run_api(venv, keeper, tmp_path, ACCTS + "CITED = False\n" + UNPLACEABLE_LATER + """
+io = ScreenIO(Design(d))
+api2 = TestClient(main.create_app(io), raise_server_exceptions=False)
+r = api2.post("/accounts/A001/stamp", headers=S)
+out["r"] = [r.status_code, r.json()]
+out["accts"] = rows("file:ACCTS")
+""", env={"TMP_DESIGN": str(tmp_path / "design")})
+    status, body = got["r"]
+    assert status == 500 and body["code"] == "internal_error", got
+    assert body["message"].startswith("accounts.stamp: ") and "KPSTAMP" in body["message"], got
+    assert "WS-NOPE" in body["message"] and "KP-CTX" in body["message"], got
+    assert got["accts"][0]["ACCT-BAL"] == "7"            # KPSTAMP never ran

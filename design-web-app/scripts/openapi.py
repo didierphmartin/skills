@@ -164,6 +164,22 @@ class Api:
                             out.add(x["map_field"])
         return out
 
+    def shown_column(self, r, o, map_field):
+        """The entity column of resource r whose value the program's map field shows (a field the program moves
+        into the map's field), None when it shows none."""
+        e = self.tables.get(r["name"])
+        fields = {c["field"]: c for c in e["columns"] if c.get("field")} if e else {}
+        p = discover.Program(self.ex, o["program"])
+        for sid in sorted(p.map_screens):
+            for side, suffix in (("input", "I"), ("output", "O")):
+                rec = (self.ex.screens[sid].get("symbolic") or {}).get(side)
+                for fid in self.ex.all_fields(rec) if rec else ():
+                    if self.ex.fields[fid]["name"] == map_field + suffix:
+                        hit = sorted(p.sources(fid) & set(fields))
+                        if hit:
+                            return fields[hit[0]]
+        return None
+
     def map_field(self, program, map_field):
         for sid in sorted({s.get("screen") for s in self.ex.units[program].get("screens") or []
                            if s.get("layout") == "map" and s.get("screen")}):
@@ -206,6 +222,18 @@ class Api:
             s.update({"format": "password", "writeOnly": True})
         return name, s
 
+    def filter_of(self, ref, request):
+        """{form, list, field} of the list filter (screens.json lists[].filters) the request field of the list
+        operation `ref` fills, or None."""
+        for f in self.S["forms"]:
+            if not any(e["operation"] == ref for e in f["entries"]):
+                continue
+            for lst in f["lists"]:
+                for x in lst.get("filters") or []:
+                    if x["query"] == request:
+                        return {"form": f["name"], "list": lst["name"], "field": x["field"]}
+        return None
+
     def key_field(self, r, o):
         """The request field that carries the resource's key, or None."""
         return next((x for x in o["request"] if r["key"] and x["field"] == r["key"]), None)
@@ -225,11 +253,19 @@ class Api:
             if x["map_field"] in state:
                 continue
             mf = self.map_field(o["program"], x["map_field"])
-            props[x["to"]] = text_schema(mf.get("length") if mf else None,
-                                         "NUM" in ((mf or {}).get("attrb") or []))
+            col = self.shown_column(r, o, x["map_field"])
+            if col is not None and col["type"].get("sql") == "bytes":      # a bytes value is base64 both ways
+                props[x["to"]] = {"type": "string", "contentEncoding": "base64",
+                                  **({"x-max-bytes": col["type"]["length"]} if col["type"].get("length") else {})}
+            else:
+                props[x["to"]] = text_schema(mf.get("length") if mf else None,
+                                             "NUM" in ((mf or {}).get("attrb") or []))
         if res["message"] and not sign_on:
             props["message"] = {"type": ["string", "null"], "description": f"the program's message "
                                 f"({res['message']}); null when it sends none"}
+        if res.get("info_message") and not sign_on:
+            props["info_message"] = {"type": ["string", "null"], "description": f"the program's information line "
+                                     f"({res['info_message']}); null when it shows none"}
         if o["kind"] == "list" and res.get("rows"):
             form = next((f for f in self.S["forms"] for lst in f["lists"] if lst["name"] == res["rows"]["list"]
                          and any(e["operation"] == ref for e in f["entries"])), None)
@@ -243,7 +279,9 @@ class Api:
         if o["kind"] == "list":
             paging = o.get("paging") or {}
             props["next_cursor"] = {"type": ["string", "null"],
-                                    "description": "the cursor of the next page; null at the end of the store"}
+                                    "description": "the cursor of the next page; null at the end of the store"
+                                                   + (" (when the program's end-of-list flag says so: x-paging "
+                                                      "end_when)" if paging.get("end_when") else "")}
             if paging.get("previous_from") or paging.get("previous_exchange"):
                 props["previous_cursor"] = {"type": ["string", "null"],
                                             "description": "the cursor of the previous page; null at the start"}
@@ -353,10 +391,20 @@ class Api:
                 if used is not None and x["name"] not in used:
                     continue
                 name, s = self.value(ref, r, o, x)
-                params.append({"name": name, "in": "query", "required": False, "schema": s,
-                               "x-request-field": x["name"]})
+                param = {"name": name, "in": "query", "required": False, "schema": s, "x-request-field": x["name"]}
+                flt = self.filter_of(ref, x["name"]) if o["kind"] == "list" else None
+                if flt is not None:
+                    param["description"] = ("optional filter: the program lists only the records matching it (its "
+                                            "own filtering runs on the server; the form's rules check it first)")
+                    param["x-filter"] = flt
+                params.append(param)
         else:
+            # an update's body: the request fields its exchanges take a value from (a field the program shows
+            # protected while it updates comes back from the version, e.g. a key of the record it does not change)
+            used = used_request_fields(o) if o["kind"] == "update" else None
             for x in others:
+                if used is not None and x["name"] not in used:
+                    continue
                 name, s = self.value(ref, r, o, x)
                 props[name] = s
         if params:
@@ -388,7 +436,10 @@ class Api:
         blocked = [n for n in self.R["not_available"] if ref in n["operations"]]
         if o.get("uses_version"):
             responses["409"] = dict(err)
-        responses["422"] = {"description": "the runtime refused what the program asked: `code` is the refusal's kind",
+        confirm = next((x for x in o["conversation"]["exchanges"] if x.get("confirms")), None)
+        responses["422"] = {"description": "the runtime refused what the program asked: `code` is the refusal's kind"
+                            + ("; or the program did not accept the exchange the user confirms (`code` not_confirmed, "
+                               "`message` the program's message): nothing after it ran" if confirm else ""),
                             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         responses["500"] = {"description": "the program abended (`code` ABEND, `abend` the abend code) or the "
                                            "server failed (`code` internal_error)",
@@ -401,6 +452,12 @@ class Api:
             op["x-roles"] = [a["role"] for a in self.A["access"] if ref in a["operations"]]
         op["x-messages"] = [{"id": m["id"], "text": m["text"], "condition": m["condition"], "field": m["field"]}
                             for m in self.R["messages"] if ref in m["operations"]]
+        if confirm:
+            m = next((m for m in self.R["messages"] if m["id"] == confirm["confirm_message"]["id"]), {})
+            op["x-confirm"] = {"message": confirm["confirm_message"]["id"], "text": m.get("text"),
+                               "map_field": confirm["confirm_message"]["map_field"]}
+        if o.get("stores"):
+            op["x-stores"] = [{"store": x["store"], "access": x["access"]} for x in o["stores"]]
         nxt = res["next"]
         if isinstance(nxt, str):
             op["x-next"] = {"unit": nxt, "form": self.form_of.get(nxt)}
@@ -416,6 +473,9 @@ class Api:
                                     if x["map_field"] in state]
         if o.get("paging"):
             op["x-paging"] = {"page_size": o["paging"]["page_size"], "order": o["paging"]["order"]}
+            if o["paging"].get("end_when"):
+                op["x-paging"]["end_when"] = {"field": o["paging"]["end_when"]["field"],
+                                              "values": list(o["paging"]["end_when"]["values"])}
         return op
 
 

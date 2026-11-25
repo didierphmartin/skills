@@ -39,8 +39,17 @@ def validate_skill(skill_path):
         return False, f"Invalid YAML in frontmatter: {e}"
 
     # Define allowed properties
-    # + SynergyAI's dependencies: (Python libraries) and requires-skills: (the other skills this one needs, [] = none)
-    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills'}
+    # + SynergyAI's dependencies: (Python libraries), requires-skills: (the other skills this one needs, [] = none)
+    # context-references: (the skill's own files loaded with it, comma-separated paths inside the skill folder)
+    # fetches_urls: (true/false, whether the skill fetches web pages), execution: (how the skill runs, e.g.
+    # compiled-pyodide) and inject-default-provider: (true/false)
+    ALLOWED_PROPERTIES = {'name', 'description', 'license', 'allowed-tools', 'metadata', 'compatibility', 'dependencies', 'requires-skills', 'context-references', 'fetches_urls', 'execution', 'inject-default-provider'}
+
+    for flag in ('fetches_urls', 'inject-default-provider'):
+        if flag in frontmatter and not isinstance(frontmatter[flag], bool):
+            return False, f"{flag} must be true or false, got {frontmatter[flag]!r}"
+    if 'execution' in frontmatter and not (isinstance(frontmatter['execution'], str) and frontmatter['execution'].strip()):
+        return False, f"execution must be a non-empty string, got {frontmatter['execution']!r}"
 
     # Check for unexpected properties (excluding nested keys under metadata)
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
@@ -92,7 +101,40 @@ def validate_skill(skill_path):
         if len(compatibility) > 500:
             return False, f"Compatibility is too long ({len(compatibility)} characters). Maximum is 500 characters."
 
+    # Validate context-references if present (optional): each path is a file inside the skill folder
+    references = frontmatter.get('context-references')
+    if references is not None:
+        if not isinstance(references, str):
+            return False, f"context-references must be a comma-separated string, got {type(references).__name__}"
+        root = skill_path.resolve()
+        for ref in (r.strip() for r in references.split(',')):
+            if not ref:
+                return False, "context-references has an empty entry"
+            target = (skill_path / ref).resolve()
+            if root not in target.parents:
+                return False, f"context-references entry '{ref}' is outside the skill folder"
+            if not target.is_file() and not _generated(target):
+                return False, f"context-references entry '{ref}' does not exist"
+
     return True, "Skill is valid!"
+
+
+def _generated(path):
+    """A file the app writes at run time (e.g. a catalog refreshed at startup) is git-ignored, so it may be missing
+    from a checkout. Outside a git checkout, or without git, a missing file is not held against the skill."""
+    import subprocess
+    where = path.parent
+    while not where.exists():
+        where = where.parent
+    try:
+        inside = subprocess.run(['git', '-C', str(where), 'rev-parse', '--is-inside-work-tree'],
+                                capture_output=True, text=True)
+        if inside.returncode != 0:
+            return True
+        ignored = subprocess.run(['git', '-C', str(where), 'check-ignore', '-q', str(path)], capture_output=True)
+        return ignored.returncode == 0
+    except OSError:
+        return True
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

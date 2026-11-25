@@ -1,5 +1,5 @@
 {
- "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo slice 1 (tests/fixtures/answers/carddemo), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
+ "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo (tests/fixtures/answers/carddemo: slice 1's user programs, slice 2's account and card programs), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
  "approved": true,
  "answers": {
   "access_roles": true,
@@ -25,12 +25,31 @@
    }
   },
   "application_name": "CardDemo",
-  "bytes_usrsec_sec_usr_filler": true
+  "bytes_usrsec_sec_usr_filler": true,
+  "menu_option_comen01c_8": true,
+  "path_ccxref_cxacaix": true,
+  "path_unique_ccxref_cxacaix": true,
+  "key_custdat": true,
+  "rule_accounts_acsph1a": true,
+  "rule_accounts_acsph2a": true,
+  "rule_accounts_dobyear": true,
+  "rule_accounts_acszipc": true,
+  "message_accounts_opnyear": true,
+  "message_accounts_expyear": true,
+  "message_accounts_risyear": true,
+  "message_accounts_dobyear": true,
+  "repeat_cocrdlic_crdstp": true,
+  "path_carddat_cardaix": true,
+  "path_unique_carddat_cardaix": true,
+  "bytes_acctdat_acct_group_id": true,
+  "bytes_acctdat_filler": true,
+  "bytes_custdat_filler": true,
+  "bytes_carddat_filler": true
  },
  "why": {
   "access_roles": {
    "judgment": false,
-   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's to no slice-1 form."
+   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's options 1 and 2 to the account view and update (the accounts form), its options 3, 4 and 5 to the card list, view and update (the cards, card_view and card_update forms; the list's row actions open the other two)."
   },
   "login_form": {
    "judgment": false,
@@ -42,7 +61,7 @@
   },
   "not_available_comen01c": {
    "judgment": false,
-   "text": "The main menu's options 1-11 name programs of later slices: kept as refusals."
+   "text": "The main menu's options 6, 7, 9, 10 and 11 name programs outside the model (later slices): kept as refusals."
   },
   "update_password_not_required": {
    "judgment": false,
@@ -59,6 +78,82 @@
   "bytes_usrsec_sec_usr_filler": {
    "judgment": false,
    "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
+  },
+  "menu_option_comen01c_8": {
+   "judgment": false,
+   "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction programs are later slices): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "path_ccxref_cxacaix": {
+   "judgment": false,
+   "text": "COACTVWC 9200-GETCARDXREF-BYACCT and COACTUPC 9200-GETCARDXREF-BYACCT READ CARD-XREF-RECORD (CVACT03Y) through CXACAIX by the account id (XREF-ACCT-ID), COTRN02C reads the same record through CCXREF by the card number (its first field); the CSD defines CXACAIX as 'ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY' on the CARDXREF AIX path dataset: an alternate-index path over CCXREF."
+  },
+  "path_unique_ccxref_cxacaix": {
+   "judgment": false,
+   "text": "Not unique, as proposed. The model export carries no JCL evidence, so it is cited here: CardDemo's app/jcl/XREFFILE.jcl lines 72-75 (sources/carddemo, outside the converted folder the model was made from) define the alternate index AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX over the CARDXREF KSDS with KEYS(11,25) (XREF-ACCT-ID) and NONUNIQUEKEY: an account may have several cards."
+  },
+  "key_custdat": {
+   "judgment": false,
+   "text": "COACTUPC and COACTVWC READ CUSTOMER-RECORD (CVCUS01Y) by WS-CARD-RID-CUST-ID-X with KEYLENGTH 9: CUST-ID, PIC 9(09) at offset 0, is the key."
+  },
+  "rule_accounts_acsph1a": {
+   "judgment": false,
+   "text": "COACTUPC 1260-EDIT-US-PHONE-NUM checks the three parts of phone 1 together (all blank is no phone; once one is typed each must be supplied): a cross-field check the client cannot express, kept the program's (server only, message shown as returned)."
+  },
+  "rule_accounts_acsph2a": {
+   "judgment": false,
+   "text": "The same check for phone 2 (1260-EDIT-US-PHONE-NUM performed at line 1643): server only, message shown as returned."
+  },
+  "rule_accounts_dobyear": {
+   "judgment": false,
+   "text": "COACTUPC EDIT-DATE-OF-BIRTH (CSUTLDPY) compares the date of birth with FUNCTION CURRENT-DATE: the server's clock decides, server only, message shown as returned."
+  },
+  "rule_accounts_acszipc": {
+   "judgment": false,
+   "text": "COACTUPC 1280-EDIT-US-STATE-ZIP-CD checks the state with the zip code's first two digits (88 VALID-US-STATE-ZIP-CD2-COMBO): a cross-field check, server only, message shown as returned."
+  },
+  "message_accounts_opnyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_expyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_risyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "message_accounts_dobyear": {
+   "judgment": false,
+   "text": "The LE date service's message ('validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}', CSUTLDPY EDIT-DATE-LE) holds the severity and message number CSUTLDTC returns at run time: no literal reaches them, so the client shows no text of its own for that failure; the program's message comes back as it returns it. The day/month/year failures the program checks before the call keep their own messages (params.messages)."
+  },
+  "repeat_cocrdlic_crdstp": {
+   "judgment": false,
+   "text": "CRDSTP2..7 (COCRDLI.bms, ATTRB=(ASKIP,DRK,FSET), length 1 after each row's selection field from row 2 on) are dark autoskip stoppers: COCRDLIC never moves to or reads them, so they are no column of the list; kept as the drafted separate fields (shown only, no label)."
+  },
+  "path_carddat_cardaix": {
+   "judgment": false,
+   "text": "COCRDLIC, COCRDSLC and COCRDUPC read CARD-RECORD (CVACT02Y) through CARDDAT by the card number (its first field); COCRDSLC 9150-GETCARD-BYACCT reads the same record through CARDAIX by WS-CARD-RID-ACCT-ID (11 bytes: CARD-ACCT-ID, the record's one field of that length); the CSD defines CARDAIX on AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH: an alternate-index path over CARDDAT. (That read is in a paragraph no paragraph performs: the path is declared by the region, no operation of the design runs it.)"
+  },
+  "path_unique_carddat_cardaix": {
+   "judgment": false,
+   "text": "Not unique, as proposed. The model export carries no JCL evidence, so it is cited here: CardDemo's app/jcl/CARDFILE.jcl lines 83-86 (sources/carddemo, outside the converted folder the model was made from) define the alternate index AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX over the CARDDATA KSDS with KEYS(11 16) (CARD-ACCT-ID) and NONUNIQUEKEY: an account may have several cards."
+  },
+  "bytes_acctdat_acct_group_id": {
+   "judgment": false,
+   "text": "COACTUPC 9600-WRITE-PROCESSING INITIALIZEs ACCT-UPDATE-RECORD (line 3956) and REWRITEs ACCTDAT FROM it (4067); that record (lines 418-433) has no ADDR-ZIP field: its GROUP-ID lands on ACCT-ADDR-ZIP and its FILLER PIC X(188) (line 433), never moved to (INITIALIZE leaves FILLER alone), on ACCT-GROUP-ID. The rewritten record holds LOW-VALUES there (written case COACTUPC pf5-update): kept byte for byte."
+  },
+  "bytes_acctdat_filler": {
+   "judgment": false,
+   "text": "The same REWRITE FROM ACCT-UPDATE-RECORD puts the rest of its never-set FILLER on the record's FILLER: LOW-VALUES, kept byte for byte."
+  },
+  "bytes_custdat_filler": {
+   "judgment": false,
+   "text": "COACTUPC 9600-WRITE-PROCESSING INITIALIZEs CUST-UPDATE-RECORD (line 4007) and REWRITEs CUSTDAT FROM it (4087); its FILLER PIC X(168) (line 456) is never moved to (INITIALIZE leaves FILLER alone): the record's FILLER gets LOW-VALUES, kept byte for byte."
+  },
+  "bytes_carddat_filler": {
+   "judgment": false,
+   "text": "COCRDUPC 9200-WRITE-PROCESSING INITIALIZEs CARD-UPDATE-RECORD (line 1461) and REWRITEs CARDDAT FROM it (1479): its FILLER PIC X(59) (line 321) is never moved to (INITIALIZE leaves FILLER alone; the COMMAREA brings back only the program's own earlier bytes), so the record's FILLER gets LOW-VALUES, kept byte for byte."
   }
  }
 }

@@ -31,6 +31,7 @@ The client for the same documents is [`build-web-client`](../build-web-client/RE
 ## Tests
 
 `~/tools/py312-convert/bin/python -m pytest` from this folder: the generated project in a venv of its own (pip needs
-the network), on SQLite, and on MySQL 8 / Postgres 16 when `DATABASE_URL` is set. `tests/test_slice1_api.py` runs
-CardDemo's converted project and written cases where `CARDDEMO_PY` / `CARDDEMO_CASES` point (skipped, and said,
-when they are not there). The browser runs of both applications are build-web-client's end-to-end tests.
+the network), on SQLite, and on MySQL 8 / Postgres 16 when `DATABASE_URL` is set. `tests/test_slice1_api.py` and
+`tests/test_slice2_api.py` (accounts and cards) run CardDemo's converted project and written cases where
+`CARDDEMO_PY` / `CARDDEMO_CASES` point (skipped, and said, when they are not there). The browser runs of both
+applications are build-web-client's end-to-end tests.

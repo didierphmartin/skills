@@ -199,6 +199,42 @@
               "additionalProperties": false
             }
           },
+          "paths": {
+            "description": "alternate-index paths: stores read through one of this table's indexes; such a store has no table and no resource of its own",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "store",
+                "index",
+                "unique",
+                "model_ids",
+                "evidence",
+                "decided_by"
+              ],
+              "properties": {
+                "store": {
+                  "$ref": "common.schema.json#/$defs/modelId"
+                },
+                "index": {
+                  "$ref": "common.schema.json#/$defs/name"
+                },
+                "unique": {
+                  "type": "boolean"
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                },
+                "decided_by": {
+                  "$ref": "common.schema.json#/$defs/decidedBy"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "decisions": {
             "type": "array",
             "items": {

@@ -86,6 +86,10 @@ def role(q):
         return "table_decision"
     if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "columns" and t[4] == "type":
         return "column_type"
+    if doc == "entities.json" and len(t) == 5 and t[0] == "entities" and t[2] == "paths" and t[4] == "unique":
+        return "path_unique"
+    if doc == "entities.json" and len(t) == 3 and t[0] == "entities" and t[2] == "primary_key":
+        return "table_key"
     if doc == "screens.json" and len(t) == 4 and t[0] == "forms" and t[2] == "rules":
         return "rule"
     if kind == "grouping":
@@ -169,13 +173,17 @@ class Approval:
         if self.problems:
             return self.problems
         D["approved_hash"] = {name: validate.document_hash(self.docs[name]) for name in DOCS}
+        D["approved_hash"]["openapi.yaml"] = "0" * 64      # until the API document is generated and hashed below
+        lines = validate.validate_documents(self.docs, self.model, api=False)
+        if lines:
+            return ["after approval, the documents do not validate:"] + lines
         # R41: the API document joins the approval, hashed as it is read back from openapi.yaml
         self.api = openapi.generate(self.docs, self.ex)
         api = yaml.safe_load(openapi.dump(self.api))
         D["approved_hash"]["openapi.yaml"] = validate.document_hash(api)
         lines = validate.validate_documents(self.docs, self.model, api=api)
         if lines:
-            return ["after approval, the documents do not validate:"] + lines
+            return ["after approval, the API document does not validate:"] + lines
         return []
 
     # -- question anchors: the entry a question is about, resolved on the drafts and followed through the edits
@@ -419,10 +427,28 @@ class Approval:
             return
         col["type"] = {k: value[k] for k in ("sql", "length") if k in value}
 
+    def apply_path_unique(self, i, q, value, accepted):
+        """{unique: bool}: whether the path's index allows one record per key only (the index follows)."""
+        _, chain = self.pre[self.cur]
+        path = next((obj for _, obj in reversed(chain) if "index" in obj and "store" in obj), None)
+        table = self.ancestor("entities")
+        if path is None or table is None or not isinstance(value, dict) or not isinstance(value.get("unique"), bool) \
+                or set(value) != {"unique"}:
+            self.bad(i, q, 'the answer is true (the proposal) or {"unique": true | false}')
+            return
+        path["unique"] = value["unique"]
+        for ix in table["indexes"]:
+            if ix["name"] == path["index"]:
+                ix["unique"] = value["unique"]
+
     def apply_rule(self, i, q, value, accepted):
         rule = self.entry()
         if value is False or (isinstance(value, dict) and value.get("keep") is False):
             for f in self.S["forms"]:
+                if any(r is rule for r in f["rules"]) and rule.get("id"):
+                    for li in f["lists"]:        # a list filter's reference to the dropped rule goes with it
+                        for flt in li.get("filters") or []:
+                            flt["rules"] = [x for x in flt["rules"] if x != rule["id"]]
                 f["rules"] = [r for r in f["rules"] if r is not rule]
             return
         if isinstance(value, dict) and value.get("keep") is True:
@@ -456,6 +482,16 @@ class Approval:
                     self.bad(i, q, f"{value} is no column of the table {e['table']}")
                     return
                 e["primary_key"] = [col]
+
+    def apply_table_key(self, i, q, value, accepted):
+        """The key of a table with no resource (a store operations reach beside their own): a field of its record."""
+        e = self.ancestor("entities")
+        col = next((c["name"] for c in (e or {}).get("columns") or [] if c["field"] == value), None)
+        if col is None:
+            self.bad(i, q, f"the answer is the key field (a field id of the record {e['record'] if e else ''} with a "
+                           f"column)")
+            return
+        e["primary_key"] = [col]
 
     def apply_kind(self, i, q, value, accepted):
         op = self.entry()
@@ -807,6 +843,10 @@ def remove_operations(docs, refs):
                 x["operations"] = kept
             rules.append(x)
         f["rules"] = rules
+        ids = {x["id"] for x in rules if x.get("id")}
+        for li in f["lists"]:                    # list filters keep references to the rules left only
+            for flt in li.get("filters") or []:
+                flt["rules"] = [x for x in flt["rules"] if x in ids]
         if f["resource"] in gone:
             f["resource"] = None
     entries = {(g["name"], e["name"]) for g in S["forms"] for e in g["entries"]}

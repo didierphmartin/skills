@@ -11,13 +11,26 @@ running backend's tables follow (data/schema.py):
   bytes (e.g. an EBCDIC code page: letters before digits): the key's bytes translated into that code page, so that
   `ORDER BY` and the `>=` of a browse give the original files' order. entities.json may name it (role
   `sort_key`); else it is `<key column>_sort`;
-- the `password_hash` column is wide enough for an Argon2id hash (VARCHAR(255)), whatever the field's length.
+- the `password_hash` column is wide enough for an Argon2id hash (VARCHAR(255)), whatever the field's length;
+- per alternate-index path (`paths[]`: a store read through one of the table's `indexes[]`, with no table of its
+  own), a column `<index>_key` holding the path's key field's bytes (translated as the sort key is, so that its
+  byte order is the collation's) and, for a path that is not unique, a column `<index>_seq` (BIGINT): the order
+  the records sharing a key were written in (IBM: a non-unique alternate index returns them in that order). A
+  unique path's key column is unique.
+
+Every name this module makes (a column, index or constraint name the design does not give) longer than 63
+characters, Postgres's limit (MySQL's is 64), is shortened the same way on every database: `ident(name)`, its first
+54 characters, `_` and 8 hex characters of the SHA-256 of the full name. `constraints(plan)` names the table's
+unique constraints and indexes, for data/schema.py and the build's migration alike.
 """
 from __future__ import annotations
 
 import functools
+import hashlib
+import re
 from typing import NamedTuple
 
+MAX_NAME = 63
 TEXT = ("char", "varchar", "text")
 INTEGERS = ("smallint", "integer", "bigint")
 KINDS = TEXT + INTEGERS + ("bytes", "decimal", "date", "time", "timestamp")
@@ -33,7 +46,17 @@ class Column(NamedTuple):
     scale: int | None = None
     nullable: bool = False
     field: str | None = None  # the record field's model name (after "#"); None for the sort key
-    role: str | None = None   # "key", "sort_key", "password_hash" or None
+    role: str | None = None   # "key", "sort_key", "password_hash", "path_key", "path_seq" or None
+
+
+class PathPlan(NamedTuple):
+    store: str                # the path's store id (no table of its own)
+    index: str                # the name of the table's index it reads through
+    unique: bool
+    column: str               # the index's column
+    field: str                # its record field (the path's key field)
+    key: Column               # `<index>_key`: the key field's bytes, in the collation's order
+    seq: Column | None        # `<index>_seq`: the write order among records sharing a key (not unique only)
 
 
 class Plan(NamedTuple):
@@ -45,6 +68,7 @@ class Plan(NamedTuple):
     key: Column
     sort: Column | None
     password: Column | None
+    paths: tuple = ()         # PathPlan, one per entities.json paths[] entry
 
 
 @functools.lru_cache(maxsize=None)
@@ -75,9 +99,31 @@ def sort_bytes(key: bytes, collation: str | None) -> bytes:
     return key.translate(collation_table(collation)) if needs_sort_key(collation) else key
 
 
+def ident(name: str) -> str:
+    """A generated name as every database takes it: unchanged up to MAX_NAME characters, else its first
+    MAX_NAME - 9, `_` and 8 hex characters of the SHA-256 of the whole name (stable across builds)."""
+    if len(name) <= MAX_NAME:
+        return name
+    return f"{name[:MAX_NAME - 9]}_{hashlib.sha256(name.encode('utf-8')).hexdigest()[:8]}"
+
+
+def constraints(p: Plan) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The table's constraints and indexes as (kind "unique" | "index", name, columns): the sort key unique; per
+    path, its key unique (a unique path) or an index on its key and write order (one that is not)."""
+    out = [("unique", ident(f"uq_{p.table}_{p.sort.name}"), (p.sort.name,))] if p.sort else []
+    for x in p.paths:
+        if x.unique:
+            out.append(("unique", ident(f"uq_{p.table}_{x.key.name}"), (x.key.name,)))
+        else:
+            out.append(("index", ident(f"ix_{p.table}_{x.key.name}"), (x.key.name, x.seq.name)))
+    return out
+
+
 def field_name(model_id: str) -> str:
-    """`cpy:REC#FIELD` -> `FIELD` (the name the converted project's RECORDS use)."""
-    return model_id.rsplit("#", 1)[-1]
+    """`cpy:REC#FIELD` -> `FIELD` (the name the converted project's RECORDS use). codemap numbers a record's FILLER
+    items to give each an id (`FILLER-<n>`); the record codec names the item as the source does: `FILLER`."""
+    name = model_id.rsplit("#", 1)[-1]
+    return "FILLER" if re.fullmatch(r"FILLER-\d+", name) else name
 
 
 def _key_length(col: dict) -> int:
@@ -135,24 +181,64 @@ def plan(entity: dict, collation: str | None, at: str = "entity") -> Plan:
             raise ValueError(f"{where}/role: {role!r} is not a column role of documents.md")
     sort_col = None
     if sort is not None or needs_sort_key(collation):
-        name = sort["name"] if sort is not None else f"{key.name}_sort"
+        name = sort["name"] if sort is not None else ident(f"{key.name}_sort")
         if sort is not None and sort.get("field") and field_name(sort["field"]) != key.field:
             raise ValueError(f"{at}: the sort_key column {name!r} is not taken from the key field {key.field}")
         if sort is None and name in names:
             raise ValueError(f"{at}: the sort key column {name!r} would be a second column of that name")
         sort_col = Column(name, "sort", length=key.length, role="sort_key")
         cols.append(sort_col)
+    paths = _paths(entity, at, cols, key)
     return Plan(entity["table"], entity["store"], entity["record"], entity.get("recoverable"), cols, key, sort_col,
-                password)
+                password, tuple(paths))
+
+
+def _paths(entity: dict, at: str, cols: list, key: Column) -> list[PathPlan]:
+    """The entity's alternate-index paths; their columns are appended to cols."""
+    indexes = {i.get("name"): i for i in entity.get("indexes") or []}
+    by_name = {c["name"]: c for c in entity["columns"]}
+    out = []
+    for j, p in enumerate(entity.get("paths") or []):
+        where = f"{at}/paths/{j}"
+        store, ix = p.get("store"), indexes.get(p.get("index"))
+        if not store or store == entity["store"]:
+            raise ValueError(f"{where}/store: {store!r}: a path's store is another store than its table's")
+        if ix is None:
+            raise ValueError(f"{where}/index: {p.get('index')!r} is not one of the table's indexes")
+        if len(ix.get("columns") or []) != 1 or ix["columns"][0] not in by_name:
+            raise ValueError(f"{where}/index: {ix['name']!r} must have one column of the table (a path's key is "
+                             f"one field of the record), not {ix.get('columns')!r}")
+        if bool(p.get("unique")) != bool(ix.get("unique")):
+            raise ValueError(f"{where}/unique: {p.get('unique')!r}, but its index {ix['name']!r} says "
+                             f"{ix.get('unique')!r}")
+        col = by_name[ix["columns"][0]]
+        if col["name"] == key.name or col.get("role"):
+            raise ValueError(f"{where}/index: a path's key column ({col['name']!r}) cannot be the primary key or a "
+                             "column with a role")
+        names = {c.name for c in cols} | set(by_name)
+        k = Column(ident(f"{ix['name']}_key"), "sort", length=_key_length(col), field=field_name(col["field"]),
+                   role="path_key")
+        seq = None if p.get("unique") else Column(ident(f"{ix['name']}_seq"), "bigint",
+                                                          role="path_seq")
+        for c in (k, seq):
+            if c is not None and c.name in names:
+                raise ValueError(f"{where}: its column {c.name!r} would be a second column of that name")
+        cols.extend(c for c in (k, seq) if c is not None)
+        out.append(PathPlan(store, ix["name"], bool(p.get("unique")), col["name"], k.field, k, seq))
+    return out
 
 
 def plans(doc: dict, collation: str | None) -> list[Plan]:
     """Every entity of an entities.json document; ValueError naming the first that cannot be stored."""
-    out, tables = [], set()
+    out, tables, stores = [], set(), set()
     for i, e in enumerate(doc.get("entities") or []):
         p = plan(e, collation, f"entities.json/entities/{i}")
         if p.table in tables:
             raise ValueError(f"entities.json/entities/{i}/table: {p.table!r} twice")
         tables.add(p.table)
+        for s in [p.store] + [x.store for x in p.paths]:
+            if s in stores:
+                raise ValueError(f"entities.json/entities/{i}: the store {s} is a table's or a path's twice")
+            stores.add(s)
         out.append(p)
     return out

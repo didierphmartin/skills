@@ -1,0 +1,30 @@
+{
+ "why": "a list filter is the field the list's first exchange types its request field into",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/filters",
+   "value": [
+    {
+     "field": "part_id",
+     "query": "start",
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment",
+     "rules": []
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/filters/0/query: the first exchange of list does not type request.start into PARTID"
+}

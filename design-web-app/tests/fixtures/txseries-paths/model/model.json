@@ -1,0 +1,626 @@
+{
+ "schema_version": "0.7",
+ "generated_by": {
+  "codemap": "codemap",
+  "plugins": {
+   "cobol": "0.8.9",
+   "txseries": "0.4.0"
+  }
+ },
+ "index_id": "11126b214213",
+ "index_version": "9b8015bc4ab6",
+ "source_root": "../src",
+ "languages": [
+  "cobol"
+ ],
+ "budget_tokens": 30000,
+ "part_source_tokens": 10000,
+ "token_estimate": "ceil(characters / 4) of the item as compact JSON",
+ "counts": {
+  "units": 1,
+  "types": 2,
+  "screens": 0,
+  "items": 1,
+  "routines": 1,
+  "tests": 0,
+  "steps": 1,
+  "blockers": 1
+ },
+ "coverage": {
+  "cobol": {
+   "mapped": 31,
+   "total": 31,
+   "unmapped": []
+  },
+  "txseries": {
+   "mapped": 5,
+   "total": 5,
+   "unmapped": []
+  }
+ },
+ "plugin_kinds": [
+  {
+   "lang_kind": "cobol.cics-commarea",
+   "maps_to": "field",
+   "guide": "guides/cobol.md#cobol-cics-commarea"
+  },
+  {
+   "lang_kind": "cobol.paragraph",
+   "maps_to": "routine",
+   "guide": "guides/cobol.md#cobol-paragraph"
+  },
+  {
+   "lang_kind": "cobol.program",
+   "maps_to": "module",
+   "guide": "guides/cobol.md#cobol-program"
+  },
+  {
+   "lang_kind": "cobol.record",
+   "maps_to": "type",
+   "guide": "guides/cobol.md#cobol-record"
+  }
+ ],
+ "files": {
+  "units": {
+   "prog:ORDLIST": "units/prog_ORDLIST.json"
+  },
+  "types": {
+   "cpy:ORDCOMM": "types/cpy_ORDCOMM.json",
+   "cpy:ORDREC": "types/cpy_ORDREC.json"
+  },
+  "screens": {},
+  "items": {
+   "item:prog:ORDLIST": "items/item_prog_ORDLIST.json"
+  },
+  "order": "order.json"
+ },
+ "guides": {
+  "cobol": "guides/cobol.md"
+ },
+ "tests": [],
+ "entry_points": [
+  {
+   "unit": "prog:ORDLIST",
+   "runnable": "yes",
+   "run_as": "run by transaction:ORDL",
+   "starts": [
+    {
+     "routine": "prog:ORDLIST#MAIN-PARA",
+     "start": "transaction",
+     "note": "CICS program: started by its transaction or by LINK/XCTL, with the COMMAREA"
+    }
+   ]
+  }
+ ],
+ "platform": [
+  {
+   "name": "DFHRESP",
+   "kind": "values",
+   "vendor": "ibm",
+   "params": [],
+   "behaviour": "The condition numbers of CICS's DFHRESP(name) translator function: DFHRESP(NORMAL) and the name of each condition stand for the number EIBRESP (or a RESP option's field) holds after an EXEC CICS command. Each EIBRESP value relates to one condition whatever command raised it. The numbers are those the API reference gives with each condition (\"<number> <NAME>\") and the response-codes page lists in decimal; NORMAL is 0 (the normal return) per the RESP option's documentation. The names a program uses that are missing here are not guessed: they are reported unresolved.",
+   "returns": null,
+   "values": [
+    {
+     "name": "NORMAL",
+     "value": 0
+    },
+    {
+     "name": "ERROR",
+     "value": 1
+    },
+    {
+     "name": "RDATT",
+     "value": 2
+    },
+    {
+     "name": "WRBRK",
+     "value": 3
+    },
+    {
+     "name": "EOF",
+     "value": 4
+    },
+    {
+     "name": "EODS",
+     "value": 5
+    },
+    {
+     "name": "EOC",
+     "value": 6
+    },
+    {
+     "name": "INBFMH",
+     "value": 7
+    },
+    {
+     "name": "NONVAL",
+     "value": 9
+    },
+    {
+     "name": "NOSTART",
+     "value": 10
+    },
+    {
+     "name": "TERMIDERR",
+     "value": 11
+    },
+    {
+     "name": "FILENOTFOUND",
+     "value": 12
+    },
+    {
+     "name": "NOTFND",
+     "value": 13
+    },
+    {
+     "name": "DUPREC",
+     "value": 14
+    },
+    {
+     "name": "DUPKEY",
+     "value": 15
+    },
+    {
+     "name": "INVREQ",
+     "value": 16
+    },
+    {
+     "name": "IOERR",
+     "value": 17
+    },
+    {
+     "name": "NOSPACE",
+     "value": 18
+    },
+    {
+     "name": "NOTOPEN",
+     "value": 19
+    },
+    {
+     "name": "ENDFILE",
+     "value": 20
+    },
+    {
+     "name": "ILLOGIC",
+     "value": 21
+    },
+    {
+     "name": "LENGERR",
+     "value": 22
+    },
+    {
+     "name": "QZERO",
+     "value": 23
+    },
+    {
+     "name": "SIGNAL",
+     "value": 24
+    },
+    {
+     "name": "QBUSY",
+     "value": 25
+    },
+    {
+     "name": "ITEMERR",
+     "value": 26
+    },
+    {
+     "name": "PGMIDERR",
+     "value": 27
+    },
+    {
+     "name": "TRANSIDERR",
+     "value": 28
+    },
+    {
+     "name": "ENDDATA",
+     "value": 29
+    },
+    {
+     "name": "EXPIRED",
+     "value": 31
+    },
+    {
+     "name": "RETPAGE",
+     "value": 32
+    },
+    {
+     "name": "RTEFAIL",
+     "value": 33
+    },
+    {
+     "name": "RTESOME",
+     "value": 34
+    },
+    {
+     "name": "TSIOERR",
+     "value": 35
+    },
+    {
+     "name": "MAPFAIL",
+     "value": 36
+    },
+    {
+     "name": "INVERRTERM",
+     "value": 37
+    },
+    {
+     "name": "INVMPSZ",
+     "value": 38
+    },
+    {
+     "name": "IGREQID",
+     "value": 39
+    },
+    {
+     "name": "OVERFLOW",
+     "value": 40
+    },
+    {
+     "name": "INVLDC",
+     "value": 41
+    },
+    {
+     "name": "NOSTG",
+     "value": 42
+    },
+    {
+     "name": "JIDERR",
+     "value": 43
+    },
+    {
+     "name": "QIDERR",
+     "value": 44
+    },
+    {
+     "name": "NOJBUFSP",
+     "value": 45
+    },
+    {
+     "name": "DSSTAT",
+     "value": 46
+    },
+    {
+     "name": "SELNERR",
+     "value": 47
+    },
+    {
+     "name": "FUNCERR",
+     "value": 48
+    },
+    {
+     "name": "UNEXPIN",
+     "value": 49
+    },
+    {
+     "name": "NOPASSBKRD",
+     "value": 50
+    },
+    {
+     "name": "NOPASSBKWR",
+     "value": 51
+    },
+    {
+     "name": "SYSIDERR",
+     "value": 53
+    },
+    {
+     "name": "ISCINVREQ",
+     "value": 54
+    },
+    {
+     "name": "ENQBUSY",
+     "value": 55
+    },
+    {
+     "name": "ENVDEFERR",
+     "value": 56
+    },
+    {
+     "name": "IGREQCD",
+     "value": 57
+    },
+    {
+     "name": "SESSIONERR",
+     "value": 58
+    },
+    {
+     "name": "SYSBUSY",
+     "value": 59
+    },
+    {
+     "name": "SESSBUSY",
+     "value": 60
+    },
+    {
+     "name": "NOTALLOC",
+     "value": 61
+    },
+    {
+     "name": "CBIDERR",
+     "value": 62
+    },
+    {
+     "name": "INVPARTNSET",
+     "value": 64
+    },
+    {
+     "name": "INVPARTN",
+     "value": 65
+    },
+    {
+     "name": "PARTNFAIL",
+     "value": 66
+    },
+    {
+     "name": "USERIDERR",
+     "value": 69
+    },
+    {
+     "name": "NOTAUTH",
+     "value": 70
+    },
+    {
+     "name": "VOLIDERR",
+     "value": 71
+    },
+    {
+     "name": "SUPPRESSED",
+     "value": 72
+    },
+    {
+     "name": "NOSPOOL",
+     "value": 80
+    },
+    {
+     "name": "TERMERR",
+     "value": 81
+    },
+    {
+     "name": "ROLLEDBACK",
+     "value": 82
+    },
+    {
+     "name": "END",
+     "value": 83
+    },
+    {
+     "name": "DISABLED",
+     "value": 84
+    },
+    {
+     "name": "ALLOCERR",
+     "value": 85
+    },
+    {
+     "name": "STRELERR",
+     "value": 86
+    },
+    {
+     "name": "OPENERR",
+     "value": 87
+    },
+    {
+     "name": "SPOLBUSY",
+     "value": 88
+    },
+    {
+     "name": "SPOLERR",
+     "value": 89
+    },
+    {
+     "name": "NODEIDERR",
+     "value": 90
+    },
+    {
+     "name": "TASKIDERR",
+     "value": 91
+    },
+    {
+     "name": "TCIDERR",
+     "value": 92
+    },
+    {
+     "name": "DSNNOTFOUND",
+     "value": 93
+    },
+    {
+     "name": "MODELIDERR",
+     "value": 95
+    },
+    {
+     "name": "PARTNERIDERR",
+     "value": 97
+    },
+    {
+     "name": "PROFILEIDERR",
+     "value": 98
+    },
+    {
+     "name": "NETNAMEIDERR",
+     "value": 99
+    },
+    {
+     "name": "LOCKED",
+     "value": 100
+    },
+    {
+     "name": "UOWNOTFOUND",
+     "value": 102
+    },
+    {
+     "name": "CHANGED",
+     "value": 105
+    },
+    {
+     "name": "PROCESSBUSY",
+     "value": 106
+    },
+    {
+     "name": "ACTIVITYBUSY",
+     "value": 107
+    },
+    {
+     "name": "PROCESSERR",
+     "value": 108
+    },
+    {
+     "name": "ACTIVITYERR",
+     "value": 109
+    },
+    {
+     "name": "CONTAINERERR",
+     "value": 110
+    },
+    {
+     "name": "EVENTERR",
+     "value": 111
+    },
+    {
+     "name": "TOKENERR",
+     "value": 112
+    },
+    {
+     "name": "NOTFINISHED",
+     "value": 113
+    },
+    {
+     "name": "TIMERERR",
+     "value": 115
+    },
+    {
+     "name": "SYMBOLERR",
+     "value": 116
+    },
+    {
+     "name": "TEMPLATERR",
+     "value": 117
+    },
+    {
+     "name": "CSDERR",
+     "value": 119
+    },
+    {
+     "name": "DUPRES",
+     "value": 120
+    },
+    {
+     "name": "RESUNAVAIL",
+     "value": 121
+    },
+    {
+     "name": "CHANNELERR",
+     "value": 122
+    },
+    {
+     "name": "CCSIDERR",
+     "value": 123
+    },
+    {
+     "name": "TIMEDOUT",
+     "value": 124
+    },
+    {
+     "name": "CODEPAGEERR",
+     "value": 125
+    },
+    {
+     "name": "INCOMPLETE",
+     "value": 126
+    },
+    {
+     "name": "APPNOTFOUND",
+     "value": 127
+    },
+    {
+     "name": "BUSY",
+     "value": 128
+    }
+   ],
+   "source": "https://www.ibm.com/docs/en/SSGMCP_5.4.0/pdf/api-reference_pdf.pdf https://www.ibm.com/docs/en/SSGMCP_5.6.0/reference-diagnostics/eib/dfha8c0035.html https://www.ibm.com/docs/en/cics-ts/6.1?topic=code-how-use-resp-resp2-options https://www.ibm.com/docs/en/SSGMCP_5.6.0/reference-applications/commands-api/dfhp4_readqtd.html"
+  }
+ ],
+ "transactions": {
+  "ORDL": "prog:ORDLIST",
+  "ORDM": "prog:ORDMENU"
+ },
+ "definitions": {
+  "file": {
+   "ORDBYCUS": {
+    "attributes": {
+     "ResourceDescription": "Orders by customer",
+     "ActivateOnStartup": "yes",
+     "FileServer": "/.:/cics/sfs/ordhost",
+     "BaseName": "orders",
+     "IndexName": "ordcusidx"
+    },
+    "recoverable": true,
+    "from": "default",
+    "evidence": [
+     "ev:73f2e7697b7e"
+    ]
+   },
+   "ORDERS": {
+    "attributes": {
+     "ResourceDescription": "Orders",
+     "ActivateOnStartup": "yes",
+     "FileServer": "/.:/cics/sfs/ordhost",
+     "BaseName": "orders",
+     "IndexName": "ordidx"
+    },
+    "recoverable": true,
+    "from": "default",
+    "evidence": [
+     "ev:92fcb08e0a2d"
+    ]
+   }
+  },
+  "queue": {
+   "OLOG": {
+    "attributes": {
+     "queue_kind": "td",
+     "dest_type": "extrapartition",
+     "ResourceDescription": "Order log",
+     "ActivateOnStartup": "yes",
+     "DestType": "extrapartition",
+     "ExtrapartitionFile": "/var/cics_regions/ORDREG/data/olog.out",
+     "IOMode": "output",
+     "RecordType": "line_oriented"
+    },
+    "evidence": [
+     "ev:620f0f93ab8c"
+    ]
+   }
+  }
+ },
+ "platform_profile": {
+  "name": "aix",
+  "source": "builtin",
+  "encoding": "latin-1",
+  "collation": null,
+  "cics": "txseries",
+  "definitions": "txseries",
+  "dialect": "mf",
+  "files": "sfs",
+  "numbers": {
+   "sign": "ascii-mf",
+   "trunc": "std",
+   "comp5": "big",
+   "binary_size": "mf"
+  },
+  "locale": "C",
+  "arith": "compat",
+  "defaults": [
+   "arith",
+   "collation",
+   "dialect",
+   "encoding",
+   "files",
+   "locale",
+   "numbers.binary_size",
+   "numbers.sign",
+   "numbers.trunc"
+  ]
+ }
+}

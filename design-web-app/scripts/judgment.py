@@ -33,10 +33,11 @@ NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 AID = re.compile(r"^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$")
 OP_KINDS = ["list", "create", "read", "update", "delete", "action"]
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
+SERVER_ONLY = "server only, message shown as returned"     # a custom rule: the program's own check, not the client's
 KEY_DOES = ["submit", "entry", "navigate", "back", "exit", "clear", "page_next", "page_previous"]
 QUESTION_KINDS = ["grouping", "name", "login", "rule", "condition", "conversation", "access", "other"]
-ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "questions",
-               "review", "login"}
+ANSWER_KEYS = {"program", "resources", "operations", "merge", "form", "messages", "rules", "row_actions", "filters",
+               "questions", "review", "login"}
 # how a login program may transform the typed password before comparing it (auth.json login.compare_as), and the
 # intrinsic function its lines must name for it
 COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim_right": "TRIM", "trim_left": "TRIM",
@@ -375,7 +376,8 @@ class Design:
             e = {"operation": f"{r['name']}.{o['name']}", "name": o["name"], "kind": o["kind"],
                  "conversation": {"exchanges": [{"aid": "ENTER", "fields_from": [], "state_from": [],
                                                  "ends_when": "<what ends the step>"}],
-                                  "result": {"fields": [], "message": None, "next": None, "state_to": []}},
+                                  "result": {"fields": [], "message": None, "info_message": None, "next": None,
+                                             "state_to": []}},
                  "evidence": []}
             if o["kind"] == "list":
                 e["paging"] = {"page_size": 0, "order": [], "cursor_keys": [], "next_from": [], "previous_from": []}
@@ -399,6 +401,8 @@ class Design:
         if form is not None and any(c["input"] for lst in form["lists"] if lst["screen"] in set(self.screens_of(p))
                                     for c in lst["columns"]):
             a["row_actions"] = []
+        if form is not None and form["lists"] and any(o["kind"] == "list" and o["request"] for _, o in ops):
+            a["filters"] = []
         a["questions"] = []
         a["review"] = []
         login = self.A.get("login")
@@ -479,7 +483,7 @@ def stored_data(design, p, lines, message):
             fid = (opts.get(k) or {}).get("field") if isinstance(opts.get(k), dict) else None
             if fid and fid in ex.fields:
                 stored[ex.fields[fid]["name"].upper()] = f"the response of {c['command']}"
-    code = [(n, t) for n, t in cobol_scan.code_lines(ex.source(p), cobol_scan.source_format(u)) if a <= n <= b]
+    code = [(n, t) for n, t in cobol_scan.code_lines(ex.source(p), cobol_scan.source_format(u), u.get("file")) if a <= n <= b]
     named = set()
     for kind, text, n in cobol_scan.tokens(code):
         if kind == "word" and text in stored and text not in named:
@@ -527,7 +531,7 @@ def reached_by(design, p, line, ops):
     target = prog.routine_at(line)
     if target is None:
         return [], []
-    text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u)) if t.strip()]
+    text = [(n, t) for n, t in cobol_scan.code_lines(design.ex.source(p), cobol_scan.source_format(u), u.get("file")) if t.strip()]
     code = [n for n, _ in text]
 
     def closure(starts, fall=False):
@@ -651,6 +655,7 @@ class Placement:
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
         rules = self.check_rules(a.get("rules", []), kept)
         actions = self.check_row_actions(a.get("row_actions", []))
+        filters = self.check_filters(a.get("filters", []), a.get("rules", []))
         questions = self.check_questions(a.get("questions", []))
         login = self.check_login(a.get("login"))
         for q, role in self.mine:
@@ -669,6 +674,7 @@ class Placement:
             self.apply_messages(msgs)
         made = self.apply_rules(rules)
         self.apply_row_actions(actions)
+        self.apply_filters(filters)
         if login:
             self.d.A["login"]["compare_as"] = login
         self.rename()
@@ -798,6 +804,14 @@ class Placement:
                 self.bad(w + "/paging", f"only a list has paging ({ref} is {kind})")
             if kind != "read" and x.get("version") is not None:
                 self.bad(w + "/version", f"only a read has a version ({ref} is {kind})")
+            end = (x.get("paging") or {}).get("end_when") if isinstance(x.get("paging"), dict) else None
+            if end is not None:
+                if not (isinstance(end, dict) and isinstance(end.get("field"), str)
+                        and isinstance(end.get("values"), list) and end["values"]):
+                    self.bad(w + "/paging/end_when", "needs {field, values, model_ids, evidence}: the COMMAREA field "
+                                                     "the program sets at the end of the store and its values")
+                else:
+                    self.evidence(w + "/paging/end_when/evidence", end.get("evidence"), self.p)
             uses = None
             if x.get("uses_version") is not None:
                 if kind != "update":
@@ -887,6 +901,8 @@ class Placement:
             if aid not in keys:
                 self.bad(kw, f"{aid} is no key of {self.p}'s screen")
                 continue
+            if isinstance(k, dict) and "does" in k and k["does"] is None:
+                continue                # the form does not offer the key (e.g. the program treats it as another)
             if not isinstance(k, dict) or k.get("does") not in KEY_DOES:
                 self.bad(kw + "/does", f"{k.get('does') if isinstance(k, dict) else k!r} is not a key action")
                 continue
@@ -969,8 +985,21 @@ class Placement:
                                        f"(unknown field)")
             if x.get("kind") not in RULE_KINDS:
                 self.bad(w + "/kind", f"{x.get('kind')!r} is not a rule kind")
+            if x.get("id") is not None and self.name(w + "/id", x["id"]):
+                taken = {r.get("id") for r in (self.form or {}).get("rules") or []} | {
+                    y.get("id") for y in items[:i] if isinstance(y, dict)}
+                if x["id"] in taken:
+                    self.bad(w + "/id", f"another rule of the form has the id {x['id']}")
             if not isinstance(x.get("params"), dict):
                 self.bad(w + "/params", "is not an object")
+            elif x.get("kind") == "pattern":
+                form = self.form or {}
+                sizes = [y["length"] for y in [*(form.get("fields") or []),
+                                               *(c for li in form.get("lists") or [] for c in li["columns"])]
+                         if y["name"] == x.get("field")]
+                for problem in validate.pattern_problems(x["params"].get("regex"), x["params"].get("example"),
+                                                         max(sizes) if sizes else None):
+                    self.bad(w + "/params", f"form {form.get('name')}, field {x.get('field')}, pattern rule: {problem}")
             msg = None
             if x.get("message") is not None:
                 if x["message"] not in self.own_msgs:
@@ -1044,8 +1073,119 @@ class Placement:
             if self.own_ops and not ops:
                 self.bad(w + "/lines", f"no operation's exchange of {self.p} reaches the check at line {lines['from']}")
                 continue
-            out.append((x, msg, ops))
+            texts = self.rule_texts(w, x, msg, kept)
+            if texts is None:
+                continue
+            values, unresolved = self.message_values(w, x, lines, texts)
+            if values is None:
+                continue
+            out.append((x, msg, ops, texts, values, unresolved))
         return out
+
+    DATE_FAILURES = ("day_31", "february_30", "february_29")
+
+    def rule_texts(self, w, x, msg, kept):
+        """{"message": text or None, "<failure kind>": text} of a rule: its message, and a date rule's own messages per
+        failure kind (`params.messages`: message ids the program sends for that failure before any date service)."""
+        texts = {"message": msg["text"] if msg else None}
+        given = (x.get("params") or {}).get("messages") if isinstance(x.get("params"), dict) else None
+        if given is None:
+            return texts
+        if x.get("kind") != "date" or not isinstance(given, dict):
+            self.bad(w + "/params/messages", "only a date rule gives messages per failure kind "
+                                             f"({', '.join(self.DATE_FAILURES)})")
+            return None
+        ok = True
+        lines = x["lines"]
+        after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
+        for kind, mid in given.items():
+            if kind not in self.DATE_FAILURES:
+                self.bad(f"{w}/params/messages/{kind}", f"is no failure kind ({', '.join(self.DATE_FAILURES)})")
+                ok = False
+            elif mid not in self.own_msgs or mid not in kept:
+                self.bad(f"{w}/params/messages/{kind}", f"{mid} is no kept message of {self.p}")
+                ok = False
+            elif not any(lines["from"] <= m <= after for m in message_moves(self.d, self.p, self.own_msgs[mid])):
+                self.bad(f"{w}/params/messages/{kind}", f"{mid} is not moved in lines {lines['from']}-{lines['to']}")
+                ok = False
+            else:
+                texts[kind] = self.own_msgs[mid]["text"]
+        return texts if ok else None
+
+    def message_values(self, w, x, lines, texts):
+        """([{name, value, line, field}], [unresolved names]): the literal each {NAME} of the rule's messages takes,
+        from `message_values` [{name, value, line, evidence}]: the program MOVEs `value` into the field NAME at `line`,
+        on the path to the check (in the check's paragraph before it, or before a PERFORM reaching the check's
+        paragraph, with no other literal moved into NAME between). A {NAME} no value is given for is unresolved: the
+        message is no client message (a question)."""
+        names = sorted({n for t in texts.values() if t for n in re.findall(r"\{([^}]+)\}", t)})
+        given = x.get("message_values") or []
+        if not isinstance(given, list):
+            self.bad(w + "/message_values", "is a list of {name, value, line, evidence}")
+            return None, None
+        prog = self.d.program(self.p)
+        out, ok = [], True
+        for k, v in enumerate(given):
+            vw = f"{w}/message_values/{k}"
+            if not isinstance(v, dict) or v.get("name") not in names:
+                self.bad(vw + "/name", f"{v.get('name') if isinstance(v, dict) else v} is no {{NAME}} of the rule's "
+                                       f"messages ({', '.join(names) or 'none'})")
+                ok = False
+                continue
+            self.evidence(vw + "/evidence", v.get("evidence"), self.p)
+            moves = [(fid, line) for fid, lits in prog.lits.items()
+                     if (self.d.ex.fields.get(fid) or {}).get("name", "").upper() == v["name"]
+                     for text, line, _ in lits if text == v.get("value") and line == v.get("line")]
+            if not moves:
+                self.bad(vw, f"{self.p} moves no {v.get('value')!r} into {v['name']} at line {v.get('line')}")
+                ok = False
+                continue
+            fid, line = moves[0]
+            if not self.on_path(prog, v["name"], line, lines["from"]):
+                self.bad(vw + "/line", f"the MOVE at line {line} does not reach the check at line {lines['from']} "
+                                       f"(no PERFORM of its paragraph follows it, or another value is moved into "
+                                       f"{v['name']} before)")
+                ok = False
+                continue
+            out.append({"name": v["name"], "value": v["value"], "line": line, "field": fid,
+                        "evidence": dedupe(v.get("evidence") or [])})
+        if not ok:
+            return None, None
+        return out, [n for n in names if n not in {v["name"] for v in out}]
+
+    def on_path(self, prog, name, move, check):
+        """The literal moved into the field `name` at line `move` is the one the check at line `check` finds."""
+        routines = {r["id"]: r for r in self.d.ex.units[self.p].get("routines") or []}
+        target, here = prog.routine_at(check), prog.routine_at(move)
+        if target is None or here is None:
+            return False
+        moved = sorted(line for fid, lits in prog.lits.items()
+                       if (self.d.ex.fields.get(fid) or {}).get("name", "").upper() == name
+                       for _, line, _ in lits if line > move)
+        if here is target and move <= check:
+            return not any(move < m < check for m in moved)
+
+        def covers(rid, seen=()):
+            """The paragraphs a PERFORM of rid runs reach the target (THRU ranges and nested PERFORMs)."""
+            return rid == target["id"] or (rid not in seen and any(
+                covers(k.get("target"), seen + (rid,)) for k in (routines.get(rid) or {}).get("calls") or []
+                if (k.get("expr") or "").upper().startswith("PERFORM")))
+        by_line = {}
+        for k in here.get("calls") or []:
+            if (k.get("expr") or "").upper().startswith("PERFORM") and (k.get("line") or 0) > move:
+                by_line.setdefault(k["line"], []).append(routines.get(k.get("target")))
+        for line, tgts in sorted(by_line.items()):
+            spans = [t["lines"] for t in tgts if t]
+            if not spans:
+                continue
+            lo, hi = min(a for a, _ in spans), max(b for _, b in spans)
+            inside = [r["id"] for r in routines.values() if lo <= (r.get("lines") or [0])[0] <= hi]
+            if any(covers(r) for r in inside):
+                # no other literal moved into the field before the check: between the MOVE and the PERFORM, nor in
+                # the check's own paragraph before it
+                lo_t = (target.get("lines") or [check])[0]
+                return not any(move < m < line or lo_t <= m < check for m in moved)
+        return False
 
     def check_row_actions(self, items):
         """Row actions (screens.json lists[].actions): the values of a list's selection column the program maps to a
@@ -1070,7 +1210,8 @@ class Placement:
             if not isinstance(x, dict):
                 self.bad(w, "is not an object")
                 continue
-            extra = sorted(set(x) - {"list", "column", "values", "label", "program", "key_from", "lines", "evidence"})
+            extra = sorted(set(x) - {"list", "column", "values", "label", "program", "key_from", "fill", "lines",
+                                     "evidence"})
             if extra:
                 self.bad(w, f"unknown keys {', '.join(extra)}")
             li = next((li for li in lists if li["name"] == x.get("list")), None)
@@ -1108,6 +1249,14 @@ class Placement:
             if entry is None:
                 self.bad(w + "/program", f"{target} offers no entry on its form {tform['name']}")
                 continue
+            fill = x.get("fill", [])
+            tfields = {f["name"] for f in tform["fields"] if f["input"]}
+            if not isinstance(fill, list) or not all(
+                    isinstance(fl, dict) and set(fl) == {"column", "field"} and fl["column"] in cols
+                    and fl["column"] not in (x["column"], x["key_from"]) and fl["field"] in tfields for fl in fill):
+                self.bad(w + "/fill", f"is not a list of {{column, field}}: another column of the list {li['name']} "
+                                      f"and an input field of the form {tform['name']}")
+                continue
             lines = x.get("lines")
             if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
@@ -1130,9 +1279,74 @@ class Placement:
             li.setdefault("actions", []).append({
                 "column": x["column"], "values": list(x["values"]), "label": x["label"].strip(),
                 "form": form, "entry": entry, "key_from": x["key_from"],      # names as drafted; renamed below
+                **({"fill": [dict(fl) for fl in x["fill"]]} if x.get("fill") else {}),
                 "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
                 "model_ids": dedupe(([r["id"]] if r else [self.p]) + [x["program"]]),
                 "evidence": dedupe(x["evidence"]), "decided_by": "judgment"})
+
+    def check_filters(self, items, answer_rules=()):
+        """List filters (screens.json lists[].filters, C4): an input field of this program's screens outside the
+        list whose value the program's list operation takes as a request field and compares each record with."""
+        out = []
+        if not isinstance(items, list):
+            self.bad("answer/filters", "is not a list")
+            return out
+        screens = set(self.d.screens_of(self.p))
+        lists = [li for li in (self.form or {}).get("lists") or [] if li["screen"] in screens]
+        fields = {f["name"] for f in (self.form or {}).get("fields") or [] if f["screen"] in screens and f["input"]}
+        requests = {q["name"] for _, o in self.own_ops if o["kind"] == "list" for q in o["request"]}
+        span = self.d.ex.units[self.p].get("lines") or [1, 10 ** 9]
+        for i, x in enumerate(items):
+            w = f"answer/filters/{i}"
+            if not isinstance(x, dict) or set(x) - {"list", "field", "query", "rules", "lines", "evidence"} \
+                    or not isinstance(x.get("rules"), list):
+                self.bad(w, "is not {list, field, query, rules, lines, evidence}")
+                continue
+            li = next((li for li in lists if li["name"] == x.get("list")), None)
+            if li is None:
+                self.bad(w + "/list", f"{x.get('list')} is no list of the form on {self.p}'s screens")
+                continue
+            if x.get("field") not in fields:
+                self.bad(w + "/field", f"{x.get('field')} is no input field of {self.p}'s screens outside its lists")
+                continue
+            if x.get("query") not in requests:
+                self.bad(w + "/query", f"{x.get('query')} is no request field of {self.p}'s list operation")
+                continue
+            lines = x.get("lines")
+            if not (isinstance(lines, dict) and isinstance(lines.get("from"), int) and isinstance(lines.get("to"), int)
+                    and span[0] <= lines["from"] <= lines["to"] <= span[1]):
+                self.bad(w + "/lines", f"needs the lines {{from, to}} where {self.p} compares each record with the "
+                                       f"value, inside {self.p} ({span[0]}-{span[1]})")
+                continue
+            # rules: ids of the form's rules (those placed before, and this answer's) that check the field
+            known = {r["id"]: r["field"] for r in (self.form or {}).get("rules") or [] if r.get("id")}
+            known.update({r["id"]: r.get("field") for r in answer_rules if isinstance(r, dict) and r.get("id")})
+            bad = False
+            for n, rid in enumerate(x["rules"]):
+                if rid not in known:
+                    self.bad(f"{w}/rules/{n}", f"the filter on {x['field']} names the rule id {rid!r}, which is no "
+                                               f"rule of the form")
+                    bad = True
+                elif known[rid] != x["field"]:
+                    self.bad(f"{w}/rules/{n}", f"the filter on {x['field']} names the rule id {rid!r}, which checks "
+                                               f"{known[rid]}, not {x['field']}")
+                    bad = True
+            if bad or len(set(x["rules"])) != len(x["rules"]):
+                if not bad:
+                    self.bad(w + "/rules", "names a rule twice")
+                continue
+            self.evidence(w + "/evidence", x.get("evidence"), self.p)
+            out.append((x, li))
+        return out
+
+    def apply_filters(self, filters):
+        for x, li in filters:
+            r = self.d.program(self.p).routine_at(x["lines"]["from"])
+            li.setdefault("filters", []).append({
+                "field": x["field"], "query": x["query"], "rules": list(x["rules"]),
+                "lines": {"unit": self.p, "from": x["lines"]["from"], "to": x["lines"]["to"]},
+                "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
+                "decided_by": "judgment"})
 
     def ask_unmapped_selections(self, actions):
         """A value the program's rules accept in a selection column but no row action maps: a question."""
@@ -1211,7 +1425,7 @@ class Placement:
             return None
         fn = COMPARE_AS[ca["transform"]]
         u = self.d.ex.units[self.p]
-        text = " ".join(t for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u))
+        text = " ".join(t for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u), u.get("file"))
                         if lines["from"] <= n <= lines["to"]).upper()
         if fn and not re.search(r"\bFUNCTION\s+" + re.escape(fn) + r"\b", text):
             self.bad(w + "/lines", f"lines {lines['from']}-{lines['to']} name no FUNCTION {fn}, which "
@@ -1222,7 +1436,7 @@ class Placement:
 
     def _code_lines(self):
         u = self.d.ex.units[self.p]
-        return [n for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u)) if t.strip()]
+        return [n for n, t in cobol_scan.code_lines(self.d.ex.source(self.p), cobol_scan.source_format(u), u.get("file")) if t.strip()]
 
     def _answered_ops(self):
         """[(bundle opRef, the operation as the answer runs it)] of the program."""
@@ -1381,6 +1595,9 @@ class Placement:
                 for c in lst["columns"]:
                     if c["name"] in (x.get("labels") or {}):
                         c["label"] = x["labels"][c["name"]]
+        dropped = [k for k in self.d.keys_of(f, self.p)
+                   if (x.get("keys") or {}).get(k["aid"], {"does": 1}).get("does", 1) is None]
+        f["keys"] = [k for k in f["keys"] if not any(k is d for d in dropped)]
         for k in self.d.keys_of(f, self.p):
             if k["aid"] in (x.get("keys") or {}):
                 given = x["keys"][k["aid"]]
@@ -1405,18 +1622,30 @@ class Placement:
     def apply_rules(self, rules):
         made = []
         screens = self.d.screens_of(self.p)
-        for x, msg, ops in rules:
+        self.unresolved = []
+        for x, msg, ops, texts, values, unresolved in rules:
             lines = x["lines"]
             r = self.d.program(self.p).routine_at(lines["from"])
-            rule = {"field": x["field"], "kind": x["kind"], "params": x["params"],
-                    "message": msg["text"] if msg else None, "origin": "program",
+            params = dict(x["params"])
+            if "messages" in params:
+                params["messages"] = {k: texts[k] for k in params["messages"]}
+            rule = {"field": x["field"], **({"id": x["id"]} if x.get("id") is not None else {}),
+                    "kind": x["kind"], "params": params,
+                    "message": texts["message"] if not unresolved else None, "origin": "program",
                     "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
                     "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},
                     "operations": list(ops)}   # bundle names; renamed below
+            if values:
+                rule["message_values"] = [{"name": v["name"], "value": v["value"],
+                                           "lines": {"unit": self.p, "from": v["line"], "to": v["line"]},
+                                           "model_ids": [v["field"]], "evidence": v["evidence"] or dedupe(x["evidence"])}
+                                          for v in values]
             if len(self.form["screens"]) > 1 and len(screens) == 1:
                 rule["screen"] = screens[0]
             self.form["rules"].append(rule)
             made.append(rule)
+            if unresolved:
+                self.unresolved.append((rule, texts["message"], unresolved))
         return made
 
     def rename(self):
@@ -1539,15 +1768,34 @@ class Placement:
                 taken.add(qid)
                 ln = rule["lines"]
                 q = {"id": qid, "kind": "rule", "document": "screens.json", "path": "",
-                     "question": f"The check of {self.p} at lines {ln['from']}-{ln['to']} is no standard rule: "
-                                 f"{rule['params'].get('description', '')}. Keep it as a custom rule the client "
-                                 f"runs?",
+                     "question": f"The check of {self.p} at lines {ln['from']}-{ln['to']} is no standard rule the "
+                                 f"client can run: {rule['params'].get('description', '')}. Proposed: it stays the "
+                                 f"program's (server only): the program runs unchanged and its message comes back "
+                                 f"as it returns it; the client does not check it. Keep it so?",
                      "proposal": {"keep": True, "description": rule["params"].get("description"),
-                                  "message": rule["message"]},
+                                  "message": rule["message"], "runs": SERVER_ONLY},
                      "answer": None, "model_ids": rule["model_ids"], "evidence": rule["evidence"]}
                 D["questions"].append(q)
                 self.anchors[qid] = ("screens.json", rule, [])
                 self.new_questions.append(qid)
+        for rule, text, names in getattr(self, "unresolved", []):
+            base = f"message_{self.form['name']}_{rule['field']}"
+            qid, n = base, 2
+            while qid in taken:
+                qid, n = f"{base}_{n}", n + 1
+            taken.add(qid)
+            ln = rule["lines"]
+            q = {"id": qid, "kind": "rule", "document": "screens.json", "path": "",
+                 "question": f"The message {text!r} of the check of {self.p} at lines {ln['from']}-{ln['to']} holds "
+                             f"values the program fills at run time ({', '.join('{' + x + '}' for x in names)}): no "
+                             f"literal reaches them, so it is no client message. Proposed: the client shows no text "
+                             f"of its own for this check (the rule has no message); the program's message comes back "
+                             f"as it returns it.",
+                 "proposal": {"keep": True, "message": None, "shown": SERVER_ONLY},
+                 "answer": None, "model_ids": rule["model_ids"], "evidence": rule["evidence"]}
+            D["questions"].append(q)
+            self.anchors[qid] = ("screens.json", rule, [])
+            self.new_questions.append(qid)
         for q in D["questions"]:
             doc_name, anchor, tail = self.anchors.get(q["id"], (q["document"], None, None))
             if anchor is None:

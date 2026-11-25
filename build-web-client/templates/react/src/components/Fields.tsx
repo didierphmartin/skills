@@ -8,11 +8,13 @@ type Props = {
   fields: Field[];
   values: Record<string, string>;
   errors: Record<string, string>;
+  /** inputs shown only on this screen now (no entry sends them, or an update read them for its token) */
+  locked?: Set<string>;
   onChange: (name: string, value: string) => void;
   onBlur: (name: string) => void;
 };
 
-export function Fields({ form, fields, values, errors, onChange, onBlur }: Props) {
+export function Fields({ form, fields, values, errors, locked, onChange, onBlur }: Props) {
   if (fields.length === 0) return null;
   const groups: { name: string | null; title: string | null }[] = [
     { name: null, title: null },
@@ -30,6 +32,7 @@ export function Fields({ form, fields, values, errors, onChange, onBlur }: Props
               {here.map((f) => {
                 const id = `${form.name}-${f.name}`;
                 const error = errors[f.name];
+                const input = f.input && !locked?.has(f.name);
                 return (
                   <div key={f.name} className={css.row}>
                     <label htmlFor={id} className={css.label}>{f.label}</label>
@@ -37,19 +40,19 @@ export function Fields({ form, fields, values, errors, onChange, onBlur }: Props
                       <input
                         id={id}
                         name={f.name}
-                        className={f.input ? css.input : css.output}
+                        className={input ? css.input : css.output}
                         type={f.password ? 'password' : 'text'}
-                        inputMode={f.type === 'numeric' ? 'numeric' : f.type === 'decimal' ? 'decimal' : undefined}
-                        maxLength={f.input ? f.length : undefined}
+                        inputMode={input ? (f.mode ?? (f.type === 'numeric' ? 'numeric' : f.type === 'decimal' ? 'decimal' : undefined)) : undefined}
+                        maxLength={input ? f.length : undefined}
                         size={Math.min(Math.max(f.length, 4), 40)}
-                        readOnly={!f.input}
-                        tabIndex={f.input ? undefined : -1}
+                        readOnly={!input}
+                        tabIndex={input ? undefined : -1}
                         autoComplete={f.password ? (form.kind === 'login' ? 'current-password' : 'new-password') : 'off'}
                         value={values[f.name] ?? ''}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={error ? `${id}-error` : undefined}
                         onChange={(e) => onChange(f.name, e.target.value)}
-                        onBlur={() => f.input && onBlur(f.name)}
+                        onBlur={() => input && onBlur(f.name)}
                       />
                       {error && <div id={`${id}-error`} className={css.error}>{error}</div>}
                     </div>

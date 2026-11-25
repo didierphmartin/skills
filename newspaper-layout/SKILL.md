@@ -1,11 +1,12 @@
 ---
 name: newspaper-layout
 description: Broadsheet newspaper HTML layout with CSS design system, typography rules, editorial patterns, and multi-column grid.
-version: 1.0
-tags: [layout, html, newspaper, editorial, css]
-visibility: public
-category: Layout and design
-legacy_skill_id: 1
+metadata:
+  version: "1.0"
+  tags: [layout, html, newspaper, editorial, css]
+  visibility: public
+  category: Layout and design
+  legacy_skill_id: 1
 ---
 
 # Newspaper Layout Skill

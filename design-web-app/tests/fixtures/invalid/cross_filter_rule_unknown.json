@@ -1,0 +1,32 @@
+{
+ "why": "a list filter's rules are ids of the form's rules",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/lists/0/filters",
+   "value": [
+    {
+     "field": "start",
+     "query": "start",
+     "rules": [
+      "no_such_rule"
+     ],
+     "lines": {
+      "unit": "prog:PDLIST",
+      "from": 10,
+      "to": 20
+     },
+     "model_ids": [
+      "prog:PDLIST"
+     ],
+     "evidence": [
+      "ev:a0000000003a"
+     ],
+     "decided_by": "judgment"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/lists/0/filters/0/rules/0: no rule with the id no_such_rule in form parts"
+}

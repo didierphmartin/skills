@@ -181,6 +181,22 @@ def api_operations(docs):
             response = sorted((ok.get("properties") or {}).keys())
             response_bytes = sorted(n for n, x in (ok.get("properties") or {}).items() if _wire(api, x)["bytes"])
             nxt = op.get("x-next") or {}
+            confirm = op.get("x-confirm")
+            if confirm is not None:
+                # C1 / S30: the dialog shows the program's own words; without them the call would go unconfirmed
+                text = shown_message(confirm.get("text"), None) if isinstance(confirm, dict) else None
+                if not isinstance(confirm, dict) or not isinstance(confirm.get("text"), str) \
+                        or not confirm["text"].strip():
+                    problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: {ref} confirms with no text: the "
+                                    "program's confirmation message is needed before the call")
+                    confirm = None
+                elif text is None:
+                    problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: the confirmation of {ref} holds a "
+                                    f"value the program fills at run time ({confirm['text']!r}): the client cannot "
+                                    "show it")
+                    confirm = None
+                else:
+                    confirm = {"message": confirm.get("message"), "text": text}
             out[ref] = {
                 "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
                 "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],
@@ -189,6 +205,8 @@ def api_operations(docs):
                 "response": response, "response_bytes": response_bytes, "next": nxt.get("form"),
                 "next_when": [{"when": x.get("when"), "form": x.get("form")} for x in op.get("x-next-when") or []],
                 "not_available": [x.get("reason") for x in op.get("x-not-available") or []],
+                # C1: the program's own confirmation message, shown in a dialog before the call (cancel: no call)
+                "confirm": confirm,
             }
     for ref in known:
         if ref not in out:
@@ -274,6 +292,26 @@ DEFAULT_MESSAGE = {
 }
 
 
+def with_values(text, values):
+    """A rule message with each {NAME} replaced by the literal the design gives it (`message_values`)."""
+    if text is None:
+        return None
+    for v in values or []:
+        text = text.replace("{" + v["name"] + "}", v["value"].strip())
+    return text
+
+
+# a {NAME} left in a message: a value the program computes at run time, which the client cannot show (S13)
+HOLE = re.compile(r"\{[A-Za-z0-9][A-Za-z0-9_-]*\}")
+
+
+def shown_message(text, values):
+    """The message the client shows for a rule: its {NAME}s replaced (S12); None when one is left (a run-time
+    value: the program's own message comes back from the server instead)."""
+    text = with_values(text, values)
+    return None if text is None or HOLE.search(text) else text
+
+
 def form_rules(form, ops):
     """The form's data-entry rules as the client runs them: each distinct (field, screen, kind, params, message)
     once, a program rule with the operations it runs before (R13: the union of its copies' operations; a copy with
@@ -281,11 +319,21 @@ def form_rules(form, ops):
     chains = set(form.get("first_failure_only") or [])
     seen, rules = {}, []
     for r in form["rules"]:
+        # the literal the program moves into each {NAME} of its message on the path to the check (S12); a message
+        # with a run-time value left is not the client's (S13: of a date rule's failure messages only those it can show)
+        mv = r.get("message_values")
+        messages = r["params"].get("messages")
+        r = {**r, "message": shown_message(r["message"], mv),
+             "params": {**r["params"], **({"messages": {k: m for k, t in messages.items()
+                                                       if (m := shown_message(t, mv)) is not None}}
+                                          if isinstance(messages, dict) else {})}}
         key = json.dumps([r["field"], r.get("screen"), r["kind"], r["params"], r["message"]], sort_keys=True)
         program = r["origin"] == "program"
         operations = [o for o in r.get("operations") or [] if o in ops] if program else None
         if key in seen:
             kept = seen[key]
+            if r.get("id") and r["id"] not in kept["ids"]:
+                kept["ids"].append(r["id"])         # a filter may name either copy (S21)
             if program and kept["operations"]:
                 kept["operations"] = kept["operations"] + [o for o in operations if o not in kept["operations"]] \
                     if operations else []
@@ -295,7 +343,7 @@ def form_rules(form, ops):
             "field": r["field"], "screen": r.get("screen"), "kind": r["kind"], "params": r["params"],
             "message": r["message"] if r["message"] is not None else DEFAULT_MESSAGE[r["kind"]](r["params"]),
             "origin": r["origin"], "operations": operations, "chain": unit if unit in chains else None,
-            "lines": r.get("lines"),
+            "lines": r.get("lines"), "ids": [r["id"]] if r.get("id") else [],
         }
         rules.append(seen[key])
     return rules
@@ -320,6 +368,7 @@ def form_model(form, docs, api_ops, at, problems):
     if login and login.get("form") == form["name"]:
         passwords = sorted(set(passwords) | {login["password_field"]})
     filled = {n for en in entries for names in en["fill"].values() for n in names}
+    modes = field_modes(form, entries)
     screens = []
     for sid in form["screens"] or [None]:
         on = [en for en in entries if en["screen"] == sid]
@@ -335,13 +384,29 @@ def form_model(form, docs, api_ops, at, problems):
             "primary": primary["name"] if primary else None,
             "fields": [{"name": f["name"], "label": f["label"] or humanize(f["name"]), "length": f["length"],
                         "type": f["type"], "input": f["input"], "row": f["row"], "col": f["col"],
-                        "section": f["section"], "password": f["name"] in passwords}
+                        "section": f["section"], "password": f["name"] in passwords,
+                        "mode": modes.get((f["name"], sid), modes.get((f["name"], None)))}
                        for f in sorted(form["fields"], key=lambda f: (f["row"], f["col"]))
                        if f["screen"] == sid and (f["input"] or f["name"] in filled)],
             "lists": [list_model(li) for li in form["lists"] if li["screen"] == sid and _list_is_used(li, entries)],
             "keys": keys,
             "buttons": [en["name"] for en in on if en["name"] not in targeted],
         })
+    for j, r in enumerate(form["rules"]):
+        if r["kind"] == "pattern" and not isinstance(r["params"].get("example"), str):
+            problems.append(f"{at}/rules/{j}/params: form {form['name']}, field {r['field']}: a pattern rule needs "
+                            "an example (S29: a value it accepts, which the generated tests check)")
+    for s in screens:
+        for li in s["lists"]:
+            lister = next((en for en in entries if en["rows"] and en["rows"]["list"] == li["name"]), None)
+            queried = {p["field"] for p in (lister or {}).get("params") or [] if p["in"] == "query" and p["field"]}
+            ids = {r.get("id") for r in form["rules"] if r.get("id")}
+            for j, x in enumerate(li["filters"]):
+                if x["field"] not in queried:
+                    problems.append(f"{at}/lists/{li['name']}/filters/{j}: {x['field']} is no query parameter the "
+                                    "list's operation takes from the form: the filter would not be sent")
+                problems += [f"{at}/lists/{li['name']}/filters/{j}: rule {r!r} is not a rule of the form"
+                             for r in x["rules"] if r not in ids]
     default = next((en["name"] for en in entries if en["kind"] == "list"), entries[0]["name"] if entries else None)
     # the menu options the translation cannot reach (R30): shown disabled with their label (no program name)
     unavailable = [{"option": o["option"], "label": o["label"]} for na in R.get("not_available") or []
@@ -356,6 +421,37 @@ def form_model(form, docs, api_ops, at, problems):
     }
 
 
+def _mode(numeric, scale, signed):
+    """The keyboard a number is typed on (inputMode): digits, digits and a decimal point, or the full keyboard when a
+    sign may be typed (a phone's number pads have no minus)."""
+    if not numeric or signed:
+        return None
+    return "decimal" if scale else "numeric"
+
+
+def field_modes(form, entries):
+    """The keyboard of each field ({(field, screen): inputMode}): from the x-cobol-type of the API input it is sent
+    as (digits, scale, sign), else from its rules (decimal; numeric, a range of whole numbers from 0), else from its
+    map type; None: text."""
+    modes = {}
+    for f in form["fields"]:
+        if f["type"] in ("numeric", "decimal"):
+            modes[(f["name"], f["screen"])] = f["type"]
+    for r in form["rules"]:
+        if r["kind"] == "decimal":
+            modes[(r["field"], r.get("screen"))] = _mode(True, r["params"]["scale"], r["params"].get("signed"))
+        elif (r["kind"] == "numeric" or (r["kind"] == "range" and all(
+                isinstance(r["params"].get(b), int) and r["params"][b] >= 0 for b in ("min", "max")))) \
+                and (r["field"], r.get("screen")) not in modes:
+            modes[(r["field"], r.get("screen"))] = "numeric"     # digits, or a whole number from 0 up
+    for en in entries:
+        for p in en["params"]:
+            c = p.get("cobol") or {}
+            if p["field"] and c.get("numeric"):
+                modes[(p["field"], en["screen"])] = _mode(True, c.get("scale") or 0, c.get("signed"))
+    return modes
+
+
 def list_model(li):
     """A list as the client shows it: the selection column of its row actions (R31) becomes the actions' buttons."""
     actions = li.get("actions") or []
@@ -364,25 +460,45 @@ def list_model(li):
             "columns": [{"name": c["name"], "label": c["label"] or humanize(c["name"]), "length": c["length"],
                          "type": c["type"], "input": c["input"]} for c in li["columns"] if c["name"] not in hidden],
             "actions": [{"label": a["label"], "values": a["values"], "form": a["form"], "entry": a["entry"],
-                         "key_from": a["key_from"], "field": None} for a in actions]}
+                         "key_from": a["key_from"], "field": None,
+                         "fill": [{"column": x["column"], "field": x["field"]} for x in a.get("fill") or []]}
+                        for a in actions],
+            # C4 / S21: the inputs the list program filters its rows by, with the ids of the rules that check them
+            "filters": [{"field": x["field"], "query": x["query"], "rules": list(x.get("rules") or [])}
+                        for x in li.get("filters") or []]}
 
 
 def link_row_actions(forms, problems):
     """Each row action's target field: the form field its entry's key (path input, else its first input) is typed
-    in; refused when the entry takes none."""
+    in; refused when the entry takes none, and when a `fill` field is not an input its entry sends (S18: the value
+    would be dropped), or a `fill` or key column is not a column the list's rows bring."""
     by_name = {f["name"]: f for f in forms}
     for i, f in enumerate(forms):
         for s in f["screens"]:
             for li in s["lists"]:
+                at = f"screens.json/forms/{i}/lists/{li['name']}"
+                shown = {c["name"] for c in li["columns"]}
                 for k, a in enumerate(li["actions"]):
                     en = by_name.get(a["form"], {}).get("entries", {}).get(a["entry"])
                     params = [p for p in (en or {}).get("params") or [] if p["field"]]
                     key = next((p for p in params if p["in"] == "path"), params[0] if params else None)
                     if key is None:
-                        problems.append(f"screens.json/forms/{i}/lists/{li['name']}/actions/{k}: the entry "
+                        problems.append(f"{at}/actions/{k}: the entry "
                                         f"{a['form']}/{a['entry']} takes no input the row's {a['key_from']} can fill")
-                    else:
-                        a["field"] = key["field"]
+                        continue
+                    a["field"] = key["field"]
+                    target = next((sc for sc in by_name[a["form"]]["screens"] if sc["id"] == en["screen"]), None)
+                    inputs = {x["name"] for x in (target or {}).get("fields") or [] if x["input"]}
+                    sent = {p["field"] for p in params}
+                    for j, x in enumerate(a["fill"]):
+                        if x["field"] not in inputs or x["field"] not in sent:
+                            problems.append(f"{at}/actions/{k}/fill/{j}: {x['field']} is not an input of the screen "
+                                            f"of {a['form']}/{a['entry']} that the entry sends: the row's "
+                                            f"{x['column']} would be dropped")
+                    for col in [a["key_from"], *[x["column"] for x in a["fill"]]]:
+                        if col not in shown:
+                            problems.append(f"{at}/actions/{k}: {col} is not a column the list shows: the row "
+                                            "brings no value for it")
 
 
 def _list_is_used(li, entries):
@@ -451,8 +567,9 @@ CHECKS = {
     "required": lambda p: "required()",
     "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))})",
     "length": lambda p: f"length({ts(p['max'])}, {ts(p.get('min', 0))}, {ts(bool(p.get('allow_blank')))})",
-    "decimal": lambda p: f"decimal({ts(p['precision'])}, {ts(p['scale'])}, {ts(bool(p.get('allow_blank')))})",
-    "date": lambda p: f"date({ts(p['format'])}, {ts(bool(p.get('allow_blank')))})",
+    "decimal": lambda p: f"decimal({ts(p['precision'])}, {ts(p['scale'])}, {ts(bool(p.get('allow_blank')))}, "
+                         f"{ts(bool(p.get('signed')))}, {ts(p.get('format'))})",
+    "date": lambda p: f"date({ts(p['format'])}, {ts(bool(p.get('allow_blank')))}, {ts(p.get('messages') or {})})",
     "in": lambda p: f"oneOf({ts(p['values'])}, {ts(bool(p.get('allow_blank')))})",
     "range": lambda p: f"range({ts(p['min'])}, {ts(p['max'])}, {ts(bool(p.get('allow_blank')))})",
     "pattern": lambda p: f"pattern({ts(p['regex'])}, {ts(bool(p.get('allow_blank')))})",
@@ -473,16 +590,44 @@ def render_validation(form, rules):
         lines.append(f"  // {r['field']}: {r['kind']} ({where})")
         lines.append(f"  {{ field: {ts(r['field'])}, screen: {ts(r['screen'])}, kind: {ts(r['kind'])}, "
                      f"origin: {ts(r['origin'])}, operations: {ts(r['operations'])}, chain: {ts(r['chain'])},")
+        lines.append(f"    ids: {ts(r['ids'])}, parts: {ts(r['params'].get('parts'))}, "
+                     f"params: {ts(r['params'])},")
         lines.append(f"    message: {ts(r['message'])}, test: {CHECKS[r['kind']](r['params'])} }},")
     lines += ["];", ""]
     return "\n".join(lines)
 
 
-def _date_sample(fmt):
+def _date_sample(fmt, year="2024", month="01", day="31"):
     out = fmt
-    for token, value in (("CCYY", "2024"), ("YYYY", "2024"), ("YY", "24"), ("MM", "01"), ("DD", "31")):
+    for token, value in (("CCYY", year), ("YYYY", year), ("YY", year[-2:]), ("MM", month), ("DD", day)):
         out = out.replace(token, value)
     return out
+
+
+# a date rule's failure kinds (S13): the date each gives, and the year it is in
+DATE_FAILURES = {"day_31": ("2024", "04", "31"), "february_30": ("2024", "02", "30"),
+                 "february_29": ("2023", "02", "29")}
+
+
+def _decimal_samples(p):
+    """Values a decimal rule accepts and refuses for its sign and its form (numval / numval-c), within its digits."""
+    whole = "1" if p["precision"] - p["scale"] >= 1 else ""
+    num = whole + ("." + "5" * p["scale"] if p["scale"] else "")
+    if not num:
+        return [], []
+    good, bad = [num, f" {num} "], [num + "x"]
+    (good if p.get("signed") else bad).append("-" + num)
+    if p.get("format") in ("numval", "numval-c"):
+        (good if p.get("signed") else bad).append(num + "-")
+    if p.get("format") == "numval-c":
+        good.append("$" + num)
+        (good if p.get("signed") else bad).append(num + "CR")
+        if p["precision"] - p["scale"] >= 4:
+            good.append("1,000" + num[len(whole):])
+    else:
+        bad.append("$" + num)
+    bad.append("9" * (p["precision"] - p["scale"] + 1))
+    return good, bad
 
 
 def samples(rule):
@@ -502,6 +647,13 @@ def samples(rule):
         return next(v + "#" for v in p["values"]), p["values"][0]
     if k == "range":
         return str(p["max"] + 1), str(p["min"])
+    if k == "pattern" and isinstance(p.get("example"), str):
+        # S29: the example the design gives is accepted; a refused value is drawn when Python's reading of the
+        # (portable) regex refuses one
+        regex = re.compile(p["regex"])
+        bad = next((v for v in ["\n", p["example"] + "\n", "#", "x", "0", ""] if not regex.fullmatch(v)
+                    and not (p.get("allow_blank") and not v.strip())), None)
+        return bad, p["example"]
     return None
 
 
@@ -526,8 +678,22 @@ def render_validation_test(form, rules, screen_ops):
         elif s is not None:
             bad, good = s
             lines.append(f"  it({ts(title + ' gives its message')}, () => {{")
-            lines.append(f"    expect(checkRule(rules[{i}], {ts(bad)})).toBe({ts(r['message'])});")
+            if bad is not None:
+                lines.append(f"    expect(checkRule(rules[{i}], {ts(bad)})).toBe({ts(r['message'])});")
             lines.append(f"    expect(checkRule(rules[{i}], {ts(good)})).toBeNull();")
+            lines.append("  });")
+        if r["kind"] == "decimal":
+            goods, bads = _decimal_samples(r["params"])
+            lines.append(f"  it({ts(title + ' takes its sign and form only')}, () => {{")
+            lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBeNull();" for v in goods]
+            lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBe({ts(r['message'])});" for v in bads]
+            lines.append("  });")
+        if r["kind"] == "date" and r["params"].get("messages"):
+            lines.append(f"  it({ts(title + ' gives the program message of each failure kind')}, () => {{")
+            for kind, text in sorted(r["params"]["messages"].items()):
+                if kind in DATE_FAILURES:
+                    lines.append(f"    expect(checkRule(rules[{i}], {ts(_date_sample(r['params']['format'], *DATE_FAILURES[kind]))}))"
+                                 f".toBe({ts(text)});")
             lines.append("  });")
         if r["origin"] == "program" and r["operations"]:
             here = screen_ops.get(r["screen"], []) if r["screen"] else [o for v in screen_ops.values() for o in v]

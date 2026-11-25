@@ -2,9 +2,2444 @@
  "schema_version": "0.1",
  "document": "resources",
  "model": {
-  "index_id": "bf611d0f32f9"
+  "index_id": "d0d6a2d847a2"
  },
  "resources": [
+  {
+   "name": "accounts",
+   "store": "file:ACCTDAT",
+   "record": "cpy:CVACT01Y",
+   "key": "cpy:CVACT01Y#ACCT-ID",
+   "operations": [
+    {
+     "name": "read_for_update",
+     "kind": "read",
+     "program": "prog:COACTUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": "cpy:CVACT01Y#ACCT-ID"
+      },
+      {
+       "name": "acsttus",
+       "field": null
+      },
+      {
+       "name": "opnyear",
+       "field": null
+      },
+      {
+       "name": "opnmon",
+       "field": null
+      },
+      {
+       "name": "opnday",
+       "field": null
+      },
+      {
+       "name": "acrdlim",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expday",
+       "field": null
+      },
+      {
+       "name": "acshlim",
+       "field": null
+      },
+      {
+       "name": "risyear",
+       "field": null
+      },
+      {
+       "name": "rismon",
+       "field": null
+      },
+      {
+       "name": "risday",
+       "field": null
+      },
+      {
+       "name": "acurbal",
+       "field": null
+      },
+      {
+       "name": "acrcycr",
+       "field": null
+      },
+      {
+       "name": "aaddgrp",
+       "field": null
+      },
+      {
+       "name": "acrcydb",
+       "field": null
+      },
+      {
+       "name": "acstnum",
+       "field": null
+      },
+      {
+       "name": "actssn1",
+       "field": null
+      },
+      {
+       "name": "actssn2",
+       "field": null
+      },
+      {
+       "name": "actssn3",
+       "field": null
+      },
+      {
+       "name": "dobyear",
+       "field": null
+      },
+      {
+       "name": "dobmon",
+       "field": null
+      },
+      {
+       "name": "dobday",
+       "field": null
+      },
+      {
+       "name": "acstfco",
+       "field": null
+      },
+      {
+       "name": "acsfnam",
+       "field": null
+      },
+      {
+       "name": "acsmnam",
+       "field": null
+      },
+      {
+       "name": "acslnam",
+       "field": null
+      },
+      {
+       "name": "acsadl1",
+       "field": null
+      },
+      {
+       "name": "acsstte",
+       "field": null
+      },
+      {
+       "name": "acsadl2",
+       "field": null
+      },
+      {
+       "name": "acszipc",
+       "field": null
+      },
+      {
+       "name": "acscity",
+       "field": null
+      },
+      {
+       "name": "acsctry",
+       "field": null
+      },
+      {
+       "name": "acsph1a",
+       "field": null
+      },
+      {
+       "name": "acsph1b",
+       "field": null
+      },
+      {
+       "name": "acsph1c",
+       "field": null
+      },
+      {
+       "name": "acsgovt",
+       "field": null
+      },
+      {
+       "name": "acsph2a",
+       "field": null
+      },
+      {
+       "name": "acsph2b",
+       "field": null
+      },
+      {
+       "name": "acsph2c",
+       "field": null
+      },
+      {
+       "name": "acseftc",
+       "field": null
+      },
+      {
+       "name": "acspflg",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the account through the cross-reference, the account and its customer and shows them for changes, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_id"
+        },
+        {
+         "map_field": "ACSTTUS",
+         "to": "active_status"
+        },
+        {
+         "map_field": "OPNYEAR",
+         "to": "open_year"
+        },
+        {
+         "map_field": "OPNMON",
+         "to": "open_month"
+        },
+        {
+         "map_field": "OPNDAY",
+         "to": "open_day"
+        },
+        {
+         "map_field": "ACRDLIM",
+         "to": "credit_limit"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPDAY",
+         "to": "expiry_day"
+        },
+        {
+         "map_field": "ACSHLIM",
+         "to": "cash_credit_limit"
+        },
+        {
+         "map_field": "RISYEAR",
+         "to": "reissue_year"
+        },
+        {
+         "map_field": "RISMON",
+         "to": "reissue_month"
+        },
+        {
+         "map_field": "RISDAY",
+         "to": "reissue_day"
+        },
+        {
+         "map_field": "ACURBAL",
+         "to": "current_balance"
+        },
+        {
+         "map_field": "ACRCYCR",
+         "to": "current_cycle_credit"
+        },
+        {
+         "map_field": "AADDGRP",
+         "to": "account_group"
+        },
+        {
+         "map_field": "ACRCYDB",
+         "to": "current_cycle_debit"
+        },
+        {
+         "map_field": "ACSTNUM",
+         "to": "customer_id"
+        },
+        {
+         "map_field": "ACTSSN1",
+         "to": "ssn_part_1"
+        },
+        {
+         "map_field": "ACTSSN2",
+         "to": "ssn_part_2"
+        },
+        {
+         "map_field": "ACTSSN3",
+         "to": "ssn_part_3"
+        },
+        {
+         "map_field": "DOBYEAR",
+         "to": "birth_year"
+        },
+        {
+         "map_field": "DOBMON",
+         "to": "birth_month"
+        },
+        {
+         "map_field": "DOBDAY",
+         "to": "birth_day"
+        },
+        {
+         "map_field": "ACSTFCO",
+         "to": "fico_score"
+        },
+        {
+         "map_field": "ACSFNAM",
+         "to": "first_name"
+        },
+        {
+         "map_field": "ACSMNAM",
+         "to": "middle_name"
+        },
+        {
+         "map_field": "ACSLNAM",
+         "to": "last_name"
+        },
+        {
+         "map_field": "ACSADL1",
+         "to": "address_line_1"
+        },
+        {
+         "map_field": "ACSSTTE",
+         "to": "address_state"
+        },
+        {
+         "map_field": "ACSADL2",
+         "to": "address_line_2"
+        },
+        {
+         "map_field": "ACSZIPC",
+         "to": "zip_code"
+        },
+        {
+         "map_field": "ACSCITY",
+         "to": "city"
+        },
+        {
+         "map_field": "ACSCTRY",
+         "to": "country"
+        },
+        {
+         "map_field": "ACSPH1A",
+         "to": "phone_1_area_code"
+        },
+        {
+         "map_field": "ACSPH1B",
+         "to": "phone_1_prefix"
+        },
+        {
+         "map_field": "ACSPH1C",
+         "to": "phone_1_line_number"
+        },
+        {
+         "map_field": "ACSGOVT",
+         "to": "government_id"
+        },
+        {
+         "map_field": "ACSPH2A",
+         "to": "phone_2_area_code"
+        },
+        {
+         "map_field": "ACSPH2B",
+         "to": "phone_2_prefix"
+        },
+        {
+         "map_field": "ACSPH2C",
+         "to": "phone_2_line_number"
+        },
+        {
+         "map_field": "ACSEFTC",
+         "to": "eft_account_id"
+        },
+        {
+         "map_field": "ACSPFLG",
+         "to": "primary_card_holder"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:ACCTDAT",
+      "prog:COACTUPC"
+     ],
+     "evidence": [
+      "ev:b3de141f192b",
+      "ev:ee68cec21c22",
+      "ev:694d37761800",
+      "ev:2d4a47786013",
+      "ev:d7224c84ae32",
+      "ev:8a9187f4dc49",
+      "ev:c8ba46c16d52",
+      "ev:91c2813bef4a"
+     ],
+     "stores": [
+      {
+       "store": "file:ACCTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:b3de141f192b",
+        "ev:ee68cec21c22"
+       ]
+      },
+      {
+       "store": "file:ACCTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:694d37761800"
+       ]
+      },
+      {
+       "store": "file:CUSTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CUSTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:3ee0ae3a5923",
+        "ev:dabc80a63279"
+       ]
+      },
+      {
+       "store": "file:CUSTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CUSTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:e49e0c6c39e2"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:188b8f6b5837"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "version": [
+      {
+       "name": "change_action",
+       "field": "prog:COACTUPC#ACUP-CHANGE-ACTION"
+      },
+      {
+       "name": "customer_key",
+       "field": "cpy:COCOM01Y#CDEMO-CUST-ID"
+      },
+      {
+       "name": "old_acct_id",
+       "field": "prog:COACTUPC#ACUP-OLD-ACCT-ID-X"
+      },
+      {
+       "name": "old_active_status",
+       "field": "prog:COACTUPC#ACUP-OLD-ACTIVE-STATUS"
+      },
+      {
+       "name": "old_curr_bal",
+       "field": "prog:COACTUPC#ACUP-OLD-CURR-BAL"
+      },
+      {
+       "name": "old_credit_limit",
+       "field": "prog:COACTUPC#ACUP-OLD-CREDIT-LIMIT"
+      },
+      {
+       "name": "old_cash_credit_limit",
+       "field": "prog:COACTUPC#ACUP-OLD-CASH-CREDIT-LIMIT"
+      },
+      {
+       "name": "old_open_date",
+       "field": "prog:COACTUPC#ACUP-OLD-OPEN-DATE"
+      },
+      {
+       "name": "old_expiraion_date",
+       "field": "prog:COACTUPC#ACUP-OLD-EXPIRAION-DATE"
+      },
+      {
+       "name": "old_reissue_date",
+       "field": "prog:COACTUPC#ACUP-OLD-REISSUE-DATE"
+      },
+      {
+       "name": "old_curr_cyc_credit",
+       "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-CREDIT"
+      },
+      {
+       "name": "old_curr_cyc_debit",
+       "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-DEBIT"
+      },
+      {
+       "name": "old_group_id",
+       "field": "prog:COACTUPC#ACUP-OLD-GROUP-ID"
+      },
+      {
+       "name": "old_cust_id",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ID-X"
+      },
+      {
+       "name": "old_cust_first_name",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-FIRST-NAME"
+      },
+      {
+       "name": "old_cust_middle_name",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-MIDDLE-NAME"
+      },
+      {
+       "name": "old_cust_last_name",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-LAST-NAME"
+      },
+      {
+       "name": "old_cust_addr_line_1",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-1"
+      },
+      {
+       "name": "old_cust_addr_line_2",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-2"
+      },
+      {
+       "name": "old_cust_addr_line_3",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-3"
+      },
+      {
+       "name": "old_cust_addr_state_cd",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-STATE-CD"
+      },
+      {
+       "name": "old_cust_addr_country_cd",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-COUNTRY-CD"
+      },
+      {
+       "name": "old_cust_addr_zip",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-ZIP"
+      },
+      {
+       "name": "old_cust_phone_num_1",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-1"
+      },
+      {
+       "name": "old_cust_phone_num_2",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-2"
+      },
+      {
+       "name": "old_cust_ssn",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-SSN-X"
+      },
+      {
+       "name": "old_cust_govt_issued_id",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-GOVT-ISSUED-ID"
+      },
+      {
+       "name": "old_cust_dob_yyyy_mm_dd",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-DOB-YYYY-MM-DD"
+      },
+      {
+       "name": "old_cust_eft_account_id",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-EFT-ACCOUNT-ID"
+      },
+      {
+       "name": "old_cust_pri_holder_ind",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-PRI-HOLDER-IND"
+      },
+      {
+       "name": "old_cust_fico_score",
+       "field": "prog:COACTUPC#ACUP-OLD-CUST-FICO-SCORE-X"
+      }
+     ]
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:COACTVWC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": "cpy:CVACT01Y#ACCT-ID"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the account through the cross-reference, the account and its customer and shows them, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_id"
+        },
+        {
+         "map_field": "ACSTTUS",
+         "to": "active_status"
+        },
+        {
+         "map_field": "ADTOPEN",
+         "to": "open_date"
+        },
+        {
+         "map_field": "ACRDLIM",
+         "to": "credit_limit"
+        },
+        {
+         "map_field": "AEXPDT",
+         "to": "expiry_date"
+        },
+        {
+         "map_field": "ACSHLIM",
+         "to": "cash_credit_limit"
+        },
+        {
+         "map_field": "AREISDT",
+         "to": "reissue_date"
+        },
+        {
+         "map_field": "ACURBAL",
+         "to": "current_balance"
+        },
+        {
+         "map_field": "ACRCYCR",
+         "to": "current_cycle_credit"
+        },
+        {
+         "map_field": "AADDGRP",
+         "to": "account_group"
+        },
+        {
+         "map_field": "ACRCYDB",
+         "to": "current_cycle_debit"
+        },
+        {
+         "map_field": "ACSTNUM",
+         "to": "customer_id"
+        },
+        {
+         "map_field": "ACSTSSN",
+         "to": "ssn"
+        },
+        {
+         "map_field": "ACSTDOB",
+         "to": "date_of_birth"
+        },
+        {
+         "map_field": "ACSTFCO",
+         "to": "fico_score"
+        },
+        {
+         "map_field": "ACSFNAM",
+         "to": "first_name"
+        },
+        {
+         "map_field": "ACSMNAM",
+         "to": "middle_name"
+        },
+        {
+         "map_field": "ACSLNAM",
+         "to": "last_name"
+        },
+        {
+         "map_field": "ACSADL1",
+         "to": "address_line_1"
+        },
+        {
+         "map_field": "ACSSTTE",
+         "to": "address_state"
+        },
+        {
+         "map_field": "ACSADL2",
+         "to": "address_line_2"
+        },
+        {
+         "map_field": "ACSZIPC",
+         "to": "zip_code"
+        },
+        {
+         "map_field": "ACSCITY",
+         "to": "city"
+        },
+        {
+         "map_field": "ACSCTRY",
+         "to": "country"
+        },
+        {
+         "map_field": "ACSPHN1",
+         "to": "phone_1"
+        },
+        {
+         "map_field": "ACSGOVT",
+         "to": "government_id"
+        },
+        {
+         "map_field": "ACSPHN2",
+         "to": "phone_2"
+        },
+        {
+         "map_field": "ACSEFTC",
+         "to": "eft_account_id"
+        },
+        {
+         "map_field": "ACSPFLG",
+         "to": "primary_card_holder"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:ACCTDAT",
+      "prog:COACTVWC"
+     ],
+     "evidence": [
+      "ev:289b89261a1d",
+      "ev:dad94c70d6bf",
+      "ev:dc0f4440ebca",
+      "ev:8975775ccddd",
+      "ev:2d540384166a"
+     ],
+     "stores": [
+      {
+       "store": "file:ACCTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COACTVWC"
+       ],
+       "evidence": [
+        "ev:289b89261a1d"
+       ]
+      },
+      {
+       "store": "file:CUSTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CUSTDAT",
+        "prog:COACTVWC"
+       ],
+       "evidence": [
+        "ev:97bc8cef8fd1"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COACTVWC"
+       ],
+       "evidence": [
+        "ev:664717fab385"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "update",
+     "kind": "update",
+     "program": "prog:COACTUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": "cpy:CVACT01Y#ACCT-ID"
+      },
+      {
+       "name": "acsttus",
+       "field": null
+      },
+      {
+       "name": "opnyear",
+       "field": null
+      },
+      {
+       "name": "opnmon",
+       "field": null
+      },
+      {
+       "name": "opnday",
+       "field": null
+      },
+      {
+       "name": "acrdlim",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expday",
+       "field": null
+      },
+      {
+       "name": "acshlim",
+       "field": null
+      },
+      {
+       "name": "risyear",
+       "field": null
+      },
+      {
+       "name": "rismon",
+       "field": null
+      },
+      {
+       "name": "risday",
+       "field": null
+      },
+      {
+       "name": "acurbal",
+       "field": null
+      },
+      {
+       "name": "acrcycr",
+       "field": null
+      },
+      {
+       "name": "aaddgrp",
+       "field": null
+      },
+      {
+       "name": "acrcydb",
+       "field": null
+      },
+      {
+       "name": "acstnum",
+       "field": null
+      },
+      {
+       "name": "actssn1",
+       "field": null
+      },
+      {
+       "name": "actssn2",
+       "field": null
+      },
+      {
+       "name": "actssn3",
+       "field": null
+      },
+      {
+       "name": "dobyear",
+       "field": null
+      },
+      {
+       "name": "dobmon",
+       "field": null
+      },
+      {
+       "name": "dobday",
+       "field": null
+      },
+      {
+       "name": "acstfco",
+       "field": null
+      },
+      {
+       "name": "acsfnam",
+       "field": null
+      },
+      {
+       "name": "acsmnam",
+       "field": null
+      },
+      {
+       "name": "acslnam",
+       "field": null
+      },
+      {
+       "name": "acsadl1",
+       "field": null
+      },
+      {
+       "name": "acsstte",
+       "field": null
+      },
+      {
+       "name": "acsadl2",
+       "field": null
+      },
+      {
+       "name": "acszipc",
+       "field": null
+      },
+      {
+       "name": "acscity",
+       "field": null
+      },
+      {
+       "name": "acsctry",
+       "field": null
+      },
+      {
+       "name": "acsph1a",
+       "field": null
+      },
+      {
+       "name": "acsph1b",
+       "field": null
+      },
+      {
+       "name": "acsph1c",
+       "field": null
+      },
+      {
+       "name": "acsgovt",
+       "field": null
+      },
+      {
+       "name": "acsph2a",
+       "field": null
+      },
+      {
+       "name": "acsph2b",
+       "field": null
+      },
+      {
+       "name": "acsph2c",
+       "field": null
+      },
+      {
+       "name": "acseftc",
+       "field": null
+      },
+      {
+       "name": "acspflg",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "ACSTTUS",
+          "from": "request.acsttus"
+         },
+         {
+          "map_field": "OPNYEAR",
+          "from": "request.opnyear"
+         },
+         {
+          "map_field": "OPNMON",
+          "from": "request.opnmon"
+         },
+         {
+          "map_field": "OPNDAY",
+          "from": "request.opnday"
+         },
+         {
+          "map_field": "ACRDLIM",
+          "from": "request.acrdlim"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "request.expday"
+         },
+         {
+          "map_field": "ACSHLIM",
+          "from": "request.acshlim"
+         },
+         {
+          "map_field": "RISYEAR",
+          "from": "request.risyear"
+         },
+         {
+          "map_field": "RISMON",
+          "from": "request.rismon"
+         },
+         {
+          "map_field": "RISDAY",
+          "from": "request.risday"
+         },
+         {
+          "map_field": "ACURBAL",
+          "from": "request.acurbal"
+         },
+         {
+          "map_field": "ACRCYCR",
+          "from": "request.acrcycr"
+         },
+         {
+          "map_field": "AADDGRP",
+          "from": "request.aaddgrp"
+         },
+         {
+          "map_field": "ACRCYDB",
+          "from": "request.acrcydb"
+         },
+         {
+          "map_field": "ACSTNUM",
+          "from": "request.acstnum"
+         },
+         {
+          "map_field": "ACTSSN1",
+          "from": "request.actssn1"
+         },
+         {
+          "map_field": "ACTSSN2",
+          "from": "request.actssn2"
+         },
+         {
+          "map_field": "ACTSSN3",
+          "from": "request.actssn3"
+         },
+         {
+          "map_field": "DOBYEAR",
+          "from": "request.dobyear"
+         },
+         {
+          "map_field": "DOBMON",
+          "from": "request.dobmon"
+         },
+         {
+          "map_field": "DOBDAY",
+          "from": "request.dobday"
+         },
+         {
+          "map_field": "ACSTFCO",
+          "from": "request.acstfco"
+         },
+         {
+          "map_field": "ACSFNAM",
+          "from": "request.acsfnam"
+         },
+         {
+          "map_field": "ACSMNAM",
+          "from": "request.acsmnam"
+         },
+         {
+          "map_field": "ACSLNAM",
+          "from": "request.acslnam"
+         },
+         {
+          "map_field": "ACSADL1",
+          "from": "request.acsadl1"
+         },
+         {
+          "map_field": "ACSSTTE",
+          "from": "request.acsstte"
+         },
+         {
+          "map_field": "ACSADL2",
+          "from": "request.acsadl2"
+         },
+         {
+          "map_field": "ACSZIPC",
+          "from": "request.acszipc"
+         },
+         {
+          "map_field": "ACSCITY",
+          "from": "request.acscity"
+         },
+         {
+          "map_field": "ACSCTRY",
+          "from": "request.acsctry"
+         },
+         {
+          "map_field": "ACSPH1A",
+          "from": "request.acsph1a"
+         },
+         {
+          "map_field": "ACSPH1B",
+          "from": "request.acsph1b"
+         },
+         {
+          "map_field": "ACSPH1C",
+          "from": "request.acsph1c"
+         },
+         {
+          "map_field": "ACSGOVT",
+          "from": "request.acsgovt"
+         },
+         {
+          "map_field": "ACSPH2A",
+          "from": "request.acsph2a"
+         },
+         {
+          "map_field": "ACSPH2B",
+          "from": "request.acsph2b"
+         },
+         {
+          "map_field": "ACSPH2C",
+          "from": "request.acsph2c"
+         },
+         {
+          "map_field": "ACSEFTC",
+          "from": "request.acseftc"
+         },
+         {
+          "map_field": "ACSPFLG",
+          "from": "request.acspflg"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-CHANGE-ACTION",
+          "from": "version.change_action"
+         },
+         {
+          "field": "cpy:COCOM01Y#CDEMO-CUST-ID",
+          "from": "version.customer_key"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-ACCT-ID-X",
+          "from": "version.old_acct_id"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-ACTIVE-STATUS",
+          "from": "version.old_active_status"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CURR-BAL",
+          "from": "version.old_curr_bal"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CREDIT-LIMIT",
+          "from": "version.old_credit_limit"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CASH-CREDIT-LIMIT",
+          "from": "version.old_cash_credit_limit"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-OPEN-DATE",
+          "from": "version.old_open_date"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-EXPIRAION-DATE",
+          "from": "version.old_expiraion_date"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-REISSUE-DATE",
+          "from": "version.old_reissue_date"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-CREDIT",
+          "from": "version.old_curr_cyc_credit"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CURR-CYC-DEBIT",
+          "from": "version.old_curr_cyc_debit"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-GROUP-ID",
+          "from": "version.old_group_id"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ID-X",
+          "from": "version.old_cust_id"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-FIRST-NAME",
+          "from": "version.old_cust_first_name"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-MIDDLE-NAME",
+          "from": "version.old_cust_middle_name"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-LAST-NAME",
+          "from": "version.old_cust_last_name"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-1",
+          "from": "version.old_cust_addr_line_1"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-2",
+          "from": "version.old_cust_addr_line_2"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-LINE-3",
+          "from": "version.old_cust_addr_line_3"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-STATE-CD",
+          "from": "version.old_cust_addr_state_cd"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-COUNTRY-CD",
+          "from": "version.old_cust_addr_country_cd"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-ADDR-ZIP",
+          "from": "version.old_cust_addr_zip"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-1",
+          "from": "version.old_cust_phone_num_1"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-PHONE-NUM-2",
+          "from": "version.old_cust_phone_num_2"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-SSN-X",
+          "from": "version.old_cust_ssn"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-GOVT-ISSUED-ID",
+          "from": "version.old_cust_govt_issued_id"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-DOB-YYYY-MM-DD",
+          "from": "version.old_cust_dob_yyyy_mm_dd"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-EFT-ACCOUNT-ID",
+          "from": "version.old_cust_eft_account_id"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-PRI-HOLDER-IND",
+          "from": "version.old_cust_pri_holder_ind"
+         },
+         {
+          "field": "prog:COACTUPC#ACUP-OLD-CUST-FICO-SCORE-X",
+          "from": "version.old_cust_fico_score"
+         }
+        ],
+        "confirms": true,
+        "confirm_message": {
+         "id": "coactupc_29",
+         "map_field": "INFOMSG"
+        },
+        "ends_when": "the program checks the changes and asks to press F5 to save them, or says why not (an input error, or no change)"
+       },
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "ACSTTUS",
+          "from": "request.acsttus"
+         },
+         {
+          "map_field": "OPNYEAR",
+          "from": "request.opnyear"
+         },
+         {
+          "map_field": "OPNMON",
+          "from": "request.opnmon"
+         },
+         {
+          "map_field": "OPNDAY",
+          "from": "request.opnday"
+         },
+         {
+          "map_field": "ACRDLIM",
+          "from": "request.acrdlim"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "request.expday"
+         },
+         {
+          "map_field": "ACSHLIM",
+          "from": "request.acshlim"
+         },
+         {
+          "map_field": "RISYEAR",
+          "from": "request.risyear"
+         },
+         {
+          "map_field": "RISMON",
+          "from": "request.rismon"
+         },
+         {
+          "map_field": "RISDAY",
+          "from": "request.risday"
+         },
+         {
+          "map_field": "ACURBAL",
+          "from": "request.acurbal"
+         },
+         {
+          "map_field": "ACRCYCR",
+          "from": "request.acrcycr"
+         },
+         {
+          "map_field": "AADDGRP",
+          "from": "request.aaddgrp"
+         },
+         {
+          "map_field": "ACRCYDB",
+          "from": "request.acrcydb"
+         },
+         {
+          "map_field": "ACSTNUM",
+          "from": "request.acstnum"
+         },
+         {
+          "map_field": "ACTSSN1",
+          "from": "request.actssn1"
+         },
+         {
+          "map_field": "ACTSSN2",
+          "from": "request.actssn2"
+         },
+         {
+          "map_field": "ACTSSN3",
+          "from": "request.actssn3"
+         },
+         {
+          "map_field": "DOBYEAR",
+          "from": "request.dobyear"
+         },
+         {
+          "map_field": "DOBMON",
+          "from": "request.dobmon"
+         },
+         {
+          "map_field": "DOBDAY",
+          "from": "request.dobday"
+         },
+         {
+          "map_field": "ACSTFCO",
+          "from": "request.acstfco"
+         },
+         {
+          "map_field": "ACSFNAM",
+          "from": "request.acsfnam"
+         },
+         {
+          "map_field": "ACSMNAM",
+          "from": "request.acsmnam"
+         },
+         {
+          "map_field": "ACSLNAM",
+          "from": "request.acslnam"
+         },
+         {
+          "map_field": "ACSADL1",
+          "from": "request.acsadl1"
+         },
+         {
+          "map_field": "ACSSTTE",
+          "from": "request.acsstte"
+         },
+         {
+          "map_field": "ACSADL2",
+          "from": "request.acsadl2"
+         },
+         {
+          "map_field": "ACSZIPC",
+          "from": "request.acszipc"
+         },
+         {
+          "map_field": "ACSCITY",
+          "from": "request.acscity"
+         },
+         {
+          "map_field": "ACSCTRY",
+          "from": "request.acsctry"
+         },
+         {
+          "map_field": "ACSPH1A",
+          "from": "request.acsph1a"
+         },
+         {
+          "map_field": "ACSPH1B",
+          "from": "request.acsph1b"
+         },
+         {
+          "map_field": "ACSPH1C",
+          "from": "request.acsph1c"
+         },
+         {
+          "map_field": "ACSGOVT",
+          "from": "request.acsgovt"
+         },
+         {
+          "map_field": "ACSPH2A",
+          "from": "request.acsph2a"
+         },
+         {
+          "map_field": "ACSPH2B",
+          "from": "request.acsph2b"
+         },
+         {
+          "map_field": "ACSPH2C",
+          "from": "request.acsph2c"
+         },
+         {
+          "map_field": "ACSEFTC",
+          "from": "request.acseftc"
+         },
+         {
+          "map_field": "ACSPFLG",
+          "from": "request.acspflg"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program reads the account and the customer for update, rewrites both when nobody changed them since the read and says so, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:ACCTDAT",
+      "prog:COACTUPC"
+     ],
+     "evidence": [
+      "ev:b3de141f192b",
+      "ev:ee68cec21c22",
+      "ev:694d37761800",
+      "ev:2d4a47786013",
+      "ev:51072e6b89cf",
+      "ev:8a9187f4dc49",
+      "ev:d3e9591fdf22",
+      "ev:23c7203f368a",
+      "ev:f23bbfe1528f"
+     ],
+     "stores": [
+      {
+       "store": "file:ACCTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:b3de141f192b",
+        "ev:ee68cec21c22"
+       ]
+      },
+      {
+       "store": "file:ACCTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:ACCTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:694d37761800"
+       ]
+      },
+      {
+       "store": "file:CUSTDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CUSTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:3ee0ae3a5923",
+        "ev:dabc80a63279"
+       ]
+      },
+      {
+       "store": "file:CUSTDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CUSTDAT",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:e49e0c6c39e2"
+       ]
+      },
+      {
+       "store": "file:CXACAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CXACAIX",
+        "prog:COACTUPC"
+       ],
+       "evidence": [
+        "ev:188b8f6b5837"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "uses_version": "accounts.read_for_update"
+    }
+   ],
+   "model_ids": [
+    "cpy:CVACT01Y",
+    "file:ACCTDAT"
+   ],
+   "evidence": [
+    "ev:b3de141f192b",
+    "ev:ee68cec21c22",
+    "ev:694d37761800",
+    "ev:289b89261a1d",
+    "ev:4929bb313155",
+    "ev:23c7203f368a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "name": "cards",
+   "store": "file:CARDDAT",
+   "record": "cpy:CVACT02Y",
+   "key": "cpy:CVACT02Y#CARD-NUM",
+   "operations": [
+    {
+     "name": "list",
+     "kind": "list",
+     "program": "prog:COCRDLIC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+          "from": "literal:COCRDLIC"
+         },
+         {
+          "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+          "from": "literal:9"
+         }
+        ],
+        "ends_when": "the program sends the first 7 cards from the start of the card file, only those of the account and the card number typed when they are, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "PAGENO",
+         "to": "page"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": [],
+       "rows": {
+        "list": "rows",
+        "columns": [
+         {
+          "column": "acctno",
+          "to": "account_id"
+         },
+         {
+          "column": "crdnum",
+          "to": "card_number"
+         },
+         {
+          "column": "crdsts",
+          "to": "active"
+         }
+        ]
+       }
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDLIC"
+     ],
+     "evidence": [
+      "ev:77251789dd07",
+      "ev:2b9e715e5a09",
+      "ev:7977c49cb291",
+      "ev:9d4b1ada3372",
+      "ev:9835ccb35e82",
+      "ev:8beefdcc0bd8",
+      "ev:024ab1212f53",
+      "ev:d7c95191fdbd",
+      "ev:0a886554bca3",
+      "ev:b545725e0135",
+      "ev:ad6993adc23f",
+      "ev:df82226699f4"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDLIC"
+       ],
+       "evidence": [
+        "ev:77251789dd07",
+        "ev:2b9e715e5a09",
+        "ev:7977c49cb291",
+        "ev:9835ccb35e82",
+        "ev:8beefdcc0bd8",
+        "ev:024ab1212f53"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "paging": {
+      "page_size": 7,
+      "order": [
+       {
+        "field": "cpy:CVACT02Y#CARD-NUM",
+        "direction": "asc"
+       }
+      ],
+      "cursor_keys": [
+       {
+        "name": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "name": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "name": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "name": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "name": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "name": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "name": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "name": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "name": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "next_from": [
+       {
+        "key": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "key": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "key": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "key": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "key": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "key": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "key": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "key": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "key": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "previous_from": [
+       {
+        "key": "first_card",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM"
+       },
+       {
+        "key": "first_account",
+        "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID"
+       },
+       {
+        "key": "last_card",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM"
+       },
+       {
+        "key": "last_account",
+        "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID"
+       },
+       {
+        "key": "page",
+        "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM"
+       },
+       {
+        "key": "last_page_shown",
+        "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED"
+       },
+       {
+        "key": "more",
+        "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND"
+       },
+       {
+        "key": "account_filter",
+        "field": "cpy:COCOM01Y#CDEMO-ACCT-ID"
+       },
+       {
+        "key": "card_filter",
+        "field": "cpy:COCOM01Y#CDEMO-CARD-NUM"
+       }
+      ],
+      "next_exchange": {
+       "aid": "PF8",
+       "fields_from": [
+        {
+         "map_field": "ACCTSID",
+         "from": "cursor.account_filter"
+        },
+        {
+         "map_field": "CARDSID",
+         "from": "cursor.card_filter"
+        }
+       ],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+         "from": "literal:COCRDLIC"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+         "from": "cursor.first_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+         "from": "cursor.first_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+         "from": "cursor.last_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+         "from": "cursor.last_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+         "from": "cursor.last_page_shown"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 7 cards (of the filters typed) after the last one shown, or says there are no more pages"
+      },
+      "previous_exchange": {
+       "aid": "PF7",
+       "fields_from": [
+        {
+         "map_field": "ACCTSID",
+         "from": "cursor.account_filter"
+        },
+        {
+         "map_field": "CARDSID",
+         "from": "cursor.card_filter"
+        }
+       ],
+       "state_from": [
+        {
+         "field": "cpy:COCOM01Y#CDEMO-FROM-PROGRAM",
+         "from": "literal:COCRDLIC"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-NUM",
+         "from": "cursor.first_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-FIRST-CARD-ACCT-ID",
+         "from": "cursor.first_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-NUM",
+         "from": "cursor.last_card"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-CARD-ACCT-ID",
+         "from": "cursor.last_account"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-SCREEN-NUM",
+         "from": "cursor.page"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-LAST-PAGE-DISPLAYED",
+         "from": "cursor.last_page_shown"
+        },
+        {
+         "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+         "from": "cursor.more"
+        }
+       ],
+       "ends_when": "the program sends the 7 cards (of the filters typed) before the first one shown, or says there are no previous pages"
+      },
+      "end_when": {
+       "field": "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+       "values": [
+        "\u0000"
+       ],
+       "model_ids": [
+        "prog:COCRDLIC#WS-CA-NEXT-PAGE-IND",
+        "prog:COCRDLIC#9000-READ-FORWARD"
+       ],
+       "evidence": [
+        "ev:d431213b2a76",
+        "ev:b545725e0135"
+       ]
+      }
+     }
+    },
+    {
+     "name": "read",
+     "kind": "read",
+     "program": "prog:COCRDSLC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDAIX",
+      "file:CARDDAT",
+      "prog:COCRDSLC"
+     ],
+     "evidence": [
+      "ev:c32b17bce4d9",
+      "ev:567d2c248ec1",
+      "ev:d7731e7ed298",
+      "ev:aa753f90e0f1",
+      "ev:b406dff2578f",
+      "ev:4b46e05ea2f8"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDAIX",
+       "access": "read",
+       "model_ids": [
+        "file:CARDAIX",
+        "prog:COCRDSLC"
+       ],
+       "evidence": [
+        "ev:567d2c248ec1"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDSLC"
+       ],
+       "evidence": [
+        "ev:c32b17bce4d9"
+       ]
+      }
+     ],
+     "decided_by": "judgment"
+    },
+    {
+     "name": "read_for_update",
+     "kind": "read",
+     "program": "prog:COCRDUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      },
+      {
+       "name": "crdname",
+       "field": null
+      },
+      {
+       "name": "crdstcd",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "request.acctsid"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+          "from": "literal: "
+         }
+        ],
+        "ends_when": "the program reads the card by the card number typed (both numbers must be typed) and shows it for changes, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:5f7e43c93ea8",
+      "ev:af0fcc687436",
+      "ev:15264a2c88c4",
+      "ev:2077d4e66b05",
+      "ev:94c1e7647971",
+      "ev:b484d45475f7",
+      "ev:92d7b77c23c0"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:5f7e43c93ea8",
+        "ev:af0fcc687436"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:15264a2c88c4"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "version": [
+      {
+       "name": "change_action",
+       "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION"
+      },
+      {
+       "name": "old_account",
+       "field": "prog:COCRDUPC#CCUP-OLD-ACCTID"
+      },
+      {
+       "name": "old_card",
+       "field": "prog:COCRDUPC#CCUP-OLD-CARDID"
+      },
+      {
+       "name": "old_cvv",
+       "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD"
+      },
+      {
+       "name": "old_name",
+       "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME"
+      },
+      {
+       "name": "old_expiry_year",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR"
+      },
+      {
+       "name": "old_expiry_month",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPMON"
+      },
+      {
+       "name": "old_expiry_day",
+       "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY"
+      },
+      {
+       "name": "old_status",
+       "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD"
+      }
+     ]
+    },
+    {
+     "name": "update",
+     "kind": "update",
+     "program": "prog:COCRDUPC",
+     "request": [
+      {
+       "name": "acctsid",
+       "field": null
+      },
+      {
+       "name": "cardsid",
+       "field": "cpy:CVACT02Y#CARD-NUM"
+      },
+      {
+       "name": "crdname",
+       "field": null
+      },
+      {
+       "name": "crdstcd",
+       "field": null
+      },
+      {
+       "name": "expmon",
+       "field": null
+      },
+      {
+       "name": "expyear",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "version.old_account"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         },
+         {
+          "map_field": "CRDNAME",
+          "from": "request.crdname"
+         },
+         {
+          "map_field": "CRDSTCD",
+          "from": "request.crdstcd"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "version.old_expiry_day"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-CHANGE-ACTION",
+          "from": "version.change_action"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-ACCTID",
+          "from": "version.old_account"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CARDID",
+          "from": "version.old_card"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CVV-CD",
+          "from": "version.old_cvv"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CRDNAME",
+          "from": "version.old_name"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPYEAR",
+          "from": "version.old_expiry_year"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPMON",
+          "from": "version.old_expiry_month"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-EXPDAY",
+          "from": "version.old_expiry_day"
+         },
+         {
+          "field": "prog:COCRDUPC#CCUP-OLD-CRDSTCD",
+          "from": "version.old_status"
+         }
+        ],
+        "ends_when": "the program checks the changes and asks to press F5 to save them, or says why not (an input error, or no change)",
+        "confirms": true,
+        "confirm_message": {
+         "id": "cocrdupc_15",
+         "map_field": "INFOMSG"
+        }
+       },
+       {
+        "aid": "PF5",
+        "fields_from": [
+         {
+          "map_field": "ACCTSID",
+          "from": "version.old_account"
+         },
+         {
+          "map_field": "CARDSID",
+          "from": "request.cardsid"
+         },
+         {
+          "map_field": "CRDNAME",
+          "from": "request.crdname"
+         },
+         {
+          "map_field": "CRDSTCD",
+          "from": "request.crdstcd"
+         },
+         {
+          "map_field": "EXPMON",
+          "from": "request.expmon"
+         },
+         {
+          "map_field": "EXPYEAR",
+          "from": "request.expyear"
+         },
+         {
+          "map_field": "EXPDAY",
+          "from": "version.old_expiry_day"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program reads the card for update, rewrites it when nobody changed it since the read and says so, or says why not"
+       }
+      ],
+      "result": {
+       "fields": [
+        {
+         "map_field": "ACCTSID",
+         "to": "account_number"
+        },
+        {
+         "map_field": "CARDSID",
+         "to": "card_number"
+        },
+        {
+         "map_field": "CRDNAME",
+         "to": "embossed_name"
+        },
+        {
+         "map_field": "CRDSTCD",
+         "to": "active_status"
+        },
+        {
+         "map_field": "EXPMON",
+         "to": "expiry_month"
+        },
+        {
+         "map_field": "EXPYEAR",
+         "to": "expiry_year"
+        }
+       ],
+       "message": "ERRMSG",
+       "info_message": "INFOMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "file:CARDDAT",
+      "prog:COCRDUPC"
+     ],
+     "evidence": [
+      "ev:5f7e43c93ea8",
+      "ev:af0fcc687436",
+      "ev:15264a2c88c4",
+      "ev:2077d4e66b05",
+      "ev:94c1e7647971",
+      "ev:432b7fd26899",
+      "ev:d7df35d5ed70",
+      "ev:b663805eb543"
+     ],
+     "stores": [
+      {
+       "store": "file:CARDDAT",
+       "access": "read",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:5f7e43c93ea8",
+        "ev:af0fcc687436"
+       ]
+      },
+      {
+       "store": "file:CARDDAT",
+       "access": "rewrite",
+       "model_ids": [
+        "file:CARDDAT",
+        "prog:COCRDUPC"
+       ],
+       "evidence": [
+        "ev:15264a2c88c4"
+       ]
+      }
+     ],
+     "decided_by": "judgment",
+     "uses_version": "cards.read_for_update"
+    }
+   ],
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "file:CARDDAT"
+   ],
+   "evidence": [
+    "ev:77251789dd07",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:9d4b1ada3372",
+    "ev:9835ccb35e82",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:d7c95191fdbd",
+    "ev:c32b17bce4d9",
+    "ev:567d2c248ec1",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:15264a2c88c4"
+   ],
+   "decided_by": "judgment"
+  },
   {
    "name": "users",
    "store": "file:USRSEC",
@@ -89,6 +2524,19 @@
       "ev:5885093373ec",
       "ev:daaa0cc5f642"
      ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COSGN00C"
+       ],
+       "evidence": [
+        "ev:b6131e7c61ca"
+       ]
+      }
+     ],
      "decided_by": "judgment"
     },
     {
@@ -165,6 +2613,21 @@
       "ev:45576f299dee",
       "ev:6509853cad3e",
       "ev:d34fadd39453"
+     ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR00C"
+       ],
+       "evidence": [
+        "ev:68199151a80d",
+        "ev:809c0d71e303",
+        "ev:309b3c40ce92"
+       ]
+      }
      ],
      "decided_by": "judgment",
      "paging": {
@@ -362,6 +2825,19 @@
       "ev:16affd2bc144",
       "ev:608f8b1d3ad1"
      ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "write",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR01C"
+       ],
+       "evidence": [
+        "ev:176710275bd8"
+       ]
+      }
+     ],
      "decided_by": "judgment"
     },
     {
@@ -439,6 +2915,30 @@
       "ev:7e48fa267ffb",
       "ev:4a33e38ab7b9"
      ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR02C"
+       ],
+       "evidence": [
+        "ev:d58a88b4fbb0"
+       ]
+      },
+      {
+       "store": "file:USRSEC",
+       "access": "rewrite",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR02C"
+       ],
+       "evidence": [
+        "ev:cbd8d37972dd"
+       ]
+      }
+     ],
      "decided_by": "judgment"
     },
     {
@@ -499,6 +2999,30 @@
       "ev:f5e003233f4f",
       "ev:03e2e2b09f25",
       "ev:de447bdfc813"
+     ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR03C"
+       ],
+       "evidence": [
+        "ev:b6b84462ceda"
+       ]
+      },
+      {
+       "store": "file:USRSEC",
+       "access": "delete",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR03C"
+       ],
+       "evidence": [
+        "ev:f5e003233f4f"
+       ]
+      }
      ],
      "decided_by": "judgment"
     },
@@ -580,6 +3104,30 @@
       "ev:833daa2fcb92",
       "ev:d8381c567672"
      ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR02C"
+       ],
+       "evidence": [
+        "ev:d58a88b4fbb0"
+       ]
+      },
+      {
+       "store": "file:USRSEC",
+       "access": "rewrite",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR02C"
+       ],
+       "evidence": [
+        "ev:cbd8d37972dd"
+       ]
+      }
+     ],
      "decided_by": "review"
     },
     {
@@ -628,6 +3176,30 @@
       "ev:b9fb12dbf520",
       "ev:a2ac2102cad0"
      ],
+     "stores": [
+      {
+       "store": "file:USRSEC",
+       "access": "read",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR03C"
+       ],
+       "evidence": [
+        "ev:b6b84462ceda"
+       ]
+      },
+      {
+       "store": "file:USRSEC",
+       "access": "delete",
+       "model_ids": [
+        "file:USRSEC",
+        "prog:COUSR03C"
+       ],
+       "evidence": [
+        "ev:f5e003233f4f"
+       ]
+      }
+     ],
      "decided_by": "judgment"
     }
    ],
@@ -652,10 +3224,1162 @@
  ],
  "messages": [
   {
+   "id": "coactupc_1",
+   "text": "No input received",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number was typed (blank or '*'): the search key is missing",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_3",
+   "text": "No change detected with respect to values fetched.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the values typed are the ones fetched (1205-COMPARE-OLD-NEW finds no change)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1205-COMPARE-OLD-NEW"
+   ],
+   "evidence": [
+    "ev:fd36fe4e8de0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_5",
+   "text": "Account Number if supplied must be a 11 digit Non-Zero Number",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not 11 digits or is zero",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:d7224c84ae32"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_6",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a field the program requires is empty (the text follows the field's name)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1215-EDIT-MANDATORY"
+   ],
+   "evidence": [
+    "ev:8a00b1b5d0a7",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_7",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be Y or N.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account status or the primary card holder flag is not Y or N",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1220-EDIT-YESNO"
+   ],
+   "evidence": [
+    "ev:0b1703fa320a",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_8",
+   "text": "{WS-EDIT-VARIABLE-NAME} can have alphabets only.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a name, the state, the city or the country holds other characters than letters and spaces",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1225-EDIT-ALPHA-REQD"
+   ],
+   "evidence": [
+    "ev:6298a623cd4e",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_10",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be all numeric.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is not all digits",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1245-EDIT-NUM-REQD"
+   ],
+   "evidence": [
+    "ev:84ebb5718cea",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_11",
+   "text": "{WS-EDIT-VARIABLE-NAME} must not be zero.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a number typed (SSN part, FICO score, zip, EFT account id) is zero",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1245-EDIT-NUM-REQD"
+   ],
+   "evidence": [
+    "ev:84ebb5718cea",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_12",
+   "text": "{WS-EDIT-VARIABLE-NAME} is not valid",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "an amount (credit limit, cash credit limit, balance, cycle credit or debit) is not a number (FUNCTION TEST-NUMVAL-C)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1250-EDIT-SIGNED-9V2"
+   ],
+   "evidence": [
+    "ev:314a01e3fe59",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_13",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone number is partly typed and its area code is missing",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-AREA-CODE"
+   ],
+   "evidence": [
+    "ev:e4f6b21b7ea4",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_14",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code must be A 3 digit number.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone area code is not a 3 digit number",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-AREA-CODE"
+   ],
+   "evidence": [
+    "ev:e4f6b21b7ea4",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_15",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Area code cannot be zero",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone area code is zero",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-AREA-CODE"
+   ],
+   "evidence": [
+    "ev:e4f6b21b7ea4",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_16",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Not valid North America general purpose area code",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone area code is not a North America general purpose area code",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-AREA-CODE"
+   ],
+   "evidence": [
+    "ev:e4f6b21b7ea4",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_17",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone number is partly typed and its prefix is missing",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
+   ],
+   "evidence": [
+    "ev:3a2dffc838ef",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_18",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code must be A 3 digit number.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone prefix is not a 3 digit number",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
+   ],
+   "evidence": [
+    "ev:3a2dffc838ef",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_19",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Prefix code cannot be zero",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone prefix is zero",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-PREFIX"
+   ],
+   "evidence": [
+    "ev:3a2dffc838ef",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_20",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone number is partly typed and its line number is missing",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
+   ],
+   "evidence": [
+    "ev:3b8b6c7cdd10",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_21",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code must be A 4 digit number.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone line number is not a 4 digit number",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
+   ],
+   "evidence": [
+    "ev:3b8b6c7cdd10",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_22",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Line number code cannot be zero",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a phone line number is zero",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-US-PHONE-LINENUM"
+   ],
+   "evidence": [
+    "ev:3b8b6c7cdd10",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_23",
+   "text": "{WS-EDIT-VARIABLE-NAME}: should not be 000, 666, or between 900 and 999",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the SSN's first part is 000, 666 or between 900 and 999",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1265-EDIT-US-SSN"
+   ],
+   "evidence": [
+    "ev:e83cf0a6b334",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_24",
+   "text": "{WS-EDIT-VARIABLE-NAME}: is not a valid state code",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the state is not a US state code",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1270-EDIT-US-STATE-CD"
+   ],
+   "evidence": [
+    "ev:0a9a55acbb79",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_25",
+   "text": "{WS-EDIT-VARIABLE-NAME}: should be between 300 and 850",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the FICO score is not between 300 and 850",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1275-EDIT-FICO-SCORE"
+   ],
+   "evidence": [
+    "ev:05d4462016ad",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_26",
+   "text": "Invalid zip code for state",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the zip code does not belong to the state (its first two digits)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#1280-EDIT-US-STATE-ZIP-CD"
+   ],
+   "evidence": [
+    "ev:1c48235cb675",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_27",
+   "text": "Update account details presented above.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the account is shown for changes: after the read, after an input error, or after the record was changed by someone else",
+   "operations": [
+    "accounts.read_for_update",
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#3202-SHOW-ORIGINAL-VALUES"
+   ],
+   "evidence": [
+    "ev:3e4fe80628a6",
+    "ev:d3e9591fdf22"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_28",
+   "text": "Enter or update id of account to update",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "no account is shown yet (the account number is missing, wrong or not found)",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_29",
+   "text": "Changes validated.Press F5 to save",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the changes passed every check: the program asks to press F5 to save them",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_30",
+   "text": "Changes committed to database",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the account and the customer were rewritten",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_31",
+   "text": "Changes unsuccessful. Please try again",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the save failed (the record could not be locked or rewritten)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:d3e9591fdf22"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_32",
+   "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Cross ref file.  Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9200-GETCARDXREF-BYACCT"
+   ],
+   "evidence": [
+    "ev:771db7225631"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_33",
+   "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Acct Master file.Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account record has the account number (READ NOTFND)",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9300-GETACCTDATA-BYACCT"
+   ],
+   "evidence": [
+    "ev:4929bb313155"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_34",
+   "text": "CustId:{WS-CARD-RID-CUST-ID-X} not found in customer master.Resp: {ERROR-RESP} REAS:{ERROR-RESP2}",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
+   "operations": [
+    "accounts.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9400-GETCUSTDATA-BYCUST"
+   ],
+   "evidence": [
+    "ev:840647c037f0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_35",
+   "text": "Could not lock account record for update",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account record could not be read for update (READ UPDATE failed)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9600-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:23c7203f368a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_36",
+   "text": "Could not lock customer record for update",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the customer record could not be read for update (READ UPDATE failed)",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9600-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:23c7203f368a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_37",
+   "text": "Update of record failed",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a REWRITE failed",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9600-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:23c7203f368a"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_38",
+   "text": "Record changed by some one else. Please review",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account or the customer stored differs from the values fetched before the changes (9700-CHECK-CHANGE-IN-REC): someone else changed it",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#9700-CHECK-CHANGE-IN-REC"
+   ],
+   "evidence": [
+    "ev:f23bbfe1528f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_39",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Year must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's year is empty",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_40",
+   "text": "{WS-EDIT-VARIABLE-NAME} must be 4 digit number.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's year is not a 4 digit number",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_41",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's year is not in the 1900s or 2000s",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_42",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Month must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's month is empty",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_43",
+   "text": "{WS-EDIT-VARIABLE-NAME}: Month must be a number between 1 and 12.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's month is not a number between 1 and 12",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_44",
+   "text": "{WS-EDIT-VARIABLE-NAME} : Day must be supplied.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's day is empty",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_45",
+   "text": "{WS-EDIT-VARIABLE-NAME}:day must be a number between 1 and 31.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date's day is not a number between 1 and 31",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_46",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Cannot have 31 days in this month.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date has day 31 in a month of 30 days",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_47",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Cannot have 30 days in this month.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date is February 30",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_48",
+   "text": "{WS-EDIT-VARIABLE-NAME}:Not a leap year.Cannot have 29 days in this month.",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a date is February 29 of a year that is no leap year",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:51072e6b89cf"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_49",
+   "text": "{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the date service CSUTLDTC (CEEDAYS) refuses a date: its severity and message code follow",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactupc_50",
+   "text": "{WS-EDIT-VARIABLE-NAME}:cannot be in the future ",
+   "program": "prog:COACTUPC",
+   "field": "prog:COACTUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the date of birth is not before today",
+   "operations": [
+    "accounts.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:81d9d23b6891",
+    "ev:c553fba33346"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_2",
+   "text": "Enter or update id of account to display",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "shown with every answer: 9000-READ-ACCT clears the information message and 1200-SETUP-SCREEN-VARS then prompts for an account number",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#1200-SETUP-SCREEN-VARS"
+   ],
+   "evidence": [
+    "ev:2d540384166a",
+    "ev:8975775ccddd"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_3",
+   "text": "No input received",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number was typed (blank or '*')",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#2200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:84cdc1680fad"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_5",
+   "text": "Account Filter must  be a non-zero 11 digit number",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not 11 digits or is zero",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:dc0f4440ebca"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_6",
+   "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Cross ref file.  Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no cross-reference record has the account number (READ through the alternate index NOTFND)",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#9200-GETCARDXREF-BYACCT"
+   ],
+   "evidence": [
+    "ev:32c6adaab06d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_7",
+   "text": "Account:{WS-CARD-RID-ACCT-ID-X} not found in Acct Master file.Resp:{ERROR-RESP} Reas:{ERROR-RESP2}",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account record has the account number (READ NOTFND)",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#9300-GETACCTDATA-BYACCT"
+   ],
+   "evidence": [
+    "ev:ed05ddc77fa2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "coactvwc_8",
+   "text": "CustId:{WS-CARD-RID-CUST-ID-X} not found in customer master.Resp: {ERROR-RESP} REAS:{ERROR-RESP2}",
+   "program": "prog:COACTVWC",
+   "field": "prog:COACTVWC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no customer record has the customer id of the cross-reference (READ NOTFND)",
+   "operations": [
+    "accounts.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COACTVWC#9400-GETCUSTDATA-BYCUST"
+   ],
+   "evidence": [
+    "ev:e93ba35566f2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "coadm01c_2",
    "text": "Please enter a valid option number...",
    "program": "prog:COADM01C",
    "field": "prog:COADM01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
    "operations": [],
    "forms": [
@@ -674,6 +4398,9 @@
    "text": "This option is not installed ...",
    "program": "prog:COADM01C",
    "field": "prog:COADM01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option chosen names a program whose name starts with DUMMY (not installed)",
    "operations": [],
    "forms": [
@@ -688,10 +4415,771 @@
    "decided_by": "judgment"
   },
   {
+   "id": "cocrdlic_2",
+   "text": "NO PREVIOUS PAGES TO DISPLAY",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF7 on the first page (CA-FIRST-PAGE): the program shows the first page again",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_3",
+   "text": "NO MORE PAGES TO DISPLAY",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "PF8 when no next page exists and the last page was already shown",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_4",
+   "text": "TYPE S FOR DETAIL, U TO UPDATE ANY RECORD",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line shown with a page of cards (no filter error)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#1400-SETUP-MESSAGE"
+   ],
+   "evidence": [
+    "ev:329c843be678"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account filter typed is not an 11-digit number",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:550e2531a429"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_6",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card filter typed is not a 16-digit number (and the account filter was valid)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:f40dc81845b1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_9",
+   "text": "NO MORE RECORDS TO SHOW",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the browse reaches the end of the card file (READNEXT ENDFILE) while filling the page",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#9000-READ-FORWARD"
+   ],
+   "evidence": [
+    "ev:b545725e0135"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdlic_10",
+   "text": "NO RECORDS FOUND FOR THIS SEARCH CONDITION.",
+   "program": "prog:COCRDLIC",
+   "field": "prog:COCRDLIC#WS-ERROR-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the first page finds no card for the filters typed (ENDFILE on page 1 with no row)",
+   "operations": [
+    "cards.list"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDLIC#9000-READ-FORWARD"
+   ],
+   "evidence": [
+    "ev:b545725e0135"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_2",
+   "text": "Please enter Account and Card Number",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when no card is shown (a key missing or wrong, or no card found)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#1200-SETUP-SCREEN-VARS"
+   ],
+   "evidence": [
+    "ev:e38f2e4ae8a7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_3",
+   "text": "No input received",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:545dd786fc23"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_4",
+   "text": "Account number not provided",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:ed7dece2b69d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_6",
+   "text": "Card number not provided",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_7",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#2220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:a40a26c2eb7f"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_8",
+   "text": "   Displaying requested details",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the card is found and shown (READ NORMAL)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdslc_9",
+   "text": "Did not find cards for this search condition",
+   "program": "prog:COCRDSLC",
+   "field": "prog:COCRDSLC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDSLC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:4b46e05ea2f8"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_1",
+   "text": "No input received",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "neither the account nor the card number is typed",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_2",
+   "text": "Details of selected card shown above",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when the card is shown for changes (fetched, or changed by someone else since)",
+   "operations": [
+    "cards.read_for_update",
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1",
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_3",
+   "text": "No change detected with respect to values fetched.",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the values typed are the ones fetched (1200-EDIT-MAP-INPUTS finds no change)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1200-EDIT-MAP-INPUTS"
+   ],
+   "evidence": [
+    "ev:82105351b8e1"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_4",
+   "text": "Account number not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no account number is typed (blank or zeros)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_5",
+   "text": "ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the account number typed is not an 11-digit number",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1210-EDIT-ACCOUNT"
+   ],
+   "evidence": [
+    "ev:5ee6108ab7b5"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_6",
+   "text": "Card number not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card number is typed (blank or zeros) and the account number was valid",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_7",
+   "text": "CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card number typed is not a 16-digit number (and the account number was valid)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1220-EDIT-CARD"
+   ],
+   "evidence": [
+    "ev:b2513c3dfaf0"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_8",
+   "text": "Card name not provided",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the name on the card is blank",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1230-EDIT-NAME"
+   ],
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_9",
+   "text": "Card name can only contain alphabets and spaces",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the name on the card holds other characters than letters and spaces",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1230-EDIT-NAME"
+   ],
+   "evidence": [
+    "ev:84d050099d91"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_10",
+   "text": "Card Active Status must be Y or N",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the card status is blank or not Y or N",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1240-EDIT-CARDSTATUS"
+   ],
+   "evidence": [
+    "ev:6ab6ba2eecc2"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_11",
+   "text": "Card expiry month must be between 1 and 12",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the expiry month is blank or not between 1 and 12",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1250-EDIT-EXPIRY-MON"
+   ],
+   "evidence": [
+    "ev:313d9aaf4be7"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_12",
+   "text": "Invalid card expiry year",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the expiry year is blank or not between 1950 and 2099",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#1260-EDIT-EXPIRY-YEAR"
+   ],
+   "evidence": [
+    "ev:b7751fddcb67"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_13",
+   "text": "Please enter Account and Card Number",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when no card is fetched (the keys are missing or wrong, or no card found)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_14",
+   "text": "Update card details presented above.",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the information line when a change is refused by a check (CCUP-CHANGES-NOT-OK)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_15",
+   "text": "Changes validated.Press F5 to save",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the changes pass every check: the program asks to press F5 to save them",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_16",
+   "text": "Changes committed to database",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the card is rewritten (F5 after the changes were validated)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_17",
+   "text": "Changes unsuccessful. Please try again",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-INFO-MSG",
+   "map_fields": [
+    "INFOMSG"
+   ],
+   "condition": "the save failed: the card could not be locked or the rewrite failed",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#3250-SETUP-INFOMSG"
+   ],
+   "evidence": [
+    "ev:782a705d1caa"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_18",
+   "text": "Did not find cards for this search condition",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no card has the number typed (READ NOTFND)",
+   "operations": [
+    "cards.read_for_update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9100-GETCARD-BYACCTCARD"
+   ],
+   "evidence": [
+    "ev:567eb9ce5e64"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_19",
+   "text": "Could not lock record for update",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the READ UPDATE of the card fails at save time (e.g. the record is locked)",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9200-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_20",
+   "text": "Update of record failed",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the REWRITE of the card fails",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9200-WRITE-PROCESSING"
+   ],
+   "evidence": [
+    "ev:d7df35d5ed70"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "cocrdupc_21",
+   "text": "Record changed by some one else. Please review",
+   "program": "prog:COCRDUPC",
+   "field": "prog:COCRDUPC#WS-RETURN-MSG",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the stored card differs from the one fetched (9300-CHECK-CHANGE-IN-REC): nothing is written, the stored values are shown",
+   "operations": [
+    "cards.update"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:COCRDUPC#9300-CHECK-CHANGE-IN-REC"
+   ],
+   "evidence": [
+    "ev:b663805eb543"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "comen01c_2",
    "text": "Please enter a valid option number...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option typed is not a number, is zero, or is greater than the number of menu options",
    "operations": [],
    "forms": [
@@ -710,6 +5198,9 @@
    "text": "No access - Admin Only option... ",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a regular user chooses an option reserved to administrators (the option's user type is A)",
    "operations": [],
    "forms": [
@@ -728,6 +5219,9 @@
    "text": "This option {CDEMO-MENU-OPT-NAME} is not installed...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the pending authorization option's program is not installed (INQUIRE PROGRAM fails)",
    "operations": [],
    "forms": [
@@ -746,6 +5240,9 @@
    "text": "This option {CDEMO-MENU-OPT-NAME}is coming soon ...",
    "program": "prog:COMEN01C",
    "field": "prog:COMEN01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the option chosen names a program whose name starts with DUMMY (coming soon)",
    "operations": [],
    "forms": [
@@ -764,6 +5261,9 @@
    "text": "Please enter User ID ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty (spaces or low values)",
    "operations": [
     "users.sign_on"
@@ -782,6 +5282,9 @@
    "text": "Please enter Password ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is given but the password is empty",
    "operations": [
     "users.sign_on"
@@ -800,6 +5303,9 @@
    "text": "Wrong Password. Try again ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user is found but the stored password differs from the typed one (both upper-cased)",
    "operations": [
     "users.sign_on"
@@ -818,6 +5324,9 @@
    "text": "User not found. Try again ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ response 13, NOTFND)",
    "operations": [
     "users.sign_on"
@@ -836,6 +5345,9 @@
    "text": "Unable to verify the User ...",
    "program": "prog:COSGN00C",
    "field": "prog:COSGN00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user file fails with another response",
    "operations": [
     "users.sign_on"
@@ -854,6 +5366,9 @@
    "text": "Invalid selection. Valid values are U and D",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a row is selected with a value other than U or D",
    "operations": [
     "users.list"
@@ -872,6 +5387,9 @@
    "text": "You are already at the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "PF7 on the first page",
    "operations": [
     "users.list"
@@ -890,6 +5408,9 @@
    "text": "You are already at the bottom of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "PF8 when the program found no next page",
    "operations": [
     "users.list"
@@ -908,6 +5429,9 @@
    "text": "You are at the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the browse finds no user from the starting id (STARTBR NOTFND)",
    "operations": [
     "users.list"
@@ -926,6 +5450,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the browse of the user file fails with another response",
    "operations": [
     "users.list"
@@ -946,6 +5473,9 @@
    "text": "You have reached the bottom of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "reading forward reaches the end of the user file (READNEXT ENDFILE)",
    "operations": [
     "users.list"
@@ -964,6 +5494,9 @@
    "text": "You have reached the top of the page...",
    "program": "prog:COUSR00C",
    "field": "prog:COUSR00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "reading backward reaches the start of the user file (READPREV ENDFILE)",
    "operations": [
     "users.list"
@@ -982,6 +5515,9 @@
    "text": "First Name can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the first name is empty",
    "operations": [
     "users.create"
@@ -1000,6 +5536,9 @@
    "text": "Last Name can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the last name is empty",
    "operations": [
     "users.create"
@@ -1018,6 +5557,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.create"
@@ -1036,6 +5578,9 @@
    "text": "Password can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the password is empty",
    "operations": [
     "users.create"
@@ -1054,6 +5599,9 @@
    "text": "User Type can NOT be empty...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user type is empty",
    "operations": [
     "users.create"
@@ -1072,6 +5620,9 @@
    "text": "User {SEC-USR-ID} has been added ...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was written",
    "operations": [
     "users.create"
@@ -1090,6 +5641,9 @@
    "text": "User ID already exist...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "a user with that id already exists (WRITE DUPKEY or DUPREC)",
    "operations": [
     "users.create"
@@ -1108,6 +5662,9 @@
    "text": "Unable to Add User...",
    "program": "prog:COUSR01C",
    "field": "prog:COUSR01C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the WRITE fails with another response",
    "operations": [
     "users.create"
@@ -1126,6 +5683,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.read",
@@ -1146,6 +5706,9 @@
    "text": "First Name can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the first name is empty",
    "operations": [
     "users.update"
@@ -1164,6 +5727,9 @@
    "text": "Last Name can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the last name is empty",
    "operations": [
     "users.update"
@@ -1182,6 +5748,9 @@
    "text": "Password can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the password is empty",
    "operations": [
     "users.update"
@@ -1200,6 +5769,9 @@
    "text": "User Type can NOT be empty...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user type is empty",
    "operations": [
     "users.update"
@@ -1218,6 +5790,9 @@
    "text": "Please modify to update ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no value typed differs from the stored user",
    "operations": [
     "users.update"
@@ -1236,6 +5811,9 @@
    "text": "Press PF5 key to save your updates ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user was found and is shown",
    "operations": [
     "users.read"
@@ -1254,6 +5832,9 @@
    "text": "User ID NOT found...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ or REWRITE NOTFND)",
    "operations": [
     "users.read",
@@ -1274,6 +5855,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user fails with another response",
    "operations": [
     "users.read",
@@ -1293,6 +5877,9 @@
    "text": "User {SEC-USR-ID} has been updated ...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was rewritten",
    "operations": [
     "users.update"
@@ -1311,6 +5898,9 @@
    "text": "Unable to Update User...",
    "program": "prog:COUSR02C",
    "field": "prog:COUSR02C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the REWRITE fails with another response",
    "operations": [
     "users.update"
@@ -1329,6 +5919,9 @@
    "text": "User ID can NOT be empty...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user id is empty",
    "operations": [
     "users.read_for_delete",
@@ -1349,6 +5942,9 @@
    "text": "Press PF5 key to delete this user ...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user was found and is shown",
    "operations": [
     "users.read_for_delete"
@@ -1367,6 +5963,9 @@
    "text": "User ID NOT found...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "no user has the typed id (READ or DELETE NOTFND)",
    "operations": [
     "users.read_for_delete",
@@ -1387,6 +5986,9 @@
    "text": "Unable to lookup User...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the READ of the user fails with another response",
    "operations": [
     "users.read_for_delete",
@@ -1406,6 +6008,9 @@
    "text": "User {SEC-USR-ID} has been deleted ...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the user record was deleted",
    "operations": [
     "users.delete"
@@ -1424,6 +6029,9 @@
    "text": "Unable to Update User...",
    "program": "prog:COUSR03C",
    "field": "prog:COUSR03C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
    "condition": "the DELETE fails with another response (the program's text says Update)",
    "operations": [
     "users.delete"
@@ -1438,7 +6046,18 @@
    "decided_by": "judgment"
   }
  ],
- "left_out": [],
+ "left_out": [
+  {
+   "program": "prog:COTRN02C",
+   "reason": "not in the converted project (handlers.py PROGRAMS)",
+   "model_ids": [
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:a2ec90c16cd6"
+   ]
+  }
+ ],
  "not_available": [
   {
    "program": "prog:COADM01C",
@@ -1481,52 +6100,12 @@
    "commands": [
     "XCTL"
    ],
-   "reason": "menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C",
+   "reason": "menu options transfer to programs that are not in this model: 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C",
    "operations": [],
    "forms": [
     "main_menu"
    ],
    "options": [
-    {
-     "option": "1",
-     "label": "Account View",
-     "program": "COACTVWC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "2",
-     "label": "Account Update",
-     "program": "COACTUPC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "3",
-     "label": "Credit Card List",
-     "program": "COCRDLIC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "4",
-     "label": "Credit Card View",
-     "program": "COCRDSLC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "5",
-     "label": "Credit Card Update",
-     "program": "COCRDUPC",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
     {
      "option": "6",
      "label": "Transaction List",
@@ -1539,14 +6118,6 @@
      "option": "7",
      "label": "Transaction View",
      "program": "COTRN01C",
-     "evidence": [
-      "ev:a1954d865245"
-     ]
-    },
-    {
-     "option": "8",
-     "label": "Transaction Add",
-     "program": "COTRN02C",
      "evidence": [
       "ev:a1954d865245"
      ]
@@ -1599,6 +6170,28 @@
    ]
   },
   {
+   "transid": "CAUP",
+   "program": "prog:COACTUPC",
+   "model_ids": [
+    "transaction:CAUP",
+    "prog:COACTUPC"
+   ],
+   "evidence": [
+    "ev:3954c3d5a17e"
+   ]
+  },
+  {
+   "transid": "CAVW",
+   "program": "prog:COACTVWC",
+   "model_ids": [
+    "transaction:CAVW",
+    "prog:COACTVWC"
+   ],
+   "evidence": [
+    "ev:5c1a1d2fbde3"
+   ]
+  },
+  {
    "transid": "CC00",
    "program": "prog:COSGN00C",
    "model_ids": [
@@ -1610,6 +6203,39 @@
    ]
   },
   {
+   "transid": "CCDL",
+   "program": "prog:COCRDSLC",
+   "model_ids": [
+    "transaction:CCDL",
+    "prog:COCRDSLC"
+   ],
+   "evidence": [
+    "ev:550157d05727"
+   ]
+  },
+  {
+   "transid": "CCLI",
+   "program": "prog:COCRDLIC",
+   "model_ids": [
+    "transaction:CCLI",
+    "prog:COCRDLIC"
+   ],
+   "evidence": [
+    "ev:0d482b1487fb"
+   ]
+  },
+  {
+   "transid": "CCUP",
+   "program": "prog:COCRDUPC",
+   "model_ids": [
+    "transaction:CCUP",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:32a218fd9a2c"
+   ]
+  },
+  {
    "transid": "CM00",
    "program": "prog:COMEN01C",
    "model_ids": [
@@ -1618,6 +6244,18 @@
    ],
    "evidence": [
     "ev:8e8eb9db3ed8"
+   ]
+  },
+  {
+   "transid": "CT02",
+   "program": "prog:COTRN02C",
+   "model_ids": [
+    "transaction:CT02",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:b7c21bd099e8",
+    "ev:06a26d1aee5e"
    ]
   },
   {
@@ -1665,5 +6303,132 @@
    ]
   }
  ],
- "queues": []
+ "queues": [],
+ "commareas": [
+  {
+   "program": "prog:COACTUPC",
+   "parts": [
+    {
+     "field": "prog:COACTUPC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COACTUPC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 873
+    }
+   ],
+   "model_ids": [
+    "prog:COACTUPC",
+    "prog:COACTUPC#CARDDEMO-COMMAREA",
+    "prog:COACTUPC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:2d4a47786013",
+    "ev:3954c3d5a17e",
+    "ev:e2a5c6de7f70"
+   ]
+  },
+  {
+   "program": "prog:COACTVWC",
+   "parts": [
+    {
+     "field": "prog:COACTVWC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COACTVWC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 12
+    }
+   ],
+   "model_ids": [
+    "prog:COACTVWC",
+    "prog:COACTVWC#CARDDEMO-COMMAREA",
+    "prog:COACTVWC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:008cb1e8a457",
+    "ev:5c1a1d2fbde3",
+    "ev:dad94c70d6bf"
+   ]
+  },
+  {
+   "program": "prog:COCRDLIC",
+   "parts": [
+    {
+     "field": "prog:COCRDLIC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDLIC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 254
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDLIC",
+    "prog:COCRDLIC#CARDDEMO-COMMAREA",
+    "prog:COCRDLIC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:0a886554bca3",
+    "ev:0d482b1487fb",
+    "ev:43ee0644f79d"
+   ]
+  },
+  {
+   "program": "prog:COCRDSLC",
+   "parts": [
+    {
+     "field": "prog:COCRDSLC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDSLC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 12
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDSLC",
+    "prog:COCRDSLC#CARDDEMO-COMMAREA",
+    "prog:COCRDSLC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:1d0008d56b9e",
+    "ev:550157d05727",
+    "ev:d7731e7ed298"
+   ]
+  },
+  {
+   "program": "prog:COCRDUPC",
+   "parts": [
+    {
+     "field": "prog:COCRDUPC#CARDDEMO-COMMAREA",
+     "offset": 0,
+     "length": 160
+    },
+    {
+     "field": "prog:COCRDUPC#WS-THIS-PROGCOMMAREA",
+     "offset": 160,
+     "length": 329
+    }
+   ],
+   "model_ids": [
+    "prog:COCRDUPC",
+    "prog:COCRDUPC#CARDDEMO-COMMAREA",
+    "prog:COCRDUPC#WS-THIS-PROGCOMMAREA"
+   ],
+   "evidence": [
+    "ev:2077d4e66b05",
+    "ev:32a218fd9a2c",
+    "ev:36b13f52a37b"
+   ]
+  }
+ ]
 }

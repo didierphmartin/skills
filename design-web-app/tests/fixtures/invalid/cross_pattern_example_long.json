@@ -1,0 +1,28 @@
+{
+ "why": "a pattern rule's example fits the field",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "pattern",
+    "params": {
+     "regex": "[0-9]+",
+     "example": "123456"
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params: form parts, field quantity, pattern rule: the example '123456' is longer than the field (5 characters)"
+}

@@ -1,0 +1,12 @@
+{
+ "why": "a path's store has no table of its own",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/paths",
+   "value": [{"store": "file:USERS", "index": "parts_by_name", "unique": false, "model_ids": ["file:PARTNAME", "file:PARTS"], "evidence": ["ev:a00000000039"], "decided_by": "review"}]
+  }
+ ],
+ "expect": "entities.json/entities/1/paths/0/store: file:USERS has a table of its own (users, entities/0): a path's store has none"
+}

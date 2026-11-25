@@ -253,6 +253,13 @@ def test_roles_come_from_the_approved_access(tmp_path, capsys):
     assert ops["users.list"]["roles"] == ["admin"] and ops["users.sign_on"]["roles"] is None
 
 
+def test_role_values_are_trimmed_at_build():
+    """auth.require reads the claim right-trimmed, so ROLES is keyed by the right-trimmed value."""
+    auth = {"login": {"role": "role", "roles": [{"value": "A ", "name": "admin"}, {"value": "U", "name": "user"}]},
+            "claims": [{"name": "role", "from": "role"}], "session": {"claim": "role"}}
+    assert build.auth_settings({"auth.json": auth})["ROLES"] == {"A": "admin", "U": "user"}
+
+
 def test_path_parameters_given_by_reference(tmp_path, capsys):
     design = copy_design("carddemo", tmp_path)
     p = design / "openapi.yaml"
@@ -323,8 +330,11 @@ def test_bad_or_insufficient_token_never_runs_a_program(venv, built):
     """Review focus 4: an expired, tampered, foreign or missing token is 401, a role the menus do not offer the
     operation to is 403, and the adapter is never called."""
     api = yaml.safe_load((DESIGNS["carddemo"] / "openapi.yaml").read_text())
+    # the secured operations the regular users' role is not offered (the admin's user pages): every token below
+    # but a valid admin one is refused before a program runs
     calls = [(m.upper(), path.replace("{key}", "USER0001"), "x-roles" in op)
-             for path, ops in api["paths"].items() for m, op in ops.items() if op.get("security") != []]
+             for path, ops in api["paths"].items() for m, op in ops.items()
+             if op.get("security") != [] and "user" not in op.get("x-roles", [])]
     assert len(calls) == 6
     got = drive(venv, built["carddemo"], f"""
 import jwt

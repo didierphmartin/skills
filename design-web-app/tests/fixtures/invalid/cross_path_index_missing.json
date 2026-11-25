@@ -1,0 +1,12 @@
+{
+ "why": "a path reads the table through one of its indexes",
+ "edits": [
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/paths",
+   "value": [{"store": "file:PARTNAME", "index": "parts_by_number", "unique": false, "model_ids": ["file:PARTNAME", "file:PARTS"], "evidence": ["ev:a00000000039"], "decided_by": "review"}]
+  }
+ ],
+ "expect": "entities.json/entities/1/paths/0/index: no index named parts_by_number in table parts"
+}

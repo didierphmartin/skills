@@ -260,6 +260,73 @@
                 "evidence": {
                   "$ref": "common.schema.json#/$defs/evidence"
                 },
+                "filters": {
+                  "type": "array",
+                  "description": "the inputs typed on the list's screen that the list program filters its rows by (C4): each a form field outside the list whose value the list operation takes as an optional query parameter; the client runs the form's rules on the field before the list's operation, the program's own filtering runs on the server",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "field",
+                      "query",
+                      "rules",
+                      "lines",
+                      "model_ids",
+                      "evidence",
+                      "decided_by"
+                    ],
+                    "properties": {
+                      "field": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "an input field of the form (not a list column)"
+                      },
+                      "query": {
+                        "$ref": "common.schema.json#/$defs/name",
+                        "description": "the request field of the list operation the value fills (its query parameter carries it as x-request-field)"
+                      },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "common.schema.json#/$defs/name"
+                        },
+                        "uniqueItems": true,
+                        "description": "the ids of the form's rules[] that check this field (references, not copies: a rule the review drops leaves no stale copy); empty when the form has no rule with an id on the field"
+                      },
+                      "lines": {
+                        "type": "object",
+                        "required": [
+                          "unit",
+                          "from",
+                          "to"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "the list program's lines comparing each record read with the typed value"
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      },
+                      "decided_by": {
+                        "$ref": "common.schema.json#/$defs/decidedBy"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
                 "actions": {
                   "type": "array",
                   "description": "row actions: the values of the list's selection column that the program maps to a transfer (an EVALUATE / IF on the selection leading to an XCTL with the row's key in the COMMAREA); the client shows each as a button on every row that opens `entry` of `form` with the row's `key_from` value as its key, and runs it as the target's first show does",
@@ -307,6 +374,26 @@
                       "key_from": {
                         "$ref": "common.schema.json#/$defs/name",
                         "description": "the list column whose row value the program passes as the key"
+                      },
+                      "fill": {
+                        "type": "array",
+                        "description": "other list columns whose row values the program passes along with the key (MOVEs into the COMMAREA inside the action's lines): each is typed into `field` of `form` before `entry` runs, as the target program shows it",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "column",
+                            "field"
+                          ],
+                          "properties": {
+                            "column": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            },
+                            "field": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
                       },
                       "lines": {
                         "type": "object",
@@ -574,6 +661,10 @@
                 "field": {
                   "$ref": "common.schema.json#/$defs/name"
                 },
+                "id": {
+                  "$ref": "common.schema.json#/$defs/name",
+                  "description": "optional: the rule's name within its form, for a reference to it (a list filter's rules); unique in the form"
+                },
                 "kind": {
                   "enum": [
                     "required",
@@ -653,6 +744,59 @@
                     "$ref": "common.schema.json#/$defs/opRef"
                   },
                   "uniqueItems": true
+                },
+                "message_values": {
+                  "description": "the literal each {NAME} of the rule's messages takes: the program MOVEs it into the field NAME on the path to the check (the client puts it in place of {NAME})",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "value",
+                      "lines",
+                      "model_ids",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "lines": {
+                        "description": "the COBOL lines of the program's check: unit (one of the form's programs) and its first and last line",
+                        "type": "object",
+                        "required": [
+                          "unit",
+                          "from",
+                          "to"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "$ref": "common.schema.json#/$defs/modelId"
+                          },
+                          "from": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "model_ids": {
+                        "$ref": "common.schema.json#/$defs/modelIds"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false,
@@ -762,6 +906,17 @@
                           "allow_blank": {
                             "type": "boolean",
                             "description": "a blank value passes (the program checks only a non-blank one)"
+                          },
+                          "signed": {
+                            "type": "boolean",
+                            "description": "a sign may be typed (the program's field is signed)"
+                          },
+                          "format": {
+                            "enum": [
+                              "numval",
+                              "numval-c"
+                            ],
+                            "description": "the text the program tests with FUNCTION TEST-NUMVAL (spaces around, a leading or trailing sign, a decimal point) or TEST-NUMVAL-C (also a currency sign, comma separators, CR / DB); absent: digits with an optional decimal point (and sign when signed)"
                           }
                         },
                         "additionalProperties": false
@@ -792,6 +947,34 @@
                           "allow_blank": {
                             "type": "boolean",
                             "description": "a blank value passes (the program checks only a non-blank one)"
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "common.schema.json#/$defs/name"
+                            },
+                            "minItems": 2,
+                            "uniqueItems": true,
+                            "description": "the form fields typed apart whose values, in this order, make the date (the rule's field is the first)"
+                          },
+                          "messages": {
+                            "type": "object",
+                            "description": "the program's own message per failure kind it checks before any date service (day 31 in a 30-day month, February 30, February 29 of a year that is no leap year)",
+                            "properties": {
+                              "day_31": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "february_30": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "february_29": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "additionalProperties": false
                           }
                         },
                         "additionalProperties": false
@@ -885,12 +1068,18 @@
                       "params": {
                         "type": "object",
                         "required": [
-                          "regex"
+                          "regex",
+                          "example"
                         ],
                         "properties": {
                           "regex": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "matched against the whole value (S29), in syntax JavaScript reads the same way: no (?P...), lookbehind, atomic or possessive groups, inline flags"
+                          },
+                          "example": {
+                            "type": "string",
+                            "description": "a value the program's check accepts, no longer than the field: the regex matches it whole"
                           },
                           "allow_blank": {
                             "type": "boolean",

@@ -1,0 +1,18 @@
+{
+ "why": "a rule id is unique in its form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/0/id",
+   "value": "qty"
+  },
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/2/id",
+   "value": "qty"
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/2/id: duplicate rule id qty in form parts"
+}

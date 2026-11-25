@@ -1,0 +1,32 @@
+{
+ "why": "a path's store has no resource of its own",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/0/store",
+   "value": "file:PARTNAME"
+  },
+  {
+   "doc": "entities.json",
+   "op": "set",
+   "path": "/entities/1/paths",
+   "value": [
+    {
+     "store": "file:PARTNAME",
+     "index": "parts_by_name",
+     "unique": false,
+     "model_ids": [
+      "file:PARTNAME",
+      "file:PARTS"
+     ],
+     "evidence": [
+      "ev:a00000000039"
+     ],
+     "decided_by": "review"
+    }
+   ]
+  }
+ ],
+ "expect": "entities.json/entities/1/paths/0/store: file:PARTNAME is the store of the resource users: a path's store has none (its reads are the table's resource's)"
+}

@@ -39,21 +39,17 @@ from carddemo_screens.types.tran_record import TranRecord
 
 PROFILE: dict[str, str | None] = {'encoding': 'cp037', 'collation': 'cp037'}
 
-# program name -> its class
+# program name -> its class (design-web-app test fixture: the programs whose saved judgment answers exist, the
+# converted project's other programs taken out; project-full/ is the converted project as it is)
 PROGRAMS: dict[str, type] = {
     'COACTUPC': Coactupc,
     'COACTVWC': Coactvwc,
     'COADM01C': Coadm01c,
-    'COBIL00C': Cobil00c,
     'COCRDLIC': Cocrdlic,
     'COCRDSLC': Cocrdslc,
     'COCRDUPC': Cocrdupc,
     'COMEN01C': Comen01c,
-    'CORPT00C': Corpt00c,
     'COSGN00C': Cosgn00c,
-    'COTRN00C': Cotrn00c,
-    'COTRN01C': Cotrn01c,
-    'COTRN02C': Cotrn02c,
     'COUSR00C': Cousr00c,
     'COUSR01C': Cousr01c,
     'COUSR02C': Cousr02c,

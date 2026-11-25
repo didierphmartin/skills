@@ -87,7 +87,7 @@ with eng.connect() as c:
     out['diff'] = [str(d) for d in compare_metadata(MigrationContext.configure(c), schema.metadata())]
     out['tables'] = sorted(sa.inspect(c).get_table_names())
 """, database)
-    assert got["tables"] == ["alembic_version", "usrsec"]
+    assert got["tables"] == ["acctdat", "alembic_version", "carddat", "ccxref", "custdat", "usrsec"]
     assert got["diff"] == [], got["diff"]                       # the migration and data/schema.py agree
 
 
@@ -98,7 +98,7 @@ def test_build_refuses_a_password_column_that_is_not_the_logins(tmp_path, capsys
     shutil.copytree(DESIGNS["carddemo"], design)
     p = design / "entities.json"
     E = json.loads(p.read_text())
-    for c in E["entities"][0]["columns"]:
+    for c in next(x for x in E["entities"] if x["store"] == "file:USRSEC")["columns"]:
         c.pop("role", None)
     p.write_text(json.dumps(E))
     D = json.loads((design / "decisions.json").read_text())
@@ -343,7 +343,7 @@ with Session(eng) as s:
     out['nothing'] = st.read(k('USER0001')).resp.name
     import json as _j
     doc = schema.entities_doc()
-    for c in doc['entities'][0]['columns']:
+    for c in next(e for e in doc['entities'] if e['store'] == 'file:USRSEC')['columns']:
         if c['name'] == 'sec_usr_fname':
             c['type'] = {'sql': 'bytes', 'length': 20}
     B = schema.entities(doc)['file:USRSEC']
@@ -465,3 +465,33 @@ open({str(tmp_path / 'short.dat')!r}, 'wb').write(user('USER0001')[:79])
     code, _ = load("export", "--store", "file:USRSEC", "--file", str(tmp_path / "u.txt"), "--form", "unloaded")
     data = (tmp_path / "u.txt").read_bytes()
     assert code == 0 and len(data) == 2 * 81 and data[:11] == b"USER0001Ada" and data[80:81] == b"\n"
+
+
+def test_a_numbered_filler_is_the_codecs_filler():
+    """codemap ids a record's FILLER as FILLER-1 (ids are unique); the converted project's record codec names it
+    FILLER, as the source does (a record with a FILLER column, e.g. the account record, maps onto its codec)."""
+    from conftest import SKILL
+    columns = {}                    # the template's source, run without writing bytecode into the skill's folder
+    exec(compile((SKILL / "templates/python/data/columns.py").read_text(), "columns.py", "exec"), columns)
+    columns = type("columns", (), {"field_name": staticmethod(columns["field_name"])})
+    assert columns.field_name("cpy:CVACT01Y#FILLER-1") == "FILLER"
+    assert columns.field_name("cpy:CSUSR01Y#SEC-USR-FILLER") == "SEC-USR-FILLER"
+    assert columns.field_name("cpy:REC#FILLER-OF-X") == "FILLER-OF-X"
+
+
+def test_two_columns_on_one_codec_field_are_refused(venv, data_built, database):
+    """S15: a second FILLER item (FILLER-2) resolves to the codec's FILLER as the first does: the data plan refuses
+    it, naming the record and both columns, instead of binding two columns to one field."""
+    got = run(venv, data_built["zos"], """
+doc = schema.entities_doc()
+acct = next(e for e in doc['entities'] if e['store'] == 'file:ACCTDAT')
+filler = next(c for c in acct['columns'] if c['field'].endswith('#FILLER-1'))
+acct['columns'].append({**filler, 'name': 'filler_2', 'field': filler['field'][:-1] + '2'})
+try:
+    schema.entities(doc)
+    out['got'] = 'built'
+except ValueError as e:
+    out['got'] = str(e)
+""", database)
+    assert "acctdat" in got["got"] and "filler" in got["got"] and "filler_2" in got["got"], got
+    assert "FILLER" in got["got"] and "file:ACCTDAT" in got["got"]

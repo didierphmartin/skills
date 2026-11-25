@@ -1,0 +1,28 @@
+{
+ "why": "a pattern rule uses only syntax JavaScript reads the same way: no possessive quantifier",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "pattern",
+    "params": {
+     "regex": "[0-9]++",
+     "example": "12"
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params: form parts, field quantity, pattern rule: the regex '[0-9]++' uses a possessive quantifier (*+, ++, ?+, }+), which JavaScript does not read the same way"
+}

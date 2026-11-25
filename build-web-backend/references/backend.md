@@ -167,11 +167,19 @@ store: numeric columns (decimal, integers) take the field's decimal value (its p
 text columns its characters (latin-1, one per byte; the trailing spaces a CHAR column drops are padded back),
 `bytes` and the key their bytes. Record bytes no column holds are rebuilt blank, as the codec makes them; a column
 whose field the codec does not have, a numeric column for a text field, or a date/time column (no codec yet) stops
-`entities()` naming it. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
+`entities()` naming it. **Generated names** (Ruling S8): every column, index and constraint name the build makes
+(not the design's own table and column names) that is longer than 63 characters (Postgres's limit; MySQL's is 64)
+is shortened, the same on every database, by one rule in one place (`columns.ident`): its first 54 characters, `_`
+and 8 hex characters of the SHA-256 of the full name (e.g. a path's `ix_<table>_<table>_<file>_key`), so a build
+gives the same names each time. Non-canonical number bytes (e.g. another sign nibble) come back canonical.
 Text columns stay text: a text field holding a byte a text column cannot hold on every database (X'00',
 LOW-VALUES: Postgres refuses it) refuses the record on every database (`data.schema.RefusedStore`, a runtime
 refusal by its class ancestry: 422 online; the loader reports it as a refused record, exit 1), naming the table,
-column and field. A field entities.json types `bytes` (a design decision at review) is stored byte for byte.
+column and field. The data layer's refusals (`schema.RuntimeRefusal`: `RefusedStore`, `RefusedPathUpdate`) are
+subclasses of the converted package's own `runtime.cobol.cics.RuntimeRefusal` (resolved through
+`schema.package_module`; `Exception` when the package has no runtime): the runtime's task guard lets that class
+through (`except RuntimeRefusal: raise`), so a program with HANDLE ABEND active gets the named refusal (422), never
+the abend ASRA and its abend routine (Ruling S9). A field entities.json types `bytes` (a design decision at review) is stored byte for byte.
 
 **`SqlKeyedStore(session, entity, collation)`** (`data/keyed_store.py`) is the converted project's `KeyedStore`
 (`<package>/support/keyed_store.py`; it returns that module's `Resp` / `StoreResult`, which the runtime's `Cics` maps
@@ -190,6 +198,83 @@ to RESP conditions):
 `collation` must be the one the tables were built for (`data/config.py`), else ValueError. The store never commits:
 the caller's session is the request's unit of work. Also `put` / `get` (cases, loader), `is_locked`, `any_locked`,
 `end_of_task`. Database errors (a lock wait timeout) are raised, not turned into a RESP code.
+
+**Alternate-index paths** (entities.json `paths[]`, design-web-app documents.md): a path's store (e.g. a CICS file
+defined over a VSAM alternate index path, or a TXSeries FD with the base's `BaseName` and another `IndexName`) has
+no table and no rows. `schema.entities()` maps it to a `PathEntity` over the base `Entity`; `open_store(session,
+entity, collation)` gives a `SqlPathStore` for it (a `SqlKeyedStore` for a table), and the adapter opens every
+store through it.
+- Columns on the base table, per path (`data/columns.py`): `<index>_key`, the path's key field's bytes as the
+  record holds them (translated into the collation's order as the sort key is: a key of letters and digits browses
+  in EBCDIC order on zos, byte order on aix); a unique path's is a unique column (a base `write` / `rewrite` giving a
+  second record that key is DUPLICATE: DUPREC, as CICS answers for a unique alternate index in the upgrade set). A
+  path that is not unique gets `<index>_seq` (BIGINT) and an index on (`<index>_key`, `<index>_seq`).
+- **The order of records sharing a key is the order they were written.** IBM, CICS TS "Sequential reading
+  (browsing)", CICS TS 5.3
+  (https://www.ibm.com/support/knowledgecenter/SSGMCP_5.3.0/com.ibm.cics.ts.applicationprogramming.doc/topics/dfhp3u7.html):
+  "If you use an alternate key for browsing, the records are retrieved in alternate key order. If the alternate
+  key is not unique, the DUPKEY condition is raised for each retrieval operation except the last occurrence of the
+  duplicate key. ... The order in which records with duplicate alternate keys are returned is the order in which
+  they were written to the data set. This is true whether you are using a READNEXT or a READPREV command. For this
+  reason, you cannot retrieve records with the same alternate key in reverse order." TXSeries (CICS Application
+  Programming Guide, https://publib.boulder.ibm.com/epubs/pdf/erzhah00.pdf, pp. 146-148) says for a READ "the
+  first record in the file with that key is read, and you get the DUPKEY condition", and that READNEXT "retrieves
+  those records in an underlying file manager-dependent order": it states no order (SFS), so the VSAM one is kept
+  on every platform. It is kept portably: each base `write` gives the record the next `<index>_seq` among the
+  records with the same path key (the highest of that key + 1, read through the (`<index>_key`, `<index>_seq`)
+  index), and so does a `rewrite` or `put` that changes the record's path key (the alternate index then adds its
+  pointer last); a rewrite that keeps the key keeps the place. The base key's order is the last tie-break.
+- **A load is in base-key order** (Ruling S10): the loader writes a file's records in key order (the collation's),
+  whatever the file's order, so the records sharing a path key get their `<index>_seq` in base-key order; records
+  written later come after them. This is how IDCAMS BLDINDEX builds an alternate index (z/OS DFSMS "Building an
+  Alternate Index", https://www.ibm.com/docs/SSLTBW_2.1.0/com.ibm.zos.v2r1.idad400/bldix.htm: "Access method
+  services opens the base cluster to read the data records sequentially", a KSDS's in key order, then "The
+  key-pointer pairs are sorted in ascending alternate-key order"; the page does not state the order within one
+  alternate key: base-key order is the ruling's reading of a sequential read of the base). The backend's test
+  `seed` writes a case's rows in the order given.
+- **The upgrade set.** Every base `write`, `rewrite` and `delete` keeps every path of the table current: each path is
+  taken to be in its base's upgrade set. That is the IDCAMS default: z/OS DFSMS Access Method Services Commands
+  (SC23-6846-50, z/OS 2.5, https://www.ibm.com/docs/en/SSLTBW_2.5.0/pdf/idai200_v2r5.pdf), Chapter 13 "DEFINE
+  ALTERNATEINDEX", p. 127, gives `[UPGRADE|NOUPGRADE]` with UPGRADE underscored ("Underscored uppercase boldface type
+  indicates the default used if you do not specify any of the alternatives", its "Notational conventions", p. xxi; the
+  underscore is in the PDF's drawing, not its text); UPGRADE "Upgrades the cluster's alternate index to reflect
+  changed data when the base cluster's records are added to, updated, or erased" (Optional Parameters, p. 139;
+  https://www.ibm.com/docs/SSLTBW_2.1.0/com.ibm.zos.v2r1.idai200/da6i2109.htm). The example application the tests use
+  states it too: its IDCAMS JCL defines both alternate indexes the tests read through `NONUNIQUEKEY UPGRADE` (its
+  sources' `app/jcl/XREFFILE.jcl:72-76` and `app/jcl/CARDFILE.jcl:83-87`). On TXSeries the alternate indexes are an
+  SFS file's secondary indexes (an FD on the same FileServer and BaseName with its own IndexName); IBM's CICS TX pages
+  on files and on primary and alternate indexes
+  (https://www.ibm.com/docs/en/SSNAQ8_10.1.0/com.ibm.cics.tx.doc/concepts/c_primry_altnate_indexes.html) say a file
+  may have secondary indexes giving other sequences of its records but not how they are kept current, and no TXSeries
+  page found states an UPGRADE / NOUPGRADE choice: the upgrade set is this backend's reading there too. A path defined
+  NOUPGRADE (its index updated only by a rebuild) is not modelled: its reads here see the base as it is now.
+- **Concurrent writes.** Two transactions writing records with the same path key at the same moment may read the same
+  highest `<index>_seq` and get the same number. How likely that is depends on the database's isolation level:
+  under MySQL's default REPEATABLE READ each reads its own snapshot, so a tie is more likely than under Postgres's
+  default READ COMMITTED (where only truly simultaneous inserts can tie). Either way the order stays total and
+  repeatable: the base key decides between equal numbers.
+- `read(key)`: the first record with that path key (in the order above), NORMAL. **No DUPKEY:** CICS raises DUPKEY
+  for a READ through a non-unique path when another record has the key (EXEC CICS READ, CICS TS 6.x,
+  https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read: "a record is retrieved by way of an alternate index
+  with the NONUNIQUEKEY attribute, and another alternate index record with the same key follows"),
+  but the converted runtime's store protocol has no such condition (`support/keyed_store.py` `Resp`: NORMAL,
+  NOT_FOUND, DUPLICATE, LOCKED, NOT_LOCKED, ERROR, ENDFILE, INVREQ, LENGERR; `Cics._STORE_RESP` maps none to DUPKEY,
+  though `dfh.py` and the abend codes know the condition): a program testing DUPKEY never sees it. Adding it is a
+  convert-to-python change (a `Resp` member and its mapping).
+- `startbr` / `readnext` / `readprev` / `endbr`: as the base store's browse (GTEQ, EQUAL, all X'FF', ENDFILE, INVREQ,
+  a change of direction returns the record just returned, live), over (path key, write order, base key). The key a
+  step returns (RIDFLD) is the record's path key. Backward goes down the path keys but, as IBM says, the records of
+  one key still in the order written: from HIGH-VALUES, READPREV gives the last key's first-written record first.
+  **Turning inside a run of duplicates** (our reading: IBM states the order, not the step-by-step turn). Key A holds
+  A1 then A2 (written in that order), key P comes before A. STARTBR at A, READNEXT gives A1, A2; READPREV then gives
+  A2 again (a change of direction returns the record just returned), then A's records written after A2 (none), then
+  P's records in their written order. STARTBR at A, READNEXT gives A1 only; READPREV gives A1 again, then A2, then
+  P's. A key's records never come back in reverse order, in either direction (tests/test_paths.py pins both).
+- `write`, `rewrite`, `delete` and `read_for_update` through a path raise `schema.RefusedPathUpdate` (a runtime
+  refusal: 422 `RefusedPathUpdate` online), "`<path store>`: WRITE | REWRITE | DELETE | READ UPDATE through the
+  alternate-index path over `<base store>` is not in this slice": the programs change the records through the base
+  store. `check(records)` gives one problem per record a file or a case holds for the path that the base table does
+  not hold the same (the password field aside).
 
 **Passwords** (declared exception, `data/passwords.py`): the column holds an Argon2id hash (argon2-cffi defaults) of
 the field's text cut to its length, trailing spaces dropped. A read gives the program the **placeholder** in the
@@ -212,7 +297,8 @@ behaviour, kept as it is, and only the roles the update is offered to (`auth.jso
 call it.
 
 **Migration** (`data/migrations/versions/initial.py`, revision `initial_<entities hash>`): written by the build
-with `data/columns.py`, one `create_table` per entity, typed through `data/types.py`; `alembic upgrade head` makes
+with `data/columns.py`, one `create_table` per entity (with its paths' columns, unique constraints and indexes, as
+`columns.constraints` names them for both, data/schema.py and this migration), typed through `data/types.py`; `alembic upgrade head` makes
 the tables (`compare_metadata` against `data/schema.py` finds no difference: a test checks it). A design change
 after a first load needs a revision of its own (not generated yet).
 
@@ -224,7 +310,14 @@ key is its key field; each goes through the store's `write`, so passwords are ha
 refused record (a key already loaded: `record <n>: key '<key>': DUPLICATE`, or a length that is not whole records)
 loads nothing (exit 1). `export` writes the table back in key order: the records loaded, byte for byte, except the
 password field (the placeholder). Exit 0 `LOADED: <store> <n> records into <table>` / `EXPORTED: <store> <n>
-records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` first). An export in another code page
+records to <file>`; 2 a missing flag, store or table (`alembic upgrade head` first). A path store gets no rows:
+`load --store <path store>` checks the file's records against the base table (load the base first) and loads
+nothing: exit 0 `CHECKED: <path store> <n> records agree with <base store> (an alternate-index path: its rows are
+the base table's, nothing loaded)`, else exit 1 with one line per record, `record <n>: key '<base key>': not in
+<base store> (...)` or `...: differs from <base store>'s record (...)`. `export --store <path store>` writes the
+base's records in the path's order. The backend's tests seed a written case's rows for a path store (e.g. a case's
+`stores` entry for a file defined over an alternate index) the same way: checked against the base rows, never
+written (`tests/conftest.py` `seed` / `seed_case`). An export in another code page
 (e.g. the EBCDIC files of a zos region) is converted to the runtime's form first (field by field: text and zoned
 digits translate, packed and binary fields do not); the loader does not do it yet.
 
@@ -269,8 +362,17 @@ values). Nothing in it names an application: every name comes from `design/` and
   `version.`, `claim.` and `session.id` byte for byte), then every claim's field the JWT's value, padded to the
   field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
   refuses a `state_from` on a claim's field). A later exchange starts from the
-  COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A field the
-  storage does not hold once, or fields in no single item, stop the start (or the request: 500) naming them.
+  COMMAREA the previous one returned. An operation naming no COMMAREA field gives none (EIBCALEN 0). A program
+  whose COMMAREA is several items laid end to end (`resources.json` `commareas`: it reads `DFHCOMMAREA(start:length)`
+  into each, e.g. the shared area then its own after it, and returns them at the same places) has each field
+  placed at its part's offset plus its offset in that item, and starts from each item's fresh bytes at its place. A
+  field the storage does not hold once, or fields in no single item (nor in the parts), stop the start, naming the
+  operation and the fields. This covers the programs a later exchange runs too (Ruling S31): for each exchange
+  after the first, every program a `transactions` entry starts (a RETURN TRANSID names it) that the operation's
+  `model_ids` cite (the units it reaches) is placed at the start with that exchange's `state_from` fields and the
+  claims' fields. A later exchange that reaches a program the start did not place (one the operation does not
+  cite) and cannot be placed there answers 500 `internal_error` whose message names the operation, the program
+  and the fields; that task is rolled back, the earlier exchanges' work stays committed (R27).
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
@@ -318,14 +420,26 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
 **The response** is read from the last exchange's own program (its last SEND MAP), trailing spaces dropped:
 - the `result.fields` the API document's response holds (a list's paging state, e.g. a page number, is not);
 - `message`: the map field `result.message` (null when not sent);
+- `info_message`: the map field `result.info_message`, the program's information line, when the design names one
+  (null when not sent);
 - a list's `rows`: the `screens.json` list's rows that hold a value (each column under its `to`); `next_cursor`
   and `previous_cursor` carry the paging keys (`next_from` / `previous_from`, read from the COMMAREA the program
-  returned) and the direction, signed: no next page after a page shorter than the screen's (the program reached
-  the end of the store) or, going back, after an empty one; no previous page before the first page or before a
-  short page read backward. A cursor this server did not sign, or of another list, is 400;
+  returned), the direction and the page's place from the first one, signed. No next page exactly when the
+  program's end-of-list flag says so (`paging.end_when`, C5: the field holds one of its values); without one, after
+  a page shorter than the screen's (the program reached the end of the store) or, going back, after an empty one.
+  No previous page on the page the list started from (its first page, and that page again after going back to it:
+  S17), nor before a short page read backward. A list started from typed filters (its query parameters, typed
+  through the exchange's `fields_from`; the server never checks them) keeps them in its cursor keys, so it pages
+  both ways. A cursor this server did not sign, or of another list, is 400;
 - a read's `version` (when it has one): the values it keeps (`version[]`, from its COMMAREA), signed and bound to
   the read and the record's key; the update replays them (`version.<v>`) so the program's own "changed since
   read" check runs; a token not signed here, of another read or another record is 409 `stale_version`;
+- an update's exchange the user confirms (`confirms`, C1; e.g. the changes before the save key, one call running
+  both in one task chain, R27): the exchanges after it run only when the program shows its `confirm_message` in
+  that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
+  operation is 422 `not_confirmed` with the program's message (`result.message`, else its information line):
+  nothing after that exchange ran, its own task ended normally. A failure the save itself meets (the record
+  changed since the read, or gone when it is locked for update) is the program's message on its own screen (200);
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.
 - **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
@@ -334,7 +448,8 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
   with its message. That refusal is the program's normal end on its own screen: its task's work (e.g. a failed
   attempt it records) is committed first (R35), as CICS commits at a task's normal end.
 
-**Errors:** an abend is 500 `ABEND` with its code; a runtime refusal (a command the translation does not run, a
+**Errors:** an abend is 500 `ABEND` with its code; a confirmation the program did not give is 422
+`not_confirmed` with its message; a runtime refusal (a command the translation does not run, a
 value it cannot hold) is raised as it is (422, its kind); a program or store the converted project lacks is 501;
 whatever the documents do not say how to read (a TRANSID no transaction names, a transfer the design does not
 expect) is 500 naming it. The adapter needs `JWT_SECRET` (32 bytes) when an operation has a cursor or a version

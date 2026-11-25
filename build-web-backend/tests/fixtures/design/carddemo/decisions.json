@@ -2,15 +2,191 @@
  "schema_version": "0.1",
  "document": "decisions",
  "model": {
-  "index_id": "bf611d0f32f9"
+  "index_id": "d0d6a2d847a2"
  },
  "approved": true,
  "questions": [
   {
+   "id": "repeat_cocrdlic_crdstp",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "The repeated fields CRDSTP of screen:COCRDLI.CCRDLIA stand on rows [12, 13, 14, 15, 16, 17], not on every row of the list ([11, 12, 13, 14, 15, 16, 17]): they are drafted as separate fields. Are they a column of the list?",
+   "proposal": "separate fields",
+   "answer": true,
+   "model_ids": [
+    "prog:COCRDLIC",
+    "screen:COCRDLI.CCRDLIA"
+   ],
+   "evidence": [
+    "ev:04df21421461",
+    "ev:12aa782811e9",
+    "ev:abb056e06ae8"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_8",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "bytes_acctdat_acct_group_id",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/0/columns/11/type",
+   "question": "cpy:CVACT01Y#ACCT-GROUP-ID (acct_group_id): prog:COACTUPC REWRITE the record of file:ACCTDAT FROM prog:COACTUPC#ACCT-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-13, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 10
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT01Y#ACCT-GROUP-ID",
+    "file:ACCTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-13"
+   ],
+   "evidence": [
+    "ev:dbffe489fd32",
+    "ev:694d37761800"
+   ],
+   "final_path": "/entities/0/columns/11"
+  },
+  {
+   "id": "bytes_acctdat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/0/columns/12/type",
+   "question": "cpy:CVACT01Y#FILLER-1 (filler): prog:COACTUPC REWRITE the record of file:ACCTDAT FROM prog:COACTUPC#ACCT-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-13, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 178
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT01Y#FILLER-1",
+    "file:ACCTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-13"
+   ],
+   "evidence": [
+    "ev:0d6eebe8123c",
+    "ev:694d37761800"
+   ],
+   "final_path": "/entities/0/columns/12"
+  },
+  {
+   "id": "path_carddat_cardaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/paths/0",
+   "question": "prog:COCRDLIC, prog:COCRDSLC, prog:COCRDUPC READ the one record layout cpy:CVACT02Y INTO through file:CARDDAT (by cpy:CVACT02Y#CARD-NUM) and through file:CARDAIX by cpy:CVACT02Y#CARD-ACCT-ID (its commands give no field of the record as the key: cpy:CVACT02Y#CARD-ACCT-ID is the record's one field of the key's length). Proposed: file:CARDAIX is an alternate-index path over file:CARDDAT: it has no table of its own; its rows are those of carddat, in the order of card_acct_id. The definitions: file:CARDDAT (recovery=NONE, dataset=AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS); file:CARDAIX (recovery=NONE, dataset=AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
+   "proposal": {
+    "store": "file:CARDAIX",
+    "over": "file:CARDDAT",
+    "index": {
+     "name": "carddat_cardaix",
+     "columns": [
+      "card_acct_id"
+     ]
+    }
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "cpy:CVACT02Y#CARD-ACCT-ID",
+    "cpy:CVACT02Y#CARD-NUM",
+    "file:CARDAIX",
+    "file:CARDDAT",
+    "prog:COCRDLIC",
+    "prog:COCRDSLC",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:567d2c248ec1",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:c32b17bce4d9",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:d41a97710ae5",
+    "ev:a625b4ac5026"
+   ]
+  },
+  {
+   "id": "path_unique_carddat_cardaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/paths/0/unique",
+   "question": "Does file:CARDAIX (the index carddat_cardaix of carddat, on card_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
+   "proposal": {
+    "unique": false
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y",
+    "cpy:CVACT02Y#CARD-ACCT-ID",
+    "cpy:CVACT02Y#CARD-NUM",
+    "file:CARDAIX",
+    "file:CARDDAT",
+    "prog:COCRDLIC",
+    "prog:COCRDSLC",
+    "prog:COCRDUPC"
+   ],
+   "evidence": [
+    "ev:567d2c248ec1",
+    "ev:2b9e715e5a09",
+    "ev:7977c49cb291",
+    "ev:8beefdcc0bd8",
+    "ev:024ab1212f53",
+    "ev:c32b17bce4d9",
+    "ev:5f7e43c93ea8",
+    "ev:af0fcc687436",
+    "ev:d41a97710ae5",
+    "ev:a625b4ac5026"
+   ]
+  },
+  {
+   "id": "bytes_carddat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/1/columns/6/type",
+   "question": "cpy:CVACT02Y#FILLER-1 (filler): prog:COCRDUPC REWRITE the record of file:CARDDAT FROM prog:COCRDUPC#CARD-UPDATE-RECORD, whose bytes there are prog:COCRDUPC#FILLER-9, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 59
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT02Y#FILLER-1",
+    "file:CARDDAT",
+    "prog:COCRDUPC",
+    "prog:COCRDUPC#FILLER-9"
+   ],
+   "evidence": [
+    "ev:d44df7e1a412",
+    "ev:15264a2c88c4"
+   ],
+   "final_path": "/entities/1/columns/6"
+  },
+  {
    "id": "bytes_usrsec_sec_usr_filler",
    "kind": "other",
    "document": "entities.json",
-   "path": "/entities/0/columns/5/type",
+   "path": "/entities/2/columns/5/type",
    "question": "cpy:CSUSR01Y#SEC-USR-FILLER (sec_usr_filler): prog:COUSR01C WRITEs the record of file:USRSEC and no statement writes this text field (nor a group holding it): the new record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
    "proposal": {
     "sql": "bytes",
@@ -26,7 +202,95 @@
     "ev:cda2bfad2c22",
     "ev:176710275bd8"
    ],
-   "final_path": "/entities/0/columns/5"
+   "final_path": "/entities/2/columns/5"
+  },
+  {
+   "id": "path_ccxref_cxacaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/3/paths/0",
+   "question": "prog:COACTUPC, prog:COACTVWC, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
+   "proposal": {
+    "store": "file:CXACAIX",
+    "over": "file:CCXREF",
+    "index": {
+     "name": "ccxref_cxacaix",
+     "columns": [
+      "xref_acct_id"
+     ]
+    }
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT03Y",
+    "cpy:CVACT03Y#XREF-ACCT-ID",
+    "cpy:CVACT03Y#XREF-CARD-NUM",
+    "file:CCXREF",
+    "file:CXACAIX",
+    "prog:COACTUPC",
+    "prog:COACTVWC",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:188b8f6b5837",
+    "ev:664717fab385",
+    "ev:da4c7fbbb71b",
+    "ev:515d4bdb96ed",
+    "ev:32f1e8e9b4ca",
+    "ev:f104f413789e"
+   ]
+  },
+  {
+   "id": "path_unique_ccxref_cxacaix",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/3/paths/0/unique",
+   "question": "Does file:CXACAIX (the index ccxref_cxacaix of ccxref, on xref_acct_id) allow one record per key only? The model states no uniqueness for it. Proposed: not unique (several records may share a key; in which order a read through it gets them is the data layer's). Answer {\"unique\": true} if each key names one record.",
+   "proposal": {
+    "unique": false
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVACT03Y",
+    "cpy:CVACT03Y#XREF-ACCT-ID",
+    "cpy:CVACT03Y#XREF-CARD-NUM",
+    "file:CCXREF",
+    "file:CXACAIX",
+    "prog:COACTUPC",
+    "prog:COACTVWC",
+    "prog:COTRN02C"
+   ],
+   "evidence": [
+    "ev:188b8f6b5837",
+    "ev:664717fab385",
+    "ev:da4c7fbbb71b",
+    "ev:515d4bdb96ed",
+    "ev:32f1e8e9b4ca",
+    "ev:f104f413789e"
+   ]
+  },
+  {
+   "id": "bytes_custdat_filler",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/4/columns/18/type",
+   "question": "cpy:CVCUS01Y#FILLER-1 (filler): prog:COACTUPC REWRITE the record of file:CUSTDAT FROM prog:COACTUPC#CUST-UPDATE-RECORD, whose bytes there are prog:COACTUPC#FILLER-14, which no statement sets (a FILLER, which INITIALIZE leaves alone, no MOVE, READ INTO or VALUE reaching it; or a field nothing writes): the record carries in it what the program's fresh storage holds (LOW-VALUES), which a text column cannot hold on every database. Proposed: store it as bytes (byte for byte); answer a char type to keep it text (a record holding X'00' there is then refused).",
+   "proposal": {
+    "sql": "bytes",
+    "length": 168
+   },
+   "answer": true,
+   "model_ids": [
+    "cpy:CVCUS01Y#FILLER-1",
+    "file:CUSTDAT",
+    "prog:COACTUPC",
+    "prog:COACTUPC#FILLER-14"
+   ],
+   "evidence": [
+    "ev:de9ca0be54a1",
+    "ev:e49e0c6c39e2"
+   ],
+   "final_path": "/entities/4/columns/18"
   },
   {
    "id": "access_roles",
@@ -45,7 +309,11 @@
     {
      "role": "user",
      "forms": [
-      "main_menu"
+      "main_menu",
+      "accounts",
+      "cards",
+      "card_view",
+      "card_update"
      ]
     }
    ],
@@ -62,7 +330,7 @@
    "kind": "login",
    "document": "auth.json",
    "path": "/login",
-   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
+   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COTRN02C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
    "proposal": {
     "program": "prog:COSGN00C",
     "screen": "screen:COSGN00.COSGN0A",
@@ -82,6 +350,7 @@
     "entered_from": [
      "prog:COADM01C",
      "prog:COMEN01C",
+     "prog:COTRN02C",
      "prog:COUSR00C",
      "prog:COUSR01C",
      "prog:COUSR02C",
@@ -100,6 +369,25 @@
     "ev:b6131e7c61ca",
     "ev:5885093373ec",
     "ev:4443f5533fa5"
+   ]
+  },
+  {
+   "id": "key_custdat",
+   "kind": "other",
+   "document": "entities.json",
+   "path": "/entities/4/primary_key",
+   "question": "The commands on file:CUSTDAT (a store the operations of prog:COACTUPC, prog:COACTVWC reach beside their own, with no resource of its own) name no key field inside the record cpy:CVCUS01Y (keys of [9] bytes): which field is the key?",
+   "proposal": "cpy:CVCUS01Y#CUST-ID",
+   "answer": true,
+   "model_ids": [
+    "cpy:CVCUS01Y",
+    "file:CUSTDAT"
+   ],
+   "evidence": [
+    "ev:3ee0ae3a5923",
+    "ev:dabc80a63279",
+    "ev:e49e0c6c39e2",
+    "ev:97bc8cef8fd1"
    ]
   },
   {
@@ -135,7 +423,7 @@
    "kind": "other",
    "document": "resources.json",
    "path": "/not_available/1",
-   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 1 (Account View) -> COACTVWC; 2 (Account Update) -> COACTUPC; 3 (Credit Card List) -> COCRDLIC; 4 (Credit Card View) -> COCRDSLC; 5 (Credit Card Update) -> COCRDUPC; 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 8 (Transaction Add) -> COTRN02C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
    "proposal": {
     "keep": true,
     "operations": [],
@@ -161,17 +449,17 @@
    "proposal": "carddemo",
    "answer": "CardDemo",
    "model_ids": [
-    "screen:COADM01.COADM1A"
+    "screen:COACTUP.CACTUPA"
    ],
    "evidence": [
-    "ev:28ce23dcc80d"
+    "ev:5c21ace74502"
    ]
   },
   {
    "id": "update_password_not_required",
    "kind": "rule",
    "document": "resources.json",
-   "path": "/resources/0/operations/5",
+   "path": "/resources/2/operations/5",
    "question": "The program refuses an empty password on update (lines 198-203, 'Password can NOT be empty...'), but the web update form shows the password empty and an empty one keeps the current password (the declared exception). The check is therefore not a client rule here: the backend gives the program the current password when the field is left empty. Agreed?",
    "proposal": {
     "client_rule": null,
@@ -189,7 +477,7 @@
    "id": "update_pf3_save_and_back",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/3",
+   "path": "/forms/7",
    "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
    "proposal": {
     "aid": "PF3",
@@ -214,13 +502,185 @@
    "evidence": [
     "ev:13f634dd8460"
    ]
+  },
+  {
+   "id": "rule_accounts_acsph1a",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/146",
+   "question": "The check of prog:COACTUPC at lines 2234-2244 is no standard rule the client can run: when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)",
+    "message": null,
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1260-EDIT-US-PHONE-NUM"
+   ],
+   "evidence": [
+    "ev:4325c2962bbb",
+    "ev:ca3b1c00739f"
+   ]
+  },
+  {
+   "id": "rule_accounts_acsph2a",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/157",
+   "question": "The check of prog:COACTUPC at lines 2234-2244 is no standard rule the client can run: when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "when any part of the phone number is typed, the area code, the prefix and the line number must each be supplied (the program checks the parts together: all blank is no phone number)",
+    "message": null,
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1260-EDIT-US-PHONE-NUM"
+   ],
+   "evidence": [
+    "ev:6c4f153d1d2f",
+    "ev:ca3b1c00739f"
+   ]
+  },
+  {
+   "id": "rule_accounts_dobyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/158",
+   "question": "The check of prog:COACTUPC at lines 4232-4232 is no standard rule the client can run: the date of birth (year, month, day) is before today's date. Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "the date of birth (year, month, day) is before today's date",
+    "message": "{WS-EDIT-VARIABLE-NAME}:cannot be in the future ",
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:d573c23dab7d",
+    "ev:c553fba33346"
+   ]
+  },
+  {
+   "id": "rule_accounts_acszipc",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/159",
+   "question": "The check of prog:COACTUPC at lines 2536-2557 is no standard rule the client can run: the zip code's first two digits belong to the state typed (a USPS table of state and zip prefixes, 88 VALID-US-STATE-ZIP-CD2-COMBO). Proposed: it stays the program's (server only): the program runs unchanged and its message comes back as it returns it; the client does not check it. Keep it so?",
+   "proposal": {
+    "keep": true,
+    "description": "the zip code's first two digits belong to the state typed (a USPS table of state and zip prefixes, 88 VALID-US-STATE-ZIP-CD2-COMBO)",
+    "message": "Invalid zip code for state",
+    "runs": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#1280-EDIT-US-STATE-ZIP-CD"
+   ],
+   "evidence": [
+    "ev:692cef88c5f2",
+    "ev:1c48235cb675"
+   ]
+  },
+  {
+   "id": "message_accounts_opnyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/59",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:708cd9239543",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_expyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/68",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:c0adc856d433",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_risyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/77",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:ba40dd682a32",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
+  },
+  {
+   "id": "message_accounts_dobyear",
+   "kind": "rule",
+   "document": "screens.json",
+   "path": "/forms/0/rules/86",
+   "question": "The message '{WS-EDIT-VARIABLE-NAME} validation error Sev code: {WS-SEVERITY} Message code: {WS-MSG-NO}' of the check of prog:COACTUPC at lines 4232-4232 holds values the program fills at run time ({WS-MSG-NO}, {WS-SEVERITY}): no literal reaches them, so it is no client message. Proposed: the client shows no text of its own for this check (the rule has no message); the program's message comes back as it returns it.",
+   "proposal": {
+    "keep": true,
+    "message": null,
+    "shown": "server only, message shown as returned"
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:COACTUPC#EDIT-DATE-CCYYMMDD"
+   ],
+   "evidence": [
+    "ev:2421666b304e",
+    "ev:978b9c516450",
+    "ev:69cfd858b56a",
+    "ev:fc5c45d9fc87"
+   ]
   }
  ],
  "approved_hash": {
-  "resources.json": "a4a3c631e3fdbbdc24e2dd07249a205134acf074e3eb8ff74e1499be18f18c37",
-  "entities.json": "e9b660f6dd00af1e16c4c6a67f21c9e05392ff09c8ff6479d8186a4b254e3491",
-  "screens.json": "126bfb0bafef266edea177b39958f07594075d5c841073b714086a53ff58ec55",
-  "auth.json": "e2ef8e7bafd611b547528abf44a9fdc0a47d95f215507bbd9960f78193adb9c2",
-  "openapi.yaml": "47ec4d8b3ce10a9abe930cf382c465297e49f6bbfad3484519bc4866f4deb2d9"
+  "resources.json": "3c889d0b690e8d9a280059f5cb63ad016aa3bc803ba9d7a2030afa19d562b8ec",
+  "entities.json": "70caa33257bc01c773ec3d35c474f7db2cbcc3bab43c24981361c0c4a29d7b96",
+  "screens.json": "ef73638152da132d541167ef01692171abe23b056258d61351262af46b102531",
+  "auth.json": "76af4bbfe73493e2bcf545cdcc3785b665cb2c26a11be1649fd53307c074ab2f",
+  "openapi.yaml": "5d61b6602d43ed5b868857db367db38a7cade3e68323071476523a0e05b36be3"
  }
 }

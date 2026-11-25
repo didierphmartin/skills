@@ -9,10 +9,15 @@ export type FormState = {
   rows: Row[];
   list: string | null;
   message: string | null;
+  /** the program's information line as returned (`info_message`, S14) */
+  info: string | null;
   error: string | null;
   errors: Record<string, string>;
   cursor: { next: string | null; previous: string | null };
   version: string | null;
+  /** the bytes a response gave a field, as text (one latin-1 character per byte, NULs kept): sent back as they
+   * came while the field shows them unedited (S24) */
+  raw: Record<string, string>;
 };
 
 export const emptyState = (): FormState => ({
@@ -20,11 +25,23 @@ export const emptyState = (): FormState => ({
   rows: [],
   list: null,
   message: null,
+  info: null,
   error: null,
   errors: {},
   cursor: { next: null, previous: null },
   version: null,
+  raw: {},
 });
+
+/** Bytes as the form shows them: a NUL (X'00', never-set bytes) as a blank. */
+export const shownBytes = (text: string): string => text.replace(/\u0000/g, ' ');
+
+/** What a field sends: the bytes it came with while it shows them unedited, else what is typed. */
+export function sentValue(state: FormState, field: string): string {
+  const typed = state.fields[field] ?? '';
+  const raw = state.raw?.[field];
+  return raw !== undefined && typed === shownBytes(raw) ? raw : typed;
+}
 
 /** A bytes value on the wire (R40): the base64 of its bytes, one latin-1 character per byte on the form. */
 export function toBase64(text: string): string {
@@ -52,7 +69,7 @@ export function badBytes(entry: Entry, state: FormState): Record<string, string>
   for (const p of entry.params) {
     if (!p.bytes || !p.field) continue;
     try {
-      toBase64(state.fields[p.field] ?? '');
+      toBase64(sentValue(state, p.field));
     } catch {
       out[p.field] = 'Only characters of one byte (latin-1)';
     }
@@ -61,14 +78,15 @@ export function badBytes(entry: Entry, state: FormState): Record<string, string>
 }
 
 /** The call's input: each API input from the form field it is typed in (a string, as typed: R40; a bytes field as
- * the base64 of its bytes), the list cursor and the version token. */
+ * the base64 of its bytes; a field showing bytes a response gave it, unedited, sends those bytes: S24), the list
+ * cursor and the version token. */
 export function buildInput(entry: Entry, op: Operation, state: FormState, cursor: string | null): AnyInput {
   const path: Record<string, string> = {};
   const query: Record<string, string> = {};
   const body: Record<string, unknown> = {};
   for (const p of entry.params) {
     if (!p.field) continue;
-    const typed = state.fields[p.field] ?? '';
+    const typed = sentValue(state, p.field);
     const value = p.bytes ? toBase64(typed) : typed;
     if (p.in === 'path') path[p.name] = value;
     else if (p.in === 'query') query[p.name] = value;
@@ -86,21 +104,30 @@ export function buildInput(entry: Entry, op: Operation, state: FormState, cursor
   return input;
 }
 
-/** The form after a successful call: response fields into their form fields, rows into the list, the message as
- * returned, the cursors and the version token; and the form the program went to (null: it stays). */
+/** The form after a successful call: response fields into their form fields (bytes as text, a NUL shown as a
+ * blank, the bytes kept to send back: S24), rows into the list, the message and the information line as returned,
+ * the cursors and the version token; and the form the program went to (null: it stays). */
 export function applyResult(entry: Entry, op: Operation, state: FormState, data: unknown): { state: FormState; next: string | null } {
   const d = { ...((data && typeof data === 'object' ? data : {}) as Record<string, unknown>) };
-  for (const name of op.response_bytes ?? []) if (typeof d[name] === 'string') d[name] = fromBase64(d[name] as string);
+  const bytes = new Set(op.response_bytes ?? []);
+  for (const name of bytes) if (typeof d[name] === 'string') d[name] = fromBase64(d[name] as string);
   const fields = { ...state.fields };
+  const raw = { ...(state.raw ?? {}) };
   for (const [to, names] of Object.entries(entry.fill)) {
-    if (to in d) for (const n of names) fields[n] = d[to] === null || d[to] === undefined ? '' : String(d[to]);
+    if (!(to in d)) continue;
+    const text = d[to] === null || d[to] === undefined ? '' : String(d[to]);
+    for (const n of names) {
+      fields[n] = bytes.has(to) ? shownBytes(text) : text;
+      if (bytes.has(to)) raw[n] = text;
+      else delete raw[n];
+    }
   }
   let { rows, list, cursor, version } = state;
   if (entry.rows && Array.isArray(d.rows)) {
     list = entry.rows.list;
     rows = (d.rows as Record<string, unknown>[]).map((r) => {
       const row: Row = {};
-      for (const [to, column] of Object.entries(entry.rows!.columns)) row[column] = r[to] === null || r[to] === undefined ? '' : String(r[to]);
+      for (const [to, column] of Object.entries(entry.rows!.columns)) row[column] = r[to] === null || r[to] === undefined ? '' : shownBytes(String(r[to]));
       return row;
     });
   }
@@ -111,9 +138,14 @@ export function applyResult(entry: Entry, op: Operation, state: FormState, data:
     };
   }
   if (typeof d.version === 'string') version = d.version;
-  // the program's message as returned; an operation whose response has no message says it ran
-  const message = entry.message ? (typeof d.message === 'string' ? d.message : null) : `${entry.label}: done`;
-  return { state: { ...state, fields, rows, list, cursor, version, message, error: null, errors: {} }, next: nextForm(op, data) };
+  // the program's message and information line as returned; an operation whose response has neither says it ran
+  const lines = op.response.includes('info_message');
+  const info = lines && typeof d.info_message === 'string' && d.info_message.trim() ? d.info_message : null;
+  const message = entry.message ? (typeof d.message === 'string' ? d.message : null) : lines ? null : `${entry.label}: done`;
+  return {
+    state: { ...state, fields, raw, rows, list, cursor, version, message, info, error: null, errors: {} },
+    next: nextForm(op, data),
+  };
 }
 
 /** The form the program went to: the response's `next` (a conditional transfer; null: it stays), else the

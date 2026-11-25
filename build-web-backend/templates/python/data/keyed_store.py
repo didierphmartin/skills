@@ -28,6 +28,17 @@ INVREQ, ENDFILE, INVREQ):
   the placeholder keeps the stored hash, any other value is hashed; a write that gives the placeholder stores no
   usable password; nor is the value a failed sign-on showed ever hashed as a new password.
 
+An alternate-index path's store (data/schema.py `PathEntity`) is a `SqlPathStore` (`open_store` gives the right
+class): READ, STARTBR, READNEXT, READPREV and ENDBR on the base table in the order of the path's key, the records
+sharing a key in the order they were written (each base `write`, and each `rewrite` / `put` that changes the
+path's key, gives the record the next `<index>_seq` among the records with that key; the loader writes a file in
+base-key order, as IDCAMS BLDINDEX builds an alternate index from the base cluster: IBM's order for a non-unique alternate index, both
+directions), the base key last; a browse returns the path's key as the record's key (RIDFLD). The runtime's store
+protocol has no duplicate-key condition (no DUPKEY in its `Resp`): a READ of a key several records share gives the
+first, NORMAL. WRITE, REWRITE, DELETE and READ UPDATE through a path are refused (`schema.RefusedPathUpdate`: not
+in this slice). A unique path's key is a unique column: a base `write` or `rewrite` giving a second record its key
+is DUPLICATE (DUPREC), as CICS answers for a unique alternate index in the upgrade set.
+
 The session's transaction is the caller's (one request = one transaction: commit at the end of the task, rollback
 on an abend for recoverable stores); the store never commits.
 """
@@ -108,13 +119,31 @@ class SqlKeyedStore:
         self.locks.add(key)
         return self._ok(self._record(row))
 
+    def _ordered(self, values: dict, old=None) -> dict:
+        """values with each non-unique path's write order: the next one among the records with the same path key
+        (the (key, seq) index serves it) when the record is new or its path key changes (the alternate index then
+        adds its pointer last), else as stored."""
+        for x in self.entity.paths:
+            if x.seq is not None and (old is None or bytes(old[x.key.name]) != values[x.key.name]):
+                last = self.session.execute(sa.select(sa.func.max(x.seq)).where(x.key == values[x.key.name])).scalar()
+                values[x.seq.name] = (last or 0) + 1
+        return values
+
     def rewrite(self, key: bytes, record: bytes):
         key = bytes(key)
         if key not in self.locks:
             return self.Result(self.Resp.NOT_LOCKED)
         t = self.entity.table
-        done = self.session.execute(sa.update(t).where(self.entity.key == key)
-                                    .values(**self._values(key, record, keep_hash=True)))
+        values = self._values(key, record, keep_hash=True)
+        if self.entity.paths:
+            old = self._row(key)
+            if old is not None:
+                self._ordered(values, old)
+        try:
+            with self.session.begin_nested():        # a unique path's key held by another record fails alone
+                done = self.session.execute(sa.update(t).where(self.entity.key == key).values(**values))
+        except sa.exc.IntegrityError:
+            return self.Result(self.Resp.DUPLICATE)
         self.locks.discard(key)
         if done.rowcount == 0:
             return self.Result(self.Resp.NOT_FOUND)
@@ -126,7 +155,7 @@ class SqlKeyedStore:
         key = bytes(key)
         if self._row(key) is not None:
             return self.Result(self.Resp.DUPLICATE)
-        values = self._values(key, record, keep_hash=False)
+        values = self._ordered(self._values(key, record, keep_hash=False))
         try:
             with self.session.begin_nested():        # a concurrent insert of the key fails alone
                 self.session.execute(sa.insert(self.entity.table).values(**values))
@@ -245,11 +274,12 @@ class SqlKeyedStore:
     def put(self, key: bytes, record: bytes) -> SqlKeyedStore:
         """Stores the record under the key, replacing any (cases and the data loader)."""
         key = bytes(key)
-        if self._row(key) is None:
+        old = self._row(key)
+        if old is None:
             self.write(key, record)
         else:
             self.session.execute(sa.update(self.entity.table).where(self.entity.key == key)
-                                 .values(**self._values(key, record, keep_hash=False)))
+                                 .values(**self._ordered(self._values(key, record, keep_hash=False), old)))
         return self
 
     def get(self, key: bytes) -> bytes | None:
@@ -267,3 +297,179 @@ class SqlKeyedStore:
         self._browse = None
         self._shown.clear()
         self._failed.clear()
+
+
+# ------------------------------------------------------------------------------------------- alternate-index paths
+def _after(cols, values, strict: bool):
+    """cols, compared left to right, after (strict) or at or after values."""
+    c, v = cols[0], values[0]
+    if len(cols) == 1:
+        return c > v if strict else c >= v
+    return sa.or_(c > v, sa.and_(c == v, _after(cols[1:], values[1:], strict)))
+
+
+class SqlPathStore:
+    """A store read through an alternate-index path (data/schema.py PathEntity): the base table's rows in the
+    order (path key, write order, base key). Forward is that order. Backward goes down the path keys, and the records
+    sharing a key in the order they were written, as IBM documents for READPREV: "you cannot retrieve records with
+    the same alternate key in reverse order"."""
+
+    def __init__(self, session, path: schema.PathEntity, collation=_ENTITY):
+        if collation is not _ENTITY and (collation or None) != (path.collation or None):
+            raise ValueError(f"{path.store}: the table is ordered for collation {path.collation!r}, not "
+                             f"{collation!r} (the platform profile's; build the backend again)")
+        self.session, self.entity = session, path
+        self.base = SqlKeyedStore(session, path.base)
+        self.collation = path.collation
+        self.Resp, self.Result = _results()
+        self.placeholder = self.base.placeholder
+        self.locks: set[bytes] = set()
+        self._browse: dict | None = None
+        cols = path.order_columns
+        self._cols, self._forward = cols, [c.asc() for c in cols]
+        self._backward = [cols[0].desc()] + [c.asc() for c in cols[1:]]
+
+    def _refuse(self, verb: str):
+        raise schema.RefusedPathUpdate(
+            f"{self.entity.store}: {verb} through the alternate-index path over {self.entity.base.store} is not in "
+            f"this slice (the records are changed through {self.entity.base.store})")
+
+    def _first(self, cond, forward: bool = True):
+        q = sa.select(self.entity.table)
+        if cond is not None:
+            q = q.where(cond)
+        q = q.order_by(*(self._forward if forward else self._backward)).limit(1)
+        return self.session.execute(q).mappings().first()
+
+    def _at(self, row) -> tuple:
+        return tuple(row[c.name] for c in self._cols)
+
+    def _beyond(self, at: tuple, forward: bool, strict: bool):
+        """The rows after (strict) or at or after `at` in the direction of travel."""
+        if forward:
+            return _after(self._cols, at, strict)
+        key = self._cols[0]
+        return sa.or_(key < at[0], sa.and_(key == at[0], _after(self._cols[1:], at[1:], strict)))
+
+    def _ok(self, row, with_key: bool = False):
+        record = self.base._record(row)
+        return self.Result(self.Resp.NORMAL, record, self.entity.key_of(record) if with_key else None)
+
+    # -- KeyedStore ------------------------------------------------------------------------------------------
+    def read(self, key: bytes):
+        row = self._first(self.entity.key == self.entity.order(key))
+        return self.Result(self.Resp.NOT_FOUND) if row is None else self._ok(row)
+
+    def read_for_update(self, key: bytes):
+        self._refuse("READ UPDATE")
+
+    def rewrite(self, key: bytes, record: bytes):
+        self._refuse("REWRITE")
+
+    def write(self, key: bytes, record: bytes):
+        self._refuse("WRITE")
+
+    def delete(self, key: bytes):
+        self._refuse("DELETE")
+
+    def unlock(self, key: bytes) -> None:
+        pass
+
+    def startbr(self, key: bytes, gteq: bool = True):
+        if self._browse is not None:
+            return self.Result(self.Resp.INVREQ)
+        key = bytes(key)
+        o = self.entity.order(key)
+        if not gteq:
+            first = self._first(self.entity.key == o)
+            if first is None:
+                return self.Result(self.Resp.NOT_FOUND)
+            at = ("p", self._at(first))
+        else:
+            high = bool(key) and key.strip(b"\xff") == b""
+            first = self._first(self.entity.key >= o)
+            if first is None and not high:
+                return self.Result(self.Resp.NOT_FOUND)
+            at = ("end", None) if first is None else ("p", self._at(first))
+        self._browse = {"at": at, "last": None}
+        return self.Result(self.Resp.NORMAL)
+
+    def _locate(self, at, forward: bool):
+        if at[0] == "before":
+            return None
+        if at[0] == "end":
+            return None if forward else self._first(None, False)
+        return self._first(self._beyond(at[1], forward, False), forward)
+
+    def _step(self, forward: bool):
+        if self._browse is None:
+            return self.Result(self.Resp.INVREQ)
+        at, last = self._browse["at"], self._browse["last"]
+        row = None
+        if last is not None and last[1] != forward:
+            row = self._first(sa.and_(*(c == v for c, v in zip(self._cols, last[0]))))
+        if row is None:
+            row = self._locate(at, forward)
+        if row is None:
+            self._browse = {"at": ("end", None) if forward else ("before", None), "last": None}
+            return self.Result(self.Resp.ENDFILE)
+        here = self._at(row)
+        nxt = self._first(self._beyond(here, forward, True), forward)
+        at = ("p", self._at(nxt)) if nxt is not None else ("end", None) if forward else ("before", None)
+        self._browse = {"at": at, "last": (here, forward)}
+        return self._ok(row, with_key=True)
+
+    def readnext(self):
+        return self._step(True)
+
+    def readprev(self):
+        return self._step(False)
+
+    def endbr(self) -> None:
+        self._browse = None
+
+    # -- the backend's own -----------------------------------------------------------------------------------
+    def put(self, key: bytes, record: bytes):
+        self._refuse("a load (put)")
+
+    def get(self, key: bytes) -> bytes | None:
+        res = self.read(key)
+        return res.record if res.normal else None
+
+    def is_locked(self, key: bytes) -> bool:
+        return False
+
+    def any_locked(self) -> bool:
+        return False
+
+    def end_of_task(self) -> None:
+        self._browse = None
+
+    def check(self, records: list[bytes]) -> list[str]:
+        """Records given for the path (a file, a case's rows) checked against the base table, which holds them:
+        one problem per record not there or not the same (the password field aside: its column holds a hash)."""
+        base, problems = self.entity.base, []
+        why = "(an alternate-index path reads the base table's rows: load the base store)"
+        for n, r in enumerate(records, 1):
+            rec = base.codec.make()
+            rec.from_bytes(bytes(r))
+            key = schema._walk(rec, base.codec.fields[base.plan.key.field][1]).bytes()
+            shown = key.decode("latin-1").rstrip()
+            row = self.base._row(key)
+            if row is None:
+                problems.append(f"record {n}: key {shown!r}: not in {base.store} {why}")
+                continue
+            try:
+                given = base.record(base.row(key, bytes(r)))
+            except schema.RefusedStore as e:
+                problems.append(f"record {n}: key {shown!r}: {e}")
+                continue
+            if given != base.record(row):
+                problems.append(f"record {n}: key {shown!r}: differs from {base.store}'s record {why}")
+        return problems
+
+
+def open_store(session, entity, collation=_ENTITY):
+    """The keyed store of a store id's entity: SqlPathStore for an alternate-index path, else SqlKeyedStore."""
+    cls = SqlPathStore if isinstance(entity, schema.PathEntity) else SqlKeyedStore
+    return cls(session, entity, collation)

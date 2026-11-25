@@ -1,6 +1,8 @@
 // The data-entry validators (design/screens.json rules): one check per rule kind, which rules run when (a program
 // rule runs only before the operations it lists, R13), and the form's first-failure chains.
-export type Test = (value: string) => boolean;
+/** true: accepted; false: refused with the rule's message; a text: refused with that message (a date rule's
+ * failure kind, the program's own words for it). */
+export type Test = (value: string) => boolean | string;
 
 export type Rule = {
   field: string;
@@ -9,6 +11,12 @@ export type Rule = {
   origin: 'map' | 'program';
   operations: string[] | null;
   chain: string | null;
+  /** the design's ids of the rule (a list filter names the rules that check it by id) */
+  ids?: string[];
+  /** the form fields whose values, in order, make the value checked (a date typed apart); null: the field's own */
+  parts?: string[] | null;
+  /** the design's params of the rule (what it accepts) */
+  params?: Record<string, unknown>;
   message: string;
   test: Test;
 };
@@ -22,15 +30,43 @@ export const numeric = (allowBlank = false): Test => (v) => (allowBlank && blank
 export const length = (max: number, min = 0, allowBlank = false): Test => (v) =>
   (allowBlank && blank(v)) || (v.length <= max && v.trimEnd().length >= min);
 
-export const decimal = (precision: number, scale: number, allowBlank = false): Test => (v) => {
+/** The digits of a number as the program's test accepts its text (`format`: FUNCTION TEST-NUMVAL / TEST-NUMVAL-C;
+ * null: digits and a decimal point), or null when it refuses it. Spaces around are allowed; a sign (leading or, for
+ * numval / numval-c, trailing; CR / DB for numval-c) only when `signed`; numval-c also takes a currency sign before
+ * the number and comma separators in its whole part. */
+export function numberText(v: string, signed: boolean, format: string | null): { whole: string; fraction: string } | null {
+  const c = format === 'numval-c';
+  const lead = c ? String.raw`(?:([+-])\s*)?(?:\$\s*)?` : format ? String.raw`(?:([+-])\s*)?` : '([+-])?';
+  const whole = c ? String.raw`(\d[\d,]*)?` : String.raw`(\d*)`;
+  const trail = format ? (c ? String.raw`(?:\s*([+-]|CR|DB|cr|db))?` : String.raw`(?:\s*([+-]))?`) : '()';
+  const m = new RegExp(String.raw`^\s*${lead}${whole}(?:\.(\d*))?${trail}\s*$`).exec(v);
+  if (!m) return null;
+  const [, before, w = '', fraction = '', after] = m;
+  if (before && after) return null;                      // one sign
+  if ((before || after) && !signed) return null;
+  const digits = w.replace(/,/g, '');
+  if (!(digits + fraction).length) return null;
+  return { whole: digits, fraction };
+}
+
+/** A number of at most `precision` digits, `scale` of them decimals, typed as the program's test accepts it. */
+export const decimal = (precision: number, scale: number, allowBlank = false, signed = false,
+  format: string | null = null): Test => (v) => {
   if (allowBlank && blank(v)) return true;
-  const m = /^[+-]?(\d*)(?:\.(\d*))?$/.exec(v.trim());
-  if (!m || (m[1] + (m[2] ?? '')).length === 0) return false;
-  return m[1].replace(/^0+(?=\d)/, '').length <= precision - scale && (m[2] ?? '').length <= scale;
+  const n = numberText(v, signed, format);
+  if (!n) return false;
+  return n.whole.replace(/^0+/, '').length <= precision - scale && n.fraction.length <= scale;
 };
 
-/** A date in `format`: CCYY / YYYY, YY, MM and DD, any other character as written. */
-export const date = (format: string, allowBlank = false): Test => (v) => {
+/** The program's own failure kinds of a date it checks before its date service: day 31 in a shorter month,
+ * February 30, February 29 of a year that is no leap year. */
+export type DateMessages = { day_31?: string; february_30?: string; february_29?: string };
+
+const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/** A date in `format`: CCYY / YYYY, YY, MM and DD, any other character as written; a failure the program names
+ * gives its message (`messages`). */
+export const date = (format: string, allowBlank = false, messages: DateMessages = {}): Test => (v) => {
   if (allowBlank && blank(v)) return true;
   const tokens = /CCYY|YYYY|YY|MM|DD/g;
   const order: string[] = [];
@@ -45,6 +81,11 @@ export const date = (format: string, allowBlank = false): Test => (v) => {
   const year = part.CCYY ?? part.YYYY ?? (part.YY !== undefined ? 2000 + part.YY : 2000);
   const month = part.MM ?? 1;
   const day = part.DD ?? 1;
+  if (month >= 1 && month <= 12) {
+    if (day === 31 && ![1, 3, 5, 7, 8, 10, 12].includes(month) && messages.day_31) return messages.day_31;
+    if (month === 2 && day === 30 && messages.february_30) return messages.february_30;
+    if (month === 2 && day === 29 && !leap(year) && messages.february_29) return messages.february_29;
+  }
   const d = new Date(Date.UTC(year, month - 1, day));
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 };
@@ -70,7 +111,21 @@ export const pattern = (regex: string, allowBlank = false): Test => {
 export const serverOnly = (): Test => () => true;
 
 export function checkRule(rule: Rule, value: string): string | null {
-  return rule.test(value) ? null : rule.message;
+  const ok = rule.test(value);
+  return ok === true ? null : typeof ok === 'string' ? ok : rule.message;
+}
+
+/** The value a rule checks: the field's own, or its parts' values joined (a date typed apart, e.g. year, month and
+ * day). A part of digits only shorter than its place in the date is zero-padded, as the program's NUMVAL of the
+ * part gives it (a month typed "1" is month 01). */
+export function ruleValue(rule: Rule, fields: Record<string, string>): string {
+  if (!rule.parts || rule.parts.length === 0) return fields[rule.field] ?? '';
+  const format = typeof rule.params?.format === 'string' ? rule.params.format : '';
+  const widths = (format.match(/CCYY|YYYY|YY|MM|DD/g) ?? []).map((t) => t.length);
+  return rule.parts.map((p, i) => {
+    const v = (fields[p] ?? '').trim();
+    return widths[i] && /^\d+$/.test(v) && v.length < widths[i] ? v.padStart(widths[i], '0') : v;
+  }).join('');
 }
 
 /** The rules that run on a screen: before submitting `operation` (null: a submit that runs no operation, e.g. a
@@ -101,7 +156,7 @@ export function validate(rules: Rule[], values: Values, inputs: Set<string>, row
     if (!inputs.has(r.field)) continue;
     const cells: [string, string][] = r.field in values.rows
       ? Array.from({ length: rowCount }, (_, i) => [`${r.field}.${i}`, values.rows[r.field][i] ?? ''])
-      : [[r.field, values.fields[r.field] ?? '']];
+      : [[r.field, ruleValue(r, values.fields)]];
     for (const [key, value] of cells) {
       if (key in errors || (r.chain && chains.has(r.chain))) continue;
       const message = checkRule(r, value);

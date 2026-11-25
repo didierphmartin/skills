@@ -10,6 +10,7 @@ Every refusal is a JSON body `{code, message, fields?}` (design/openapi.yaml, co
 | 403 | forbidden | the JWT's role is not one the operation is offered to |
 | 409 | stale_version | the version token of an update is not one this server signed |
 | 422 | the refusal's kind (its class name, e.g. RefusedValue) | the runtime refused what the program asked (a RuntimeRefusal of the converted package) |
+| 422 | not_confirmed | an update's exchange the user confirms did not get the program's confirmation (its own checks answered): `message` is the program's message; nothing after that exchange ran |
 | 500 | ABEND (and `abend`: the abend code) | the program abended |
 | 500 | internal_error | anything else (logged; no detail goes to the client) |
 | 501 | not_available | the operation reaches a command the translation does not run |
@@ -72,6 +73,12 @@ class Refusal(ApiError):
     def __init__(self, kind: str, message: str):
         super().__init__(message)
         self.code = kind
+
+
+class NotConfirmed(ApiError):
+    """Raised by the adapter when the program does not show the confirmation an exchange waits for (its own checks
+    refused the change): 422 with the program's message; nothing after that exchange ran."""
+    status, code = 422, "not_confirmed"
 
 
 class ProgramAbend(ApiError):

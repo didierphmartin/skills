@@ -94,7 +94,9 @@ class Evidence:
         for it in ex.items.values():
             for s in it.get("source") or []:
                 if s.get("file") and isinstance(s.get("lines"), list) and isinstance(s.get("text"), str):
-                    self.text.setdefault(s["file"], []).append((s["lines"][0], s["text"].split("\n")))
+                    # the part's own lines only (a text ending with a newline gives no line past its last)
+                    rows = s["text"].split("\n")[:max(1, s["lines"][1] - s["lines"][0] + 1)]
+                    self.text.setdefault(s["file"], []).append((s["lines"][0], rows))
         self.unit_file = {uid: u.get("file") for uid, u in ex.units.items()}
         for x, (file, node) in self.pending.items():
             if x in self.where:
@@ -180,7 +182,9 @@ class Evidence:
         if len(span) <= EXCERPT_ALL:
             show = span
         else:
-            show = set(range(a, a + EXCERPT_HEAD))
+            # the first lines the export gives text for (an item may hold only the PROCEDURE DIVISION)
+            head = next((n for n in range(a, b + 1) if self.source(file, n) is not None), a)
+            show = set(range(head, min(b, head + EXCERPT_HEAD - 1) + 1))
             for x, y in focus:
                 show |= set(range(max(a, x - 2), min(b, y + 2) + 1)) if y - x < EXCERPT_ALL else set(
                     range(x, x + EXCERPT_ALL))
@@ -407,9 +411,15 @@ class Report:
             if lst.get("actions"):
                 parts.append("<p>Row actions: " + "; ".join(
                     f"{e(a['column'])} {e(' / '.join(a['values']))} → <b>{e(a['label'])}</b> (opens "
-                    f"{e(a['form'])} / {e(a['entry'])} with the row's {e(a['key_from'])}; "
-                    f"<code>{e(a['lines']['unit'])}</code> lines {a['lines']['from']}-{a['lines']['to']})"
+                    f"{e(a['form'])} / {e(a['entry'])} with the row's {e(a['key_from'])}"
+                    + "".join(f", its {e(x['column'])} in {e(x['field'])}" for x in a.get("fill") or [])
+                    + f"; <code>{e(a['lines']['unit'])}</code> lines {a['lines']['from']}-{a['lines']['to']})"
                     for a in lst["actions"]) + "</p>")
+            if lst.get("filters"):
+                parts.append("<p>Filters: " + "; ".join(
+                    f"{e(x['field'])} → query <code>{e(x['query'])}</code> (the program filters: "
+                    f"<code>{e(x['lines']['unit'])}</code> lines {x['lines']['from']}-{x['lines']['to']})"
+                    for x in lst["filters"]) + "</p>")
         keys = "".join(f'<button disabled title="{e(k["aid"])}: {e(k["does"])}'
                        f'{(" " + e(k["target"])) if k.get("target") else ""}'
                        f'{(" on " + e(k["screen"])) if k.get("screen") else ""}">{e(k["label"])}</button>'
@@ -543,6 +553,8 @@ class Report:
             parts.append(f"<p>Paging: {p['page_size']} rows, order "
                          + ", ".join(f"{e(x['field'])} {e(x['direction'])}" for x in p["order"])
                          + "; cursor " + ", ".join(f"{e(x['name'])} = {e(x['field'])}" for x in p["cursor_keys"])
+                         + (f"; the list ends when {e(p['end_when']['field'])} holds "
+                            + ", ".join(e(repr(v)) for v in p["end_when"]["values"]) if p.get("end_when") else "")
                          + "</p>")
         if o.get("version"):
             parts.append("<p>Version token: " + ", ".join(f"{e(x['name'])} = {e(x['field'])}" for x in o["version"])
@@ -572,6 +584,17 @@ class Report:
             if ent["decisions"]:
                 parts.append("<p>" + "<br>".join(f"{e(d['field'])} ({e(d['kind'])}): {e(d['choice'])}"
                                                  for d in ent["decisions"]) + "</p>")
+            if ent["indexes"]:
+                parts.append("<p>" + "<br>".join(
+                    f"index <code>{e(ix['name'])}</code> on {e(', '.join(ix['columns']))}"
+                    f"{' (unique)' if ix['unique'] else ' (not unique)'}" for ix in ent["indexes"]) + "</p>")
+            for pa in ent.get("paths") or []:
+                parts.append(f'<div class="path"><p><span class="pill">{e(pa["decided_by"])}</span>path '
+                             f'<code>{e(pa["store"])}</code>: no table of its own, it reads {e(ent["table"])} '
+                             f'through the index <code>{e(pa["index"])}</code>'
+                             f'{" (unique)" if pa["unique"] else " (not unique)"}</p>'
+                             f'<details><summary>Evidence ({len(pa["evidence"])})</summary>'
+                             f'{self.ev.render(pa["evidence"], (), pa["model_ids"])}</details></div>')
         parts.append("<h3>Questions</h3>" + self.questions_of("resource", r["name"]) + "</section>")
         return "".join(parts)
 

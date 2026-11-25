@@ -10,6 +10,9 @@ expected values (inputs, messages, rows) come from the written cases, handed to 
 
 - CardDemo (login form): its converted project (CARDDEMO_PY) and written cases (CARDDEMO_CASES), as
   build-web-backend's tests/conftest.py sets them.
+- CardDemo's accounts and cards (slice 2, the same project and cases): a regular user views an account, updates it
+  (the program's confirmation, then a change made through the API between the read and the save), lists the
+  cards (a filter, paging), views one and updates its expiry month; the admin is offered none of them (R12).
 - The order list (no login form): build-web-backend's fixture project converted_96befa1d721e and the written case
   browse-three-orders of convert-to-python's TXSeries app-list fixture.
 
@@ -163,7 +166,7 @@ def carddemo_scenario():
     rows = [users[k] for k in sorted(users)]
     screens = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
     page = next(li["rows"] for f in screens["forms"] if any(e["kind"] == "list" for e in f["entries"])
-                for li in f["lists"])                                       # the users list's page size
+                and f["resource"] == "users" for li in f["lists"])         # the users list's page size
     assert len(rows) > page, "the scenario pages forward: more users than one page"
     deleting = case(CARDDEMO_CASES, "COUSR03C", "first-entry-selected")  # the delete screen opened from the list
     edited = update["request"]["map_input"]
@@ -203,6 +206,136 @@ def carddemo_scenario():
             "map_names": sorted({s.split(".")[-1] for f in screens["forms"] for s in f["screens"]}),
         },
     }
+
+
+def path_stores(design):
+    """Each alternate-index path store of a design (entities.json `paths[]`) with its base store."""
+    E = json.loads((design / "entities.json").read_text())
+    return {p["store"]: e["store"] for e in E["entities"] for p in e.get("paths") or []}
+
+
+def merged_records(design, *cases):
+    """The `stores.before` rows of these cases, one row per key (a key two cases hold must be the same row); a path
+    store's rows also go into its base store, which comes first (the loader checks the path against it)."""
+    paths = path_stores(design)
+    out = {}
+    for c in cases:
+        for store, v in c["stores"].items():
+            for target in ([paths[store], store] if store in paths else [store]):
+                rows = out.setdefault(target, {})
+                for r in v.get("before") or []:
+                    k = r[v["key"]] if target == store else json.dumps(r, sort_keys=True)
+                    assert rows.get(k, r) == r, f"{target}: two cases disagree on {k}"
+                    rows[k] = r
+    order = sorted(out, key=lambda s: s in paths)               # base stores before their paths
+    return {s: list(out[s].values()) for s in order}
+
+
+def carddemo_accounts_cards_scenario():
+    """CardDemo's accounts and cards (slice 2) from their written cases: the account, its customer and its xref of
+    the update program's fetch case (the view's found case reads the same), the card list's nine cards; the users of
+    slice 1's scenario to sign on with. Every expected value is a case's: typed inputs (map_input), shown values and
+    messages (map_output), the concurrent change (the changed-by-other case's own `before` row)."""
+    design = DESIGNS["carddemo"]
+    base = carddemo_scenario()
+    c = lambda p, n: case(CARDDEMO_CASES, p, n)                            # noqa: E731
+    view, fetch, changes = c("COACTVWC", "enter-found"), c("COACTUPC", "enter-fetch"), c("COACTUPC", "enter-changes")
+    saved, other = c("COACTUPC", "pf5-update"), c("COACTUPC", "pf5-changed-by-other")
+    first, nxt, prev = c("COCRDLIC", "first-entry"), c("COCRDLIC", "pf8-next-page"), c("COCRDLIC", "pf7-previous-page")
+    filtered = c("COCRDLIC", "enter-account-filter")
+    card_view = c("COCRDSLC", "enter-found")
+    card_fetch, bad_month = c("COCRDUPC", "enter-fetch"), c("COCRDUPC", "enter-invalid-month")
+    card_changes, card_saved = c("COCRDUPC", "enter-changes"), c("COCRDUPC", "pf5-update")
+    mo = lambda x: x["expect"]["map_output"]                               # noqa: E731
+    mi = lambda x: x["request"]["map_input"]                               # noqa: E731
+    records = {**base["records"], **merged_records(design, fetch, view, first, card_fetch)}
+    screens = json.loads((design / "screens.json").read_text())
+    forms = {f["name"]: f for f in screens["forms"]}
+    form_of = lambda x: next(n for n, f in forms.items() if "prog:" + x["program"] in f["programs"])  # noqa: E731
+
+    ops = {f"{r['name']}.{o['name']}": o for r in json.loads((design / "resources.json").read_text())["resources"]
+           for o in r["operations"]}
+
+    def shown(x, ref):
+        """The case's shown values of the fields the operation answers with (its result's map fields)."""
+        names = {f["map_field"] for f in ops[ref]["conversation"]["result"]["fields"]}
+        return {k: v for k, v in mo(x).items() if k in names and isinstance(v, str) and v.strip()}
+
+    def rows_of(x, li):
+        """The list rows the case shows: per row the column map fields with their row suffix."""
+        cols = {col["name"]: col["map_fields"] for col in li["columns"]}
+        out = []
+        for i in range(li["rows"]):
+            row = {n: mo(x).get(fs[i]) for n, fs in cols.items()}
+            if any(row[n] for n in row if n != li["actions"][0]["column"]):
+                out.append({n: v for n, v in row.items() if v is not None and n != li["actions"][0]["column"]})
+        return out
+
+    (cards_list,) = forms[form_of(first)]["lists"]
+    # the account the update case changes and the change the API makes meanwhile: the field of the column whose
+    # value the changed-by-other case's own row holds differently from the fetch case's
+    acct_store = next(s for s in other["stores"] if any(
+        r != q for r, q in zip(other["stores"][s]["before"], fetch["stores"][s]["before"])))
+    before, now = fetch["stores"][acct_store]["before"][0], other["stores"][acct_store]["before"][0]
+    (column,) = [k for k in now if now[k] != before[k]]
+    changed = {k: v for k, v in mi(changes).items() if mo(fetch).get(k) != v}
+    # the month the invalid case types: the field of the range rule whose message the case shows
+    (month_rule,) = [r for r in forms[form_of(card_fetch)]["rules"] if r["kind"] == "range"
+                     and r.get("message") == mo(bad_month)["ERRMSG"]]
+    month = month_rule["field"].upper()
+    length = next(f["length"] for f in forms[form_of(card_fetch)]["fields"] if f["name"] == month_rule["field"])
+    valid_month = str(month_rule["params"]["max"]).zfill(length)          # a month the rule takes, not the shown one
+    assert valid_month != mo(card_fetch)[month]
+    return {
+        "records": records,
+        "scenario": {
+            **{k: base["scenario"][k] for k in ("regular", "regular_form", "admin", "admin_form", "map_names")},
+            # the forms of the five programs: the admin is offered none (R12)
+            "routes": sorted({form_of(x) for x in (view, fetch, first, card_view, card_fetch)}),
+            "account_form": form_of(view),
+            "accounts_api": "/api/" + forms[form_of(view)]["resource"],
+            "cards_api": "/api/" + forms[form_of(first)]["resource"],
+            "view": {"input": mi(view), "shown": shown(view, "accounts.read"), "info": mo(view)["INFOMSG"]},
+            "fetch": {"input": mi(fetch), "shown": shown(fetch, "accounts.read_for_update"),
+                      "info": mo(fetch)["INFOMSG"]},
+            "change": changed,
+            "confirm": mo(changes)["INFOMSG"],
+            "saved": {"shown": {k: mo(saved)[k] for k in changed}, "info": mo(saved)["INFOMSG"]},
+            "save_body": {k.lower(): v for k, v in mi(saved).items() if k != "ACCTSID"},
+            # the API's change: the map field the read shows that column in (the fetch case shows the column's
+            # value, formatted, in exactly one field: the one whose number is the column's)
+            "other": {"column_value": now[column],
+                      "field": next(k for k, v in mo(fetch).items() if isinstance(v, str)
+                                    and number(v) == number(before[column]) and k in mi(other))},
+            "other_message": mo(other)["ERRMSG"],
+            "cards_form": form_of(first),
+            "card_columns": {col["name"]: col.get("label") for col in cards_list["columns"]},
+            "first_page": rows_of(first, cards_list), "first_info": mo(first)["INFOMSG"],
+            "next_page": rows_of(nxt, cards_list), "next_message": mo(nxt)["ERRMSG"],
+            "previous_page": rows_of(prev, cards_list), "previous_message": mo(prev)["ERRMSG"],
+            "filter": mi(filtered), "filtered": rows_of(filtered, cards_list),
+            "card_view_form": form_of(card_view),
+            "card_view": {"key": mi(card_view), "shown": shown(card_view, "cards.read"),
+                          "info": mo(card_view)["INFOMSG"]},
+            "card_update_form": form_of(card_fetch),
+            "card_fetch": {"key": mi(card_fetch), "shown": shown(card_fetch, "cards.read_for_update"),
+                           "info": mo(card_fetch)["INFOMSG"]},
+            "bad_month": {month: mi(bad_month)[month]}, "bad_month_message": mo(bad_month)["ERRMSG"],
+            "good_month": {month: valid_month},
+            "card_confirm": mo(card_changes)["INFOMSG"],
+            "card_saved_info": mo(card_saved)["INFOMSG"],
+        },
+    }
+
+
+def number(text):
+    """A shown amount's value (sign, digits and point only), for comparing with a record's."""
+    from decimal import Decimal, InvalidOperation
+    t = "".join(ch for ch in text if ch.isdigit() or ch in ".-")
+    try:
+        return Decimal(t) if t else None
+    except InvalidOperation:
+        return None
 
 
 def orders_scenario():
@@ -257,7 +390,9 @@ def load_records(py, backend, env, tmp, records):
         assert p.returncode == 0, p.stderr[-3000:]
         p = subprocess.run([str(py), "scripts/load.py", "load", "--store", store, "--file", str(f), "--form", "fixed"],
                            cwd=backend, env=env, capture_output=True, text=True)
-        assert p.returncode == 0 and p.stdout.startswith(f"LOADED: {store} {len(rows)} records"), p.stdout + p.stderr
+        # an alternate-index path's records are its base store's (loaded before it): the loader checks them
+        done = "CHECKED" if store in path_stores(backend / "design") else "LOADED"
+        assert p.returncode == 0 and p.stdout.startswith(f"{done}: {store} {len(rows)} records"), p.stdout + p.stderr
 
 
 def stop(procs):
@@ -278,8 +413,9 @@ def stop(procs):
             proc.wait(timeout=10)
 
 
-def run(app, width, apps, backend_python, playwright, tmp_path, data):
-    """One application at one width: fresh database, both servers, the Playwright spec. Returns the backend's log."""
+def run(app, width, apps, backend_python, playwright, tmp_path, data, spec=None):
+    """One application at one width: fresh database, both servers, the Playwright spec (specs/<spec or app>.spec.ts).
+    Returns the backend's log."""
     a = apps(app)
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'app.db'}", "JWT_SECRET": SECRET,
            "PYTHONDONTWRITEBYTECODE": "1"}
@@ -307,7 +443,7 @@ def run(app, width, apps, backend_python, playwright, tmp_path, data):
                 stderr=subprocess.STDOUT, start_new_session=True))
         wait_for(f"http://127.0.0.1:{web_port}/", procs[1], fe_log)
         p = subprocess.run(
-            ["npx", "playwright", "test", f"specs/{app}.spec.ts", f"--project={width}", "--reporter=list"],
+            ["npx", "playwright", "test", f"specs/{spec or app}.spec.ts", f"--project={width}", "--reporter=list"],
             cwd=playwright, capture_output=True, text=True, timeout=600,
             env={**os.environ, "E2E_BASE_URL": f"http://127.0.0.1:{web_port}",
                  "E2E_SCENARIO": str(tmp_path / "scenario.json"), "E2E_OUTPUT": str(tmp_path / "results")})
@@ -328,6 +464,19 @@ def test_carddemo_end_to_end(width, apps, backend_python, playwright, tmp_path):
     signs on with its password), delete it; sign on as a regular user: Users is not offered, its route sends the
     user to their start form and its API answers 403."""
     log = run("carddemo", width, apps, backend_python, playwright, tmp_path, carddemo_scenario())
+    assert "Traceback" not in log, log[-3000:]
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_carddemo_accounts_cards_end_to_end(width, apps, backend_python, playwright, tmp_path):
+    """Slice 2 as a regular user: an account viewed by its id; updated (a field changed, the program's confirmation,
+    the saved value shown again); a change made through the API between the form's read and its save gives the
+    program's "changed" message and the other change stays; the card list filtered by account and paged forward and
+    back; a card viewed (S) and its expiry month updated (U: an invalid month first gives the client's message). As
+    the admin: no account or card form is offered, their routes send the admin to the start form and their API
+    answers 403 (R12)."""
+    log = run("carddemo", width, apps, backend_python, playwright, tmp_path, carddemo_accounts_cards_scenario(),
+              spec="carddemo-accounts-cards")
     assert "Traceback" not in log, log[-3000:]
 
 

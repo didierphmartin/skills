@@ -1,0 +1,21 @@
+{
+ "why": "the end-of-list flag names at least one value",
+ "edits": [
+  {
+   "doc": "resources.json",
+   "op": "set",
+   "path": "/resources/1/operations/0/paging/end_when",
+   "value": {
+    "field": "prog:PDLIST",
+    "values": [],
+    "model_ids": [
+     "prog:PDLIST"
+    ],
+    "evidence": [
+     "ev:a0000000003a"
+    ]
+   }
+  }
+ ],
+ "expect": "resources.json/resources/1/operations/0/paging/end_when: {'field': 'prog:PDLIST', 'values': [], 'model_ids': ['prog:PDLIST'], 'evidence': ['ev:a0000000003a']} is not valid under any of the given schemas"
+}

@@ -1,0 +1,28 @@
+{
+ "why": "a pattern is matched against the whole value: a prefix test misses its example",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "append",
+   "path": "/forms/2/rules",
+   "value": {
+    "field": "quantity",
+    "kind": "pattern",
+    "params": {
+     "regex": "^(19|20)",
+     "example": "1999"
+    },
+    "message": null,
+    "origin": "map",
+    "model_ids": [
+     "screen:PDSET.ADDM"
+    ],
+    "evidence": [
+     "ev:a00000000021"
+    ],
+    "decided_by": "discovery"
+   }
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/4/params: form parts, field quantity, pattern rule: the regex '^(19|20)' does not match the whole example '1999' (a pattern is matched against the whole value)"
+}

@@ -2,9 +2,7 @@
 name: build-web-backend
 description: "Generate the backend (REST API server) of a client-server web application from the approved design documents of a COBOL/CICS application (design-web-app's design/ folder: resources.json, entities.json, screens.json, auth.json, decisions.json, openapi.yaml) and its converted Python project (convert-to-python output). Python: a FastAPI app with JWT sign-on, role checks, the error model and one router per resource, whose operations run the converted programs through an adapter. USE THIS when the user, or a workflow node, asks to build, generate or regenerate the web backend / REST API of an application whose design documents are approved. Refuses documents that changed since their approval. Do NOT use for: designing the application or approving it (design-web-app), the React client (build-web-client), converting the programs (convert-to-python)."
 license: MIT
-requires-skills: []
 dependencies: [PyYAML]
-uses-mcp: false
 metadata:
   version: 0.1.0
   origin: synergyAI custom

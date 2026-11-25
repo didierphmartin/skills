@@ -257,6 +257,41 @@ def _say(err):
     return err.message
 
 
+# S29: a pattern rule's regex is matched against the whole value, in the browser (JavaScript) as here: only the
+# syntax both read the same way is taken
+NOT_PORTABLE = [
+    (re.compile(r"\(\?P[<=>]"), "a Python named group (?P...)"),
+    (re.compile(r"\(\?<[=!]"), "a lookbehind (?<= / (?<!"),
+    (re.compile(r"\(\?>"), "an atomic group (?>...)"),
+    (re.compile(r"(?<!\\)(?:[*+?}])\+"), "a possessive quantifier (*+, ++, ?+, }+)"),
+    (re.compile(r"\(\?[aiLmsux-]+[:)]"), "inline flags such as (?i)"),
+    (re.compile(r"\(\?#"), "a comment group (?#...)"),
+    (re.compile(r"\\[AZzQEG]"), "an anchor or escape JavaScript reads otherwise (\\A, \\Z, \\z, \\Q, \\E, \\G)"),
+]
+
+
+def pattern_problems(regex, example, length):
+    """What is wrong with a pattern rule's regex and example (S29), [] when nothing: the regex compiles, uses only
+    syntax JavaScript reads the same way, and matches its example whole; the example fits the field (`length`, or
+    None when unknown)."""
+    if not isinstance(regex, str) or not regex:
+        return ["the regex is missing"]
+    try:
+        compiled = re.compile(regex)
+    except re.error as e:
+        return [f"the regex {regex!r} does not compile ({e})"]
+    out = [f"the regex {regex!r} uses {what}, which JavaScript does not read the same way"
+           for pat, what in NOT_PORTABLE if pat.search(regex)]
+    if not isinstance(example, str):
+        return out + ["needs an example: a value the program's check accepts (the whole value matches the regex)"]
+    if length is not None and len(example) > length:
+        out.append(f"the example {example!r} is longer than the field ({length} characters)")
+    if not compiled.fullmatch(example):
+        out.append(f"the regex {regex!r} does not match the whole example {example!r} (a pattern is matched "
+                   "against the whole value)")
+    return out
+
+
 def _locate(design, name, draft):
     path = Path(design) / name
     if draft and name == "decisions.json" and not path.exists():
@@ -436,6 +471,22 @@ class Cross:
             elif (d.get("attributes") or {}).get("queue_kind") != q["kind"] or d.get("recoverable") != q["recoverable"]:
                 self.bad(qp, f"the model's queue {q['name']} is {(d.get('attributes') or {}).get('queue_kind')} with "
                              f"recoverable {d.get('recoverable')}")
+        cseen = set()
+        for i, c in enumerate(R.get("commareas") or []):
+            cp = f"resources.json/commareas/{i}"
+            self.dup(cseen, cp + "/program", "COMMAREA of", c["program"])
+            self.unit(cp + "/program", c["program"])
+            end = 0
+            for k, part in enumerate(c["parts"]):
+                pp = f"{cp}/parts/{k}"
+                if part["field"] not in self.m.ids:
+                    self.bad(pp + "/field", f"unknown model id {part['field']}")
+                elif part["field"].split("#", 1)[0] != c["program"]:
+                    self.bad(pp + "/field", f"{part['field']} is not an item of {c['program']}")
+                if part["offset"] < end:
+                    self.bad(pp + "/offset", f"the part starts at {part['offset']}, inside the part before it "
+                                             f"(which ends at {end}): the parts are laid end to end, in order")
+                end = max(end, part["offset"] + part["length"])
         model_tx = self.m.root.get("transactions") or {}
         seen = set()
         for i, t in enumerate(R.get("transactions") or []):
@@ -464,8 +515,23 @@ class Cross:
 
     def operations(self):
         """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
+        tables = {e["store"]: e for e in self.d["entities.json"]["entities"]}
+        known = set(tables) | {pa["store"] for e in tables.values() for pa in e.get("paths") or []}
         for ref, (op, o, r) in self.ops.items():
             where = f" in operation {ref}"
+            mine = {r["store"]} | {pa["store"] for pa in (tables.get(r["store"]) or {}).get("paths") or []}
+            for k, mid in enumerate(o["model_ids"]):
+                if mid in known and mid not in mine:
+                    self.bad(f"{op}/model_ids/{k}", f"{mid} is neither the store of resource {r['name']} nor a "
+                             f"path of its table")
+            accessed = set()
+            for k, st in enumerate(o.get("stores") or []):
+                sp = f"{op}/stores/{k}"
+                self.store(sp + "/store", st["store"])
+                self.dup(accessed, sp, "store access", f"{st['store']} {st['access']}", where)
+                if st["store"] not in known:
+                    self.bad(sp + "/store", f"{st['store']} has no table and is no path of one: the backend could "
+                                            f"not keep its records")
             request = set()
             for k, q in enumerate(o["request"]):
                 self.dup(request, f"{op}/request/{k}/name", "request field", q["name"], where)
@@ -487,6 +553,8 @@ class Cross:
                         if kv["key"] not in cursor:
                             self.bad(f"{op}/paging/{side}/{k}/key", f"no cursor key named {kv['key']}")
                         self.anyid(f"{op}/paging/{side}/{k}/field", kv["field"])
+                if paging.get("end_when"):
+                    self.anyid(f"{op}/paging/end_when/field", paging["end_when"]["field"])
             versions = set()
             for k, v in enumerate(o.get("version") or []):
                 self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
@@ -540,8 +608,26 @@ class Cross:
         known = program in self.m.units
         fields = self.m.program_fields(program)
         owner = f"the screens of {program}"
-        for k, x in enumerate(o["conversation"]["exchanges"]):
-            self.exchange(f"{cp}/exchanges/{k}", x, ref, o, request, cursor, replayed)
+        exchanges = o["conversation"]["exchanges"]
+        messages = {m["id"]: m for m in self.d["resources.json"]["messages"]}
+        for k, x in enumerate(exchanges):
+            xp = f"{cp}/exchanges/{k}"
+            self.exchange(xp, x, ref, o, request, cursor, replayed)
+            if x.get("confirms"):
+                if k == len(exchanges) - 1:
+                    self.bad(xp + "/confirms", "the last exchange confirms nothing: the user confirms before an "
+                                               "exchange that follows it")
+                cm = x["confirm_message"]
+                m = messages.get(cm["id"])
+                if m is None:
+                    self.bad(xp + "/confirm_message/id", f"no message named {cm['id']}")
+                elif ref not in m["operations"] or m["program"] != program:
+                    self.bad(xp + "/confirm_message/id", f"{cm['id']} is no message of {program} attached to {ref}")
+                if known:
+                    self.map_field(xp + "/confirm_message/map_field", cm["map_field"], fields, owner)
+                if m is not None and m.get("map_fields") is not None and cm["map_field"] not in m["map_fields"]:
+                    self.bad(xp + "/confirm_message/map_field", f"{cm['map_field']} is not where {cm['id']} is shown "
+                                                                f"(its field reaches {', '.join(m['map_fields']) or 'no map field'})")
         result = o["conversation"]["result"]
         tos = set()
         secret = self.password_map_field()
@@ -554,6 +640,8 @@ class Cross:
             self.dup(tos, f"{cp}/result/fields/{n}/to", "response field", f["to"])
         if known and result["message"] is not None:
             self.map_field(f"{cp}/result/message", result["message"], fields, owner)
+        if known and result.get("info_message") is not None:
+            self.map_field(f"{cp}/result/info_message", result["info_message"], fields, owner)
         nxt = result["next"]
         if isinstance(nxt, str):
             self.unit(f"{cp}/result/next", nxt)
@@ -624,6 +712,37 @@ class Cross:
                         self.bad(f"{ep}/indexes/{j}/columns/{k}", f"no column named {c}{where}")
             for j, dec in enumerate(e["decisions"]):
                 self.anyid(f"{ep}/decisions/{j}/field", dec["field"])
+        self.paths()
+
+    def paths(self):
+        """An alternate-index path reads the table through one of its indexes; its store has no table and no
+        resource of its own, and belongs to one table only."""
+        E = self.d["entities.json"]["entities"]
+        tables = {e["store"]: (k, e["table"]) for k, e in reversed(list(enumerate(E)))}
+        resources = {r["store"]: r["name"] for r in self.d["resources.json"]["resources"]}
+        seen = {}
+        for i, e in enumerate(E):
+            indexes = {ix["name"]: ix for ix in e["indexes"]}
+            for j, path in enumerate(e.get("paths") or []):
+                pp = f"entities.json/entities/{i}/paths/{j}"
+                store = path["store"]
+                self.store(pp + "/store", store)
+                if store in tables:
+                    k, t = tables[store]
+                    self.bad(pp + "/store", f"{store} has a table of its own ({t}, entities/{k}): a path's store "
+                             f"has none")
+                if store in resources:
+                    self.bad(pp + "/store", f"{store} is the store of the resource {resources[store]}: a path's "
+                             f"store has none (its reads are the table's resource's)")
+                if store in seen:
+                    self.bad(pp + "/store", f"{store} is already a path of the table {seen[store]}")
+                seen.setdefault(store, e["table"])
+                ix = indexes.get(path["index"])
+                if ix is None:
+                    self.bad(pp + "/index", f"no index named {path['index']} in table {e['table']}")
+                elif ix["unique"] != path["unique"]:
+                    self.bad(pp + "/unique", f"{json.dumps(path['unique'])} is not the index {ix['name']}'s "
+                             f"unique ({json.dumps(ix['unique'])})")
 
     def passwords(self):
         login = self.d["auth.json"]["login"]
@@ -712,7 +831,10 @@ class Cross:
             for j, u in enumerate(f.get("first_failure_only") or []):
                 if u not in f["programs"]:
                     self.bad(f"{fp}/first_failure_only/{j}", f"{u} is not one of the form's programs")
+            rule_ids = set()
             for j, r in enumerate(f["rules"]):
+                if r.get("id") is not None:
+                    self.dup(rule_ids, f"{fp}/rules/{j}/id", "rule id", r["id"], f" in form {f['name']}")
                 if r["field"] not in fields:
                     self.bad(f"{fp}/rules/{j}/field", f"no field or list column named {r['field']} in form {f['name']}")
                 if r.get("screen") is not None:
@@ -727,6 +849,30 @@ class Cross:
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
+                if r["kind"] == "pattern":
+                    sizes = [x["length"] for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
+                             if x["name"] == r["field"] and (r.get("screen") is None or x.get("screen", r["screen"])
+                                                            in (r["screen"], None))]
+                    for problem in pattern_problems(r["params"].get("regex"), r["params"].get("example"),
+                                                    max(sizes) if sizes else None):
+                        self.bad(f"{fp}/rules/{j}/params", f"form {f['name']}, field {r['field']}, pattern rule: "
+                                                           f"{problem}")
+                for k, part in enumerate((r["params"].get("parts") or []) if r["kind"] == "date" else []):
+                    if part not in fields:
+                        self.bad(f"{fp}/rules/{j}/params/parts/{k}", f"no field named {part} in form {f['name']}")
+                    elif k == 0 and part != r["field"]:
+                        self.bad(f"{fp}/rules/{j}/params/parts/0", f"the first part is the rule's field {r['field']}")
+                texts = [r["message"], *((r["params"].get("messages") or {}).values() if r["kind"] == "date" else [])]
+                holes = {n for t in texts if t for n in re.findall(r"\{([^}]+)\}", t)}
+                filled = set()
+                for k, v in enumerate(r.get("message_values") or []):
+                    filled.add(v["name"])
+                    if v["name"] not in holes:
+                        self.bad(f"{fp}/rules/{j}/message_values/{k}/name", f"no {{{v['name']}}} in the rule's messages")
+                    self.rule_lines(f"{fp}/rules/{j}/message_values/{k}/lines", v["lines"], f)
+                for n in sorted(holes - filled):
+                    self.bad(f"{fp}/rules/{j}/message", f"{{{n}}} has no message_values entry: a message the program "
+                                                        f"fills at run time is no client message")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
                     if not any(q["document"] == "screens.json" and q["path"] == pointer
@@ -735,6 +881,7 @@ class Cross:
         for i, f in enumerate(S["forms"]):
             for j, lst in enumerate(f["lists"]):
                 self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
+                self.filters(f"screens.json/forms/{i}/lists/{j}", lst, f)
             for j, n in enumerate(f["navigation"]):
                 if n["to"] not in self.form_names:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
@@ -763,6 +910,46 @@ class Cross:
                 self.bad(ap + "/form", f"no form named {a['form']}")
             elif a["entry"] not in {e["name"] for e in target["entries"]}:
                 self.bad(ap + "/entry", f"no entry named {a['entry']} in form {a['form']}")
+            for n, fl in enumerate(a.get("fill") or []):
+                if fl["column"] not in cols or fl["column"] in (a["column"], a["key_from"]):
+                    self.bad(f"{ap}/fill/{n}/column", f"{fl['column']} is no other column of the list {lst['name']}")
+                if target is not None and not any(x["name"] == fl["field"] and x["input"] for x in target["fields"]):
+                    self.bad(f"{ap}/fill/{n}/field", f"{fl['field']} is no input field of form {a['form']}")
+
+    def filters(self, lp, lst, form):
+        """A list's filters (C4): an input field of the form outside the list, filling a request field of the
+        list's operation (the one whose rows are this list) that its first exchange types into that field; lines
+        of one of the form's programs."""
+        fields = {x["name"]: x for x in form["fields"]}
+        ops = [self.ops[e["operation"]][1] for e in form["entries"] if e["operation"] in self.ops
+               and ((self.ops[e["operation"]][1].get("conversation") or {}).get("result") or {}).get("rows", {})
+               .get("list") == lst["name"]]
+        seen = set()
+        for k, flt in enumerate(lst.get("filters") or []):
+            fp = f"{lp}/filters/{k}"
+            self.dup(seen, fp + "/field", "filter", flt["field"], f" in list {lst['name']}")
+            fl = fields.get(flt["field"])
+            if fl is None or not fl["input"]:
+                self.bad(fp + "/field", f"{flt['field']} is no input field of form {form['name']} (outside the list)")
+            if not ops:
+                self.bad(fp, f"no operation of form {form['name']} lists the rows of {lst['name']}")
+            for o in ops:
+                if flt["query"] not in {q["name"] for q in o["request"]}:
+                    self.bad(fp + "/query", f"{flt['query']} is no request field of the list operation {o['name']}")
+                    continue
+                first = ((o.get("conversation") or {}).get("exchanges") or [None])[0]
+                if first is not None and fl is not None and {"map_field": fl["map_field"],
+                                                             "from": f"request.{flt['query']}"} not in [
+                        {"map_field": x["map_field"], "from": x["from"]} for x in first["fields_from"]]:
+                    self.bad(fp + "/query", f"the first exchange of {o['name']} does not type request.{flt['query']} "
+                                            f"into {fl['map_field']}")
+            self.rule_lines(fp + "/lines", flt["lines"], form)
+            for n, rid in enumerate(flt["rules"]):
+                rule = next((r for r in form["rules"] if r.get("id") == rid), None)
+                if rule is None:
+                    self.bad(f"{fp}/rules/{n}", f"no rule with the id {rid} in form {form['name']}")
+                elif rule["field"] != flt["field"]:
+                    self.bad(f"{fp}/rules/{n}", f"the rule {rid} checks {rule['field']}, not {flt['field']}")
 
     def rule_lines(self, path, lines, form):
         unit = lines["unit"]

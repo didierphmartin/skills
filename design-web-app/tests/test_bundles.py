@@ -113,14 +113,15 @@ def test_saved_answers_place(carddemo, capsys):
     code, b = bundle(CARDDEMO, design, capsys)
     assert code == 0 and b["status"] == "ALL_DONE"
     placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
-    assert placed == ["prog_COADM01C.json", "prog_COMEN01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json",
-                      "prog_COUSR01C.json", "prog_COUSR02C.json", "prog_COUSR03C.json"]
+    assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COCRDLIC.json",
+                      "prog_COCRDSLC.json", "prog_COCRDUPC.json", "prog_COMEN01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json",
+                      "prog_COUSR03C.json"]
 
 
 def test_judged_carddemo_users_resource_and_form(carddemo):
     R = carddemo["resources.json"]
-    assert [r["name"] for r in R["resources"]] == ["users"]
-    users = R["resources"][0]
+    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "users"]
+    users = R["resources"][2]
     assert users["decided_by"] == "judgment"
     assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read_for_update",
                                                        "read_for_delete", "update", "delete"]
@@ -137,7 +138,7 @@ def test_judged_carddemo_users_resource_and_form(carddemo):
     pf5 = [(k["screen"], k["target"]) for k in f["keys"] if k["aid"] == "PF5"]
     assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
     names = [x["name"] for x in carddemo["screens.json"]["forms"]]
-    assert names == ["admin_menu", "main_menu", "sign_on", "users"]
+    assert names == ["accounts", "admin_menu", "cards", "card_view", "card_update", "main_menu", "sign_on", "users"]
     menu = form(carddemo, "admin_menu")
     assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
         ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"), ("4", "users", "read_for_delete")]
@@ -156,7 +157,8 @@ def test_judged_carddemo_references_follow_the_renames(carddemo):
     assert A["login"]["form"] == "sign_on" and A["login"]["operation"] == "users.sign_on"
     admin = next(a for a in A["access"] if a["role"] == "admin")
     assert admin["forms"] == ["admin_menu", "users"]
-    assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu"]
+    assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu", "accounts", "cards",
+                                                                                   "card_view", "card_update"]
     assert "users.read_for_delete" in admin["operations"]
     access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
     assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
@@ -182,10 +184,17 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
-    assert ids == ["access_roles", "application_name", "bytes_usrsec_sec_usr_filler", "login_form", "not_available_coadm01c", "not_available_comen01c",
+    assert ids == ["access_roles", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
+                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler", "key_custdat",
+                   "login_form", "menu_option_comen01c_8",
+                   *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
+                   "not_available_coadm01c",
+                   "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
+                   "path_unique_carddat_cardaix", "path_unique_ccxref_cxacaix", "repeat_cocrdlic_crdstp",
+                   "rule_accounts_acsph1a", "rule_accounts_acsph2a", "rule_accounts_acszipc", "rule_accounts_dobyear",
                    "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
-    assert q["path"] == "/resources/0/operations/5" and q["document"] == "resources.json"
+    assert q["path"] == "/resources/2/operations/5" and q["document"] == "resources.json"
 
 
 def test_saved_answer_places_for_the_order_list(tmp_path, capsys):
@@ -211,6 +220,8 @@ def test_saved_answer_places_for_the_order_list(tmp_path, capsys):
 def test_bundle_of_the_first_program(tmp_path, capsys):
     design = discovered(CARDDEMO, tmp_path)
     code, b = bundle(CARDDEMO, design, capsys)
+    assert code == 0 and b["status"] == "BUNDLE" and b["program"] == "prog:COACTUPC"   # the first form's program
+    code, b = bundle(CARDDEMO, design, capsys, "prog:COADM01C")
     assert code == 0 and b["status"] == "BUNDLE" and b["program"] == "prog:COADM01C"
     assert "PROCESS-ENTER-KEY" in b["source"][0]["text"]
     assert b["evidence"]["ev:2b3fb170ace7"]["lines"] == [119, 162]
@@ -239,7 +250,7 @@ def test_bundle_refuses_a_placed_program(tmp_path, capsys):
     code, out = bundle(CARDDEMO, design, capsys, "prog:COADM01C")
     assert code == 1 and "already placed" in out
     code, b = bundle(CARDDEMO, design, capsys)
-    assert b["program"] == "prog:COSGN00C"
+    assert b["program"] == "prog:COACTUPC"          # the forms' order: the accounts form comes first
 
 
 # --------------------------------------------------------------------------- Review Focus 2
@@ -306,6 +317,13 @@ def _drop_evidence(a):
 
 def _other_programs_evidence(a):
     a["rules"][0]["evidence"] = ["ev:340ae4ccd2d6"]
+
+
+def _pattern(regex, example=None):
+    def edit(a):
+        a["rules"][0]["kind"] = "pattern"
+        a["rules"][0]["params"] = {"regex": regex, **({} if example is None else {"example": example})}
+    return edit
 
 
 def _unknown_field(a):
@@ -406,6 +424,13 @@ REFUSALS = {
     "rule_cites_no_evidence": (_drop_evidence, "answer/rules/0/evidence: cites no evidence"),
     "rule_cites_another_program": (_other_programs_evidence, "answer/rules/0/evidence/0: ev:340ae4ccd2d6 is no evidence of prog:COUSR01C"),
     "rule_unknown_field": (_unknown_field, "answer/rules/0/field: nosuch is no field of the form on prog:COUSR01C's screens (unknown field)"),
+    # S29: a pattern is matched against the whole value, in syntax JavaScript reads the same way, and proves itself
+    # on an example no longer than the field
+    "rule_pattern_prefix": (_pattern("^[A-Z]", "Ada"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '^[A-Z]' does not match the whole example 'Ada' (a pattern is matched against the whole value)"),
+    "rule_pattern_no_compile": (_pattern("[A-Z", "A"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '[A-Z' does not compile (unterminated character set at position 0)"),
+    "rule_pattern_not_portable": (_pattern("(?P<n>[A-Za-z]+)", "Ada"), "answer/rules/0/params: form users, field fname, pattern rule: the regex '(?P<n>[A-Za-z]+)' uses a Python named group (?P...), which JavaScript does not read the same way"),
+    "rule_pattern_no_example": (_pattern("[A-Za-z]+"), "answer/rules/0/params: form users, field fname, pattern rule: needs an example: a value the program's check accepts (the whole value matches the regex)"),
+    "rule_pattern_example_too_long": (_pattern("[A-Za-z]+", "A" * 21), f"answer/rules/0/params: form users, field fname, pattern rule: the example {'A' * 21!r} is longer than the field (20 characters)"),
     "rule_unknown_message": (_unknown_rule_message, "answer/rules/0/message: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
     "rule_dropped_message": (_dropped_rule_message, "answer/rules/0/message: message cousr01c_2 is dropped by the answer"),
     "unknown_message": (_unknown_message, "answer/messages/9/id: nosuch_1 is no message of prog:COUSR01C (unknown message)"),
@@ -423,8 +448,8 @@ REFUSALS = {
     "lines_outside": (_lines_outside, "answer/rules/0/lines: needs the check's lines {from, to} inside prog:COUSR01C (1-299)"),
     "unknown_answer_key": (_unknown_key_in_answer, "answer/notes: is not a key of the answer (references/answer.md)"),
     "rename_named_form": (_rename_named_form, "answer/form/name: the form is already named users"),
-    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/0/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
-    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/0/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
+    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
+    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
     "unknown_operation": (_unknown_operation, "answer/operations/0/operation: users.nosuch is no operation of prog:COUSR01C"),
     "question_cites_no_evidence": (_question_without_evidence, "answer/questions/0/evidence: cites no evidence"),
     "question_about_nothing": (_question_about_nothing, "answer/questions/0/about: names one operation, resource, message or form of the program (or a rule of the answer by its index)"),
@@ -461,6 +486,20 @@ def test_the_unedited_answer_places(before_cousr01c, tmp_path, capsys):
     shutil.copytree(before_cousr01c, design)
     code, out = place(CARDDEMO, design, answer("carddemo", "COUSR01C"), tmp_path, capsys)
     assert code == 0, "\n".join(out)
+
+
+def test_a_pattern_rule_with_its_example_places(before_cousr01c, tmp_path, capsys):
+    """S29: a whole-value regex in portable syntax with an example it matches, within the field, is placed with
+    its example."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cousr01c, design)
+    ans = copy.deepcopy(answer("carddemo", "COUSR01C"))
+    _pattern("^[A-Za-z ]*$", "Ada")(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    S = json.loads((design / "draft" / "screens.json").read_text())
+    placed = [r for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern" and r["field"] == "fname"]
+    assert [r["params"] for r in placed] == [{"regex": "^[A-Za-z ]*$", "example": "Ada"}]
 
 
 def test_an_answer_is_placed_once(before_cousr01c, tmp_path, capsys):
@@ -869,3 +908,111 @@ def test_the_bundle_of_a_list_with_a_selection_asks_for_row_actions(tmp_path, ca
     design = _cousr00c_up_to(tmp_path, capsys)
     code, b = bundle(CARDDEMO, design, capsys, "prog:COUSR00C")
     assert code == 0 and b["answer_template"]["row_actions"] == []
+
+
+def test_a_message_value_off_the_checks_path_is_refused(tmp_path, capsys):
+    """S12: a rule's message value must be the literal the program moves on the path to the check: 'Open Date'
+    (moved before the open date's check) is refused for the account status, and so is a literal moved nowhere."""
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COACTUPC")
+    ans = copy.deepcopy(answer("carddemo", "COACTUPC"))
+    k = next(i for i, r in enumerate(ans["rules"]) if r["field"] == "acsttus" and r["kind"] == "required")
+    ans["rules"][k]["message_values"][0].update({"value": "Open Date", "line": 1478})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and f"answer/rules/{k}/message_values/0/line: the MOVE at line 1478 does not reach the check at " \
+        f"line 1861" in "\n".join(out), out
+    ans["rules"][k]["message_values"][0].update({"value": "Account State", "line": 1472})
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any("moves no 'Account State' into WS-EDIT-VARIABLE-NAME at line 1472" in x for x in out), out
+
+
+# --------------------------------------------------------------------------- cards (Task 5): filters, fill
+
+
+@pytest.fixture(scope="module")
+def before_cocrdlic(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-cocrdlic")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "COCRDLIC":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_the_bundle_of_a_list_with_typed_inputs_asks_for_filters(before_cocrdlic, capsys):
+    code, b = bundle(CARDDEMO, before_cocrdlic, capsys, "prog:COCRDLIC")
+    assert code == 0 and b["answer_template"]["filters"] == [] and b["answer_template"]["row_actions"] == []
+    assert "kind_carddat_list" not in {q["id"] for q in b["questions"]}       # the selection column is an input
+
+
+@pytest.mark.parametrize("edit, expect", [
+    (lambda a: a["filters"][0].update(field="pageno"),
+     "answer/filters/0/field: pageno is no input field of prog:COCRDLIC's screens outside its lists"),
+    (lambda a: a["filters"][0].update(query="nothing"),
+     "answer/filters/0/query: nothing is no request field of prog:COCRDLIC's list operation"),
+    (lambda a: a["filters"][0].update(lines={"from": 1385, "to": 99999}),
+     "answer/filters/0/lines: needs the lines {from, to} where prog:COCRDLIC compares each record with the value, "
+     "inside prog:COCRDLIC (1-1459)"),
+    (lambda a: a["filters"][0].update(list="other"), "answer/filters/0/list: other is no list of the form on "
+                                                       "prog:COCRDLIC's screens"),
+    (lambda a: a["row_actions"][0].update(fill=[{"column": "crdnum", "field": "acctsid"}]),
+     "answer/row_actions/0/fill: is not a list of {column, field}: another column of the list rows and an input "
+     "field of the form cocrdslc"),
+    (lambda a: a["row_actions"][0].update(fill=[{"column": "acctno", "field": "crdname"}]),
+     "answer/row_actions/0/fill: is not a list of {column, field}: another column of the list rows and an input "
+     "field of the form cocrdslc"),
+    (lambda a: a["operations"][0]["paging"]["end_when"].update(evidence=["ev:2019c04d1c75"]),
+     "answer/operations/0/paging/end_when/evidence/0: ev:2019c04d1c75 is no evidence of prog:COCRDLIC"),
+])
+def test_a_filter_and_a_fill_are_checked(edit, expect, before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    before = digest(design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    edit(ans)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in out, "\n".join(out)
+    assert digest(design) == before
+
+
+def test_a_filter_names_the_rules_that_check_its_field(before_cocrdlic, tmp_path, capsys):
+    """S21: a filter's rules are the ids of the form's rules on its field (references): the saved answer's place
+    and stay on the list; an id no rule has, or the id of a rule on another field, is refused naming the filter."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
+    f = form(docs(design), "cards")
+    flt = {x["field"]: x["rules"] for x in f["lists"][0]["filters"]}
+    assert flt == {"acctsid": ["account_filter_digits"], "cardsid": ["card_filter_digits"]}
+    rule = next(r for r in f["rules"] if r.get("id") == "account_filter_digits")
+    assert (rule["field"], rule["kind"]) == ("acctsid", "pattern")
+
+
+@pytest.mark.parametrize("ids, expect", [
+    (["no_such_rule"], "answer/filters/0/rules/0: the filter on acctsid names the rule id 'no_such_rule', which is "
+                       "no rule of the form"),
+    (["card_filter_digits"], "answer/filters/0/rules/0: the filter on acctsid names the rule id "
+                             "'card_filter_digits', which checks cardsid, not acctsid"),
+])
+def test_a_filter_rule_id_is_checked(ids, expect, before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    before = digest(design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    ans["filters"][0]["rules"] = ids
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and expect in out, "\n".join(out)
+    assert digest(design) == before
+
+
+def test_a_filter_on_a_field_with_no_rule_has_empty_rules(before_cocrdlic, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cocrdlic, design)
+    ans = copy.deepcopy(answer("carddemo", "COCRDLIC"))
+    ans["rules"] = [r for r in ans["rules"] if r["field"] != "cardsid"]
+    ans["filters"][1]["rules"] = []
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 0, "\n".join(out)
