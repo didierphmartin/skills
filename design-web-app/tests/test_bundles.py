@@ -192,7 +192,7 @@ def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
     assert ids == ["access_roles", "add_pf5_copy_last", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
                    "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler",
-                   "job_corpt00c_step_1", "key_custdat", "login_form",
+                   "internal_reader_jobs", "job_corpt00c_step_1", "key_custdat", "login_form",
                    *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
                    "not_available_coadm01c",
                    "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
@@ -1083,6 +1083,37 @@ def test_a_typed_confirmation_is_refused_otherwise(change, problem, before_cotrn
     before = digest(design)
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and any(problem in line for line in out), out
+    assert digest(design) == before
+
+
+@pytest.fixture(scope="module")
+def before_cobil00c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-cobil00c")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "COBIL00C":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_an_operation_that_does_not_write_leaves_the_typed_confirmation_out(before_cobil00c, tmp_path, capsys):
+    """D2 (documents.md, answer.md): only a writing operation types the confirmation. COBIL00C's balance read given a
+    confirming exchange then CONFIRM = literal:Y is refused: a read leaves the field as the program finds it."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cobil00c, design)
+    ans = copy.deepcopy(answer("carddemo", "COBIL00C"))
+    read = next(o for o in ans["operations"] if o["operation"] != "accounts.action")
+    (only,) = read["conversation"]["exchanges"]
+    pay = next(o for o in ans["operations"] if o["operation"] == "accounts.action")
+    read["conversation"]["exchanges"] = [{**only, "confirms": True,
+                                          "confirm_message": pay["conversation"]["exchanges"][0]["confirm_message"]},
+                                         {**copy.deepcopy(only), "fields_from": [
+                                             *only["fields_from"], {"map_field": "CONFIRM", "from": "literal:Y"}]}]
+    before = digest(design)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any(f"{read['operation']} does not write (read): it leaves the typed confirmation CONFIRM "
+                             "out" in line for line in out), out
     assert digest(design) == before
 
 

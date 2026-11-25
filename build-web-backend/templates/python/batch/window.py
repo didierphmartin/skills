@@ -6,11 +6,12 @@
 
 `start` drains the requests in flight (every backend process sharing DATA_DIR: each keeps its count of requests
 in DATA_DIR/batch/inflight/<pid>), waiting at most BATCH_DRAIN_SECONDS (default 30): past it the start fails and the
-API stays open. New requests already get the maintenance answer while it drains. Then the window is closed: every
-API request is answered 503 {"error": "maintenance", "message": <the fixed text>} (`MESSAGE`), and the held jobs run,
-in submission order, with their store writes (batch/runner.py `run_held`); `start` returns once they ended. `end`
-opens the API again. The state is DATA_DIR/batch/window.json, so the command and the backend processes see the same
-window.
+API stays open (as it does when the process that drains dies). New requests already get the maintenance answer
+while it drains. Then the window is closed: every API request is answered 503 {"error": "maintenance", "message":
+<the fixed text>} (`MESSAGE`), and the held jobs run, in submission order, with their store writes
+(batch/runner.py `run_held`; each step at most BATCH_STEP_SECONDS); `start` returns once they ended, or opens the
+API again when running them fails. `end` opens the API again. The state is DATA_DIR/batch/window.json, so the
+command and the backend processes see the same window.
 """
 from __future__ import annotations
 
@@ -50,16 +51,22 @@ class Window:
             return {"state": OPEN, "since": None}
         key = (st.st_mtime_ns, st.st_size, st.st_ino)
         if self._cache and self._cache[0] == key:
-            return self._cache[1]
-        try:
-            value = json.loads(self._state_file.read_text())
-        except (FileNotFoundError, ValueError):
-            return {"state": OPEN, "since": None}
-        self._cache = (key, value)
+            value = self._cache[1]
+        else:
+            try:
+                value = json.loads(self._state_file.read_text())
+            except (FileNotFoundError, ValueError):
+                return {"state": OPEN, "since": None}
+            self._cache = (key, value)
+        if value.get("state") == DRAINING and value.get("pid") and not _alive(value["pid"]):
+            # the start that was draining died (killed, crashed): it never closed the API, which stays open
+            return {"state": OPEN, "since": value.get("since")}
         return value
 
     def _write(self, state: str) -> dict:
         value = {"state": state, "since": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        if state == DRAINING:
+            value["pid"] = os.getpid()
         tmp = self.root / f".window.{os.getpid()}.json"
         tmp.write_text(json.dumps(value) + "\n")
         tmp.replace(self._state_file)
@@ -134,7 +141,11 @@ class Window:
                                       "(BATCH_DRAIN_SECONDS): the batch window did not start, the API stays open")
                 time.sleep(0.05)
             state = self._write(CLOSED)
-            ran = run_held() if run_held else []
+            try:
+                ran = run_held() if run_held else []
+            except BaseException:
+                self._write(OPEN)           # the held jobs could not run: the start failed, the API opens again
+                raise
             return {**state, "ran": ran}
 
     def end(self) -> dict:

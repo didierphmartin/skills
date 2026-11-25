@@ -1,0 +1,12 @@
+{
+ "why": "a key's label says what it does: the web form has buttons, no function keys (P22)",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/0/keys/0/label",
+   "value": "PF7"
+  }
+ ],
+ "expect": "screens.json/forms/0/keys/0/label: 'PF7' names a terminal key: a key's label says what it does (the web form has buttons, no function keys)"
+}

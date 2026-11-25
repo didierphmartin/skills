@@ -35,6 +35,8 @@ SKILL = Path(__file__).resolve().parents[1]
 DOCUMENTS = ["resources.json", "entities.json", "screens.json", "auth.json", "decisions.json"]
 APPROVED = DOCUMENTS[:4]
 EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
+# a terminal key's name: PF1-PF24 or F1-F24, PA1-PA3, and ENTER or CLEAR written as the key's own name
+TERMINAL_KEY = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
 
 
 class ModelError(Exception):
@@ -886,6 +888,9 @@ class Cross:
                 elif self.ops[e["operation"]][2]["name"] != f["resource"]:
                     self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
             for j, k in enumerate(f["keys"]):
+                if TERMINAL_KEY.search(k["label"]):
+                    self.bad(f"{fp}/keys/{j}/label", f"{k['label']!r} names a terminal key: a key's label says what it "
+                                                     "does (the web form has buttons, no function keys)")
                 if k.get("screen") is not None:
                     self.form_screen(f"{fp}/keys/{j}/screen", k["screen"], f)
                 if k["does"] == "entry" and k["target"] not in entries:

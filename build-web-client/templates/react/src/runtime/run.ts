@@ -1,6 +1,6 @@
 // Running an entry: the API input from the form's values, and what the response puts back on the form.
 import type { AnyInput } from './http';
-import { routeOf, type Entry, type Form, type Operation } from './model';
+import { routeOf, type Entry, type Form, type Key, type Operation } from './model';
 import { holds } from './rules';
 
 export type Row = Record<string, string>;
@@ -165,6 +165,16 @@ export function confirmText(entry: Entry, op: Operation, fields: Record<string, 
     text = text.split(`{${v.placeholder}}`).join(chosen.literal);
   }
   return /\{[A-Za-z0-9][A-Za-z0-9_-]*\}/.test(text) ? null : text;
+}
+
+/** A program text as shown (P23): each terminal key it names ("PF5", "F5", "PF5 key") becomes the label of the
+ * button that key is bound to on the form, in quotes, since the web form has buttons, not function keys. A key no
+ * button of the form is bound to stays as written; the API's text is unchanged. */
+export function shownText(text: string, keys: Key[]): string {
+  return text.replace(/\bP?F(\d{1,2})(?: [Kk][Ee][Yy])?\b/g, (named, n: string) => {
+    const key = keys.find((k) => k.aid === `PF${Number(n)}`);
+    return key ? `'${key.label}'` : named;
+  });
 }
 
 /** The form the program went to: the response's `next` (a conditional transfer; null: it stays), else the

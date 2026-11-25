@@ -29,6 +29,10 @@ async function fits(page: Page) {
   const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(width);
   for (const name of S.map_names) await expect(page.getByText(name, { exact: true }), name).toHaveCount(0);
+  // P22: no function key shown, on a button or anywhere else (a key legend of the screen is never rendered)
+  await expect(page.locator('kbd')).toHaveCount(0);
+  await expect(page.locator('body'), 'no function key')
+    .not.toContainText(/\b(?:P?F\d{1,2}|PA[1-3])\b|\b(?:ENTER|CLEAR)=/);
 }
 
 const field = (page: Page, name: string) => page.locator(`[name="${name.toLowerCase()}"]`);
@@ -60,7 +64,7 @@ async function signOn(page: Page, who: Input, form: string): Promise<string> {
 }
 
 async function signOff(page: Page) {
-  await page.getByRole('button', { name: 'F3 Sign off' }).click();
+  await page.getByRole('region').getByRole('button', { name: 'Sign off' }).click();  // the form's key
   await expect(page).toHaveURL(/\/sign_on$/);
 }
 
@@ -108,7 +112,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   for (const name of Object.keys(S.view.shown).filter((n) => !(n in S.view.input)))
     await expect(field(page, name), `${name} is shown only`).toHaveAttribute('readonly', '');
   await fits(page);
-  await button(page, 'F3 Back').click();
+  await button(page, 'Back').click();
   await expect(page).toHaveURL(new RegExp(`/${S.regular_form}$`));
 
   // ---- the account update: read, change a field, the program's confirmation, save, the saved value
@@ -126,15 +130,16 @@ test('a regular user views and updates an account and its cards; the admin is no
   await fits(page);
   await type(page, S.change);
   // the confirmation step: Cancel sends nothing
-  await button(page, 'F5 Save').click();
+  await button(page, 'Save').click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText(S.confirm);
+  await expect(dialog, 'a key the program names shows as its button').not.toContainText(/\bP?F\d{1,2}\b/);
   await fits(page);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   expect(puts, 'Cancel sent nothing').toEqual([]);
   // confirmed: one PUT, the program's information line, the saved value
-  await button(page, 'F5 Save').click();
+  await button(page, 'Save').click();
   let saved = answer(page, 'PUT', new RegExp(`^${S.accounts_api}/${S.fetch.input.ACCTSID}$`));
   await dialog.getByRole('button', { name: /Save/ }).click();
   expect((await saved).status()).toBe(200);
@@ -161,7 +166,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   await expect(field(page, S.other.field)).toHaveValue(S.fetch.shown[S.other.field]);
   const back = Object.fromEntries(Object.keys(S.change).map((k) => [k, S.fetch.shown[k]]));
   await type(page, back);
-  await button(page, 'F5 Save').click();
+  await button(page, 'Save').click();
   saved = answer(page, 'PUT', new RegExp(`^${S.accounts_api}/${key}$`));
   await dialog.getByRole('button', { name: /Save/ }).click();
   expect((await saved).status()).toBe(200);
@@ -172,7 +177,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   await fetchAccount();
   expect(amount(await field(page, S.other.field).inputValue())).toBe(amount(S.other.column_value));
   for (const k of Object.keys(S.change)) await expect(field(page, k)).toHaveValue(S.saved.shown[k]);
-  await button(page, 'F3 Back').click();
+  await button(page, 'Back').click();
   await expect(page).toHaveURL(new RegExp(`/${S.regular_form}$`));
 
   // ---- the card list: the first page, forward and back, a filter by account
@@ -182,17 +187,17 @@ test('a regular user views and updates an account and its cards; the admin is no
   await expect.poll(() => rowsShown(page, S.first_page)).toEqual(S.first_page);
   await expect(status(page)).toContainText(S.first_info);
   await expect(page.getByRole('search', { name: 'Filters' })).toBeVisible();
-  await expect(button(page, 'F7 Previous')).toBeDisabled();
+  await expect(button(page, 'Previous')).toBeDisabled();
   await fits(page);
-  await button(page, 'F8 Next').click();
+  await button(page, 'Next').click();
   await expect(status(page)).toContainText(S.next_message);
   await expect.poll(() => rowsShown(page, S.next_page)).toEqual(S.next_page);
-  await expect(button(page, 'F8 Next')).toBeDisabled();
+  await expect(button(page, 'Next')).toBeDisabled();
   await fits(page);
-  await button(page, 'F7 Previous').click();
+  await button(page, 'Previous').click();
   await expect(status(page)).toContainText(S.previous_message);
   await expect.poll(() => rowsShown(page, S.previous_page)).toEqual(S.previous_page);
-  await expect(button(page, 'F7 Previous')).toBeDisabled();
+  await expect(button(page, 'Previous')).toBeDisabled();
   await type(page, S.filter);
   const filtered = answer(page, 'GET', new RegExp(`^${S.cards_api}$`));
   await button(page, 'Search').click();
@@ -215,7 +220,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   for (const name of Object.keys(S.card_view.shown).filter((n) => !(n in S.card_view.key)))
     await expect(field(page, name), `${name} is shown only`).toHaveAttribute('readonly', '');
   await fits(page);
-  await button(page, 'F3 Back').click();
+  await button(page, 'Back').click();
 
   // ---- U: the card's update, an invalid expiry month first (the client's message, no call), then a valid one
   await expect(page).toHaveURL(new RegExp(`/${S.cards_form}(/list)?$`));
@@ -231,7 +236,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   await fits(page);
   const before = puts.length;
   await type(page, S.bad_month);
-  await button(page, 'F5 Save').click();
+  await button(page, 'Save').click();
   const month = Object.keys(S.bad_month)[0];
   await expect(field(page, month)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText(S.bad_month_message)).toBeVisible();
@@ -239,7 +244,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   expect(puts.length, 'the client refused it before any call').toBe(before);
   await fits(page);
   await type(page, S.good_month);
-  await button(page, 'F5 Save').click();
+  await button(page, 'Save').click();
   await expect(dialog).toContainText(S.card_confirm);
   saved = answer(page, 'PUT', new RegExp(`^${S.cards_api}/${S.card_fetch.key.CARDSID}$`));
   await dialog.getByRole('button', { name: /Save/ }).click();
@@ -253,7 +258,7 @@ test('a regular user views and updates an account and its cards; the admin is no
   await button(page, 'View').click();
   expect((await read).status()).toBe(200);
   await shows(page, S.good_month);
-  await button(page, 'F3 Back').click();
+  await button(page, 'Back').click();
   await signOff(page);
 
   // ---- the admin (R12): no account or card form offered, their routes go to the admin's start form, 403

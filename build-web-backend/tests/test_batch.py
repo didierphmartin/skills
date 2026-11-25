@@ -576,6 +576,118 @@ out["count"] = len(rows("file:CCXREF"))
     assert got["row"] == "999999999" and got["count"] == 50
 
 
+def test_every_step_runs_and_keeps_what_it_wrote_whatever_the_condition_codes(venv, carddemo_jobs, tmp_path):
+    """P24, z/OS without COND: a REPRO into a key-sequenced data set that already holds one of its keys ends with
+    condition code 8 (IDC3316I) and keeps the 49 records it inserted (VSAM is not transactional); the next step
+    runs, and reads them."""
+    f = inputs(tmp_path)
+    jcl = ["//DUP JOB 'DUP'", "//STEP1 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*",
+           "//IN DD DISP=SHR,DSN=TEST.XREF.SEQ", "//KS DD DISP=OLD,DSN=TEST.XREF.KSDS",
+           "//SYSIN DD *", "  REPRO INFILE(IN) OUTFILE(KS)", "/*",
+           "//STEP2 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*", "//KS DD DISP=SHR,DSN=TEST.XREF.KSDS",
+           "//OUT DD DISP=(NEW,CATLG,DELETE),DSN=TEST.XREF.COPY,", "// DCB=(LRECL=50,RECFM=FB)",
+           "//SYSIN DD *", "  REPRO INFILE(KS) OUTFILE(OUT)", "/*", "/*EOF"]
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, OWN + f"""
+define("dup", [{{"name": "STEP1", "run": "utility:repro"}}, {{"name": "STEP2", "run": "utility:repro"}}],
+       [("TEST.XREF.SEQ", "catalog"), ("TEST.XREF.KSDS", "catalog"), ("TEST.XREF.COPY", "catalog")])
+catalog_lines("TEST.XREF.SEQ", {f["xref"]!r}, 50)
+first = r.catalog.read("TEST.XREF.SEQ").records[0]
+r.catalog.write("TEST.XREF.KSDS", _datasets.Dataset(lrecl=50, records=[first], org="indexed", key=(0, 16)))
+done = wait(submit_jcl("dup", {jcl!r}), U)
+out["job"] = [done["status"], codes(done), done["error"]]
+out["ksds"] = len(r.catalog.read("TEST.XREF.KSDS").records)
+out["copy"] = len(r.catalog.read("TEST.XREF.COPY").records)
+out["sysprint"] = output(done["id"], "STEP1.SYSPRINT", U)[1]
+""")
+    assert got["job"] == ["ended", ["8", "0"], None], got["job"]
+    assert "IDC3316I" in got["sysprint"]
+    assert got["ksds"] == 50 and got["copy"] == 50
+
+
+def test_a_held_job_finds_the_data_sets_its_earlier_steps_deleted_or_rewrote(venv, carddemo_jobs, tmp_path,
+                                                                             database):
+    """Outside a window, step 1 copies TEST.SRC over the existing TEST.KEEP and deletes TEST.SRC (DISP=(OLD,DELETE));
+    step 2 writes a store, so the job is held: both data sets are put back as they were (from the job's undo/
+    folder). The window runs the job from its first step, which finds its input: the job ends, TEST.KEEP holds
+    TEST.SRC's records and TEST.SRC is gone."""
+    f = inputs(tmp_path)
+    jcl = ["//MV JOB 'MOVE'", "//STEP1 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*",
+           "//SRC DD DISP=(OLD,DELETE),DSN=TEST.SRC", "//KEEP DD DISP=OLD,DSN=TEST.KEEP",
+           "//SYSIN DD *", "  REPRO INFILE(SRC) OUTFILE(KEEP)", "/*",
+           "//STEP2 EXEC PGM=IDCAMS", "//SYSPRINT DD SYSOUT=*", "//IN DD DISP=SHR,DSN=TEST.XREF.SEQ",
+           "//XST DD DISP=OLD,DSN=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+           "//SYSIN DD *", "  REPRO INFILE(IN) OUTFILE(XST)", "/*", "/*EOF"]
+    got = run(venv, carddemo_jobs, database, tmp_path, OWN + f"""
+define("move", [{{"name": "STEP1", "run": "utility:repro"}}, {{"name": "STEP2", "run": "utility:repro"}}],
+       [("TEST.SRC", "catalog"), ("TEST.KEEP", "catalog"), ("TEST.XREF.SEQ", "catalog"),
+        ("AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS", "store:file:CCXREF")])
+catalog_lines("TEST.XREF.SEQ", {f["xref"]!r}, 50)
+src = [(b"SOURCE RECORD %02d" % i).ljust(50) for i in range(3)]
+r.catalog.write("TEST.SRC", _datasets.Dataset(lrecl=50, records=src))
+r.catalog.write("TEST.KEEP", _datasets.Dataset(lrecl=50, records=[b"OLD".ljust(50)]))
+jid = submit_jcl("move", {jcl!r})
+held = wait(jid, U)
+read = lambda n: [x.decode() for x in r.catalog.read(n).records] if r.catalog.exists(n) else None
+out["held"] = [held["status"], codes(held), read("TEST.SRC"), read("TEST.KEEP"),
+               (r.store.dir(jid) / "undo").exists()]
+out["start"] = window("start")
+out["end"] = window("end")
+done = api.get("/jobs/" + jid, headers=U).json()
+out["done"] = [done["status"], codes(done), done["error"], read("TEST.SRC"), read("TEST.KEEP"),
+               (r.store.dir(jid) / "undo").exists(), len(rows("file:CCXREF"))]
+""", BATCH_WINDOW_TOKEN=TOKEN)
+    src = [f"SOURCE RECORD {i:02d}".ljust(50) for i in range(3)]
+    assert got["held"] == ["held", [None, None], src, ["OLD".ljust(50)], False], got["held"]
+    assert got["start"][0] == 200 and got["end"][1]["state"] == "open"
+    assert got["done"] == ["ended", ["0", "0"], None, None, src, False, 50], got["done"]
+
+
+def test_a_step_running_too_long_is_stopped_and_named(venv, carddemo_jobs, tmp_path):
+    """BATCH_STEP_SECONDS: a program step still running past it is stopped; the job ends with an error naming the
+    step and the setting, the step without a condition code."""
+    f = inputs(tmp_path)
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, f"""
+load_all({f!r})
+import subprocess
+real = subprocess.run
+def slow(args, **kw):
+    if args[1:] == ["-m", "batch.step"]:
+        args = [args[0], "-c", "import time; time.sleep(30)"]
+    return real(args, **kw)
+_runner.subprocess.run = slow
+jid = submit({{"monthly": "X"}})[1]["job_id"]
+done = wait(jid, U)
+out["job"] = [done["status"], codes(done), done["error"]]
+""", clock=JULY, BATCH_STEP_SECONDS="1")
+    status, cc, error = got["job"]
+    assert status == "ended" and cc == ["0", "0", None], got["job"]
+    assert error["statement"] == "STEP10.STEP10R"
+    assert "ran longer than 1 seconds (BATCH_STEP_SECONDS): it was stopped" in error["reason"]
+
+
+def test_a_window_start_that_fails_or_dies_leaves_the_api_open(venv, carddemo_jobs, tmp_path):
+    """A start whose held jobs cannot run (the runner fails) opens the API again and fails; a start whose process died
+    while it drained (its state left `draining`) never closed the API: it reads as open."""
+    got = run(venv, carddemo_jobs, f"sqlite:///{tmp_path / 'app.db'}", tmp_path, """
+from batch import window as _window
+w = _window.Window(_runner.get().data_dir)
+def broken():
+    raise RuntimeError("the runner broke")
+try:
+    w.start(1, broken)
+except RuntimeError as e:
+    out["failed"] = str(e)
+out["after_failure"] = [w.status()["state"], api.get("/jobs", headers=U).status_code]
+gone = _sp.Popen([_sys.executable, "-c", "pass"])
+gone.wait()
+(w.root / "window.json").write_text(json.dumps({"state": "draining", "since": "then", "pid": gone.pid}))
+out["after_death"] = [w.status()["state"], api.get("/jobs", headers=U).status_code]
+""")
+    assert got["failed"] == "the runner broke"
+    assert got["after_failure"] == ["open", 200]
+    assert got["after_death"] == ["open", 200]
+
+
 def test_a_step_sees_none_of_the_backends_secrets(venv, carddemo_jobs, tmp_path):
     """A program step's process gets PATH, the locale, its DDs, its spec and the clock; never JWT_SECRET,
     BATCH_WINDOW_TOKEN, DATABASE_URL or another setting of the backend."""

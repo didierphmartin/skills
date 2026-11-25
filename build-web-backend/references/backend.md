@@ -352,7 +352,7 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | `SESSION_IDLE_SECONDS` | 3600 | a session's TS / TD queues are dropped once it is idle this long |
 | `SESSION_LIMIT` | 10000 | at most this many sessions' queues are kept (the least recently used go first) |
 | `RUNTIME_CLOCK` | none (the real clock) | `YYYY/MM/DD HH:MM:SS`, local time of the server's `TZ`: the time every task runs at (D7; another form stops the start, `RUNTIME_CLOCK: ...`); the batch programs run at it too |
-| `DATA_DIR`, `BATCH_DRAIN_SECONDS`, `BATCH_WINDOW_TOKEN`, `BATCH_CC_LIMIT` | see references/batch.md | the job runner and the batch window |
+| `DATA_DIR`, `BATCH_DRAIN_SECONDS`, `BATCH_WINDOW_TOKEN`, `BATCH_STEP_SECONDS` | see references/batch.md | the job runner and the batch window |
 
 While the batch window is closing or closed (references/batch.md) every request is answered `503 {"error":
 "maintenance", "message": ...}` (not the Error body: the window's own answer).

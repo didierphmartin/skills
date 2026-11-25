@@ -900,6 +900,11 @@ class Placement:
         typed = [(i, f.get("from")) for i, e in enumerate(exchanges) if isinstance(e, dict)
                  for f in e.get("fields_from") or [] if isinstance(f, dict) and f.get("map_field") == tc["map_field"]]
         want = [f"literal:{v}" for v in tc["values"]]
+        if typed and kind not in self.WRITING_KINDS:
+            self.bad(f"{w}/conversation/exchanges/{typed[0][0]}/fields_from",
+                     f"{ref} does not write ({kind}): it leaves the typed confirmation {tc['map_field']} out (lines "
+                     f"{tc['lines']['from']}-{tc['lines']['to']}), as the program finds it")
+            return
         for i, src in typed:
             if src not in want:
                 self.bad(f"{w}/conversation/exchanges/{i}/fields_from",

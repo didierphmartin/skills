@@ -22,8 +22,8 @@ BATCH_DRAIN_SECONDS  how long the start of a batch window waits for the requests
                  window does not start and the API stays open)
 BATCH_WINDOW_TOKEN   the token POST /admin/batch-window needs (Authorization: Bearer <token>); unset: the endpoint is
                  off (the operator's command `python -m app.batch window ...` still works)
-BATCH_CC_LIMIT   the highest condition code a job step may end with and have what it wrote kept (default 4: a
-                 warning); past it the step's writes are not kept and the job ends there
+BATCH_STEP_SECONDS   how long a job step's program may run, in seconds (default 3600); past it the program is
+                 stopped and the job ends abnormally, naming the step
 """
 import datetime as _dt
 import hashlib
@@ -52,7 +52,7 @@ class Settings:
     DATA_DIR: str = ""
     BATCH_DRAIN_SECONDS: int = 30
     BATCH_WINDOW_TOKEN: str = ""
-    BATCH_CC_LIMIT: int = 4
+    BATCH_STEP_SECONDS: int = 3600
 
 
 def load() -> Settings:
@@ -76,7 +76,7 @@ def load() -> Settings:
                     DATA_DIR=os.environ.get("DATA_DIR", "").strip() or str(PROJECT / "var"),
                     BATCH_DRAIN_SECONDS=_whole("BATCH_DRAIN_SECONDS", 30),
                     BATCH_WINDOW_TOKEN=os.environ.get("BATCH_WINDOW_TOKEN", "").strip(),
-                    BATCH_CC_LIMIT=_whole("BATCH_CC_LIMIT", 4))
+                    BATCH_STEP_SECONDS=_positive("BATCH_STEP_SECONDS", 3600))
 
 
 CLOCK_FORMAT = "%Y/%m/%d %H:%M:%S"

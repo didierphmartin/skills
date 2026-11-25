@@ -26,6 +26,10 @@ async function fits(page: Page) {
   const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(width);
   for (const name of S.map_names) await expect(page.getByText(name, { exact: true }), name).toHaveCount(0);
+  // P22: no function key shown, on a button or anywhere else (a key legend of the screen is never rendered)
+  await expect(page.locator('kbd')).toHaveCount(0);
+  await expect(page.locator('body'), 'no function key')
+    .not.toContainText(/\b(?:P?F\d{1,2}|PA[1-3])\b|\b(?:ENTER|CLEAR)=/);
 }
 
 /** Each map field of a case's input typed into the form field of that name. */
@@ -48,7 +52,7 @@ async function signOn(page: Page, who: Input, form: string): Promise<string> {
 }
 
 async function signOff(page: Page) {
-  await page.getByRole('button', { name: 'F3 Sign off' }).click();
+  await page.getByRole('region').getByRole('button', { name: 'Sign off' }).click();  // the form's key
   await expect(page).toHaveURL(/\/sign_on$/);
 }
 
@@ -76,12 +80,12 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   const [page1, page2] = pages(S.users);
   await openList(page, S.users, () => page.getByRole('link', { name: 'User List (Security)' }).click());
   await fits(page);
-  await expect(page.getByRole('button', { name: 'F7 Previous page' })).toBeDisabled();
-  await page.getByRole('button', { name: 'F8 Next page' }).click();
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Next page' }).click();
   await expect(status(page)).toHaveText(S.next_message);
   await expect.poll(() => userIds(page)).toEqual(page2);
-  await expect(page.getByRole('button', { name: 'F8 Next page' })).toBeDisabled();
-  await page.getByRole('button', { name: 'F7 Previous page' }).click();
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Previous page' }).click();
   await expect(status(page)).toHaveText(S.previous_message);
   await expect.poll(() => userIds(page)).toEqual(page1);
 
@@ -105,7 +109,7 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   const at = pages(added).findIndex((p) => p.includes(S.add.USERID));
   expect(at).toBeGreaterThanOrEqual(0);
   for (let k = 1; k <= at; k++) {
-    await page.getByRole('button', { name: 'F8 Next page' }).click();
+    await page.getByRole('button', { name: 'Next page' }).click();
     await expect.poll(() => userIds(page)).toEqual(pages(added)[k]);
   }
   expect(await userIds(page)).toContain(S.add.USERID);
@@ -121,9 +125,9 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   await expect(page.getByLabel('Password')).toHaveAttribute('type', 'password');
   await type(page, S.edit);
   await fits(page);
-  await page.getByRole('button', { name: 'F5 Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status(page)).toHaveText(S.edit_message);
-  await page.getByRole('button', { name: 'F12 Cancel' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(new RegExp(`/${S.admin_form}$`));
   await signOff(page);
 
@@ -142,13 +146,13 @@ test('the admin manages users; a regular user is not offered them', async ({ pag
   // the delete program's own read (R36): its message, not the update program's
   await expect(status(page)).toHaveText(S.delete_read_message);
   await fits(page);
-  await page.getByRole('button', { name: 'F5 Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(status(page)).toHaveText(S.delete_message);
   const listed = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/users(\?|$)/.test(r.url()));
   await page.getByRole('link', { name: 'List', exact: true }).click();
   await listed;
   await expect.poll(() => userIds(page)).toEqual(pages(added.filter((id) => id !== S.delete))[0]);
-  await page.getByRole('button', { name: 'F3 Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(new RegExp(`/${S.admin_form}$`));
   await signOff(page);
 

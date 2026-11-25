@@ -541,6 +541,21 @@ def test_names_titles_labels_and_keys_are_a_question(carddemo):
         q["id"][len("name_form_"):] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("name_form_")}
 
 
+def test_a_key_its_screens_show_no_legend_for_gets_an_action_word_never_its_own_name(carddemo):
+    """P22: the web form has no function keys, so a key's label is never its name (PF7, CLEAR): a key the screens
+    show no legend for is labelled with the action word of what it does, and the form's name question says so."""
+    aid = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
+    forms = carddemo["screens.json"]["forms"]
+    assert not [(f["name"], k["aid"], k["label"]) for f in forms for k in f["keys"] if aid.search(k["label"])]
+    proposed = [(f, k) for f in forms for k in f["keys"] if k["label"] == discover.PROPOSED_LABEL]
+    assert proposed                                    # the fixture has keys its screens give no legend for
+    f, k = proposed[0]
+    q = question(carddemo, f"name_form_{f['name']}")
+    assert q["proposal"]["keys"][k["aid"]] == {"label": "Continue", "does": "submit"}
+    assert "show no legend for " in q["question"] and k["aid"] in q["question"] and "action words" in q["question"]
+    assert "_proposed" not in json.dumps(carddemo["screens.json"])
+
+
 def test_labels_lose_the_trailing_colon():
     assert discover.clean_label("User ID     :") == "User ID"
     assert discover.clean_label("  First   Name: ") == "First Name"
@@ -550,6 +565,9 @@ def test_labels_lose_the_trailing_colon():
 def test_key_legend_keeps_pa_keys():
     assert discover.key_legend("ENTER=Sign-on  F3=Exit  PA1=Cancel  PF12=Back") == [
         ("ENTER", "Sign-on"), ("PF3", "Exit"), ("PA1", "Cancel"), ("PF12", "Back")]
+    # one space between two keys: a label stops at the next key's `<key>=`
+    assert discover.key_legend("F3=Exit F7=Backward  F8=Forward") == [
+        ("PF3", "Exit"), ("PF7", "Backward"), ("PF8", "Forward")]
 
 
 def test_browse_without_selection_is_a_proposed_list(orders):
@@ -1363,7 +1381,9 @@ def _jobs_resource(docs):
 
 def test_writeq_td_to_the_internal_reader_is_a_submission(carddemo):
     """D4: CORPT00C's only store command is WRITEQ TD QUEUE('JOBS') (CORPT00C.cbl 515-523), and the model defines
-    JOBS as an extrapartition queue to the internal reader (CSD TYPE(EXTRA) DDNAME(INREADER)). Its request is the
+    JOBS as an extrapartition queue (CSD TYPE(EXTRA) DDNAME(INREADER)); no JCL member of the model writes that DD
+    SYSOUT=(class,INTRDR), but the template CORPT00C writes there starts with a JOB statement, so the queue is the
+    internal reader by a question (proposed yes, the JOB line as evidence). Its request is the
     action `submit` on a `jobs` resource whose store is the queue (no key: a submission is never read back by key);
     jobs[] records the template (the program's JOB-DATA lines, which JOB-LINES redefines), the procedures the template
     calls with the model's statements, the steps and the datasets. CONFIRM is the typed confirmation (D2: blank asks,
@@ -1394,6 +1414,11 @@ def test_writeq_td_to_the_internal_reader_is_a_submission(carddemo):
     assert f["resource"] == "jobs" and f["entries"] == [{"name": "submit", "kind": "action",
                                                           "operation": "jobs.submit"}]
     assert "confirm" not in {x["name"] for x in f["fields"]}
+    q = question(carddemo, "internal_reader_jobs")
+    assert (q["kind"], q["document"], q["path"]) == ("other", "resources.json", "/jobs/0/queue")
+    assert q["proposal"] == {"queue": "JOBS", "internal_reader": True}
+    assert "JOB statement" in q["question"] and "DD INREADER" in q["question"] and q["evidence"]
+    assert {"prog:CORPT00C", "queue:JOBS"} <= set(q["model_ids"])
     # IDCAMS's commands are in a SYSIN data set the model does not hold: REPRO is proposed, with a question
     q = question(carddemo, "job_corpt00c_step_1")
     assert (q["path"], q["proposal"]) == ("/jobs/0/steps/0/run", "utility:repro")
@@ -1402,20 +1427,48 @@ def test_writeq_td_to_the_internal_reader_is_a_submission(carddemo):
                 and x["id"] != "job_corpt00c_step_1"]
 
 
-def test_a_queue_that_is_not_the_internal_reader_is_no_submission(tmp_path, capsys):
-    """The same program writing to an extrapartition queue whose DD is not the internal reader submits nothing: no
-    jobs, no operation (the form stays a form with no resource)."""
+def _queue_model(tmp_path, edit):
     import shutil
     m = tmp_path / "model"
     shutil.copytree(CARDDEMO / "model", m)
     mj = json.loads((m / "model.json").read_text())
-    mj["definitions"]["queue"]["JOBS"]["attributes"]["ddname"] = "PRINTER"
+    edit(mj["definitions"])
     (m / "model.json").write_text(json.dumps(mj))
+    return m
+
+
+def test_a_queue_that_is_not_extrapartition_is_no_submission(tmp_path, capsys):
+    """The same program writing to an intrapartition queue submits nothing: no jobs, no operation (the form stays a
+    form with no resource)."""
+    m = _queue_model(tmp_path, lambda d: d["queue"]["JOBS"]["attributes"].update(dest_type="intrapartition"))
     code, out, docs = run(CARDDEMO, tmp_path, capsys, model=m, batch=BATCH)
     assert code == 0, out
     assert not docs["resources.json"].get("jobs")
     assert not any(r["store"].startswith("queue:") for r in docs["resources.json"]["resources"])
     assert form(docs, "corpt00c")["resource"] is None
+    assert not [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("internal_reader_")]
+
+
+def test_the_internal_reader_is_known_by_its_dd_or_asked_never_by_a_dd_name(tmp_path, capsys):
+    """No DD name is the internal reader's by itself: whatever the queue's DD is called, a job written to it is a
+    submission with the question; a DD a JCL member of the model writes SYSOUT=(class,INTRDR) is the internal reader
+    with no question."""
+    m = _queue_model(tmp_path / "a", lambda d: d["queue"]["JOBS"]["attributes"].update(ddname="ANYDD"))
+    code, out, docs = run(CARDDEMO, tmp_path / "a", capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    assert [j["queue"] for j in docs["resources.json"]["jobs"]] == ["JOBS"]
+    assert "DD ANYDD" in question(docs, "internal_reader_jobs")["question"]
+
+    def intrdr(d):
+        d["queue"]["JOBS"]["attributes"]["ddname"] = "ANYDD"
+        job = next(iter(d["job"].values()))
+        job["statements"].append({"kind": "dd", "name": "ANYDD", "operands": {"SYSOUT": "(A,INTRDR)"},
+                                  "positional": [], "line": 99, "end_line": 99})
+    m = _queue_model(tmp_path / "b", intrdr)
+    code, out, docs = run(CARDDEMO, tmp_path / "b", capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    assert [j["queue"] for j in docs["resources.json"]["jobs"]] == ["JOBS"]
+    assert not [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("internal_reader_")]
 
 
 def test_a_job_step_program_not_converted_is_refused_with_a_question(tmp_path, capsys):

@@ -11,15 +11,18 @@ end, `ended` with each step's condition code, `held`, `jcl_error`).
 A step: its DD statements allocated (batch/datasets.py: an online store's table, the catalog, in-stream data,
 SYSOUT, DUMMY / NULLFILE), then the program (the converted batch project's, one process per step: batch/step.py,
 with DD_<name> for each DD and the backend's clock, RUNTIME_CLOCK, D7) or the utility (batch/utilities.py); at its
-end, when its condition code is within the job's limit (BATCH_CC_LIMIT, default 4), what it wrote is kept: the
-store records in one database transaction, then the catalog's new data sets and generations (each written whole),
-the SYSOUT and output data sets copied to the job's outputs. Past the limit nothing it wrote is kept (the database
-transaction rolled back, no data set cataloged) and the job ends there. Nothing is half-written.
+end, what it wrote is kept, whatever its condition code: the store records in one database transaction, then the
+catalog's data sets and generations (each written whole), the SYSOUT and output data sets copied to the job's
+outputs. Every step runs, whatever the condition codes of the steps before it, as z/OS runs a job whose statements
+have no COND (the runner refuses COND and IF/THEN); only an abnormal end (an exception of the converted code, a
+program running longer than BATCH_STEP_SECONDS, a JCL error) ends the job before its last step, and the step it
+stops keeps nothing.
 
 A job reads the stores from one snapshot taken when it starts (every store-bound data set it allocates, exported
 in one database transaction), so the online updates it runs beside do not mix into it. A step that writes a store
 (REPRO into it, a program opening it for output) outside a batch window stops the job: what its earlier steps
-cataloged is removed and the job waits, `held`, to run again from its first step, in submission order, when a
+cataloged is removed, the catalog data sets they deleted or rewrote are put back (each kept in the job's undo/
+folder before it changed), and the job waits, `held`, to run again from its first step, in submission order, when a
 window starts (batch/window.py); inside the window the step's store writes are applied at its end. Jobs run one at
 a time (`Jobs.running`, a lock file held for the whole run, shared by every process using DATA_DIR).
 
@@ -221,12 +224,6 @@ class Runner:
         self._entities = None
         self._engine = None
 
-    @property
-    def limit(self) -> int:
-        """The highest condition code whose step's writes are kept (BATCH_CC_LIMIT)."""
-        from app import settings
-        return settings.get().BATCH_CC_LIMIT
-
     # -- the database ----------------------------------------------------------------------------------------
     def entities(self) -> dict:
         if self._entities is None:
@@ -412,9 +409,6 @@ class Runner:
                     return
                 j["steps"][i]["condition_code"] = cc
                 self._save(j)
-                if cc > self.limit:
-                    self._end(j, "ended", None)
-                    return
             self._end(j, "ended", None)
         except JclError as e:
             self._end(j, "jcl_error", {"statement": e.statement, "reason": e.reason})
@@ -430,6 +424,9 @@ class Runner:
             self.store.save(j)
 
     def _end(self, j: dict, status: str, error: dict | None) -> None:
+        if status != "held":
+            remove(self.store.dir(j["id"]) / "undo")    # the job ended: what it changed stays changed
+            j["undo"] = []
         j["status"], j["error"], j["pid"] = status, error, None
         if j.get("ran"):
             j["ran"][1] = time.time()
@@ -441,10 +438,14 @@ class Runner:
         then (what the online updates changed in between is read again, never overwritten from an older read)."""
         for name, gen in reversed(j.get("made") or []):
             self.catalog.delete(name, gen)
+        undo = Catalog(self.store.dir(j["id"]) / "undo")
+        for k, (name, gen) in enumerate(j.get("undo") or []):
+            self.catalog.write(name, undo.read(_undo_name(k)), gen)
+        remove(undo.root)
         d = self.store.dir(j["id"]) / "outputs"
         for o in j["outputs"]:
             (d / o["file"]).unlink(missing_ok=True)
-        j["outputs"], j["gdg"], j["made"] = [], {}, []
+        j["outputs"], j["gdg"], j["made"], j["undo"] = [], {}, [], []
         for st in j["steps"]:
             st["condition_code"] = None
 
@@ -503,14 +504,9 @@ class Runner:
                 cc = self._dfsort(ctx, step, allocs)
             else:
                 cc = self._program(ctx, step, allocs, work)
-            if cc > self.limit:
-                if ctx.session is not None:
-                    ctx.session.rollback()
-                self._keep_sysout(j, step, allocs)
-                return cc
             if ctx.session is not None:
                 ctx.session.commit()
-            self._keep(j, step, allocs)
+            self._keep(j, step, allocs, undo=not ctx.in_window)
             return cc
         except BaseException:
             if ctx.session is not None:
@@ -619,13 +615,9 @@ class Runner:
         (d / f).write_bytes(content)
         j["outputs"] = [o for o in j["outputs"] if o["file"] != f] + [{"dd": dd, "step": step.name, "file": f}]
 
-    def _keep_sysout(self, j: dict, step: jcl.Step, allocs: dict) -> None:
-        for name, a in allocs.items():
-            if a.kind == "sysout":
-                self._out_file(j, step, name, a.text)
-        self._save(j)
-
-    def _keep(self, j: dict, step: jcl.Step, allocs: dict) -> None:
+    def _keep(self, j: dict, step: jcl.Step, allocs: dict, undo: bool) -> None:
+        """What the step wrote, kept; outside a window (`undo`) each catalog data set it deletes or rewrites is first
+        kept in the job's undo/ folder, so a later hold can put it back."""
         for name, a in allocs.items():
             if a.kind == "sysout":
                 self._out_file(j, step, name, a.text)
@@ -634,6 +626,9 @@ class Runner:
                     a.written = Dataset(lrecl=a.data.lrecl, records=list(a.keyed.values()), org="indexed",
                                         key=a.data.key)
                     sort_indexed(a.written, self._order)
+                changes = a.status != "NEW" and (a.normal == "DELETE" or a.written is not None)
+                if undo and changes:
+                    self._keep_for_undo(j, a)
                 if a.written is not None:
                     if a.normal != "DELETE":
                         self._catalog_new(j, a, a.written)
@@ -643,6 +638,19 @@ class Runner:
                     self._catalog_new(j, a, Dataset(lrecl=lrecl))     # allocated, never written
                 if a.status != "NEW" and a.normal == "DELETE":
                     self.catalog.delete(a.name.design, a.gen)
+        self._save(j)
+
+    def _keep_for_undo(self, j: dict, a: Alloc) -> None:
+        """An existing catalog data set (or generation) the step is about to delete or rewrite, copied as it is now
+        into the job's undo/ folder (once per job: the first copy is the one before the job)."""
+        undone = j.setdefault("undo", [])
+        if any(u[0] == a.name.design and u[1] == a.gen for u in [*undone, *(j.get("made") or [])]):
+            return                                  # kept already, or the job made it (a hold removes it)
+        ds = self.catalog.read(a.name.design, a.gen)
+        if ds is None:
+            return
+        Catalog(self.store.dir(j["id"]) / "undo").write(_undo_name(len(undone)), ds)
+        undone.append([a.name.design, a.gen])
         self._save(j)
 
     def _catalog_new(self, j: dict, a: Alloc, ds: Dataset) -> None:
@@ -807,7 +815,13 @@ class Runner:
         clock = settings.get().RUNTIME_CLOCK
         env = step_environment(os.environ, {n: s["path"] for n, s in dds.items()}, spec_path,
                                clock.strftime(settings.CLOCK_FORMAT) if clock is not None else None)
-        p = subprocess.run([sys.executable, "-m", "batch.step"], cwd=ROOT, env=env, capture_output=True)
+        seconds = settings.get().BATCH_STEP_SECONDS
+        try:
+            p = subprocess.run([sys.executable, "-m", "batch.step"], cwd=ROOT, env=env, capture_output=True,
+                               timeout=seconds)
+        except subprocess.TimeoutExpired:
+            raise Abnormal(step.name, f"the program {step.pgm} ran longer than {seconds} seconds "
+                                      "(BATCH_STEP_SECONDS): it was stopped") from None
         try:
             result = json.loads(result_path.read_text())
         except (FileNotFoundError, ValueError):
@@ -865,6 +879,11 @@ class Runner:
             return read_records(data, n)
         except CatalogError as e:
             raise JclError(where, str(e)) from None
+
+
+def _undo_name(k: int) -> str:
+    """The name the k-th data set a job changed is kept under in its undo/ folder."""
+    return f"U{k:04d}"
 
 
 # What a step's process sees of the backend's environment: what Python and the runtime need to run (the program

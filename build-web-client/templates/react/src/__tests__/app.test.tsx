@@ -5,9 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { request } from '../runtime/http';
-import { shortcutLabel } from '../runtime/keys';
 import { model, routeOf, screenOf, type Entry, type Form, type Screen } from '../runtime/model';
 import { checkRule, rulesFor, validate, type Cond, type Rule } from '../runtime/rules';
+import { shownText } from '../runtime/run';
 import { validators } from '../validation';
 import { currentToken, reset, signIn } from '../runtime/session';
 
@@ -236,7 +236,7 @@ function pressEntry(form: Form, sc: Screen, entry: string) {
     ?? (sc.primary === entry ? sc.keys.find((k) => k.does === 'submit') : undefined);
   const page = document.querySelector('main form, form') as HTMLFormElement;
   if (key && key.aid !== 'ENTER') {
-    fireEvent.click(screen.getByRole('button', { name: [shortcutLabel(key.aid), key.label].filter(Boolean).join(' ') }));
+    fireEvent.click(screen.getByRole('button', { name: key.label }));
   } else if (!key && sc.buttons.includes(entry)) {
     fireEvent.click(screen.getByRole('button', { name: form.entries[entry].label }));
   } else {
@@ -427,7 +427,8 @@ describe.skipIf(confirming.length === 0)("the program's confirmation", () => {
     const before = callsOf(fetch).length;
     pressEntry(form, sc, en.name);
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(op.confirm!.text)).toBeTruthy();
+    expect(within(dialog).getByText(shownText(op.confirm!.text, [...sc.keys, ...form.screens.flatMap((x) => x.keys)])))
+      .toBeTruthy();
     expect(callsOf(fetch).length).toBe(before);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -449,6 +450,42 @@ describe.skipIf(confirming.length === 0)("the program's confirmation", () => {
     pressEntry(form, sc, en.name);
     await confirmIfAsked(en);
     expect((await screen.findByRole('alert')).textContent).toBe('The program refused the change as it said');
+  });
+});
+
+// a terminal key's name: PF1-PF24 and F1-F24, PA1-PA3, and ENTER or CLEAR written as the key's own name
+const TERMINAL_KEY = /\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$/;
+const keyedForm = model.forms.find((f) => f.name !== model.login?.form && f.screens.some((x) => x.keys.length > 0));
+const keyedEntries = entriesWhere((_, en, sc) => !model.operations[en.operation].sign_on
+  && sc.keys.some((k) => /^PF\d+$/.test(k.aid)) && (en.kind === 'edit' || sc.primary === en.name));
+
+describe('terminal keys (P22, P23)', () => {
+  it('no key of any form is labelled with a terminal key', () => {
+    for (const f of model.forms) for (const x of f.screens) for (const k of x.keys) expect(k.label).not.toMatch(TERMINAL_KEY);
+  });
+
+  it.skipIf(!keyedForm)('a form shows its keys as buttons named by what they do, no function key', async () => {
+    const form = keyedForm!;
+    signInFor(form.name);
+    mockFetch(200, { message: null });
+    show(routeOf(form.name));
+    await screen.findByRole('heading', { name: form.title });
+    expect(document.querySelector('kbd')).toBeNull();
+    const labels = screen.getAllByRole('button').map((b) => (b.textContent ?? '').trim());
+    for (const k of screenOf(form, form.default_entry).keys) expect(labels).toContain(k.label);
+    for (const text of labels) expect(text).not.toMatch(TERMINAL_KEY);
+  });
+
+  it.skipIf(keyedEntries.length === 0)("a program message naming a key shows the label of that key's button", async () => {
+    const { form, sc, en } = keyedEntries[0];
+    const key = sc.keys.find((k) => /^PF\d+$/.test(k.aid))!;
+    signInFor(form.name);
+    show(routeOf(form.name, en.name));
+    typeAll(form, validValues(form, sc, en.operation));
+    mockFetch(422, { code: 'refused', message: `Press ${key.aid} key to go on` });
+    pressEntry(form, sc, en.name);
+    await confirmIfAsked(en);
+    expect((await screen.findByRole('alert')).textContent).toBe(`Press '${key.label}' to go on`);
   });
 });
 
@@ -759,7 +796,8 @@ describe.skipIf(paying.length === 0)('a confirmed action', () => {
     pressEntry(form, sc, en.name);
     again();                                                        // pressed twice: one confirmation
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(op.confirm!.text)).toBeTruthy();
+    expect(within(dialog).getByText(shownText(op.confirm!.text, [...sc.keys, ...form.screens.flatMap((x) => x.keys)])))
+      .toBeTruthy();
     expect(screen.getAllByRole('alertdialog').length).toBe(1);
     const ok = within(dialog).getAllByRole('button').find((b) => b.textContent !== 'Cancel')!;
     fireEvent.click(ok);

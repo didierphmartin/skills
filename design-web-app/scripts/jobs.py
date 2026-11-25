@@ -18,11 +18,11 @@ import ast
 import re
 from pathlib import Path
 
-# The internal reader. A CICS extrapartition queue reaches it through its DD: the csd plug-in's guide names
-# `DDNAME(INREADER)` as the internal reader's (what a program writes to such a queue is submitted as a job), and
-# JES's own writer name for it is INTRDR (z/OS MVS JCL Reference, DD SYSOUT: writer-name INTRDR). A DD of the
-# model's JCL members written `SYSOUT=(class,INTRDR)` names one as well.
-INTERNAL_READER = {"INREADER", "INTRDR"}
+# The internal reader. A CICS extrapartition queue reaches it through its DD, and a DD goes to the internal reader
+# when it is written `SYSOUT=(class,INTRDR)` (z/OS MVS JCL Reference, DD SYSOUT: writer-name INTRDR). A queue whose
+# DD no JCL member of the model writes so is the internal reader only by a person's answer: discovery asks when a
+# program writes a job to it (its first record a JOB statement, JOB_CARD).
+JOB_CARD = re.compile(r"^//[A-Za-z@#$][A-Za-z0-9@#$]{0,7} +JOB(?: |$)")
 # DFSORT is run as PGM=SORT or PGM=ICEMAN (DFSORT Application Programming Guide, "Invoking DFSORT with JCL").
 SORT_PROGRAMS = {"SORT", "ICEMAN"}
 IDCAMS = "IDCAMS"
@@ -78,16 +78,22 @@ def _intrdr_dds(root):
     return out
 
 
-def submission_queues(root):
-    """{queue name: definition} of the TD queues the model defines as extrapartition to the internal reader."""
-    readers = INTERNAL_READER | _intrdr_dds(root)
+def extrapartition_queues(root):
+    """{queue name: definition} of the extrapartition TD queues the model defines."""
     out = {}
     for name, d in ((root.get("definitions") or {}).get("queue") or {}).items():
         a = d.get("attributes") or {}
-        if a.get("queue_kind") == "td" and a.get("dest_type") == "extrapartition" \
-                and str(a.get("ddname") or "").upper() in readers:
+        if a.get("queue_kind") == "td" and a.get("dest_type") == "extrapartition":
             out[name] = d
     return out
+
+
+def submission_queues(root):
+    """{queue name: definition} of the extrapartition TD queues whose DD a JCL member of the model points at the
+    internal reader (SYSOUT=(class,INTRDR))."""
+    readers = _intrdr_dds(root)
+    return {name: d for name, d in extrapartition_queues(root).items()
+            if str((d.get("attributes") or {}).get("ddname") or "").upper() in readers}
 
 
 # ------------------------------------------------------------------------------------------- JCL text
@@ -409,3 +415,21 @@ def template_record(ex, program, field):
         if any(_initial(x) is not None for _, x, _ in ex.leaves(top)):
             return top, chain
     return None, []
+
+
+def job_card(ex, program, field):
+    """The JOB statement a program writes first through `field` (a WRITEQ's FROM area), from the template record
+    whose VALUE lines it moves there: (the line, its evidence), or None when there is no such template or its first
+    line is no JOB statement."""
+    record, _ = template_record(ex, program, field)
+    if record is None:
+        return None
+    length = (ex.fields.get(field) or {}).get("length") or 80
+    lines = template_lines(ex, record, length)
+    first = lines[0].rstrip() if lines else ""
+    if not JOB_CARD.match(first):
+        return None
+    base = (ex.fields.get(record) or {}).get("offset") or 0
+    ev = [x for _, f, _ in ex.leaves(record) if f.get("offset") is not None and f["offset"] - base < length
+          and _initial(f) is not None for x in f.get("evidence") or []]
+    return first, ev

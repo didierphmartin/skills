@@ -1,7 +1,7 @@
 # build-web-client
 
 > The front end (Vite + React + TypeScript) of a web application from its approved design documents and
-> `openapi.yaml`: the login form and guard, menus, forms with their keys as buttons and shortcuts, lists, the
+> `openapi.yaml`: the login form and guard, menus, forms with their keys as buttons named by what they do, lists, the
 > data-entry validators with their original messages, a typed API client.
 
 The procedure is in [`SKILL.md`](SKILL.md); the generated project in

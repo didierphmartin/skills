@@ -87,14 +87,20 @@ The generations are all kept (no GDG limit is defined: the site's DEFINE GDG is 
      that fails (an exception of the converted code) ends the job; the step has no condition code and the job's
      `error` names it.
    - **IDCAMS** or **DFSORT** (below), in the backend's process.
-3. At its end, when its condition code is within the job's limit (`BATCH_CC_LIMIT`, default 4), what it wrote is
-   kept: the store writes (one database transaction), then the new data sets and generations, cataloged (DISP
-   normal CATLG; DELETE: not kept), each SYSOUT and output data set copied to the job's outputs. Past the limit
-   nothing it wrote is kept and the job ends there (`ended`, the later steps without a code). **Nothing is
-   half-written**: a step's data sets are cataloged only once it ended within the limit, each written whole.
+3. At its end, whatever its condition code, what it wrote is kept: the store writes (one database transaction),
+   then the data sets and generations, cataloged (DISP normal CATLG; DELETE: not kept), each SYSOUT and output data
+   set copied to the job's outputs. A VSAM REPRO that ends with condition code 8 on duplicate keys keeps the records
+   it inserted, as it does on z/OS (VSAM is not transactional). A step's data sets are cataloged once it ended, each
+   written whole; a step that ends abnormally (an exception of the converted code, a JCL error, a program still
+   running after `BATCH_STEP_SECONDS`, default 3600: stopped, the job's `error` naming the step) keeps nothing.
+   Outside a window, a catalog data set a step deletes (DISP=(OLD,DELETE)) or rewrites is first copied to the job's
+   `undo/` folder, so that a later hold puts it back (a held job finds its inputs as they were before it ran); a job
+   that ends drops that folder.
 
-Steps run in order; no COND or IF is read (refused), so a step's condition code does not skip the next one within
-the limit. The condition codes are the API's strings (R40).
+Steps run in order, every one of them whatever the condition codes before it: no COND or IF is read (refused), and
+z/OS runs a step without COND whatever the earlier return codes (z/OS MVS JCL Reference, COND parameter: with COND
+omitted no return code test is made; after an abnormal end the remaining steps are bypassed unless they code
+COND=EVEN or ONLY). The condition codes are the API's strings (R40).
 
 ## IDCAMS REPRO (`batch/utilities.py`)
 
@@ -166,12 +172,14 @@ start|end|status` or by `POST /admin/batch-window {"action": "start"|"end"|"stat
 
 1. new requests get the maintenance answer while the requests in flight drain (every backend process sharing
    `DATA_DIR` publishes its count); at most `BATCH_DRAIN_SECONDS` (default 30): past it the start fails (the
-   command exits 1, the endpoint answers 409 `window_not_started`) and the API stays open;
+   command exits 1, the endpoint answers 409 `window_not_started`) and the API stays open, as it does when the
+   process that drains dies (a draining state whose process is gone reads as open);
 2. every API request (GET /openapi.yaml and the window endpoint aside) is answered `503 {"error": "maintenance",
    "message": "The application is closed for batch processing. Please try again later."}` (the design gives no
    other text);
-3. the held jobs run in submission order, their store writes allowed; `start` answers once they ended
-   (`ran`: their ids).
+3. the held jobs run in submission order, their store writes allowed, each step at most `BATCH_STEP_SECONDS`;
+   `start` answers once they ended (`ran`: their ids); when running them fails, the API opens again and the start
+   fails.
 
 `end` opens the API again. A second start runs only the jobs held since: a job runs once.
 
@@ -182,4 +190,4 @@ start|end|status` or by `POST /admin/batch-window {"action": "start"|"end"|"stat
 | `DATA_DIR` | `var/` in the project folder | the jobs, their outputs, the catalog, the window's state |
 | `BATCH_DRAIN_SECONDS` | 30 | how long a window's start waits for the requests in flight |
 | `BATCH_WINDOW_TOKEN` | none (the endpoint is off) | the token of `POST /admin/batch-window` |
-| `BATCH_CC_LIMIT` | 4 | the highest condition code whose step's writes are kept |
+| `BATCH_STEP_SECONDS` | 3600 | how long a step's program may run; past it the program is stopped and the job ends abnormally, naming the step |

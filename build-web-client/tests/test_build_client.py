@@ -456,7 +456,8 @@ def fixture_names():
     """Every name of the test applications (with the pattern it is looked for with), taken from their approved designs (slice 1's CardDemo and order list,
     and the fictional keeper and gate): programs, copybooks, maps and map sets, files, transactions and queues (the
     model ids), resources, operations, forms, fields, list columns, response fields and the map fields every one of
-    them names (fields, list columns, exchanges, results); and their message texts."""
+    them names (fields, list columns, exchanges, results); their jobs (job, procedures, steps, data set qualifiers)
+    and their queues' DD names (from the models); and their message texts."""
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
@@ -467,7 +468,8 @@ def fixture_names():
                "mid",                              # a message id's variable name in the scripts (also a map field)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update",                  # the converted runtime's KeyedStore call
-               "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)
+               "state", "zip",                     # English words (state: React's and the adapter's; zip: Python's)
+               "VSAM", "KSDS", "CNTL"}             # IBM's own words (a data set qualifier, a JCL statement)
     names, texts, maps = set(), set(), set()
     for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
@@ -495,6 +497,16 @@ def fixture_names():
                 maps |= {f["map_field"] for f in res.get("fields") or []}
                 maps |= {res["message"]} if res.get("message") else set()
         texts |= {m["text"].strip() for m in R["messages"]}
+        # D4's jobs: the job, its procedures, its steps (each name of a step's path) and its data sets' qualifiers
+        for j in R.get("jobs") or []:
+            names |= {j["name"], j["queue"]} | {p["name"] for p in j["procs"]}
+            names |= {n for st in j["steps"] for n in st["name"].split(".")}
+            names |= {q for d in j["datasets"] for q in re.split(r"[.()]", d["dsn"]) if len(q) > 3}
+    # the queues' DD names, from the test applications' models (resources.json does not carry them)
+    for m in sorted((SKILL.parent / "design-web-app" / "tests" / "fixtures").glob("*/model/model.json")):
+        queues = (json.loads(m.read_text()).get("definitions") or {}).get("queue") or {}
+        names |= {str((q.get("attributes") or {}).get("ddname")) for q in queues.values()
+                  if (q.get("attributes") or {}).get("ddname")}
     names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
     names = {n for n in names if len(n) > 2 and n not in generic}
     # a name spelled like a generic word in another case (the file ORDERS) is looked for in its own case only
@@ -581,6 +593,37 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     assert 'parts: ["opnyear", "opnmon", "opnday"]' in text
     assert 'test: date("YYYYMMDD", false, {"day_31": "Open Date:Cannot have 31 days in this month.", ' in text
     assert 'ids: ["account_filter_digits"]' in (built["carddemo"] / "src" / "validation" / "cards.ts").read_text()
+
+
+def test_no_function_key_reaches_the_web_form(built):
+    """P22: the web form shows no function keys. No label of the generated app (forms, screens, fields, keys, lists,
+    navigation) names a terminal key (PF7, F3, PA1, CLEAR), and no text of the screens' key legends (`F3=Back`)
+    is in app.json at all (the client renders no static screen text). The keys' `aid` is data, never shown."""
+    terminal_key = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
+    legend = re.compile(r"\b(?:ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=")
+
+    def strings(node, key=None):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield from strings(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                yield from strings(v, key)
+        elif isinstance(node, str):
+            yield key, node
+
+    shown = 0
+    for app, project in built.items():
+        found = list(strings(app_model(project)))
+        labels = [v for k, v in found if k in ("label", "title")]
+        assert labels, app
+        assert not [v for v in labels if terminal_key.search(v)], app
+        assert not [v for k, v in found if legend.search(v)], app
+        keys = [k for f in app_model(project)["forms"] for sc in f["screens"] for k in sc["keys"]]
+        assert all(not terminal_key.search(k["label"]) for k in keys), app
+        shown += len(keys)
+    assert shown                                       # a fixture shows keys
+    assert not (SKILL / "templates" / "react" / "src" / "runtime" / "keys.ts").exists()
 
 
 def test_a_message_with_a_run_time_value_is_never_the_clients():

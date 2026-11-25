@@ -121,9 +121,13 @@ class Export:
         self._submission_queues = None
 
     def submission_queues(self):
-        """{queue: definition} of the TD queues defined as extrapartition to the internal reader (D4, jobs.py)."""
+        """{queue: definition} of the extrapartition TD queues the model points at the internal reader (D4,
+        jobs.py), and {queue: definition} of the other extrapartition TD queues: one of those is the internal
+        reader only when a program writes a job to it (Program.submissions), and then by a question."""
         if self._submission_queues is None:
-            self._submission_queues = jcl.submission_queues(self.root)
+            proven = jcl.submission_queues(self.root)
+            others = {n: d for n, d in jcl.extrapartition_queues(self.root).items() if n not in proven}
+            self._submission_queues = proven, others
         return self._submission_queues
 
     def _index(self, fields, owner):
@@ -575,12 +579,16 @@ class Program:
 
     def submissions(self):
         """[(routine, command, queue)] of the WRITEQ TD commands naming (as a literal) a queue the model defines as
-        extrapartition to the internal reader: each record written is a line of a job submitted (D4)."""
+        extrapartition to the internal reader, or another extrapartition queue the command writes a job to (its
+        template's first line a JOB statement: discovery asks whether that queue is the internal reader): each
+        record written is a line of a job submitted (D4)."""
         out = []
         for r, c in self.commands:
             if (c.get("command") or "").upper() == "WRITEQ TD":
+                proven, others = self.ex.submission_queues()
                 q = ((c.get("options") or {}).get("QUEUE") or {}).get("literal")
-                if q in self.ex.submission_queues():
+                area = ((c.get("options") or {}).get("FROM") or {}).get("field")
+                if q in proven or (q in others and area and jcl.job_card(self.ex, self, area)):
                     out.append((r, c, q))
         return out
 
@@ -1767,7 +1775,7 @@ class Discovery:
             if ds:
                 by_dsn.setdefault(ds.upper(), []).append(f"file:{name}")
         programs = self.batch.programs if self.batch is not None else None
-        out = []
+        out, asked_readers = [], set()
         for i, j in enumerate(self.jobs):
             uid, area = j["_program"], j["_area"]
             p = self.progs[uid]
@@ -1788,6 +1796,18 @@ class Discovery:
                     *(x for _, f, _ in self.ex.leaves(record) for x in f.get("evidence") or [])]
             entry["template"] = {"model_ids": list(dict.fromkeys([record, *chain, area])),
                                  "evidence": _ev([*t_ev, *ev])}
+            if j["queue"] not in self.ex.submission_queues()[0] and j["queue"] not in asked_readers:
+                asked_readers.add(j["queue"])
+                card, c_ev = jcl.job_card(self.ex, p, area)
+                dd = ((self.ex.root["definitions"]["queue"][j["queue"]].get("attributes") or {}).get("ddname")
+                      or "no DD")
+                self.ask(f"internal_reader_{name_of(j['queue'])}", "other", "resources.json", f"/jobs/{i}/queue",
+                         f"Is the extrapartition queue {j['queue']} (DD {dd}) the internal reader? No JCL member of "
+                         f"the model writes that DD SYSOUT=(class,INTRDR), but {uid} writes a job to it: its first "
+                         f"line is a JOB statement ({card!r}). Proposed: yes, what {uid} writes there is submitted "
+                         f"as a job. If it is not, the design cannot model what {uid} writes there.",
+                         {"queue": j["queue"], "internal_reader": True},
+                         [uid, f"queue:{j['queue']}", record], [*c_ev, *ev])
             length = (self.ex.fields.get(area) or {}).get("length") or 80
             stmts = jcl.read_jcl(jcl.template_lines(self.ex, record, length))
             odd = sorted({s["kind"] for s in stmts} - {"job", "jcllib", "exec", "dd", "eof", "null"})
@@ -1979,13 +1999,13 @@ class Discovery:
             if aid in seen or not re.match(r"^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$", aid):
                 continue
             seen.add(aid)
-            keys.append({"aid": aid, "label": legend.get(aid, (aid,))[0], "does": "submit", "target": None,
+            keys.append({"aid": aid, **key_label(legend, aid), "does": "submit", "target": None,
                          "model_ids": [p.id], "evidence": _ev(ev or p.u.get("evidence"))})
         if "ENTER" not in seen:
             # the program tests other keys only: ENTER (the key a map is sent with) takes its default path
             receive = [c for _, c in p.commands if c.get("command") == "RECEIVE MAP"]
             if receive:
-                keys.insert(0, {"aid": "ENTER", "label": legend.get("ENTER", ("ENTER",))[0], "does": "submit",
+                keys.insert(0, {"aid": "ENTER", **key_label(legend, "ENTER"), "does": "submit",
                                 "target": None, "model_ids": [p.id], "evidence": _ev(receive[0].get("evidence"))})
         return keys
 
@@ -2735,6 +2755,11 @@ class Discovery:
             untitled = f.pop("_untitled", False)
             title_from = (f"its screens show no title, so the title {f['title']!r} is proposed from what the form is "
                           f"(a map name is never shown to users)" if untitled else "its title is the screen's")
+            unlabelled = [k["aid"] for k in f["keys"] if k.pop("_proposed", False)]
+            if unlabelled:
+                title_from += (f"; its screens show no legend for {', '.join(unlabelled)}, so their labels are action "
+                               f"words proposed from what they do (a key's own name is never shown: the web form has "
+                               f"no function keys)")
             self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
                      f"Form {f['name']} ({', '.join(f['programs'])}): its name and field labels are taken from the "
                      f"program and the map (labels without their trailing ':'), {title_from}, and every key only "
@@ -2766,10 +2791,25 @@ def _app_name(folder, source_root):
     return "application"
 
 
+# the action word a key's label is proposed as when its screens show no legend for it: discovery drafts every key as
+# `submit`, so it continues the conversation (P22: the web form has buttons, not function keys, so a key's own name is
+# never its label); the form's name question says so and the judgment or the review gives the label of what it does
+PROPOSED_LABEL = "Continue"
+
+
+def key_label(legend, aid):
+    """{label} of a key from its screens' legend, else {label: PROPOSED_LABEL, _proposed: True}."""
+    if aid in legend:
+        return {"label": legend[aid][0]}
+    return {"label": PROPOSED_LABEL, "_proposed": True}
+
+
 def key_legend(text):
     """[(aid, label)] of a map's key legend text (`ENTER=Sign-on  F3=Exit  PA1=Cancel`): `F<n>` is `PF<n>`."""
     out = []
-    for aid, label in re.findall(r"\b(ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=([A-Za-z][\w-]*(?: [A-Za-z][\w-]*)*)", text):
+    key = r"(?:ENTER|CLEAR|PA[1-3]|P?F\d{1,2})"
+    # a label is the words after `=` up to the next key's `<key>=` (`F3=Exit F7=Backward`: Exit, then Backward)
+    for aid, label in re.findall(rf"\b({key})=([A-Za-z][\w-]*(?: (?!{key}=)[A-Za-z][\w-]*)*)", text):
         if re.match(r"^F\d+$", aid):
             aid = "P" + aid
         out.append((aid, label.strip()))

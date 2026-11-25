@@ -288,7 +288,7 @@ def test_two_adds_racing_for_one_key_get_the_programs_duplicate_message(venv, ca
     screen), as two CICS tasks would; the first add's transaction stays as it wrote it. On the DATABASE_URL database
     the other add is a second API call made while the first one is between its browse and its WRITE (another session,
     committed first); SQLite has one writer at a time, so there the other add's row is put in place at that moment
-    through the first add's own session."""
+    through the first add's own session, and only the first add's answer and what is stored are checked."""
     c = case("COTRN02C", "enter-add")
     method, url, query, body = call("transactions.create", c["request"]["map_input"])
     other = dict(body, tran_desc="The other add")
@@ -303,11 +303,14 @@ def other_add(store):
         row = dict({json.dumps(c["stores"]["file:TRANSACT"]["before"][-1])}, **{{"TRAN-ID": "0000000000000013",
                                                                               "TRAN-DESC": "The other add"}})
         store.write(rec.key(row, "TRAN-ID"), rec.to_bytes(row))
-        out["other"] = [200, {{"message": "Transaction added successfully.  Your Tran ID is 0000000000000013."}}]
 """ + add_seed_and_patch(c) + send("r", "transactions.create", c["request"]["map_input"]) + """
 out["stored"] = rows("file:TRANSACT")
 """, env=clock(c))
-    assert got["other"] == [200, {"message": "Transaction added successfully.  Your Tran ID is 0000000000000013."}]
+    if nested:          # the other add's own answer exists only where it is a real API call (not on SQLite)
+        assert got["other"] == [200, {"message": "Transaction added successfully.  Your Tran ID is "
+                                                 "0000000000000013."}]
+    else:
+        assert "other" not in got
     assert got["r"] == [200, {"message": "Tran ID already exist..."}], got["r"]
     ids = [r["TRAN-ID"] for r in got["stored"]]
     assert len(ids) == 13 and ids[-1] == "0000000000000013"

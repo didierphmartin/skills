@@ -32,6 +32,7 @@ the network). Run: `~/tools/py312-convert/bin/python -m pytest tests/e2e` from t
 """
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -189,7 +190,9 @@ def carddemo_scenario():
     assert len(rows) > page, "the scenario pages forward: more users than one page"
     deleting = case(CARDDEMO_CASES, "COUSR03C", "first-entry-selected")  # the delete screen opened from the list
     edited = update["request"]["map_input"]
-    msg = lambda c: c["expect"]["map_output"]["ERRMSG"]                     # noqa: E731
+    # the program's message as the client shows it: a terminal key it names shown as its button's label (P23)
+    msg = lambda c: shown_text(c["expect"]["map_output"]["ERRMSG"], next(       # noqa: E731
+        f for f in screens["forms"] if "prog:" + c["program"] in f["programs"]), c["program"])
 
     def form_of(c):
         """The form of the program a sign-on case transfers to."""
@@ -311,7 +314,7 @@ def carddemo_accounts_cards_scenario():
             "fetch": {"input": mi(fetch), "shown": shown(fetch, "accounts.read_for_update"),
                       "info": mo(fetch)["INFOMSG"]},
             "change": changed,
-            "confirm": mo(changes)["INFOMSG"],
+            "confirm": shown_text(mo(changes)["INFOMSG"], forms[form_of(changes)], changes["program"]),
             "saved": {"shown": {k: mo(saved)[k] for k in changed}, "info": mo(saved)["INFOMSG"]},
             "save_body": {k.lower(): v for k, v in mi(saved).items() if k != "ACCTSID"},
             # the API's change: the map field the read shows that column in (the fetch case shows the column's
@@ -334,7 +337,8 @@ def carddemo_accounts_cards_scenario():
                            "info": mo(card_fetch)["INFOMSG"]},
             "bad_month": {month: mi(bad_month)[month]}, "bad_month_message": mo(bad_month)["ERRMSG"],
             "good_month": {month: valid_month},
-            "card_confirm": mo(card_changes)["INFOMSG"],
+            "card_confirm": shown_text(mo(card_changes)["INFOMSG"], forms[form_of(card_changes)],
+                                       card_changes["program"]),
             "card_saved_info": mo(card_saved)["INFOMSG"],
         },
     }
@@ -461,6 +465,17 @@ def carddemo_transactions_reports_scenario(tmp_path):
                                    if r["TRAN-PROC-TS"][:7] != first["clock"][:7]),
         },
     }
+
+
+def shown_text(text, form, program):
+    """A program text as the client shows it (P23): a terminal key it names becomes the label of the button bound
+    to it, in quotes ("Press F5 to save" -> "Press 'Save' to save"): the key of the program's own screen first (a
+    merged form's screens may bind one key to different actions), then the form's."""
+    labels = {}
+    for k in sorted(form["keys"], key=lambda k: f"prog:{program}" not in k["model_ids"]):
+        labels.setdefault(k["aid"], k["label"])
+    return re.sub(r"\bP?F(\d{1,2})(?: [Kk][Ee][Yy])?\b",
+                  lambda m: f"'{labels[f'PF{int(m[1])}']}'" if f"PF{int(m[1])}" in labels else m[0], text)
 
 
 def rows_of(x, li):

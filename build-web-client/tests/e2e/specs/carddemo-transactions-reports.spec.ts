@@ -32,6 +32,10 @@ async function fits(page: Page) {
   const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(scroll, 'no horizontal scroll').toBeLessThanOrEqual(width);
   for (const name of S.map_names) await expect(page.getByText(name, { exact: true }), name).toHaveCount(0);
+  // P22: no function key shown, on a button or anywhere else (a key legend of the screen is never rendered)
+  await expect(page.locator('kbd')).toHaveCount(0);
+  await expect(page.locator('body'), 'no function key')
+    .not.toContainText(/\b(?:P?F\d{1,2}|PA[1-3])\b|\b(?:ENTER|CLEAR)=/);
 }
 
 const field = (page: Page, name: string) => page.locator(`[name="${name.toLowerCase()}"]`);
@@ -109,14 +113,14 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
     await fromMenu(page, `${S.transactions_form}/list`);
     expect((await listed).status()).toBe(200);
     await expect.poll(() => rowsShown(page, S.first_page)).toEqual(S.first_page);
-    await expect(button(page, 'F7 Previous page')).toBeDisabled();
+    await expect(button(page, 'Previous page')).toBeDisabled();
     await fits(page);
-    await button(page, 'F8 Next page').click();
+    await button(page, 'Next page').click();
     await expect(status(page)).toContainText(S.next_message);
     await expect.poll(() => rowsShown(page, S.next_page)).toEqual(S.next_page);
-    await expect(button(page, 'F8 Next page')).toBeDisabled();
+    await expect(button(page, 'Next page')).toBeDisabled();
     await fits(page);
-    await button(page, 'F7 Previous page').click();
+    await button(page, 'Previous page').click();
     await expect(status(page)).toContainText(S.previous_message);
     await expect.poll(() => rowsShown(page, S.previous_page)).toEqual(S.previous_page);
     await type(page, S.start_at);
@@ -270,9 +274,9 @@ test('a regular user lists, adds, pays and reports; the batch window closes and 
     await expect(row.locator('td[data-label="Status"]')).toHaveText('ended');
     await fromMenu(page, `${S.transactions_form}/list`);
     await expect.poll(() => rowsShown(page, S.first_page)).toEqual(S.first_page);
-    await button(page, 'F3 Back').click();
+    await button(page, 'Back').click();
     await expect(page).toHaveURL(new RegExp(`/${S.regular_form}$`));
-    await page.getByRole('button', { name: 'F3 Sign off' }).click();
+    await page.getByRole('region').getByRole('button', { name: 'Sign off' }).click();  // the form's key
     await expect(page).toHaveURL(/\/sign_on$/);
 
     // ---- the admin (R12): no transaction, payment, report or jobs page offered; their API answers 403

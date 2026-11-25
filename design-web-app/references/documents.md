@@ -281,8 +281,11 @@ form), messages (one `condition` question per program), operations whose rule ho
   follows that title when the judgment or the review changes it. `kind` is
   `login` for the login program, `menu` for a program with a menu table and no operation, else `form`.
 - **Keys.** The keys the program tests (`keys` of the unit, HANDLE AID); ENTER is added when the program receives
-  its map but tests other keys only. `label` from the map's key legend (`F3=Exit` → PF3, `PA1=…` → PA1), else the
-  key; `does` is `submit` (the key is sent to the program), proposed in the form's `name` question.
+  its map but tests other keys only. `label` from the map's key legend (`F3=Exit` → PF3, `PA1=…` → PA1; a label
+  ends at the next `<key>=`), else the action word of what the key does (`Continue` for `submit`), which the form's
+  `name` question names as proposed: a key's own name (PF7, CLEAR) is never a label, since the web form has buttons,
+  no function keys (validate.py refuses a label naming a terminal key); `does` is `submit` (the key is sent to the
+  program), proposed in the form's `name` question.
 - **Navigation.** A menu table (an XCTL whose program is a field of an OCCURS table that REDEFINES a block of VALUE
   clauses) gives one item per option (`option`, `label`, the target's form); an option whose program has no form
   is a question, and the options whose program is not in the model are one `not_available` entry of the menu
@@ -297,9 +300,12 @@ form), messages (one `condition` question per program), operations whose rule ho
 - **Source text.** The PROCEDURE DIVISION is read in the program's order: a copybook a COPY statement brings in is
   read at that place and its lines take the line of the COPY statement (the line the model gives its paragraphs).
 - **Job submission (D4).** A screen program whose only store command is a WRITEQ TD naming a queue the model defines
-  as extrapartition to the internal reader (`definitions.queue`: `dest_type: extrapartition` and a `ddname` that is
-  the internal reader's: `INREADER`, as the csd plug-in reads the CSD `DDNAME(INREADER)`, or `INTRDR`, JES's writer
-  name, or a DD that a JCL member of the model writes `SYSOUT=(class,INTRDR)`) submits a job: the action `submit`
+  as extrapartition to the internal reader (`definitions.queue`: `dest_type: extrapartition` and a `ddname` that a
+  JCL member of the model writes `SYSOUT=(class,INTRDR)`, JES's writer name for the internal reader; or any other
+  extrapartition queue the program writes a job to, its template's first line a JOB statement: then the question
+  `internal_reader_<queue>` (kind `other`, path `/jobs/i/queue`, proposed `{queue, internal_reader: true}`, the JOB
+  line as evidence) asks whether the queue is the internal reader, since no DD name is the internal reader's by
+  itself; an answer other than yes cannot be applied) submits a job: the action `submit`
   (`job`: its `jobs[]` entry, named from the program) on a resource `jobs` whose store is the queue (one per queue,
   `decided_by: discovery`, no name question: the route is `/jobs`), with the map inputs as its request (a typed
   confirmation aside) and no `stores[]`. Its `jobs[]` entry: the template is the record whose VALUE lines the

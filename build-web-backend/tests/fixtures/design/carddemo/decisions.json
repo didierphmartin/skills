@@ -281,6 +281,27 @@
    "final_path": "/entities/5/columns/18"
   },
   {
+   "id": "internal_reader_jobs",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/jobs/0/queue",
+   "question": "Is the extrapartition queue JOBS (DD INREADER) the internal reader? No JCL member of the model writes that DD SYSOUT=(class,INTRDR), but prog:CORPT00C writes a job to it: its first line is a JOB statement (\"//TRNRPT00 JOB 'TRAN REPORT',CLASS=A,MSGCLASS=0,\"). Proposed: yes, what prog:CORPT00C writes there is submitted as a job. If it is not, the design cannot model what prog:CORPT00C writes there.",
+   "proposal": {
+    "queue": "JOBS",
+    "internal_reader": true
+   },
+   "answer": true,
+   "model_ids": [
+    "prog:CORPT00C",
+    "prog:CORPT00C#JOB-DATA-1",
+    "queue:JOBS"
+   ],
+   "evidence": [
+    "ev:556a15b32df0",
+    "ev:801a3978759b"
+   ]
+  },
+  {
    "id": "job_corpt00c_step_1",
    "kind": "other",
    "document": "resources.json",

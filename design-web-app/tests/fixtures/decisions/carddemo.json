@@ -49,7 +49,8 @@
    "screen": "screen:COTRN02.COTRN2A",
    "does": null
   },
-  "job_corpt00c_step_1": true
+  "job_corpt00c_step_1": true,
+  "internal_reader_jobs": true
  },
  "why": {
   "access_roles": {
@@ -163,6 +164,10 @@
   "job_corpt00c_step_1": {
    "judgment": false,
    "text": "CardDemo proc/REPROC.prc: PRC001 EXEC PGM=IDCAMS with FILEIN and FILEOUT and SYSIN DSN=&CNTLLIB(REPROCT), the member ctl/REPROCT.ctl holding `REPRO INFILE(FILEIN) OUTFILE(FILEOUT)` (not in the model export): the step is a REPRO, which the job runner reads from that catalog data set at run time."
+  },
+  "internal_reader_jobs": {
+   "judgment": false,
+   "text": "CardDemo app/csd/CARDDEMO.CSD 499-501 defines TDQUEUE(JOBS) TYPE(EXTRA) DDNAME(INREADER) with DESCRIPTION(SUBMIT JOBS FROM CICS), and CORPT00C writes its JOB-DATA lines there in the paragraph SUBMIT-JOB-TO-INTRDR: the region's DD INREADER (its JCL is not in the sources) is the internal reader."
   }
  }
 }

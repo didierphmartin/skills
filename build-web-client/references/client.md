@@ -14,7 +14,7 @@ serves it.
 | `src/validation/<form>.ts` | the form's data-entry validators; `<form>.test.ts` their tests; `index.ts` the table of all forms |
 | `src/api/operations.ts` | one typed function per operation (`<resource>_<operation>`) and the table the runtime calls them through |
 | `src/api/schema.d.ts` | the API's types, written by `npm run gen:api` (openapi-typescript from `design/openapi.yaml`; every `dev` and `build` runs it first) |
-| `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result), `keys.ts` (shortcuts) |
+| `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result, a program text as shown) |
 | `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, `ConfirmDialog` (the program's confirmation), `JobsPage` (the submitted jobs), `MaintenancePage` (the batch window), with their CSS modules |
 | `src/__tests__/` | generic tests of the rule kinds, an entry's run, the routes and guard of this application |
 
@@ -114,8 +114,13 @@ routes built from the design.
   that navigates, a row action) the new screen starts empty (fields, list, message, errors, version token), so a
   value typed on another screen of a merged form (a password included) is never carried into it or sent; a row
   action brings only the row's key and its `fill` values.
-- **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
-  ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
+- **Keys.** Every key of the screen is a button labelled with what it does (its design `label`: Save, Back, Next
+  page...); the web form shows no function key (no F-key badge, no F-key shortcut: the F keys are the browser's),
+  and ENTER is the form's submit (Enter in a field runs it). A screen's static texts, its key legend among them
+  (`F3=Back`), are not rendered. A program message or confirmation that names a terminal key ("Press PF5 key to
+  save ...", "Press F5 to save") is shown with that key replaced by the label of the button bound to it on the form,
+  in quotes ("Press 'Save' to save ..."), the screen's keys first; a key no button is bound to stays as written. Only
+  the display changes: the API returns the program's text. `does`: `entry` runs the entry,
   `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
   target form, `back` returns to the calling page, `exit` signs off (without a login: the start), `clear` empties
   the screen, `page_next` / `page_previous` run the list with the response's cursor (disabled at the end / start).

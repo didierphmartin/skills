@@ -31,7 +31,7 @@ program's; a rule must cite those of its own program).
 - `name`: its name in its resource (`list`, `create`, `read`, `update`, `delete`, or what the action does).
 - `kind`: only when a `kind` question asks (e.g. a browse that returns no rows to the caller is an `action`).
 - `job` (optional, a submission only: an operation the drafts show with `job`, D4): the job's name, the last segment
-  of its route `POST /jobs/<name>` (e.g. what the page orders, `transaction_report`); the `jobs[]` entry follows.
+  of its route `POST /jobs/<name>` (e.g. what the page orders, `stock_listing`); the `jobs[]` entry follows.
   Its conversation is the program's (a typed confirmation as below); its messages say when the job was submitted.
 - `conversation`: how one request runs the program. `exchanges[]` in order, each `{aid, fields_from[] {map_field,
   from}, state_from[] {field, from}, ends_when}`: the key pressed, what is typed into which map field, what the

@@ -1,9 +1,10 @@
 // Running an entry (generic: the entry and operation here are made up).
 import { describe, expect, it } from 'vitest';
-import type { Entry, Operation } from '../runtime/model';
+import type { Entry, Key, Operation } from '../runtime/model';
 import type { Form } from '../runtime/model';
 import {
-  applyResult, badBytes, buildInput, confirmText, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, toBase64,
+  applyResult, badBytes, buildInput, confirmText, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, shownText,
+  toBase64,
 } from '../runtime/run';
 
 const op: Operation = {
@@ -144,5 +145,22 @@ describe("the program's confirmation (D3)", () => {
     expect(confirmText(entry, asking, {})).toBeNull();
     expect(confirmText(entry, { ...op, confirm: { message: null, text: 'Save?' } }, {})).toBe('Save?');
     expect(confirmText(entry, op, {})).toBeNull();
+  });
+});
+
+describe('a program text that names a terminal key (P23)', () => {
+  const key = (aid: string, label: string): Key => ({ aid, label, does: 'submit', target: null, then: null });
+  const keys = [key('ENTER', 'Continue'), key('PF5', 'Store'), key('PF13', 'Drop')];
+
+  it("shows the key as the label of the button bound to it on the form", () => {
+    expect(shownText('Press PF5 key to store your changes ...', keys)).toBe("Press 'Store' to store your changes ...");
+    expect(shownText('Checked.Press F5 to store', keys)).toBe("Checked.Press 'Store' to store");
+    expect(shownText('PF13=drop it', keys)).toBe("'Drop'=drop it");
+  });
+
+  it('keeps a key no button of the form is bound to, and text that names no key, as written', () => {
+    expect(shownText('Press PF7 to go on', keys)).toBe('Press PF7 to go on');
+    expect(shownText('Record F5X1 or PF55 or OFF5 kept', keys)).toBe('Record F5X1 or PF55 or OFF5 kept');
+    expect(shownText('Press ENTER to go on', keys)).toBe('Press ENTER to go on');
   });
 });
