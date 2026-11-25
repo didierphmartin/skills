@@ -855,33 +855,42 @@ class Discovery:
         one FileServer and BaseName, a different IndexName each), every key is a field of the record and one
         key is the first field; otherwise it is a proposal (a question). Stores whose definitions name different
         files, and stores read into different records, are never a path. -> [{record, base, base_key, paths,
-        stated, ...}]"""
+        stated, ...}]. A record read INTO through two or more stores of one file (or of files the definitions do
+        not name) whose keys do not tell the stores apart (a key that is neither a field of the record nor the
+        length of exactly one, several keys for one store, two stores by the same field) is no path: each store
+        keeps its own table, which is proposed with a question (self.path_unknown, asked by _entities)."""
         reads = {}
         for uid in sorted(self.ex.units):
             for e in self.unit_effects(uid):
                 if e["record"] and e["area"] and (e["command"].get("command") or "").upper() in self.READS:
                     reads.setdefault(e["record"], {}).setdefault(e["store"], []).append(e)
-        groups, self.path_base = [], {}
+        groups, self.path_base, self.path_unknown = [], {}, []
         for record, stores in sorted(reads.items()):
             if len(stores) < 2:
                 continue
-            keyed = {}
+            files = {store: (self.ex.file_definition(store).get("attributes") or {}) for store in stores}
+            named = {store: (a.get("FileServer"), a.get("BaseName")) for store, a in files.items() if a.get("BaseName")}
+            if len(set(named.values())) > 1:
+                continue                    # the definitions name different files: never a path (stated)
+            keyed, unresolved = {}, {}
             for store, es in sorted(stores.items()):
                 got = {self._key_field(e, record) for e in es}
                 fields = {f for f, _ in got}
-                if None in fields or len(fields) != 1:
-                    keyed = {}
-                    break
-                keyed[store] = {"key": fields.pop(), "stated": any(st for _, st in got), "reads": es}
+                if None in fields:          # a key that is no field of the record nor the length of one only
+                    unresolved[store] = (sorted({str(e["key"]) for e in es}), False)
+                elif len(fields) != 1:      # read by several fields of the record
+                    unresolved[store] = (sorted(fields), True)
+                else:
+                    keyed[store] = {"key": fields.pop(), "stated": any(st for _, st in got), "reads": es}
             by_key = {}
             for store, k in keyed.items():
                 by_key.setdefault(k["key"], []).append(store)
-            if len(by_key) < 2 or any(len(v) > 1 for v in by_key.values()):
-                continue                    # one key field (or none known): nothing tells them apart as indexes
-            files = {store: (self.ex.file_definition(store).get("attributes") or {}) for store in keyed}
-            named = {store: (a.get("FileServer"), a.get("BaseName")) for store, a in files.items() if a.get("BaseName")}
-            if len(set(named.values())) > 1:
-                continue                    # the definitions name different files
+            shared = {k: v for k, v in by_key.items() if len(v) > 1}
+            if unresolved or shared:
+                # nothing tells them apart as indexes: each keeps its own table, proposed with a question
+                self.path_unknown.append({"record": record, "stores": stores, "files": files,
+                                          "unresolved": unresolved, "shared": shared})
+                continue
             same_file = len(named) == len(keyed) and len({files[s].get("IndexName") for s in keyed}) == len(keyed)
             leaves = self.ex.leaves(record)
             first = leaves[0][0] if leaves else None
@@ -1435,6 +1444,11 @@ class Discovery:
             group = self.path_group(r["store"], r["record"])
             if group:
                 self._draft_paths(i, self.entities[i], group)
+            unknown = next((u for u in self.path_unknown if u["record"] == r["record"] and r["store"] in u["stores"]
+                            and not u.get("asked")), None)
+            if unknown:
+                unknown["asked"] = True
+                self._ask_separate(i, self.entities[i], unknown)
             for j, fid, f, (writes, units, *src) in asks:
                 col = cols[j]
                 why = (f"{', '.join(units)} {'/'.join(sorted({c['command'] for c in writes}))} the record of "
@@ -1504,6 +1518,35 @@ class Discovery:
                      f"states no uniqueness for it. Proposed: not unique (several records may share a key; in which "
                      f"order a read through it gets them is the data layer's). Answer {{\"unique\": true}} if each "
                      f"key names one record.", {"unique": False}, model_ids, ev)
+
+    def _ask_separate(self, i, entity, u):
+        """A record read through several stores whose keys do not tell them apart (_find_paths): each store is
+        drafted as a table of its own; the question proposes that, with every read and the definitions."""
+        record, stores = u["record"], sorted(u["stores"])
+        units = sorted({e["unit"] for es in u["stores"].values() for e in es})
+        why = []
+        for store, (keys, several) in sorted(u["unresolved"].items()):
+            why.append(f"{store} is read by several fields of {record} ({', '.join(keys)})" if several else
+                       f"{store}'s key ({', '.join(keys)}) is no field of {record} and not the length of exactly "
+                       f"one of its fields")
+        for key, ss in sorted(u["shared"].items()):
+            why.append(f"{' and '.join(sorted(ss))} are both read by {key}")
+
+        def said(store):
+            attrs = u["files"][store]
+            return f"{store} ({', '.join(f'{k}={v}' for k, v in attrs.items())})" if attrs else f"{store} (none)"
+        defs = {s: self.ex.file_definition(s) for s in stores}
+        ev = [*(x for s in stores for e in u["stores"][s] for x in e["command"].get("evidence") or []),
+              *(x for s in stores for x in defs[s].get("evidence") or [])]
+        keys = [e["key"] for es in u["stores"].values() for e in es if e["key"]]
+        self.ask(f"path_separate_{entity['table']}", "other", "entities.json", f"/entities/{i}",
+                 f"{', '.join(units)} READ the one record layout {record} INTO through {', '.join(stores)}, but the "
+                 f"keys do not tell them apart as alternate-index paths over one base: {'; '.join(why)}. Each is "
+                 f"drafted as a store of its own (a table each: a record written through one is not read through "
+                 f"another). Proposed: separate tables. The definitions: {'; '.join(said(s) for s in stores)}. "
+                 f"Answer true to accept; if one is a path over another (by which field), re-run discovery with the "
+                 f"decision as input.",
+                 {"separate": stores}, [*stores, record, *units, *keys], ev)
 
     def _unset_from(self, r):
         """{field id: (commands, units, area, [area fields])} of the record's text fields (the key apart) that a WRITE

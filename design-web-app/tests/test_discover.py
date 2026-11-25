@@ -943,6 +943,55 @@ def test_a_path_key_with_no_column_is_no_path(tmp_path, capsys):
     assert q["proposal"] is None and "drafted as a store of its own" in q["question"]
 
 
+
+def _ordbycus_key(tmp_path, key):
+    """The TXSeries pair with ORDBYCUS read by `key` instead of ORD-CUST (its effect and its command's RIDFLD)."""
+    import shutil
+    m = tmp_path / "model"
+    shutil.copytree(TX_PATHS / "model", m)
+    f = m / "units" / "prog_ORDLIST.json"
+    u = json.loads(f.read_text())
+    for e in u["observable"]["effects"]:
+        if e["store"] == "file:ORDBYCUS":
+            e["key"] = key
+    for r in u["routines"]:
+        for c in r.get("commands") or []:
+            if c.get("target") == "file:ORDBYCUS":
+                c["options"]["RIDFLD"]["field"] = key
+    f.write_text(json.dumps(u))
+    return m
+
+
+@pytest.mark.parametrize("key, why", [
+    ("cpy:ORDREC#ORD-KEY", "both read by cpy:ORDREC#ORD-KEY"),
+    ("prog:ORDLIST#WS-LOG", "no field of cpy:ORDREC"),
+])
+def test_one_record_read_through_two_stores_by_keys_not_told_apart_is_a_question(tmp_path, capsys, key, why):
+    """Final review M2 (nothing guessed): ORDERS and ORDBYCUS name one SFS file and ORDLIST READs the one record
+    INTO through both, but the key does not tell them apart as indexes: ORDBYCUS read by the base's own key (a key
+    shared), or by a working-storage field that is no field of the record and the length of none (a key not
+    resolved). Each store is drafted as a table of its own, and a question proposes that (separate tables), with
+    both reads and the definitions as evidence, instead of keeping it silently."""
+    m = _ordbycus_key(tmp_path, key)
+    code, out, docs = run(TX_PATHS, tmp_path, capsys, model=m)
+    assert code == 0, "\n".join(out)
+    ents = docs["entities.json"]["entities"]
+    assert sorted(e["store"] for e in ents) == ["file:ORDBYCUS", "file:ORDERS"]
+    assert all(not e.get("paths") and not e["indexes"] for e in ents)
+    (q,) = [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("path_")
+            and not q["id"].startswith("path_unique_")]
+    i = next(i for i, e in enumerate(ents) if e["store"] == "file:ORDBYCUS")
+    assert (q["id"], q["kind"], q["document"], q["path"], q["answer"]) == (
+        "path_separate_ordbycus", "other", "entities.json", f"/entities/{i}", None)
+    assert q["proposal"] == {"separate": ["file:ORDBYCUS", "file:ORDERS"]}
+    assert why in q["question"] and "Proposed: separate tables" in q["question"]
+    # both reads (ORDERS's READNEXT, ORDBYCUS's READ) and the two FD definitions
+    defs = json.loads((m / "model.json").read_text())["definitions"]["file"]
+    assert {"ev:cc2c61c318b0", "ev:d06f646883fb"} <= set(q["evidence"])
+    assert set(defs["ORDBYCUS"]["evidence"]) | set(defs["ORDERS"]["evidence"]) <= set(q["evidence"])
+    assert {"file:ORDBYCUS", "file:ORDERS", "cpy:ORDREC", "prog:ORDLIST"} <= set(q["model_ids"])
+
+
 # --------------------------------------------------------------------------- slice 2: a program reaching several stores
 
 def test_a_copybook_in_the_procedure_is_read_at_its_copy_line(carddemo):
