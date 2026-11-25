@@ -11536,6 +11536,18 @@
      "entry": "create"
     },
     {
+     "label": "Transaction Reports",
+     "option": "9",
+     "to": "transaction_reports",
+     "model_ids": [
+      "prog:COMEN01C",
+      "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME"
+     ],
+     "evidence": [
+      "ev:a1954d865245"
+     ]
+    },
+    {
      "label": "Bill Payment",
      "option": "10",
      "to": "bill_payment",
@@ -11624,6 +11636,611 @@
     "ev:33680daef229",
     "ev:bc1e299ea75f",
     "ev:4aa6c3653e34"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "name": "transaction_reports",
+   "title": "Transaction Reports",
+   "kind": "form",
+   "programs": [
+    "prog:CORPT00C"
+   ],
+   "screens": [
+    "screen:CORPT00.CORPT0A"
+   ],
+   "resource": "jobs",
+   "sections": [],
+   "fields": [
+    {
+     "name": "trnname",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "TRNNAME",
+     "label": "Tran",
+     "length": 4,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:562f1d2ed2a5"
+     ]
+    },
+    {
+     "name": "title01",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "TITLE01",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:aa1bc91de0d7"
+     ]
+    },
+    {
+     "name": "curdate",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "CURDATE",
+     "label": "Date",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 1,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:7f2252bd0b29"
+     ]
+    },
+    {
+     "name": "pgmname",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "PGMNAME",
+     "label": "Prog",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 7,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:cef62353b089"
+     ]
+    },
+    {
+     "name": "title02",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "TITLE02",
+     "label": null,
+     "length": 40,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 21,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:9013b2cbdb3e"
+     ]
+    },
+    {
+     "name": "curtime",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "CURTIME",
+     "label": "Time",
+     "length": 8,
+     "type": "text",
+     "input": false,
+     "row": 2,
+     "col": 71,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:d5551075cfcf"
+     ]
+    },
+    {
+     "name": "monthly",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "MONTHLY",
+     "label": "Monthly (current month)",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 7,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:a7142a2c6f3e"
+     ]
+    },
+    {
+     "name": "yearly",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "YEARLY",
+     "label": "Yearly (current year)",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 9,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:02c391ecb044"
+     ]
+    },
+    {
+     "name": "custom",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "CUSTOM",
+     "label": "Custom (date range)",
+     "length": 1,
+     "type": "text",
+     "input": true,
+     "row": 11,
+     "col": 10,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:c63bf3eedee6"
+     ]
+    },
+    {
+     "name": "sdtmm",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "SDTMM",
+     "label": "Start date: month",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 13,
+     "col": 29,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:05317ea2db95"
+     ]
+    },
+    {
+     "name": "sdtdd",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "SDTDD",
+     "label": "Start date: day",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 13,
+     "col": 34,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b30001940971"
+     ]
+    },
+    {
+     "name": "sdtyyyy",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "SDTYYYY",
+     "label": "Start date: year",
+     "length": 4,
+     "type": "numeric",
+     "input": true,
+     "row": 13,
+     "col": 39,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:f7fca6462eef"
+     ]
+    },
+    {
+     "name": "edtmm",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "EDTMM",
+     "label": "End date: month",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 14,
+     "col": 29,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:9a412806df9d"
+     ]
+    },
+    {
+     "name": "edtdd",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "EDTDD",
+     "label": "End date: day",
+     "length": 2,
+     "type": "numeric",
+     "input": true,
+     "row": 14,
+     "col": 34,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b23f8b63a228"
+     ]
+    },
+    {
+     "name": "edtyyyy",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "EDTYYYY",
+     "label": "End date: year",
+     "length": 4,
+     "type": "numeric",
+     "input": true,
+     "row": 14,
+     "col": 39,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:a16d213dfb98"
+     ]
+    },
+    {
+     "name": "errmsg",
+     "screen": "screen:CORPT00.CORPT0A",
+     "map_field": "ERRMSG",
+     "label": null,
+     "length": 78,
+     "type": "text",
+     "input": false,
+     "row": 23,
+     "col": 1,
+     "section": null,
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:5482a5dc6c54"
+     ]
+    }
+   ],
+   "lists": [],
+   "entries": [
+    {
+     "name": "submit",
+     "kind": "action",
+     "operation": "jobs.submit"
+    }
+   ],
+   "keys": [
+    {
+     "aid": "ENTER",
+     "label": "Submit report",
+     "does": "entry",
+     "target": "submit",
+     "model_ids": [
+      "prog:CORPT00C"
+     ],
+     "evidence": [
+      "ev:cf61d52c76ea"
+     ]
+    },
+    {
+     "aid": "PF3",
+     "label": "Back",
+     "does": "back",
+     "target": null,
+     "model_ids": [
+      "prog:CORPT00C"
+     ],
+     "evidence": [
+      "ev:bbf88463bda3"
+     ]
+    }
+   ],
+   "navigation": [
+    {
+     "label": "Sign on",
+     "option": null,
+     "to": "sign_on",
+     "model_ids": [
+      "prog:CORPT00C",
+      "prog:COSGN00C"
+     ],
+     "evidence": [
+      "ev:42b34d31e3d1"
+     ]
+    },
+    {
+     "label": "Main Menu",
+     "option": null,
+     "to": "main_menu",
+     "model_ids": [
+      "prog:CORPT00C",
+      "prog:COMEN01C"
+     ],
+     "evidence": [
+      "ev:42b34d31e3d1"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "field": "monthly",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:a7142a2c6f3e"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "yearly",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:02c391ecb044"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "custom",
+     "kind": "length",
+     "params": {
+      "max": 1
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:c63bf3eedee6"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtmm",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:05317ea2db95"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtmm",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:05317ea2db95"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtdd",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b30001940971"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtdd",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b30001940971"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtyyyy",
+     "kind": "length",
+     "params": {
+      "max": 4
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:f7fca6462eef"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "sdtyyyy",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:f7fca6462eef"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtmm",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:9a412806df9d"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtmm",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:9a412806df9d"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtdd",
+     "kind": "length",
+     "params": {
+      "max": 2
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b23f8b63a228"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtdd",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:b23f8b63a228"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtyyyy",
+     "kind": "length",
+     "params": {
+      "max": 4
+     },
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:a16d213dfb98"
+     ],
+     "decided_by": "discovery"
+    },
+    {
+     "field": "edtyyyy",
+     "kind": "numeric",
+     "params": {},
+     "message": null,
+     "origin": "map",
+     "model_ids": [
+      "screen:CORPT00.CORPT0A"
+     ],
+     "evidence": [
+      "ev:a16d213dfb98"
+     ],
+     "decided_by": "discovery"
+    }
+   ],
+   "model_ids": [
+    "prog:CORPT00C",
+    "screen:CORPT00.CORPT0A"
+   ],
+   "evidence": [
+    "ev:f3e5e6a8c549",
+    "ev:d8b911430430",
+    "ev:a701492bfbff",
+    "ev:cf61d52c76ea",
+    "ev:bbf88463bda3"
    ],
    "decided_by": "judgment"
   },

@@ -39,8 +39,9 @@ def answer(app, program):
 
 def discovered(app, tmp):
     design = tmp / "design"
+    batch = app / "batch"            # the converted batch project a submitted job's steps run (CardDemo)
     assert discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
-                          "--design", str(design)]) == 0
+                          "--design", str(design), *(["--batch-project", str(batch)] if batch.is_dir() else [])]) == 0
     return design
 
 
@@ -115,13 +116,13 @@ def test_saved_answers_place(carddemo, capsys):
     placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
     assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COBIL00C.json",
                       "prog_COCRDLIC.json", "prog_COCRDSLC.json", "prog_COCRDUPC.json", "prog_COMEN01C.json",
-                      "prog_COSGN00C.json", "prog_COTRN00C.json", "prog_COTRN01C.json", "prog_COTRN02C.json",
+                      "prog_CORPT00C.json", "prog_COSGN00C.json", "prog_COTRN00C.json", "prog_COTRN01C.json", "prog_COTRN02C.json",
                       "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json", "prog_COUSR03C.json"]
 
 
 def test_judged_carddemo_users_resource_and_form(carddemo):
     R = carddemo["resources.json"]
-    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "transactions", "users"]
+    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "transactions", "users", "jobs"]
     users = R["resources"][3]
     assert users["decided_by"] == "judgment"
     assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read_for_update",
@@ -140,7 +141,7 @@ def test_judged_carddemo_users_resource_and_form(carddemo):
     assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
     names = [x["name"] for x in carddemo["screens.json"]["forms"]]
     assert names == ["accounts", "admin_menu", "bill_payment", "cards", "card_view", "card_update", "main_menu",
-                     "sign_on", "transactions", "users"]
+                     "transaction_reports", "sign_on", "transactions", "users"]
     menu = form(carddemo, "admin_menu")
     assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
         ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"), ("4", "users", "read_for_delete")]
@@ -161,7 +162,9 @@ def test_judged_carddemo_references_follow_the_renames(carddemo):
     assert admin["forms"] == ["admin_menu", "users"]
     assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu", "accounts", "cards",
                                                                                    "card_view", "card_update",
-                                                                                   "transactions", "bill_payment"]
+                                                                                   "transactions",
+                                                                                   "transaction_reports",
+                                                                                   "bill_payment"]
     assert "users.read_for_delete" in admin["operations"]
     access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
     assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
@@ -188,8 +191,8 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
     assert ids == ["access_roles", "add_pf5_copy_last", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
-                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler", "key_custdat",
-                   "login_form", "menu_option_comen01c_9",
+                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler",
+                   "job_corpt00c_step_1", "key_custdat", "login_form",
                    *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
                    "not_available_coadm01c",
                    "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
@@ -1113,3 +1116,56 @@ def test_decimal_rule_carries_currency_and_decimal_point(carddemo, tmp_path, cap
     rule["params"]["decimal_point"] = ","
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 1 and any("/params/decimal_point: is ',', the program's is '.'" in line for line in out), out
+
+
+# --------------------------------------------------------------------------- slice 3 Task 4: the report program
+
+@pytest.fixture(scope="module")
+def before_corpt00c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-corpt00c")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "CORPT00C":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_the_submission_bundle_and_its_job_name(carddemo, before_corpt00c):
+    """D4 judged: CORPT00C's bundle shows its job and the typed confirmation; the answer names the job (the route's
+    last segment) and the jobs[] entry follows; the submission is a writing operation, so it types CONFIRM = Y after
+    the exchange whose prompt names the report the user chose (D3)."""
+    d = judgment.Design(before_corpt00c, CARDDEMO / "model")
+    b = d.bundle("prog:CORPT00C")
+    assert [j["name"] for j in b["drafts"]["jobs"]] == ["corpt00c"]
+    assert b["answer_template"]["operations"][0]["job"] == "corpt00c"
+    assert b["typed_confirm"]["map_field"] == "CONFIRM"
+    o = op(carddemo, "jobs.submit")
+    assert o["job"] == "transaction_report" and [j["name"] for j in carddemo["resources.json"]["jobs"]] == \
+        ["transaction_report"]
+    first, writing = o["conversation"]["exchanges"]
+    assert first["confirms"] and {"map_field": "CONFIRM", "from": "literal:Y"} in writing["fields_from"]
+
+
+@pytest.mark.parametrize("change, problem", [
+    ("no_confirm", "writes only once the confirmation CONFIRM is typed"),
+    ("job_on_other", "submits no job"),
+], ids=["no_confirm", "job_on_other"])
+def test_a_submission_answer_is_refused_otherwise(change, problem, before_corpt00c, tmp_path, capsys):
+    """The submission writes (a job): an answer without the typed confirmation is refused; `job` names the job of an
+    operation that submits one, so it is refused on any other (here the drafts' operation stripped of its job)."""
+    design = tmp_path / "design"
+    shutil.copytree(before_corpt00c, design)
+    ans = copy.deepcopy(answer("carddemo", "CORPT00C"))
+    if change == "no_confirm":
+        x = ans["operations"][0]["conversation"]
+        x["exchanges"] = x["exchanges"][:1]
+        del x["exchanges"][0]["confirms"], x["exchanges"][0]["confirm_message"]
+    else:
+        d = judgment.Design(design, CARDDEMO / "model")
+        d.op_by_ref("jobs.submit")[1].pop("job")
+        d.save()
+    before = digest(design)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any(problem in line for line in out), out
+    assert digest(design) == before

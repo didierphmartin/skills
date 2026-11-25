@@ -25,22 +25,6 @@
    ]
   },
   {
-   "id": "menu_option_comen01c_9",
-   "kind": "other",
-   "document": "screens.json",
-   "path": "",
-   "question": "Option 9 (Transaction Reports) of the menu of prog:COMEN01C transfers to prog:CORPT00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
-   "proposal": "leave it out",
-   "answer": true,
-   "model_ids": [
-    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
-    "prog:COMEN01C"
-   ],
-   "evidence": [
-    "ev:a1954d865245"
-   ]
-  },
-  {
    "id": "bytes_acctdat_acct_group_id",
    "kind": "other",
    "document": "entities.json",
@@ -297,6 +281,23 @@
    "final_path": "/entities/5/columns/18"
   },
   {
+   "id": "job_corpt00c_step_1",
+   "kind": "other",
+   "document": "resources.json",
+   "path": "/jobs/0/steps/0/run",
+   "question": "Step STEP10.STEP01R.PRC001 of the job corpt00c (submitted by prog:CORPT00C) runs IDCAMS: its IDCAMS commands are in the data set AWS.M2.CARDDEMO.CNTL(REPROCT), which the model does not hold: REPRO is proposed (the job runner refuses any other command when it reads them). What does it run? `program:<name>` (a program of the converted batch project), `utility:repro`, `utility:sort`, or `refused:<reason>` (the job runner then ends the job with a JCL error naming it).",
+   "proposal": "utility:repro",
+   "answer": true,
+   "model_ids": [
+    "proc:REPROC",
+    "proc:TRANREPT",
+    "prog:CORPT00C"
+   ],
+   "evidence": [
+    "ev:1c541cf416bd"
+   ]
+  },
+  {
    "id": "access_roles",
    "kind": "access",
    "document": "auth.json",
@@ -319,6 +320,7 @@
       "card_view",
       "card_update",
       "transactions",
+      "transaction_reports",
       "bill_payment"
      ]
     }
@@ -487,7 +489,7 @@
    "id": "update_pf3_save_and_back",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/9",
+   "path": "/forms/10",
    "question": "On the update screen PF3 runs the update (UPDATE-USER-INFO, line 112) and then transfers back to the calling program or the admin menu (lines 113-119): two steps on the terminal. Offer it as the update entry followed by going back, or leave PF3 out of the web form?",
    "proposal": {
     "aid": "PF3",
@@ -689,7 +691,7 @@
    "id": "add_pf5_copy_last",
    "kind": "conversation",
    "document": "screens.json",
-   "path": "/forms/8",
+   "path": "/forms/9",
    "question": "PF5 on the add screen (COPY-LAST-TRAN-DATA, lines 471-499) checks the account or card typed, reads the last transaction of the file (a backward browse from HIGH-VALUES) and copies its type, category, source, amount, description, dates and merchant into the inputs, then runs the ENTER path (which ends on the confirmation prompt, or adds when CONFIRM holds Y). It is a typing aid of the terminal, not an operation on the stored transactions, and no operation of the design runs it: proposed, the web form does not offer PF5 on the add screen. Agreed?",
    "proposal": {
     "aid": "PF5",
@@ -711,10 +713,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "d87eec749545196b3c88f6dbfc168039e009f9345de84a85969ce619e47e2334",
+  "resources.json": "9554a8bb61bed123759903a3ac967f4e95efcd5bdfb6bbd070602cdd1ebf7de5",
   "entities.json": "1e26b97249e64248cb1821d08154bb787e4b9a99b89e52ebf968061abf10bcfd",
-  "screens.json": "bc3945828c1b420130f85371717e1db7b4734d34893221b9ed36e137fe56313a",
-  "auth.json": "6a8d2b6aacf48234e1f71e47f748f536de96b384a2a7ad09e4af3fb61dafb65f",
-  "openapi.yaml": "6cba8013527726fd240399ef5d81033b68d5691f157368148f9d02fe18ac0383"
+  "screens.json": "b3ee2a6f3373f3f6d05df623dc37cb1935a3ae165d059be5f5895faa1df3ee3b",
+  "auth.json": "88faa4848c59cb6b549f01b2656dcc1bdca3c55d5b1c2599464129219fe1b0a3",
+  "openapi.yaml": "385da8c08ee229d14daf3d84058671e9053392fc0acb6657680e0afa6164ebe7"
  }
 }

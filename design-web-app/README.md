@@ -10,7 +10,8 @@ The procedure (the chat or a workflow) is in [`SKILL.md`](SKILL.md); the documen
 
 Python 3.12 with PyYAML, jsonschema and openapi-spec-validator (here `~/tools/py312-convert/bin/python`). Inputs: a
 codemap export (`--model`) and the converted Python project's package (`--project`, convert-to-python's
-`src/<package>/`). From this folder:
+`src/<package>/`); when a program submits batch jobs, the converted batch project's package too (`--batch-project`,
+its `batch.py` lists the programs a job step may run). From this folder:
 
 ```bash
 PY=~/tools/py312-convert/bin/python

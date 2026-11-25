@@ -50,6 +50,7 @@ PROGRAMS: dict[str, type] = {
     'COCRDSLC': Cocrdslc,
     'COCRDUPC': Cocrdupc,
     'COMEN01C': Comen01c,
+    'CORPT00C': Corpt00c,
     'COSGN00C': Cosgn00c,
     'COTRN00C': Cotrn00c,
     'COTRN01C': Cotrn01c,

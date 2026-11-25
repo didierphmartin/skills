@@ -15,7 +15,7 @@ program's; a rule must cite those of its own program).
 |---|---|---|
 | `program` | always | the bundle's program |
 | `resources[]` | a `resource_name` or `key` question | `{resource, name, key?, evidence}`: `name` the resource's name (from what the records are, e.g. `orders`), `key` (only when a `key` question asks) a field of the record |
-| `operations[]` | always: every operation of the program, once | `{operation, name, kind?, conversation, paging?, version?, uses_version?, evidence}` (below) |
+| `operations[]` | always: every operation of the program, once | `{operation, name, kind?, job?, conversation, paging?, version?, uses_version?, evidence}` (below) |
 | `merge` | a `merge` question | `{question, merge: true \| false, name, title, why, evidence}`: whether the programs of the grouping act on the same resource and become one form (`name`, `title` of the merged form) |
 | `form` | a `form` question | `{name?, title?, labels?, keys?, first_failure_only?, evidence}` (`first_failure_only: true` when this program checks its inputs in one chain, e.g. EVALUATE TRUE, and shows only the first failure; it applies to this program's rules only, also on a merged form): the form's name and title (a form an earlier answer or this answer's merge named keeps that name and title: give the same or leave them out); `labels` `{field: text or null}` for fields and list columns of this program's screens; `keys` `{aid: {label, does, target}}` for this program's keys: `does` is `submit`, `entry` (target: an entry name of the form), `navigate` (target: a form name), `back`, `exit`, `clear`, `page_next`, `page_previous`, or `null` to take the key off the form (e.g. a key the program treats as another one, such as every PF key it maps to ENTER) |
 | `messages[]` | a `messages` question: every message of the program, once | kept: `{id, keep: true, condition, operations, forms, evidence}`: `condition` says when the program sends it; `operations` (opRefs of this program's operations) and `forms` (this program's form) it comes back from, at least one. Dropped: `{id, keep: false, why, evidence}` (e.g. sent by SEND TEXT, or only for a key the form does not offer) |
@@ -30,6 +30,9 @@ program's; a rule must cite those of its own program).
 
 - `name`: its name in its resource (`list`, `create`, `read`, `update`, `delete`, or what the action does).
 - `kind`: only when a `kind` question asks (e.g. a browse that returns no rows to the caller is an `action`).
+- `job` (optional, a submission only: an operation the drafts show with `job`, D4): the job's name, the last segment
+  of its route `POST /jobs/<name>` (e.g. what the page orders, `transaction_report`); the `jobs[]` entry follows.
+  Its conversation is the program's (a typed confirmation as below); its messages say when the job was submitted.
 - `conversation`: how one request runs the program. `exchanges[]` in order, each `{aid, fields_from[] {map_field,
   from}, state_from[] {field, from}, ends_when}`: the key pressed, what is typed into which map field, what the
   program must find in its COMMAREA (fields of the bundle's `commarea`; e.g. the "re-entered" flag so the program

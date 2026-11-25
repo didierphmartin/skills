@@ -174,6 +174,8 @@ def operations(docs):
                 continue
             at = f"openapi.yaml/paths/{_escape(path)}/{method}"
             ref = op.get("x-operation")
+            if ref is None and op.get("x-jobs"):
+                continue        # the job routes (design D5) run no program: the job runner's, not an operation's
             if ref not in refs:
                 problems.append(f"{at}: operation {ref!r} is not in resources.json")
                 continue

@@ -202,7 +202,7 @@ def test_routes_and_the_login(built):
     assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
     assert L["access"] == {"admin": ["admin_menu", "users"],
                            "user": ["main_menu", "accounts", "cards", "card_view", "card_update", "transactions",
-                                    "bill_payment"]}
+                                    "transaction_reports", "bill_payment"]}
     ops = m["operations"]
     assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
         ("POST", "/session")
@@ -216,7 +216,8 @@ def test_routes_and_the_login(built):
         "cards.read_for_update": ("GET", "/cards/{key}/read_for_update"),
         "accounts.pay": ("POST", "/accounts/{key}/pay"), "accounts.read_balance": ("GET", "/accounts/{key}/read_balance"),
         "transactions.list": ("GET", "/transactions"), "transactions.create": ("POST", "/transactions"),
-        "transactions.read": ("GET", "/transactions/{key}")}
+        "transactions.read": ("GET", "/transactions/{key}"),
+        "jobs.submit": ("POST", "/jobs/transaction_report")}         # D4 / P2 (the job routes are Task 7's page)
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -385,7 +386,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 19
+    assert text.count('as unknown as Call,') == 20      # slice 3 Task 4: jobs.submit
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -450,6 +451,8 @@ def fixture_names():
                "users", "orders",                  # English words (the documents' examples and prose use them)
                "cards",                            # English word (the client shows a list as cards on phones)
                "transactions",                     # CICS's own word (the model's and resources.json transactions)
+               "jobs", "submit",                   # D4: the documents' resource and action for a submitted job
+               "custom",                           # a rule kind of the documents (a check the client cannot express)
                "mid",                              # a message id's variable name in the scripts (also a map field)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update",                  # the converted runtime's KeyedStore call
@@ -548,7 +551,11 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     assert ops["accounts.update"]["confirm"] == {"message": "coactupc_29", "text": "Changes validated.Press F5 to save"}
     assert ops["cards.update"]["confirm"]["text"] == "Changes validated.Press F5 to save"
     assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.pay", "accounts.update", "cards.update",
-                                                          "transactions.create"]
+                                                          "transactions.create", "jobs.submit"]
+    # D3: the report's confirm text keeps its {NAME}, with the cases the typed input chooses the literal by
+    sub = ops["jobs.submit"]["confirm"]
+    assert sub["text"] == "Please confirm to print the {WS-REPORT-NAME} report..."
+    assert [c["literal"] for c in sub["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]
     # slice 3: a typed confirmation is the program's prompt too (D2)
     assert ops["transactions.create"]["confirm"]["text"] == "Confirm to add this transaction..."
     assert ops["accounts.pay"]["confirm"]["text"] == "Confirm to make a bill payment..."

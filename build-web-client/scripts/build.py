@@ -152,6 +152,8 @@ def api_operations(docs):
             if method not in METHODS:
                 continue
             ref = op.get("x-operation")
+            if ref is None and op.get("x-jobs"):
+                continue        # the job routes (design D5) run no program: the jobs page's (slice 3 Task 7)
             if ref not in known:
                 problems.append(f"openapi.yaml/paths/{path}/{method}: operation {ref!r} is not in resources.json")
                 continue
@@ -185,6 +187,13 @@ def api_operations(docs):
             if confirm is not None:
                 # C1 / S30: the dialog shows the program's own words; without them the call would go unconfirmed
                 text = shown_message(confirm.get("text"), None) if isinstance(confirm, dict) else None
+                # D3: a {NAME} whose literal the input typed chooses (x-confirm message_values) is the client's to
+                # fill: passed on with its cases (the dialog's choice of the literal is slice 3 Task 7's)
+                chosen = confirm.get("message_values") if isinstance(confirm, dict) else None
+                if text is None and chosen and isinstance(confirm.get("text"), str):
+                    holes = {h[1:-1] for h in HOLE.findall(confirm["text"])}
+                    if holes <= {v.get("placeholder") for v in chosen}:
+                        text = confirm["text"]
                 if not isinstance(confirm, dict) or not isinstance(confirm.get("text"), str) \
                         or not confirm["text"].strip():
                     problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: {ref} confirms with no text: the "
@@ -196,7 +205,8 @@ def api_operations(docs):
                                     "show it")
                     confirm = None
                 else:
-                    confirm = {"message": confirm.get("message"), "text": text}
+                    confirm = {"message": confirm.get("message"), "text": text,
+                               **({"message_values": chosen} if chosen else {})}
             out[ref] = {
                 "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
                 "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],

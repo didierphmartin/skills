@@ -19,6 +19,7 @@ from openapi_spec_validator import validate as validate_openapi
 SKILL = Path(__file__).resolve().parents[1]
 FIX = SKILL / "tests" / "fixtures"
 APPS = {"carddemo": FIX / "carddemo", "orders-list": FIX / "orders-list"}
+BATCH = {"carddemo": FIX / "carddemo" / "batch"}     # the converted batch project (its PROGRAMS) a job's steps run
 sys.path.insert(0, str(SKILL / "scripts"))
 import approve  # noqa: E402
 import discover  # noqa: E402
@@ -38,7 +39,8 @@ def model(app):
 def discovered(app, tmp):
     design = tmp / "design"
     assert discover.main(["--model", str(model(app)), "--project", str(APPS[app] / "project"),
-                          "--design", str(design)]) == 0
+                          "--design", str(design),
+                          *(["--batch-project", str(BATCH[app])] if app in BATCH else [])]) == 0
     return design
 
 
@@ -428,7 +430,8 @@ def test_approval_merges_forms_on_a_grouping_answer(fresh, capsys):
     sign_on = next(f for f in S["forms"] if f["kind"] == "login")
     assert [n["to"] for n in sign_on["navigation"]] == ["menus"]
     assert {a["role"]: a["forms"] for a in load(design, "auth.json")["access"]}["user"] == [
-        "menus", "accounts", "cards", "card_view", "card_update", "transactions", "bill_payment"]
+        "menus", "accounts", "cards", "card_view", "card_update", "transactions", "transaction_reports",
+        "bill_payment"]
 
 
 def test_approval_keeps_apart_on_a_grouping_answer_false(fresh, capsys):
@@ -463,7 +466,8 @@ def test_approval_leaves_out_what_reaches_a_blocked_command(fresh, capsys):
     assert not any(m["program"] == "prog:COMEN01C" for m in R["messages"])
     # its pages stay the role's
     assert {a["role"]: a["forms"] for a in A["access"]}["user"] == ["accounts", "cards", "card_view", "card_update",
-                                                                    "transactions", "bill_payment"]
+                                                                    "transactions", "transaction_reports",
+                                                                    "bill_payment"]
     na = next(n for n in R["not_available"] if n["program"] == "prog:COMEN01C")
     assert na["forms"] == [] and "options" not in na          # the menu's options went with it (R30)
     validate_openapi(api_of(design))
@@ -621,6 +625,10 @@ def test_openapi_is_resource_shaped(approved):
         ("get", "/transactions"): "transactions_list",
         ("post", "/transactions"): "transactions_create",                     # the key is allocated: no key in it
         ("get", "/transactions/{key}"): "transactions_read",
+        ("post", "/jobs/transaction_report"): "jobs_submit",                  # D4 / P2: POST /jobs/<job>
+        ("get", "/jobs"): "jobs_submitted",                                   # D5: the caller's submissions
+        ("get", "/jobs/{id}"): "jobs_status",
+        ("get", "/jobs/{id}/output/{dd}"): "jobs_output",
     }
     read = api["paths"]["/users/{key}"]["get"]
     assert "requestBody" not in read                         # only the key, in the path
@@ -764,7 +772,8 @@ def test_openapi_error_model_messages_and_list(approved):
     assert all(c in err["description"] for c in ("ABEND", "RefusedValue", "invalid_request", "not_available"))
     for ops in api["paths"].values():
         for op in ops.values():
-            assert {"422", "500"} <= set(op["responses"]), op["operationId"]
+            # every route that runs a program; the job routes (x-jobs, D5) run none: no runtime refusal
+            assert ({"500"} if op.get("x-jobs") else {"422", "500"}) <= set(op["responses"]), op["operationId"]
     lst = api["paths"]["/users"]["get"]
     assert any(p.get("$ref", "").endswith("/cursor") for p in lst["parameters"])
     props = ok_of(lst)["properties"]
@@ -980,7 +989,8 @@ def test_account_resource_from_view_and_update_programs(approved):
         "update": ("update", "prog:COACTUPC"),
         "read_balance": ("read", "prog:COBIL00C"), "pay": ("action", "prog:COBIL00C")}     # slice 3: bill payment
     assert not any(o.get("merged") for o in ops.values())                  # R36: reads by two programs stay apart
-    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC"}
+    assert {r["store"] for r in R["resources"]} == {"file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC",
+                                                    "queue:JOBS"}
     tables = {e["store"]: e for e in load(design, "entities.json")["entities"]}
     assert {"file:ACCTDAT", "file:CUSTDAT", "file:CCXREF"} <= set(tables)
     assert [p["store"] for p in tables["file:CCXREF"]["paths"]] == ["file:CXACAIX"]
@@ -1386,8 +1396,8 @@ CARDDEMO_CASES = Path(__import__("os").environ.get("CARDDEMO_CASES") or
 EMPTY_FORM = ("left_out", "the program's first entry shows its empty form: the client shows the form")
 NO_COMMAREA = ("left_out", "EIBCALEN 0 transfers to the sign-on: the API always gives the program its COMMAREA")
 OTHER_KEY = ("left_out", "a key the program does not test (WHEN OTHER): the web form offers only the keys it tests")
-# every written case of slice 3's transaction and bill payment programs: the design entry that runs it (an operation,
-# a form's key, a list's row action) or why the design does not
+# every written case of slice 3's transaction, bill payment and report programs: the design entry that runs it (an
+# operation, a form's key, a list's row action) or why the design does not
 SLICE3_CASES = {
     "COTRN00C": {
         "enter-from-tran-id": ("operation", "transactions.list"),
@@ -1439,11 +1449,25 @@ SLICE3_CASES = {
         "pf3": ("key", "bill_payment", None, "PF3"),
         "pf4-clear": ("key", "bill_payment", None, "PF4"),
     },
+    "CORPT00C": {
+        **{c: ("operation", "jobs.submit") for c in (
+            "enter-monthly", "enter-yearly", "enter-custom",          # the submitting exchange (CONFIRM Y / y)
+            "enter-monthly-confirm",          # the confirming exchange: the prompt with the report's name (D3)
+            # the confirming exchange answered by the program's own message: not_confirmed (S25)
+            "enter-custom-bad-date", "enter-custom-bad-month", "enter-custom-no-month", "enter-no-type")},
+        "enter-confirm-no": ("left_out", "CONFIRM is the typed confirmation: only the conversation types it (Y); N "
+                                         "(clear the inputs) is never sent"),
+        "enter-confirm-invalid": ("left_out", "CONFIRM is the typed confirmation: only the conversation types it (Y), "
+                                              "no other value is ever sent (corpt00c_22 dropped)"),
+        "first-entry": EMPTY_FORM, "no-commarea": NO_COMMAREA, "other-key": OTHER_KEY,
+        "pf3": ("key", "transaction_reports", None, "PF3"),
+    },
 }
 
 
 def test_every_written_case_of_the_transaction_and_payment_programs_has_its_design_entry(approved):
-    """Every written case (codemap-java oracle/cases/carddemo) of COTRN00C, COTRN01C, COTRN02C and COBIL00C is
+    """Every written case (codemap-java oracle/cases/carddemo) of COTRN00C, COTRN01C, COTRN02C, COBIL00C and
+    CORPT00C (its 14 cases: Task 4) is
     matched by an entry of the approved design (an operation, a form's key, a list's row action) or a reason the design
     does not run it, as slice 2's backend tests account for theirs."""
     design = approved["carddemo"]
@@ -1470,4 +1494,90 @@ def test_every_written_case_of_the_transaction_and_payment_programs_has_its_desi
                            == entry[3] for a in lst.get("actions") or []), where
             else:
                 assert entry[0] == "left_out" and entry[1], where
-    assert "prog:CORPT00C" in {x["program"] for x in R["left_out"]}       # slice 3 Task 4 judges it
+    assert not R["left_out"]                     # every screen program of the export is in the design
+
+
+# --------------------------------------------------------------------------- slice 3 Task 4: reports and job submission
+
+def test_approved_report_submission(approved):
+    """D4 approved: the reports form submits the transaction report job; its IDCAMS step is the REPRO the review
+    confirmed; the confirm text's report name is chosen by the input typed (D3); the user role may submit it."""
+    design = approved["carddemo"]
+    R, S, A = (load(design, n) for n in ("resources.json", "screens.json", "auth.json"))
+    jobs = next(r for r in R["resources"] if r["name"] == "jobs")
+    (op,) = jobs["operations"]
+    assert (op["name"], op["kind"], op["job"], jobs["key"]) == ("submit", "action", "transaction_report", None)
+    first, second = op["conversation"]["exchanges"]
+    assert first["confirms"] and first["confirm_message"] == {"id": "corpt00c_21", "map_field": "ERRMSG"}
+    assert {"map_field": "CONFIRM", "from": "literal:Y"} in second["fields_from"]
+    (job,) = R["jobs"]
+    assert job["name"] == "transaction_report"
+    assert [s["run"] for s in job["steps"]] == ["utility:repro", "utility:sort", "program:CBTRN03C"]
+    msg = next(m for m in R["messages"] if m["id"] == "corpt00c_21")
+    assert [c["literal"] for c in msg["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]
+    reports = next(f for f in S["forms"] if f["name"] == "transaction_reports")
+    assert reports["resource"] == "jobs" and reports["entries"][0]["operation"] == "jobs.submit"
+    access = {a["role"]: a for a in A["access"]}
+    assert "jobs.submit" in access["user"]["operations"] and "transaction_reports" in access["user"]["forms"]
+    assert "jobs.submit" not in access["admin"]["operations"]
+    assert validate.validate_documents({n: load(design, n) for n in [*DOCS, "decisions.json"]},
+                                       validate.Model(model("carddemo")), api=False) == []
+
+
+def test_openapi_job_routes(approved):
+    """P2 / D5: POST /jobs/<job name> runs the submitting program (its typed confirmation, the confirm text's
+    values); GET /jobs, GET /jobs/{id} and GET /jobs/{id}/output/{dd} give the caller's submissions."""
+    paths = api_of(approved["carddemo"])["paths"]
+    post = paths["/jobs/transaction_report"]["post"]
+    assert (post["x-operation"], post["x-job"], post["x-program"]) == ("jobs.submit", "transaction_report",
+                                                                       "prog:CORPT00C")
+    assert post["x-confirm"]["text"] == "Please confirm to print the {WS-REPORT-NAME} report..."
+    assert post["x-confirm"]["message_values"][0]["placeholder"] == "WS-REPORT-NAME"
+    assert set(body_of(post)["properties"]) == {"monthly", "yearly", "custom", "sdtmm", "sdtdd", "sdtyyyy", "edtmm",
+                                                "edtdd", "edtyyyy"}
+    assert "job_id" in ok_of(post)["properties"] and post["x-roles"] == ["user"]
+    listing = paths["/jobs"]["get"]
+    status = paths["/jobs/{id}"]["get"]
+    output = paths["/jobs/{id}/output/{dd}"]["get"]
+    assert listing["x-roles"] == status["x-roles"] == output["x-roles"] == ["user"]
+    assert "404" in status["responses"] and "404" in output["responses"]
+    assert "application/octet-stream" in output["responses"]["200"]["content"]
+    assert status["x-jobs"]["transaction_report"]["steps"] == ["STEP10.STEP01R.PRC001", "STEP10.STEP05R",
+                                                                "STEP10.STEP10R"]
+
+
+def test_approval_applies_a_job_step_answer(fresh, capsys):
+    """The review's answer to a job step question sets what the step runs; a value of another shape is refused."""
+    answers = json.loads((FIX / "decisions" / "carddemo.json").read_text())["answers"]
+    design = fresh("carddemo")
+    decide(design, "carddemo", {**answers, "job_corpt00c_step_1": "refused:IDCAMS commands not reviewed"})
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 0, out
+    assert load(design, "resources.json")["jobs"][0]["steps"][0]["run"] == "refused:IDCAMS commands not reviewed"
+    shutil.rmtree(design)
+    design = fresh("carddemo")
+    decide(design, "carddemo", {**answers, "job_corpt00c_step_1": "utility:iebgener"})
+    code, out = run_approve("carddemo", design, capsys)
+    assert code == 1 and any("job_corpt00c_step_1" in x and "approve.py cannot apply" in x for x in out), out
+
+
+def test_jobs_cross_checks(approved):
+    """A submit naming no job, a job no operation submits, and a data set bound to a store with no table are
+    refused; so is a confirm text with a {NAME} that has no message_values."""
+    design = approved["carddemo"]
+    docs = {n: load(design, n) for n in [*DOCS, "decisions.json"]}
+    m = validate.Model(model("carddemo"))
+    bad = copy.deepcopy(docs)
+    R = bad["resources.json"]
+    jobs = next(r for r in R["resources"] if r["name"] == "jobs")
+    jobs["operations"][0]["job"] = "nothing"
+    R["jobs"][0]["datasets"][0]["bind"] = "store:file:NOSUCH"
+    msg = next(x for x in R["messages"] if x["id"] == "corpt00c_21")
+    del msg["message_values"]
+    lines = validate.validate_documents(bad, m, api=False)
+    i = R["resources"].index(jobs)
+    assert f"resources.json/resources/{i}/operations/0/job: no job named nothing" in lines
+    assert "resources.json/jobs/0: no operation submits the job transaction_report" in lines
+    assert "resources.json/jobs/0/datasets/0/bind: file:NOSUCH has no table and is no path of one" in lines
+    assert any(x.endswith("confirm_message/id: corpt00c_21 holds {WS-REPORT-NAME} with no message_values entry: "
+                          "the client cannot show the program's words") for x in lines), lines

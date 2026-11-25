@@ -20,6 +20,7 @@ How each kind of answer is applied: references/documents.md, "Approval".
 import argparse
 import copy
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -102,6 +103,9 @@ def role(q):
         return "kind"
     if doc == "resources.json" and len(t) == 3 and t[0] == "resources" and t[2] == "key":
         return "key"
+    if doc == "resources.json" and len(t) == 5 and t[0] == "jobs" and (t[2], t[4]) in (("steps", "run"),
+                                                                                    ("datasets", "bind")):
+        return "job"
     return "other"
 
 
@@ -409,6 +413,21 @@ class Approval:
         n["operations"], n["forms"] = [], []
         n.pop("options", None)              # the menu options went with their form
         account(self.docs, self.model, f"left out at review: {n['reason']}", n["evidence"])
+
+    JOB_VALUES = {"run": (r"program:[A-Za-z0-9@#$-]+|utility:(repro|sort)|refused:.+",
+                          "program:<name>, utility:repro, utility:sort or refused:<reason>"),
+                  "bind": (r"catalog|store:[A-Za-z][A-Za-z0-9_-]*:\S+", "catalog or store:<store>")}
+
+    def apply_job(self, i, q, value, accepted):
+        """A job step's run or a data set's binding (D4): the value given, of the shape documents.md says."""
+        field = self.pre[self.cur][0][-1]
+        pattern, shape = self.JOB_VALUES[field]
+        entry = self.entry()
+        if not isinstance(value, str) or not re.fullmatch(pattern, value) or not isinstance(entry, dict) \
+                or field not in entry:
+            self.cannot(i, q, f"a job's {'step run' if field == 'run' else 'data set binding'} is {shape}")
+            return
+        entry[field] = value
 
     def apply_table_decision(self, i, q, value, accepted):
         d = self.entry()
@@ -830,6 +849,9 @@ def remove_operations(docs, refs):
                     x["state_from"] = [s for s in x["state_from"] if not s["from"].startswith("version.")]
     gone = {r["name"] for r in R["resources"] if not r["operations"]}
     R["resources"] = [r for r in R["resources"] if r["operations"]]
+    if R.get("jobs") is not None:            # a job no operation submits any more goes with it
+        submitted = {o.get("job") for r in R["resources"] for o in r["operations"]}
+        R["jobs"] = [j for j in R["jobs"] if j["name"] in submitted]
     for f in S["forms"]:
         dropped = {e["name"] for e in f["entries"] if e["operation"] in refs}
         f["entries"] = [e for e in f["entries"] if e["operation"] not in refs]

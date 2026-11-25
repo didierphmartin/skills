@@ -352,6 +352,7 @@ class Design:
             "stores": u.get("stores") or [],
             "typed_confirm": self.program(p).typed_confirm(),
             "drafts": {"resources": resources, "form": form, "messages": self.messages_of(p),
+                       "jobs": [j for j in self.R.get("jobs") or [] if any(o.get("job") == j["name"] for _, o in ops)],
                        "login": login if login and login.get("program") == p else None,
                        "claims": self.A.get("claims") or [],
                        "not_available": [n for n in self.R["not_available"] if n["program"] == p]},
@@ -380,6 +381,8 @@ class Design:
                                   "result": {"fields": [], "message": None, "info_message": None, "next": None,
                                              "state_to": []}},
                  "evidence": []}
+            if o.get("job"):
+                e["job"] = o["job"]
             if o["kind"] == "list":
                 e["paging"] = {"page_size": 0, "order": [], "cursor_keys": [], "next_from": [], "previous_from": []}
                 e["conversation"]["result"]["rows"] = {"list": "<list>", "columns": []}
@@ -795,6 +798,11 @@ class Placement:
             if "name" in x and self.name(w + "/name", x["name"]):
                 if any(oo is not o and oo["name"] == x["name"] for oo in r["operations"]):
                     self.bad(w + "/name", f"resource {r['name']} has another operation named {x['name']}")
+            if "job" in x and self.name(w + "/job", x["job"]):
+                if not o.get("job"):
+                    self.bad(w + "/job", f"{ref} submits no job")
+                elif x["job"] != o["job"] and any(j["name"] == x["job"] for j in self.d.R.get("jobs") or []):
+                    self.bad(w + "/job", f"another job is named {x['job']}")
             conv = x.get("conversation")
             if not isinstance(conv, dict) or not isinstance(conv.get("exchanges"), list) or not conv["exchanges"] \
                     or not isinstance(conv.get("result"), dict):
@@ -1555,6 +1563,11 @@ class Placement:
                 o["kind"] = kind
             if "name" in x:
                 o["name"] = x["name"]
+            if x.get("job") and o.get("job") and x["job"] != o["job"]:
+                for j in self.d.R.get("jobs") or []:
+                    if j["name"] == o["job"]:
+                        j["name"] = x["job"]
+                o["job"] = x["job"]
             o["conversation"] = x["conversation"]
             if kind == "list":
                 o["paging"] = x["paging"]

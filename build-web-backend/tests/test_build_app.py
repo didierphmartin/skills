@@ -171,8 +171,9 @@ def test_fixtures_are_design_web_apps_approval(tmp_path):
     dfx = DESIGN_WEB_APP / "tests" / "fixtures"
     for app in DESIGNS:
         design, model = tmp_path / app / "design", dfx / app / "model"
+        batch = dfx / app / "batch"           # the converted batch project a submitted job's steps run, if any
         assert discover.main(["--model", str(model), "--project", str(dfx / app / "project"),
-                              "--design", str(design)]) == 0
+                              "--design", str(design), *(["--batch-project", str(batch)] if batch.is_dir() else [])]) == 0
         for f in sorted((dfx / "answers" / app).glob("*.json"), key=lambda f: int(f.name.split("_", 1)[0])):
             assert place.main(["--model", str(model), "--design", str(design), "-i", str(f)]) == 0
         answers = json.loads((dfx / "decisions" / f"{app}.json").read_text())["answers"]
@@ -316,7 +317,9 @@ for bad in ("nomodule_here:make", "plugged_adapter:nothing", "no-colon"):
 def test_routes_follow_the_api_document(venv, built):
     for app, b in built.items():
         api = yaml.safe_load((DESIGNS[app] / "openapi.yaml").read_text())
-        want = sorted((path, m.upper()) for path, ops in api["paths"].items() for m in ops)
+        # the job routes (design D5, x-jobs) are the job runner's: slice 3 Task 6 serves them
+        want = sorted((path, m.upper()) for path, ops in api["paths"].items() for m, op in ops.items()
+                      if not op.get("x-jobs"))
         got = drive(venv, b, "out['routes'] = [[r.path, sorted(r.methods)[0]] for r in "
                              "main.create_app(adapter=Spy()).routes if getattr(r, 'include_in_schema', False)]")
         assert sorted(map(tuple, got["routes"])) == want, app
@@ -559,8 +562,9 @@ def test_no_fixture_name_in_the_skill():
         names |= {r["name"] for r in R["resources"]}
         names |= {f["name"] for f in json.loads((d / "screens.json").read_text())["forms"]}
     names |= {"CardDemo", "carddemo", "ORDERS", "orders", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
-    # "transactions": CICS's own word (the model's transactions, resources.json transactions[]), also a resource here
-    names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on", "transactions")}
+    # "transactions": CICS's own word (the model's transactions, resources.json transactions[]), also a resource here;
+    # "jobs": the design's name for every queue's submissions (D4: the resource `jobs`, openapi x-jobs, jobs[])
+    names = {n for n in names if len(n) > 3 and n not in ("TERMINAL", "sign_on", "transactions", "jobs")}
     files = [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "references").rglob("*.md"),
              *[f for f in (SKILL / "templates").rglob("*") if f.is_file()]]
     for f in files:

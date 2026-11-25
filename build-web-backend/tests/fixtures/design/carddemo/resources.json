@@ -4103,6 +4103,191 @@
     "ev:f5e003233f4f"
    ],
    "decided_by": "judgment"
+  },
+  {
+   "name": "jobs",
+   "store": "queue:JOBS",
+   "record": "prog:CORPT00C#JCL-RECORD",
+   "key": null,
+   "operations": [
+    {
+     "name": "submit",
+     "kind": "action",
+     "job": "transaction_report",
+     "program": "prog:CORPT00C",
+     "request": [
+      {
+       "name": "monthly",
+       "field": null
+      },
+      {
+       "name": "yearly",
+       "field": null
+      },
+      {
+       "name": "custom",
+       "field": null
+      },
+      {
+       "name": "sdtmm",
+       "field": null
+      },
+      {
+       "name": "sdtdd",
+       "field": null
+      },
+      {
+       "name": "sdtyyyy",
+       "field": null
+      },
+      {
+       "name": "edtmm",
+       "field": null
+      },
+      {
+       "name": "edtdd",
+       "field": null
+      },
+      {
+       "name": "edtyyyy",
+       "field": null
+      }
+     ],
+     "conversation": {
+      "exchanges": [
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "MONTHLY",
+          "from": "request.monthly"
+         },
+         {
+          "map_field": "YEARLY",
+          "from": "request.yearly"
+         },
+         {
+          "map_field": "CUSTOM",
+          "from": "request.custom"
+         },
+         {
+          "map_field": "SDTMM",
+          "from": "request.sdtmm"
+         },
+         {
+          "map_field": "SDTDD",
+          "from": "request.sdtdd"
+         },
+         {
+          "map_field": "SDTYYYY",
+          "from": "request.sdtyyyy"
+         },
+         {
+          "map_field": "EDTMM",
+          "from": "request.edtmm"
+         },
+         {
+          "map_field": "EDTDD",
+          "from": "request.edtdd"
+         },
+         {
+          "map_field": "EDTYYYY",
+          "from": "request.edtyyyy"
+         }
+        ],
+        "state_from": [
+         {
+          "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+          "from": "literal:1"
+         }
+        ],
+        "ends_when": "the program takes the report type typed (monthly, yearly, or custom with its start and end dates, each part checked) and asks to confirm printing that report, or says why not (no type selected, a date part empty or not valid)",
+        "confirms": true,
+        "confirm_message": {
+         "id": "corpt00c_21",
+         "map_field": "ERRMSG"
+        }
+       },
+       {
+        "aid": "ENTER",
+        "fields_from": [
+         {
+          "map_field": "MONTHLY",
+          "from": "request.monthly"
+         },
+         {
+          "map_field": "YEARLY",
+          "from": "request.yearly"
+         },
+         {
+          "map_field": "CUSTOM",
+          "from": "request.custom"
+         },
+         {
+          "map_field": "SDTMM",
+          "from": "request.sdtmm"
+         },
+         {
+          "map_field": "SDTDD",
+          "from": "request.sdtdd"
+         },
+         {
+          "map_field": "SDTYYYY",
+          "from": "request.sdtyyyy"
+         },
+         {
+          "map_field": "EDTMM",
+          "from": "request.edtmm"
+         },
+         {
+          "map_field": "EDTDD",
+          "from": "request.edtdd"
+         },
+         {
+          "map_field": "EDTYYYY",
+          "from": "request.edtyyyy"
+         },
+         {
+          "map_field": "CONFIRM",
+          "from": "literal:Y"
+         }
+        ],
+        "state_from": [],
+        "ends_when": "the program computes the report's dates again, writes the job's JCL lines (the JOB-DATA template with the dates) to the internal reader queue up to the /*EOF line, clears the inputs and says the report was submitted, or says why not (the queue write fails)"
+       }
+      ],
+      "result": {
+       "fields": [],
+       "message": "ERRMSG",
+       "next": null,
+       "state_to": []
+      }
+     },
+     "model_ids": [
+      "prog:CORPT00C",
+      "queue:JOBS"
+     ],
+     "evidence": [
+      "ev:801a3978759b",
+      "ev:53658279a68d",
+      "ev:a701492bfbff",
+      "ev:0d52b701586d",
+      "ev:0577ba3f78c3",
+      "ev:d8b911430430"
+     ],
+     "stores": [],
+     "decided_by": "judgment"
+    }
+   ],
+   "model_ids": [
+    "prog:CORPT00C#JCL-RECORD",
+    "queue:JOBS"
+   ],
+   "evidence": [
+    "ev:801a3978759b",
+    "ev:53658279a68d"
+   ],
+   "decided_by": "judgment"
   }
  ],
  "messages": [
@@ -6398,6 +6583,470 @@
    "decided_by": "judgment"
   },
   {
+   "id": "corpt00c_4",
+   "text": "Start Date - Month can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the start date's month is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_5",
+   "text": "Start Date - Day can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the start date's day is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_6",
+   "text": "Start Date - Year can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the start date's year is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_7",
+   "text": "End Date - Month can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the end date's month is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_8",
+   "text": "End Date - Day can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the end date's day is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_9",
+   "text": "End Date - Year can NOT be empty...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report is selected and the end date's year is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_10",
+   "text": "Start Date - Not a valid Month...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's start month is not numeric or greater than 12",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_11",
+   "text": "Start Date - Not a valid Day...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's start day is not numeric or greater than 31",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_12",
+   "text": "Start Date - Not a valid Year...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's start year is not numeric",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_13",
+   "text": "End Date - Not a valid Month...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's end month is not numeric or greater than 12",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_14",
+   "text": "End Date - Not a valid Day...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's end day is not numeric or greater than 31",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_15",
+   "text": "End Date - Not a valid Year...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's end year is not numeric",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_16",
+   "text": "Start Date - Not a valid date...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's start date is not a valid date (the date service CSUTLDTC refuses it)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_17",
+   "text": "End Date - Not a valid date...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the custom report's end date is not a valid date (the date service CSUTLDTC refuses it)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_19",
+   "text": "Select a report type to print report...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "no report type is selected (monthly, yearly and custom all blank)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment"
+  },
+  {
+   "id": "corpt00c_20",
+   "text": "{WS-REPORT-NAME} report submitted for printing ...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "the job was written to the internal reader queue: the report's name and that it was submitted (shown in green)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#PROCESS-ENTER-KEY"
+   ],
+   "evidence": [
+    "ev:a701492bfbff"
+   ],
+   "decided_by": "judgment",
+   "message_values": [
+    {
+     "placeholder": "WS-REPORT-NAME",
+     "cases": [
+      {
+       "when": {
+        "field": "MONTHLY",
+        "test": "filled"
+       },
+       "literal": "Monthly",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      },
+      {
+       "when": {
+        "field": "YEARLY",
+        "test": "filled"
+       },
+       "literal": "Yearly",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      },
+      {
+       "when": {
+        "field": "CUSTOM",
+        "test": "filled"
+       },
+       "literal": "Custom",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      }
+     ],
+     "model_ids": [
+      "prog:CORPT00C#WS-REPORT-NAME"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "corpt00c_21",
+   "text": "Please confirm to print the {WS-REPORT-NAME} report...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "a report type is selected (and its dates are valid) and CONFIRM is blank: the program asks to confirm printing the report (the confirming exchange's message)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#SUBMIT-JOB-TO-INTRDR"
+   ],
+   "evidence": [
+    "ev:53658279a68d"
+   ],
+   "decided_by": "judgment",
+   "message_values": [
+    {
+     "placeholder": "WS-REPORT-NAME",
+     "cases": [
+      {
+       "when": {
+        "field": "MONTHLY",
+        "test": "filled"
+       },
+       "literal": "Monthly",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      },
+      {
+       "when": {
+        "field": "YEARLY",
+        "test": "filled"
+       },
+       "literal": "Yearly",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      },
+      {
+       "when": {
+        "field": "CUSTOM",
+        "test": "filled"
+       },
+       "literal": "Custom",
+       "evidence": [
+        "ev:a701492bfbff"
+       ]
+      }
+     ],
+     "model_ids": [
+      "prog:CORPT00C#WS-REPORT-NAME"
+     ],
+     "evidence": [
+      "ev:a701492bfbff"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "corpt00c_23",
+   "text": "Unable to Write TDQ (JOBS)...",
+   "program": "prog:CORPT00C",
+   "field": "prog:CORPT00C#WS-MESSAGE",
+   "map_fields": [
+    "ERRMSG"
+   ],
+   "condition": "writing a job line to the internal reader queue fails (WRITEQ TD RESP not NORMAL)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "model_ids": [
+    "prog:CORPT00C#WIRTE-JOBSUB-TDQ"
+   ],
+   "evidence": [
+    "ev:0d52b701586d"
+   ],
+   "decided_by": "judgment"
+  },
+  {
    "id": "cosgn00c_3",
    "text": "Please enter User ID ...",
    "program": "prog:COSGN00C",
@@ -8071,18 +8720,7 @@
    "decided_by": "judgment"
   }
  ],
- "left_out": [
-  {
-   "program": "prog:CORPT00C",
-   "reason": "not in the converted project (handlers.py PROGRAMS)",
-   "model_ids": [
-    "prog:CORPT00C"
-   ],
-   "evidence": [
-    "ev:f3e5e6a8c549"
-   ]
-  }
- ],
+ "left_out": [],
  "not_available": [
   {
    "program": "prog:COADM01C",
@@ -8479,6 +9117,462 @@
     "ev:2077d4e66b05",
     "ev:32a218fd9a2c",
     "ev:36b13f52a37b"
+   ]
+  }
+ ],
+ "jobs": [
+  {
+   "name": "transaction_report",
+   "queue": "JOBS",
+   "template": {
+    "model_ids": [
+     "prog:CORPT00C#JOB-DATA-1",
+     "prog:CORPT00C#JOB-LINES",
+     "prog:CORPT00C#JOB-DATA-2",
+     "prog:CORPT00C#JCL-RECORD"
+    ],
+    "evidence": [
+     "ev:42462832ddee",
+     "ev:556a15b32df0",
+     "ev:b744d6d7ab39",
+     "ev:992d2f2a48e3",
+     "ev:2da00371b0fa",
+     "ev:e6fcf4baddae",
+     "ev:2f983f821e51",
+     "ev:91a6d61b8de0",
+     "ev:d0dfca71e735",
+     "ev:017846e42a6d",
+     "ev:f8197e785e7d",
+     "ev:d21949e574c8",
+     "ev:74c7ebb51e81",
+     "ev:c4f91e3f6225",
+     "ev:84722be72cb9",
+     "ev:cdcb3ce132bd",
+     "ev:fa9918d8206e",
+     "ev:34b226ae05e9",
+     "ev:486599cbd8a0",
+     "ev:884e4b50e576",
+     "ev:47531569e4e8",
+     "ev:a0617fa539ed",
+     "ev:faf5d8b02d5b",
+     "ev:ff389d3ef942",
+     "ev:bf36e8deeb77",
+     "ev:801a3978759b"
+    ]
+   },
+   "procs": [
+    {
+     "name": "TRANREPT",
+     "statements": [
+      {
+       "kind": "proc",
+       "name": "REPROC",
+       "operands": {},
+       "positional": [],
+       "line": 1,
+       "end_line": 1
+      },
+      {
+       "kind": "exec",
+       "name": "STEP01R",
+       "operands": {
+        "PROC": "REPROC",
+        "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+       },
+       "positional": [],
+       "line": 21,
+       "end_line": 22
+      },
+      {
+       "kind": "dd",
+       "name": "FILEIN",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+       },
+       "positional": [],
+       "line": 24,
+       "end_line": 25,
+       "step": "PRC001"
+      },
+      {
+       "kind": "dd",
+       "name": "FILEOUT",
+       "operands": {
+        "DISP": "(NEW,CATLG,DELETE)",
+        "UNIT": "SYSDA",
+        "DCB": "(LRECL=350,RECFM=FB,BLKSIZE=0)",
+        "SPACE": "(CYL,(1,1),RLSE)",
+        "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+       },
+       "positional": [],
+       "line": 27,
+       "end_line": 31,
+       "step": "PRC001"
+      },
+      {
+       "kind": "exec",
+       "name": "STEP05R",
+       "operands": {
+        "PGM": "SORT"
+       },
+       "positional": [],
+       "line": 35,
+       "end_line": 35
+      },
+      {
+       "kind": "dd",
+       "name": "SORTIN",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+       },
+       "positional": [],
+       "line": 36,
+       "end_line": 37
+      },
+      {
+       "kind": "dd",
+       "name": "SYMNAMES",
+       "operands": {},
+       "positional": [
+        "*"
+       ],
+       "line": 38,
+       "end_line": 42,
+       "data_line": 39,
+       "data": [
+        "TRAN-CARD-NUM,263,16,ZD",
+        "TRAN-PROC-DT,305,10,CH",
+        "PARM-START-DATE,C'2022-01-01'                                      //Date",
+        "PARM-END-DATE,C'2022-07-06'                                        //Date"
+       ]
+      },
+      {
+       "kind": "dd",
+       "name": "SYSIN",
+       "operands": {},
+       "positional": [
+        "*"
+       ],
+       "line": 43,
+       "end_line": 47,
+       "data_line": 44,
+       "delimiter": 47,
+       "data": [
+        " SORT FIELDS=(TRAN-CARD-NUM,A)",
+        " INCLUDE COND=(TRAN-PROC-DT,GE,PARM-START-DATE,AND,",
+        "         TRAN-PROC-DT,LE,PARM-END-DATE)"
+       ]
+      },
+      {
+       "kind": "dd",
+       "name": "SYSOUT",
+       "operands": {
+        "SYSOUT": "*"
+       },
+       "positional": [],
+       "line": 48,
+       "end_line": 48
+      },
+      {
+       "kind": "dd",
+       "name": "SORTOUT",
+       "operands": {
+        "DISP": "(NEW,CATLG,DELETE)",
+        "UNIT": "SYSDA",
+        "DCB": "(*.SORTIN)",
+        "SPACE": "(CYL,(1,1),RLSE)",
+        "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+       },
+       "positional": [],
+       "line": 49,
+       "end_line": 53
+      },
+      {
+       "kind": "exec",
+       "name": "STEP10R",
+       "operands": {
+        "PGM": "CBTRN03C"
+       },
+       "positional": [],
+       "line": 57,
+       "end_line": 57
+      },
+      {
+       "kind": "dd",
+       "name": "STEPLIB",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+       },
+       "positional": [],
+       "line": 58,
+       "end_line": 59
+      },
+      {
+       "kind": "dd",
+       "name": "SYSOUT",
+       "operands": {
+        "SYSOUT": "*"
+       },
+       "positional": [],
+       "line": 60,
+       "end_line": 60
+      },
+      {
+       "kind": "dd",
+       "name": "SYSPRINT",
+       "operands": {
+        "SYSOUT": "*"
+       },
+       "positional": [],
+       "line": 61,
+       "end_line": 61
+      },
+      {
+       "kind": "dd",
+       "name": "TRANFILE",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+       },
+       "positional": [],
+       "line": 63,
+       "end_line": 64
+      },
+      {
+       "kind": "dd",
+       "name": "CARDXREF",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+       },
+       "positional": [],
+       "line": 65,
+       "end_line": 66
+      },
+      {
+       "kind": "dd",
+       "name": "TRANTYPE",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"
+       },
+       "positional": [],
+       "line": 67,
+       "end_line": 68
+      },
+      {
+       "kind": "dd",
+       "name": "TRANCATG",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS"
+       },
+       "positional": [],
+       "line": 69,
+       "end_line": 70
+      },
+      {
+       "kind": "dd",
+       "name": "DATEPARM",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "AWS.M2.CARDDEMO.DATEPARM"
+       },
+       "positional": [],
+       "line": 71,
+       "end_line": 72
+      },
+      {
+       "kind": "dd",
+       "name": "TRANREPT",
+       "operands": {
+        "DISP": "(NEW,CATLG,DELETE)",
+        "UNIT": "SYSDA",
+        "DCB": "(LRECL=133,RECFM=FB,BLKSIZE=0)",
+        "SPACE": "(CYL,(1,1),RLSE)",
+        "DSN": "AWS.M2.CARDDEMO.TRANREPT(+1)"
+       },
+       "positional": [],
+       "line": 74,
+       "end_line": 78
+      },
+      {
+       "kind": "pend",
+       "name": null,
+       "operands": {},
+       "positional": [],
+       "line": 79,
+       "end_line": 79
+      }
+     ],
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "name": "REPROC",
+     "statements": [
+      {
+       "kind": "proc",
+       "name": "REPROC",
+       "operands": {},
+       "positional": [],
+       "line": 1,
+       "end_line": 1
+      },
+      {
+       "kind": "exec",
+       "name": "PRC001",
+       "operands": {
+        "PGM": "IDCAMS"
+       },
+       "positional": [],
+       "line": 21,
+       "end_line": 21
+      },
+      {
+       "kind": "dd",
+       "name": "SYSPRINT",
+       "operands": {
+        "SYSOUT": "*"
+       },
+       "positional": [],
+       "line": 22,
+       "end_line": 22
+      },
+      {
+       "kind": "dd",
+       "name": "FILEIN",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "NULLFILE"
+       },
+       "positional": [],
+       "line": 23,
+       "end_line": 24
+      },
+      {
+       "kind": "dd",
+       "name": "FILEOUT",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "NULLFILE"
+       },
+       "positional": [],
+       "line": 25,
+       "end_line": 26
+      },
+      {
+       "kind": "dd",
+       "name": "SYSIN",
+       "operands": {
+        "DISP": "SHR",
+        "DSN": "&CNTLLIB(REPROCT)"
+       },
+       "positional": [],
+       "line": 27,
+       "end_line": 28,
+       "symbols": [
+        "CNTLLIB"
+       ]
+      },
+      {
+       "kind": "pend",
+       "name": null,
+       "operands": {},
+       "positional": [],
+       "line": 29,
+       "end_line": 29
+      }
+     ],
+     "evidence": [
+      "ev:1c541cf416bd"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "name": "STEP10.STEP01R.PRC001",
+     "run": "utility:repro"
+    },
+    {
+     "name": "STEP10.STEP05R",
+     "run": "utility:sort"
+    },
+    {
+     "name": "STEP10.STEP10R",
+     "run": "program:CBTRN03C"
+    }
+   ],
+   "datasets": [
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "bind": "store:file:TRANSACT",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
+     "bind": "catalog",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.CNTL(REPROCT)",
+     "bind": "catalog",
+     "evidence": [
+      "ev:1c541cf416bd"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANSACT.DALY",
+     "bind": "catalog",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "bind": "store:file:CCXREF",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS",
+     "bind": "catalog",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS",
+     "bind": "catalog",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    },
+    {
+     "dsn": "AWS.M2.CARDDEMO.TRANREPT",
+     "bind": "catalog",
+     "evidence": [
+      "ev:cf5bedcd08fb"
+     ]
+    }
+   ],
+   "model_ids": [
+    "prog:CORPT00C",
+    "queue:JOBS",
+    "proc:TRANREPT",
+    "proc:REPROC"
+   ],
+   "evidence": [
+    "ev:801a3978759b"
    ]
   }
  ]
