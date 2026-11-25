@@ -26,7 +26,11 @@
   },
   "application_name": "CardDemo",
   "bytes_usrsec_sec_usr_filler": true,
+  "menu_option_comen01c_6": true,
+  "menu_option_comen01c_7": true,
   "menu_option_comen01c_8": true,
+  "menu_option_comen01c_9": true,
+  "menu_option_comen01c_10": true,
   "path_ccxref_cxacaix": true,
   "path_unique_ccxref_cxacaix": true,
   "key_custdat": true,
@@ -79,9 +83,25 @@
    "judgment": false,
    "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
   },
+  "menu_option_comen01c_6": {
+   "judgment": false,
+   "text": "Option 6 (Transaction List) transfers to COTRN00C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction, bill payment and report programs are slice 3's): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_7": {
+   "judgment": false,
+   "text": "Option 7 (Transaction View) transfers to COTRN01C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction, bill payment and report programs are slice 3's): it has no form, so the main menu does not offer it until its program is judged."
+  },
   "menu_option_comen01c_8": {
    "judgment": false,
    "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction programs are later slices): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_9": {
+   "judgment": false,
+   "text": "Option 9 (Transaction Reports) transfers to CORPT00C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction, bill payment and report programs are slice 3's): it has no form, so the main menu does not offer it until its program is judged."
+  },
+  "menu_option_comen01c_10": {
+   "judgment": false,
+   "text": "Option 10 (Bill Payment) transfers to COBIL00C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction, bill payment and report programs are slice 3's): it has no form, so the main menu does not offer it until its program is judged."
   },
   "path_ccxref_cxacaix": {
    "judgment": false,

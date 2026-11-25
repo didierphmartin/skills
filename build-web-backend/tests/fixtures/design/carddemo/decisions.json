@@ -2,7 +2,7 @@
  "schema_version": "0.1",
  "document": "decisions",
  "model": {
-  "index_id": "d0d6a2d847a2"
+  "index_id": "eacc89881846"
  },
  "approved": true,
  "questions": [
@@ -25,11 +25,75 @@
    ]
   },
   {
+   "id": "menu_option_comen01c_6",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 6 (Transaction List) of the menu of prog:COMEN01C transfers to prog:COTRN00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_7",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 7 (Transaction View) of the menu of prog:COMEN01C transfers to prog:COTRN01C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
    "id": "menu_option_comen01c_8",
    "kind": "other",
    "document": "screens.json",
    "path": "",
    "question": "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_9",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 9 (Transaction Reports) of the menu of prog:COMEN01C transfers to prog:CORPT00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
+   "proposal": "leave it out",
+   "answer": true,
+   "model_ids": [
+    "cpy:COMEN02Y#CDEMO-MENU-OPT-PGMNAME",
+    "prog:COMEN01C"
+   ],
+   "evidence": [
+    "ev:a1954d865245"
+   ]
+  },
+  {
+   "id": "menu_option_comen01c_10",
+   "kind": "other",
+   "document": "screens.json",
+   "path": "",
+   "question": "Option 10 (Bill Payment) of the menu of prog:COMEN01C transfers to prog:COBIL00C, which is no screen program of the model with a form: it is not offered. Leave it out?",
    "proposal": "leave it out",
    "answer": true,
    "model_ids": [
@@ -209,7 +273,7 @@
    "kind": "other",
    "document": "entities.json",
    "path": "/entities/3/paths/0",
-   "question": "prog:COACTUPC, prog:COACTVWC, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
+   "question": "prog:COACTUPC, prog:COACTVWC, prog:COBIL00C, prog:COTRN02C READ the one record layout cpy:CVACT03Y INTO through file:CCXREF (by cpy:CVACT03Y#XREF-CARD-NUM) and through file:CXACAIX by cpy:CVACT03Y#XREF-ACCT-ID. Proposed: file:CXACAIX is an alternate-index path over file:CCXREF: it has no table of its own; its rows are those of ccxref, in the order of xref_acct_id. The definitions: file:CCXREF (recovery=NONE, description=CARD TO ACCOUNT XREF, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS); file:CXACAIX (recovery=NONE, description=ALTERNATE INDEX TO CCXREF VIA ACCOUNT KEY, dataset=AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH). Answer true to accept; otherwise re-run discovery with the decision as input.",
    "proposal": {
     "store": "file:CXACAIX",
     "over": "file:CCXREF",
@@ -229,11 +293,13 @@
     "file:CXACAIX",
     "prog:COACTUPC",
     "prog:COACTVWC",
+    "prog:COBIL00C",
     "prog:COTRN02C"
    ],
    "evidence": [
     "ev:188b8f6b5837",
     "ev:664717fab385",
+    "ev:01bb47a31c48",
     "ev:da4c7fbbb71b",
     "ev:515d4bdb96ed",
     "ev:32f1e8e9b4ca",
@@ -258,11 +324,13 @@
     "file:CXACAIX",
     "prog:COACTUPC",
     "prog:COACTVWC",
+    "prog:COBIL00C",
     "prog:COTRN02C"
    ],
    "evidence": [
     "ev:188b8f6b5837",
     "ev:664717fab385",
+    "ev:01bb47a31c48",
     "ev:da4c7fbbb71b",
     "ev:515d4bdb96ed",
     "ev:32f1e8e9b4ca",
@@ -330,7 +398,7 @@
    "kind": "login",
    "document": "auth.json",
    "path": "/login",
-   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COMEN01C, prog:COTRN02C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
+   "question": "Is prog:COSGN00C the login form? It reads file:USRSEC by the typed USERID, compares SEC-USR-PWD with the typed PASSWD, and passes the user id and SEC-USR-TYPE to prog:COADM01C, prog:COMEN01C. It is started by transaction CC00; prog:COADM01C, prog:COBIL00C, prog:COMEN01C, prog:CORPT00C, prog:COTRN00C, prog:COTRN01C, prog:COTRN02C, prog:COUSR00C, prog:COUSR01C, prog:COUSR02C, prog:COUSR03C transfer to it. Once approved every other page and API call needs its JWT.",
    "proposal": {
     "program": "prog:COSGN00C",
     "screen": "screen:COSGN00.COSGN0A",
@@ -349,7 +417,11 @@
     ],
     "entered_from": [
      "prog:COADM01C",
+     "prog:COBIL00C",
      "prog:COMEN01C",
+     "prog:CORPT00C",
+     "prog:COTRN00C",
+     "prog:COTRN01C",
      "prog:COTRN02C",
      "prog:COUSR00C",
      "prog:COUSR01C",
@@ -423,7 +495,7 @@
    "kind": "other",
    "document": "resources.json",
    "path": "/not_available/1",
-   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 6 (Transaction List) -> COTRN00C; 7 (Transaction View) -> COTRN01C; 9 (Transaction Reports) -> CORPT00C; 10 (Bill Payment) -> COBIL00C; 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
+   "question": "prog:COMEN01C runs XCTL, which the translation cannot run (menu options transfer to programs that are not in this model: 11 (Pending Authorization View) -> COPAUS0C): the command stands as a refusal, so a request that reaches it fails with that refusal's error. Keep these operations and forms?",
    "proposal": {
     "keep": true,
     "operations": [],
@@ -677,10 +749,10 @@
   }
  ],
  "approved_hash": {
-  "resources.json": "3c889d0b690e8d9a280059f5cb63ad016aa3bc803ba9d7a2030afa19d562b8ec",
-  "entities.json": "70caa33257bc01c773ec3d35c474f7db2cbcc3bab43c24981361c0c4a29d7b96",
-  "screens.json": "ef73638152da132d541167ef01692171abe23b056258d61351262af46b102531",
-  "auth.json": "76af4bbfe73493e2bcf545cdcc3785b665cb2c26a11be1649fd53307c074ab2f",
-  "openapi.yaml": "5d61b6602d43ed5b868857db367db38a7cade3e68323071476523a0e05b36be3"
+  "resources.json": "c4015b84eaceb4438f4ac47f1ec3ee5486abf10be6ec5fd6be27825606795587",
+  "entities.json": "05c5134072c209cd4ddd2e3bf8ed35e10e7f82b6a7220e03313db79eb49f9798",
+  "screens.json": "311ec91d4ad86ca7c1abe2b69d42bc88037c57c0910cfba008aba0c521f3ef21",
+  "auth.json": "0a0a25f894a3e2fa4037a45dd5aedf1634d974ea738dd6d4d16c411959e3519a",
+  "openapi.yaml": "ab5c7c4c70b309cb7a0df3d2e15872268e317a7e43c84a88571e0ad1b5a240bb"
  }
 }

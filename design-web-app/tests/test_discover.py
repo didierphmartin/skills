@@ -1,11 +1,12 @@
 """discover.py: the drafts and decisions.json from a codemap export and its converted project.
 
 Fixtures (checked in, small):
-- tests/fixtures/carddemo: a 0.7 export of converted/carddemo-screens-src made with codemap-java feat/web-slice2
-  (per-file `recoverable`, the CSD's DESCRIPTION), trimmed to the slice-1 programs (sign-on, admin menu, the regular
-  users' menu, the four user programs), the slice-2 programs (account view and update, card list, view and update),
-  COTRN02C (the one program reading the card cross-reference by its own key as well as through the account path)
-  and CSUTLDTC (called by the account update), with their copybooks and maps. project-full/ holds the converted
+- tests/fixtures/carddemo: a 0.7 export of converted/carddemo-screens-src plus CardDemo's app/jcl and app/proc made
+  with codemap-java feat/web-slice3 (per-file `recoverable`, the CSD's DESCRIPTION, the CSD's TD queues, the JCL
+  jobs and procedures as definitions.job / definitions.proc): every program of that source (the slice-1 programs:
+  sign-on, admin menu, the regular users' menu, the four user programs; the slice-2 programs: account view and
+  update, card list, view and update; slice 3's transaction list, view and add, bill payment and reports; CSUTLDTC,
+  called by the account update), with the copybooks they use and their maps. project-full/ holds the converted
   project's handlers.py and screen_layouts.py (read as text); project/ is the same with PROGRAMS limited to the
   programs whose judgment answers are saved (tests/fixtures/answers/carddemo): the others are left out, as discovery
   leaves out a program the converted project lacks.
@@ -177,8 +178,8 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 def test_carddemo_regular_users_menu(carddemo):
     """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
     user type) lead to programs outside the model (one not_available entry) or to programs of the model that have
-    no form here (left out of the judged slice: one question each). Options to the judged account and card programs
-    are menu items."""
+    no form here (left out of the judged slice: one question each, options 6-10 to slice 3's transaction, bill
+    payment and report programs). Options to the judged account and card programs are menu items."""
     menu = form(carddemo, "comen01c")
     assert menu["kind"] == "menu" and [(n["option"], n["label"], n["to"]) for n in menu["navigation"]] == [
         ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), ("3", "Credit Card List", "cocrdlic"),
@@ -187,13 +188,17 @@ def test_carddemo_regular_users_menu(carddemo):
         "menu_option_comen01c_1", "menu_option_comen01c_2", "menu_option_comen01c_3", "menu_option_comen01c_4",
         "menu_option_comen01c_5")]
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
-    assert na["reason"].count(" -> ") == 5 and "6 (Transaction List) -> COTRN00C" in na["reason"]
-    assert [o["option"] for o in na["options"]] == ["6", "7", "9", "10", "11"]
-    assert na["options"][0] == {"option": "6", "label": "Transaction List", "program": "COTRN00C",
+    assert na["reason"].count(" -> ") == 1 and "11 (Pending Authorization View) -> COPAUS0C" in na["reason"]
+    assert [o["option"] for o in na["options"]] == ["11"]
+    assert na["options"][0] == {"option": "11", "label": "Pending Authorization View", "program": "COPAUS0C",
                                 "evidence": na["evidence"]}
-    q = question(carddemo, "menu_option_comen01c_8")
-    assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
-    assert "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C" in q["question"]
+    for n in (6, 7, 8, 9, 10):
+        q = question(carddemo, f"menu_option_comen01c_{n}")
+        assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
+    assert "Option 10 (Bill Payment) of the menu of prog:COMEN01C transfers to prog:COBIL00C" in \
+        question(carddemo, "menu_option_comen01c_10")["question"]
+    assert "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C" in \
+        question(carddemo, "menu_option_comen01c_8")["question"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -410,7 +415,7 @@ def test_program_missing_from_the_converted_project_is_left_out(tmp_path, capsys
     assert code == 0, "\n".join(out)
     assert [(x["program"], x["reason"]) for x in docs["resources.json"]["left_out"]] == [
         (f"prog:{p}", "not in the converted project (handlers.py PROGRAMS)")
-        for p in ("COTRN02C", "COUSR03C")]
+        for p in ("COBIL00C", "CORPT00C", "COTRN00C", "COTRN01C", "COTRN02C", "COUSR03C")]
     assert not any(o["kind"] == "delete" for r in docs["resources.json"]["resources"] for o in r["operations"])
 
 
@@ -596,7 +601,8 @@ def test_login_question_says_whether_it_is_the_transaction_entry(carddemo):
     q = question(carddemo, "login_form")
     assert q["proposal"]["transactions"] == ["CC00"] and "transaction:CC00" in q["model_ids"]
     assert "started by transaction CC00" in q["question"]
-    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COMEN01C", "prog:COTRN02C", "prog:COUSR00C",
+    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COBIL00C", "prog:COMEN01C", "prog:CORPT00C",
+                                             "prog:COTRN00C", "prog:COTRN01C", "prog:COTRN02C", "prog:COUSR00C",
                                              "prog:COUSR01C", "prog:COUSR02C", "prog:COUSR03C"]
 
 
@@ -634,8 +640,9 @@ def test_transactions_of_the_programs_in_the_export(carddemo, orders):
     unit of the export, each citing the transaction and the program."""
     tx = carddemo["resources.json"]["transactions"]
     assert [(t["transid"], t["program"]) for t in tx] == [
-        ("CA00", "prog:COADM01C"), ("CAUP", "prog:COACTUPC"), ("CAVW", "prog:COACTVWC"), ("CC00", "prog:COSGN00C"),
-        ("CCDL", "prog:COCRDSLC"), ("CCLI", "prog:COCRDLIC"), ("CCUP", "prog:COCRDUPC"), ("CM00", "prog:COMEN01C"),
+        ("CA00", "prog:COADM01C"), ("CAUP", "prog:COACTUPC"), ("CAVW", "prog:COACTVWC"), ("CB00", "prog:COBIL00C"),
+        ("CC00", "prog:COSGN00C"), ("CCDL", "prog:COCRDSLC"), ("CCLI", "prog:COCRDLIC"), ("CCUP", "prog:COCRDUPC"),
+        ("CM00", "prog:COMEN01C"), ("CR00", "prog:CORPT00C"), ("CT00", "prog:COTRN00C"), ("CT01", "prog:COTRN01C"),
         ("CT02", "prog:COTRN02C"), ("CU00", "prog:COUSR00C"), ("CU01", "prog:COUSR01C"), ("CU02", "prog:COUSR02C"),
         ("CU03", "prog:COUSR03C")]
     assert all(t["model_ids"] == [f"transaction:{t['transid']}", t["program"]] and t["evidence"] for t in tx)
@@ -648,8 +655,10 @@ def test_the_login_comparison_is_left_to_the_judgment(carddemo):
 
 
 def test_queues_with_their_recoverability(carddemo, orders):
-    """R29: the region's TS and TD queues with the recoverability the model states (null: not stated)."""
-    assert carddemo["resources.json"]["queues"] == []
+    """R29: the region's TS and TD queues with the recoverability the model states (null: not stated). CardDemo's
+    CSD defines one, JOBS (DEFINE TDQUEUE: extrapartition, the internal reader), which states none."""
+    assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
+            for q in carddemo["resources.json"]["queues"]] == [("JOBS", "td", "extrapartition", None, ["queue:JOBS"])]
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
             for q in orders["resources.json"]["queues"]] == [
         ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]

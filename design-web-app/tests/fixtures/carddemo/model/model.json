@@ -5,11 +5,12 @@
   "plugins": {
    "bms": "0.1.0",
    "cobol": "0.8.9",
-   "csd": "0.2.0"
+   "csd": "0.3.0",
+   "jcl": "0.1.0"
   }
  },
- "index_id": "d0d6a2d847a2",
- "index_version": "e7ac2456bb01",
+ "index_id": "eacc89881846",
+ "index_version": "7b83b86ccc99",
  "source_root": "../src",
  "languages": [
   "cobol"
@@ -87,7 +88,7 @@
    ]
   },
   "csd": {
-   "mapped": 31,
+   "mapped": 32,
    "total": 84,
    "unmapped": [
     {
@@ -132,12 +133,36 @@
       "COPAUS0C",
       "COPAUS1C"
      ]
-    },
+    }
+   ]
+  },
+  "jcl": {
+   "mapped": 511,
+   "total": 551,
+   "unmapped": [
     {
-     "what": "DEFINE TDQUEUE",
+     "what": "DEFINE LIBRARY",
      "count": 1,
      "examples": [
-      "JOBS"
+      "COM2DOLL"
+     ]
+    },
+    {
+     "what": "DEFINE MAPSET",
+     "count": 20,
+     "examples": [
+      "COSGN00M",
+      "COACT00S",
+      "COACTVWS"
+     ]
+    },
+    {
+     "what": "DEFINE PROGRAM",
+     "count": 19,
+     "examples": [
+      "COSGN00C",
+      "COACT00C",
+      "COACTVWC"
      ]
     }
    ]
@@ -185,11 +210,15 @@
    "prog:COACTUPC": "units/prog_COACTUPC.json",
    "prog:COACTVWC": "units/prog_COACTVWC.json",
    "prog:COADM01C": "units/prog_COADM01C.json",
+   "prog:COBIL00C": "units/prog_COBIL00C.json",
    "prog:COCRDLIC": "units/prog_COCRDLIC.json",
    "prog:COCRDSLC": "units/prog_COCRDSLC.json",
    "prog:COCRDUPC": "units/prog_COCRDUPC.json",
    "prog:COMEN01C": "units/prog_COMEN01C.json",
+   "prog:CORPT00C": "units/prog_CORPT00C.json",
    "prog:COSGN00C": "units/prog_COSGN00C.json",
+   "prog:COTRN00C": "units/prog_COTRN00C.json",
+   "prog:COTRN01C": "units/prog_COTRN01C.json",
    "prog:COTRN02C": "units/prog_COTRN02C.json",
    "prog:COUSR00C": "units/prog_COUSR00C.json",
    "prog:COUSR01C": "units/prog_COUSR01C.json",
@@ -205,6 +234,8 @@
    "cpy:COADM01": "types/cpy_COADM01.json",
    "cpy:COADM01#COADM1AO": "types/cpy_COADM01_COADM1AO.json",
    "cpy:COADM02Y": "types/cpy_COADM02Y.json",
+   "cpy:COBIL00": "types/cpy_COBIL00.json",
+   "cpy:COBIL00#COBIL0AO": "types/cpy_COBIL00_COBIL0AO.json",
    "cpy:COCOM01Y": "types/cpy_COCOM01Y.json",
    "cpy:COCRDLI": "types/cpy_COCRDLI.json",
    "cpy:COCRDLI#CCRDLIAO": "types/cpy_COCRDLI_CCRDLIAO.json",
@@ -215,8 +246,14 @@
    "cpy:COMEN01": "types/cpy_COMEN01.json",
    "cpy:COMEN01#COMEN1AO": "types/cpy_COMEN01_COMEN1AO.json",
    "cpy:COMEN02Y": "types/cpy_COMEN02Y.json",
+   "cpy:CORPT00": "types/cpy_CORPT00.json",
+   "cpy:CORPT00#CORPT0AO": "types/cpy_CORPT00_CORPT0AO.json",
    "cpy:COSGN00": "types/cpy_COSGN00.json",
    "cpy:COSGN00#COSGN0AO": "types/cpy_COSGN00_COSGN0AO.json",
+   "cpy:COTRN00": "types/cpy_COTRN00.json",
+   "cpy:COTRN00#COTRN0AO": "types/cpy_COTRN00_COTRN0AO.json",
+   "cpy:COTRN01": "types/cpy_COTRN01.json",
+   "cpy:COTRN01#COTRN1AO": "types/cpy_COTRN01_COTRN1AO.json",
    "cpy:COTRN02": "types/cpy_COTRN02.json",
    "cpy:COTRN02#COTRN2AO": "types/cpy_COTRN02_COTRN2AO.json",
    "cpy:COTTL01Y": "types/cpy_COTTL01Y.json",
@@ -247,11 +284,15 @@
    "screen:COACTUP.CACTUPA": "screens/screen_COACTUP.CACTUPA.json",
    "screen:COACTVW.CACTVWA": "screens/screen_COACTVW.CACTVWA.json",
    "screen:COADM01.COADM1A": "screens/screen_COADM01.COADM1A.json",
+   "screen:COBIL00.COBIL0A": "screens/screen_COBIL00.COBIL0A.json",
    "screen:COCRDLI.CCRDLIA": "screens/screen_COCRDLI.CCRDLIA.json",
    "screen:COCRDSL.CCRDSLA": "screens/screen_COCRDSL.CCRDSLA.json",
    "screen:COCRDUP.CCRDUPA": "screens/screen_COCRDUP.CCRDUPA.json",
    "screen:COMEN01.COMEN1A": "screens/screen_COMEN01.COMEN1A.json",
+   "screen:CORPT00.CORPT0A": "screens/screen_CORPT00.CORPT0A.json",
    "screen:COSGN00.COSGN0A": "screens/screen_COSGN00.COSGN0A.json",
+   "screen:COTRN00.COTRN0A": "screens/screen_COTRN00.COTRN0A.json",
+   "screen:COTRN01.COTRN1A": "screens/screen_COTRN01.COTRN1A.json",
    "screen:COTRN02.COTRN2A": "screens/screen_COTRN02.COTRN2A.json",
    "screen:COUSR00.COUSR0A": "screens/screen_COUSR00.COUSR0A.json",
    "screen:COUSR01.COUSR1A": "screens/screen_COUSR01.COUSR1A.json",
@@ -267,6 +308,7 @@
    "item:prog:COACTVWC#1": "items/item_prog_COACTVWC_1.json",
    "item:prog:COACTVWC#2": "items/item_prog_COACTVWC_2.json",
    "item:prog:COADM01C": "items/item_prog_COADM01C.json",
+   "item:prog:COBIL00C": "items/item_prog_COBIL00C.json",
    "item:prog:COCRDLIC#1": "items/item_prog_COCRDLIC_1.json",
    "item:prog:COCRDLIC#2": "items/item_prog_COCRDLIC_2.json",
    "item:prog:COCRDLIC#3": "items/item_prog_COCRDLIC_3.json",
@@ -276,7 +318,10 @@
    "item:prog:COCRDUPC#2": "items/item_prog_COCRDUPC_2.json",
    "item:prog:COCRDUPC#3": "items/item_prog_COCRDUPC_3.json",
    "item:prog:COMEN01C": "items/item_prog_COMEN01C.json",
+   "item:prog:CORPT00C": "items/item_prog_CORPT00C.json",
    "item:prog:COSGN00C": "items/item_prog_COSGN00C.json",
+   "item:prog:COTRN00C": "items/item_prog_COTRN00C.json",
+   "item:prog:COTRN01C": "items/item_prog_COTRN01C.json",
    "item:prog:COTRN02C": "items/item_prog_COTRN02C.json",
    "item:prog:COUSR00C": "items/item_prog_COUSR00C.json",
    "item:prog:COUSR01C": "items/item_prog_COUSR01C.json",
@@ -1487,7 +1532,12 @@
   "CB00": "prog:COBIL00C",
   "CC00": "prog:COSGN00C",
   "CCDL": "prog:COCRDSLC",
+  "CCDM": "prog:COADM00C",
   "CCLI": "prog:COCRDLIC",
+  "CCT1": "prog:COTSTP1C",
+  "CCT2": "prog:COTSTP2C",
+  "CCT3": "prog:COTSTP3C",
+  "CCT4": "prog:COTSTP4C",
   "CCUP": "prog:COCRDUPC",
   "CDV1": "prog:COCRDSEC",
   "CM00": "prog:COMEN01C",
@@ -1588,6 +1638,6983 @@
     "recoverable": false,
     "evidence": [
      "ev:28e9ec24d248"
+    ]
+   }
+  },
+  "job": {
+   "ACCTFILE": {
+    "attributes": {
+     "member": "ACCTFILE",
+     "name": "ACCTFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "ACCTFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Delete define Account Data'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 28,
+      "data_line": 25,
+      "delimiter": 28,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 50,
+      "data_line": 36,
+      "delimiter": 50,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(11 0) -",
+       "          RECORDSIZE(300 300) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 54,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 55
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTDATA",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.PS"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "   REPRO INFILE(ACCTDATA) OUTFILE(ACCTVSAM)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:e1d9cdb84c2a"
+    ]
+   },
+   "CARDFILE": {
+    "attributes": {
+     "member": "CARDFILE",
+     "name": "CARDFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CARDFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Delete define card data'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "CLCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 28,
+      "data_line": 26,
+      "delimiter": 28,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(CARDDAT ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(CARDAIX ) CLO'"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 42,
+      "data_line": 36,
+      "delimiter": 42,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0",
+       "   DELETE AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX -",
+       "          ALTERNATEINDEX",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 47,
+      "end_line": 47
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 48,
+      "end_line": 48
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 49,
+      "end_line": 64,
+      "data_line": 50,
+      "delimiter": 64,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(16 0) -",
+       "          RECORDSIZE(150 150) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 68,
+      "end_line": 68
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 69,
+      "end_line": 69
+     },
+     {
+      "kind": "dd",
+      "name": "CARDDATA",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDDATA.PS"
+      },
+      "positional": [],
+      "line": 70,
+      "end_line": 71
+     },
+     {
+      "kind": "dd",
+      "name": "CARDVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 72,
+      "end_line": 73
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 74,
+      "end_line": 76,
+      "data_line": 75,
+      "delimiter": 76,
+      "data": [
+       "   REPRO INFILE(CARDDATA) OUTFILE(CARDVSAM)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP40",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 80,
+      "end_line": 80
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 81,
+      "end_line": 81
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 82,
+      "end_line": 93,
+      "data_line": 83,
+      "delimiter": 93,
+      "data": [
+       "   DEFINE ALTERNATEINDEX (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX)-",
+       "   RELATE(AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS)                    -",
+       "   KEYS(11 16)                                                   -",
+       "   NONUNIQUEKEY                                                  -",
+       "   UPGRADE                                                       -",
+       "   RECORDSIZE(150,150)                                           -",
+       "   VOLUMES(AWSHJ1)                                               -",
+       "   CYLINDERS(5,1))                                               -",
+       "   DATA (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA))           -",
+       "   INDEX (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP50",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 97,
+      "end_line": 97
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 98,
+      "end_line": 98
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 99,
+      "end_line": 103,
+      "data_line": 100,
+      "delimiter": 103,
+      "data": [
+       "  DEFINE PATH                                           -",
+       "   (NAME(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH)        -",
+       "    PATHENTRY(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP60",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 107,
+      "end_line": 107
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 108,
+      "end_line": 108
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 109,
+      "end_line": 113,
+      "data_line": 110,
+      "delimiter": 113,
+      "data": [
+       "   BLDINDEX                                                      -",
+       "   INDATASET(AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS)                 -",
+       "   OUTDATASET(AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "OPCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 118,
+      "end_line": 118
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 119,
+      "end_line": 119
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 120,
+      "end_line": 120
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 121,
+      "end_line": 124,
+      "data_line": 122,
+      "delimiter": 124,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(CARDDAT ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(CARDAIX ) OPE'"
+      ]
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 125,
+      "end_line": 125
+     }
+    ],
+    "evidence": [
+     "ev:6554b1d2577b"
+    ]
+   },
+   "CBADMCDJ": {
+    "attributes": {
+     "member": "CBADMCDJ",
+     "name": "CBADMCDJ"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CBADMCDJ",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "MSGLEVEL": "(1,1)",
+       "NOTIFY": "&SYSUID",
+       "TIME": "1440"
+      },
+      "positional": [
+       "(COBOL)",
+       "'AWSCODR'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "set",
+      "name": null,
+      "operands": {
+       "HLQ": "AWS.M2.CARDDEMO"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 25
+     },
+     {
+      "kind": "exec",
+      "name": "STEP1",
+      "operands": {
+       "PGM": "DFHCSDUP",
+       "REGION": "0M",
+       "PARM": "'CSD(READWRITE),PAGESIZE(60),NOCOMPAT'"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 28
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DSN": "OEM.CICSTS.V05R06M0.CICS.SDFHLOAD",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 29,
+      "end_line": 29
+     },
+     {
+      "kind": "dd",
+      "name": "DFHCSD",
+      "operands": {
+       "UNIT": "SYSDA",
+       "DISP": "SHR",
+       "DSN": "OEM.CICSTS.DFHCSD"
+      },
+      "positional": [],
+      "line": 30,
+      "end_line": 30
+     },
+     {
+      "kind": "dd",
+      "name": "OUTDD",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 31,
+      "end_line": 31
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {
+       "SYMBOLS": "JCLONLY"
+      },
+      "positional": [
+       "*"
+      ],
+      "line": 33,
+      "end_line": 163,
+      "data_line": 34,
+      "delimiter": 163,
+      "data": [
+       "*/********************************************************************/",
+       "*/*  CARDDEMO CICS DEFINITIONS                                       */",
+       "*/********************************************************************/",
+       "* NOTE: INSTALL GROUP(CARDDEMO) - CEDA IN G(CARDDEMO)                *",
+       "*     IF YOU ARE RERUNNING THIS, UNCOMMENT THE DELETE COMMAND. *",
+       "*",
+       "* START CARDDEMO RESOURCES:",
+       "*",
+       "* DELETE GROUP(CARDDEMO)",
+       "",
+       "  DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO)",
+       "                DSNAME01(&HLQ..LOADLIB)",
+       "",
+       "* DEFINE TDQUEUE(CSSD) GROUP(CARDDEMO) TYPE(INTRA)",
+       "* DEFINE TDQUEUE(IRDC) GROUP(CARDDEMO) TYPE(INTRA)",
+       "",
+       "  DEFINE MAPSET(COSGN00M)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(LOGIN SCREEN)",
+       "",
+       "  DEFINE MAPSET(COSGN00M)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(LOGIN SCREEN)",
+       "",
+       "  DEFINE MAPSET(COACT00S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(ACCOUNT MENU)",
+       "  DEFINE MAPSET(COACTVWS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(VIEW ACCOUNT)",
+       "  DEFINE MAPSET(COACTUPS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(UPDATE ACCOUNT)",
+       "  DEFINE MAPSET(COACTDES)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(DEACTIVATE ACCOUNT)",
+       "",
+       "  DEFINE MAPSET(COACT00S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(CARD MENU)",
+       "  DEFINE MAPSET(COACTVWS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(VIEW CARD)",
+       "  DEFINE MAPSET(COACTUPS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(UPDATE CARD)",
+       "  DEFINE MAPSET(COACTDES)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(DEACTIVATE CARD)",
+       "",
+       "  DEFINE MAPSET(COTRN00S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(TRANSACTION)",
+       "  DEFINE MAPSET(COTRNVWS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(TRANSACTION REPORT)",
+       "  DEFINE MAPSET(COTRNVDS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(TRANSACTION DETAILS)",
+       "  DEFINE MAPSET(COTRNATS)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(ADD TRANSACTIONS)",
+       "",
+       "  DEFINE MAPSET(COBIL00S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(BILL PAY SETUP)",
+       "",
+       "  DEFINE MAPSET(COADM00S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(ADMIN MENU)",
+       "",
+       "  DEFINE MAPSET(COTSTP1S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(PGM1 TEST)",
+       "  DEFINE MAPSET(COTSTP2S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(PGM2 TEST)",
+       "  DEFINE MAPSET(COTSTP3S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(PGM3 TEST)",
+       "  DEFINE MAPSET(COTSTP4S)   GROUP(CARDDEMO)",
+       "         DESCRIPTION(PGM4 TEST)",
+       "",
+       "  DEFINE PROGRAM(COSGN00C) GROUP(CARDDEMO) DA(ANY) TRANSID(CC00)",
+       "         DESCRIPTION(LOGIN)",
+       "",
+       "  DEFINE PROGRAM(COACT00C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(ACCOUNT MAIN MENU)",
+       "  DEFINE PROGRAM(COACTVWC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(VIEW ACCOUNT)",
+       "  DEFINE PROGRAM(COACTUPC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(UPDATE ACCOUNT)",
+       "  DEFINE PROGRAM(COACTDEC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(DEACTIVATE ACCOUNT)",
+       "",
+       "  DEFINE PROGRAM(COACT00C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(CARD MENU)",
+       "  DEFINE PROGRAM(COACTVWC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(VIEW CARD)",
+       "  DEFINE PROGRAM(COACTUPC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(UPDATE CARD)",
+       "  DEFINE PROGRAM(COACTDEC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(DEACTIVATE CARD)",
+       "  DEFINE PROGRAM(COTRN00C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(TRANSACTION)",
+       "  DEFINE PROGRAM(COTRNVWC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(TRANSACTION REPORT)",
+       "  DEFINE PROGRAM(COTRNVDC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(TRANSACTION DETAILS)",
+       "  DEFINE PROGRAM(COTRNATC) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(ADD TRANSACTIONS)",
+       "",
+       "  DEFINE PROGRAM(COBIL00C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(BILL PAY)",
+       "",
+       "  DEFINE PROGRAM(COADM00C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(ADMIN MENU)",
+       "         TRANSID(CCAD)",
+       "",
+       "  DEFINE PROGRAM(COTSTP1C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(PGM1 TEST)",
+       "         TRANSID(CCT1)",
+       "  DEFINE PROGRAM(COTSTP2C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(PGM2 TEST)",
+       "         TRANSID(CCT2)",
+       "  DEFINE PROGRAM(COTSTP3C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(PGM1 TEST)",
+       "         TRANSID(CCT3)",
+       "  DEFINE PROGRAM(COTSTP4C) GROUP(CARDDEMO) DA(ANY)",
+       "         DESCRIPTION(PGM4 TEST)",
+       "         TRANSID(CCT4)",
+       "",
+       "  DEFINE TRANSACTION(CCDM) GROUP(CARDDEMO)",
+       "                PROGRAM(COADM00C) TASKDATAL(ANY)",
+       "",
+       "  DEFINE TRANSACTION(CCT1) GROUP(CARDDEMO)",
+       "                PROGRAM(COTSTP1C) TASKDATAL(ANY)",
+       "  DEFINE TRANSACTION(CCT2) GROUP(CARDDEMO)",
+       "                PROGRAM(COTSTP2C) TASKDATAL(ANY)",
+       "  DEFINE TRANSACTION(CCT3) GROUP(CARDDEMO)",
+       "                PROGRAM(COTSTP3C) TASKDATAL(ANY)",
+       "  DEFINE TRANSACTION(CCT4) GROUP(CARDDEMO)",
+       "                PROGRAM(COTSTP4C) TASKDATAL(ANY)",
+       "",
+       "  LIST   GROUP(CARDDEMO)",
+       "*",
+       "* END CARDDEMO RESOURCES",
+       "*"
+      ]
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 164,
+      "end_line": 164
+     }
+    ],
+    "evidence": [
+     "ev:c4365dbcf530"
+    ]
+   },
+   "CBEXPORT": {
+    "attributes": {
+     "member": "CBEXPORT",
+     "name": "CBEXPORT"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CBEXPORT",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Export Customer Data for Migration'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 25
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 26,
+      "end_line": 39,
+      "data_line": 27,
+      "delimiter": 39,
+      "data": [
+       "  DELETE AWS.M2.CARDDEMO.EXPORT.DATA CLUSTER PURGE",
+       "  SET MAXCC = 0",
+       "",
+       "  DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.EXPORT.DATA) -",
+       "                  INDEXED -",
+       "                  KEYS(4 28) -",
+       "                  RECORDSIZE(500 500) -",
+       "                  CYLINDERS(10 5) -",
+       "                  FREESPACE(10 10) -",
+       "                  SHAREOPTIONS(2 3)) -",
+       "         DATA (NAME(AWS.M2.CARDDEMO.EXPORT.DATA.DATA)) -",
+       "         INDEX (NAME(AWS.M2.CARDDEMO.EXPORT.DATA.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP02",
+      "operands": {
+       "PGM": "CBEXPORT"
+      },
+      "positional": [],
+      "line": 43,
+      "end_line": 43
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 44,
+      "end_line": 45
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 49,
+      "end_line": 50
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 51,
+      "end_line": 52
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 53,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "TRANSACT",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 56
+     },
+     {
+      "kind": "dd",
+      "name": "CARDFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 57,
+      "end_line": 58
+     },
+     {
+      "kind": "dd",
+      "name": "EXPFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.EXPORT.DATA"
+      },
+      "positional": [],
+      "line": 62,
+      "end_line": 63
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 67,
+      "end_line": 67
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 68,
+      "end_line": 68
+     }
+    ],
+    "evidence": [
+     "ev:c66148656d3a"
+    ]
+   },
+   "CBIMPORT": {
+    "attributes": {
+     "member": "CBIMPORT",
+     "name": "CBIMPORT"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CBIMPORT",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Import CARDDEMO Data'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01",
+      "operands": {
+       "PGM": "CBIMPORT"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "EXPFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.EXPORT.DATA"
+      },
+      "positional": [],
+      "line": 28,
+      "end_line": 29
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.IMPORT",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(50,25),RLSE)",
+       "DCB": "(RECFM=FB,LRECL=500,BLKSIZE=0)"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.IMPORT",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(50,25),RLSE)",
+       "DCB": "(RECFM=FB,LRECL=300,BLKSIZE=0)"
+      },
+      "positional": [],
+      "line": 38,
+      "end_line": 42
+     },
+     {
+      "kind": "dd",
+      "name": "XREFOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.IMPORT",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(25,10),RLSE)",
+       "DCB": "(RECFM=FB,LRECL=50,BLKSIZE=0)"
+      },
+      "positional": [],
+      "line": 43,
+      "end_line": 47
+     },
+     {
+      "kind": "dd",
+      "name": "TRNXOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.IMPORT",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(100,50),RLSE)",
+       "DCB": "(RECFM=FB,LRECL=350,BLKSIZE=0)"
+      },
+      "positional": [],
+      "line": 48,
+      "end_line": 52
+     },
+     {
+      "kind": "dd",
+      "name": "ERROUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DSN": "AWS.M2.CARDDEMO.IMPORT.ERRORS",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(10,5),RLSE)",
+       "DCB": "(RECFM=FB,LRECL=132,BLKSIZE=0)"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 60
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 64,
+      "end_line": 64
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 65,
+      "end_line": 65
+     }
+    ],
+    "evidence": [
+     "ev:0e64347eb366"
+    ]
+   },
+   "CLOSEFIL": {
+    "attributes": {
+     "member": "CLOSEFIL",
+     "name": "CLOSEFIL"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CLOSEFIL",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Close files in CICS'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "CLCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 31,
+      "data_line": 26,
+      "delimiter": 31,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(TRANSACT ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(CCXREF ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(ACCTDAT ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(CXACAIX ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(USRSEC ) CLO'"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:ec620a00165c"
+    ]
+   },
+   "COMBTRAN": {
+    "attributes": {
+     "member": "COMBTRAN",
+     "name": "COMBTRAN"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "COMBTRAN",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'COMBINE TRANSACTIONS'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PGM": "SORT"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SORTIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(0)"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": null,
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.SYSTRAN(0)"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYMNAMES",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 27,
+      "end_line": 28,
+      "data_line": 28,
+      "data": [
+       "TRAN-ID,1,16,CH"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 29,
+      "end_line": 31,
+      "data_line": 30,
+      "delimiter": 31,
+      "data": [
+       " SORT FIELDS=(TRAN-ID,A)"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SORTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(*.SORTIN)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.COMBINED(+1)"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 37
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 41,
+      "end_line": 41
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 42,
+      "end_line": 42
+     },
+     {
+      "kind": "dd",
+      "name": "TRANSACT",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.COMBINED(+1)"
+      },
+      "positional": [],
+      "line": 43,
+      "end_line": 44
+     },
+     {
+      "kind": "dd",
+      "name": "TRANVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 45,
+      "end_line": 46
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 47,
+      "end_line": 49,
+      "data_line": 48,
+      "delimiter": 49,
+      "data": [
+       "   REPRO INFILE(TRANSACT) OUTFILE(TRANVSAM)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:8577b8e052ae"
+    ]
+   },
+   "CREASTMT": {
+    "attributes": {
+     "member": "CREASTMT",
+     "name": "CREASTMT"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CREASTMT",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "MSGLEVEL": "(1,1)",
+       "NOTIFY": "&SYSUID",
+       "TIME": "1440"
+      },
+      "positional": [
+       "'Create Statement'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "DELDEF01",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 40,
+      "data_line": 25,
+      "delimiter": 40,
+      "data": [
+       "  DELETE    AWS.M2.CARDDEMO.TRXFL.SEQ",
+       "  DELETE    AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS                     -",
+       "            CLUSTER",
+       "  SET       MAXCC = 0",
+       "  DEFINE    CLUSTER  (NAME(AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS)     -",
+       "                      KEYS(32 0)                                -",
+       "                      VOLUMES(TSU023)                           -",
+       "                      RECORDSIZE(350 350)                       -",
+       "                      SHAREOPTIONS(2 3)                         -",
+       "                      ERASE                                     -",
+       "                      INDEXED                                   -",
+       "                      CYL(1 5))                                 -",
+       "            DATA      (NAME(AWS.M2.CARDDEMO.TRXFL.DATA)         -",
+       "                      CISZ(4096))                               -",
+       "            INDEX     (NAME(AWS.M2.CARDDEMO.TRXFL.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP010",
+      "operands": {
+       "PGM": "SORT"
+      },
+      "positional": [],
+      "line": 44,
+      "end_line": 44
+     },
+     {
+      "kind": "dd",
+      "name": "SORTIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 45,
+      "end_line": 45
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 46,
+      "end_line": 46
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 47,
+      "end_line": 47
+     },
+     {
+      "kind": "dd",
+      "name": "SORTOUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.TRXFL.SEQ",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=350,BLKSIZE=3500,RECFM=FB)",
+       "SPACE": "(CYL,(1,1),RLSE)"
+      },
+      "positional": [],
+      "line": 48,
+      "end_line": 51
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 52,
+      "end_line": 55,
+      "data_line": 53,
+      "delimiter": 55,
+      "data": [
+       "  SORT FIELDS=(263,16,CH,A,1,16,CH,A)",
+       "  OUTREC FIELDS=(1:263,16,17:1,262,279:279,50)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP020",
+      "operands": {
+       "PGM": "IDCAMS",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 56
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 57,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "INFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRXFL.SEQ"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 58
+     },
+     {
+      "kind": "dd",
+      "name": "OUTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "  REPRO INFILE(INFILE) OUTFILE(OUTFILE)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP030",
+      "operands": {
+       "PGM": "IEFBR14",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 66,
+      "end_line": 66
+     },
+     {
+      "kind": "dd",
+      "name": "HTMLFILE",
+      "operands": {
+       "DISP": "(MOD,DELETE,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=80,BLKSIZE=3200,RECFM=FB)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.STATEMNT.HTML"
+      },
+      "positional": [],
+      "line": 67,
+      "end_line": 71
+     },
+     {
+      "kind": "dd",
+      "name": "STMTFILE",
+      "operands": {
+       "DISP": "(MOD,DELETE,DELETE)",
+       "DCB": "(LRECL=80,BLKSIZE=8000,RECFM=FB)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.STATEMNT.PS"
+      },
+      "positional": [],
+      "line": 72,
+      "end_line": 75
+     },
+     {
+      "kind": "exec",
+      "name": "STEP040",
+      "operands": {
+       "PGM": "CBSTM03A",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 79,
+      "end_line": 79
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 80,
+      "end_line": 80
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 81,
+      "end_line": 81
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 82,
+      "end_line": 82
+     },
+     {
+      "kind": "dd",
+      "name": "TRNXFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 83,
+      "end_line": 83
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 84,
+      "end_line": 84
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 85,
+      "end_line": 85
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 86,
+      "end_line": 86
+     },
+     {
+      "kind": "dd",
+      "name": "STMTFILE",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=80,BLKSIZE=8000,RECFM=FB)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.STATEMNT.PS"
+      },
+      "positional": [],
+      "line": 87,
+      "end_line": 91
+     },
+     {
+      "kind": "dd",
+      "name": "HTMLFILE",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=100,BLKSIZE=800,RECFM=FB)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.STATEMNT.HTML"
+      },
+      "positional": [],
+      "line": 92,
+      "end_line": 96
+     }
+    ],
+    "evidence": [
+     "ev:dddf1ef96f89"
+    ]
+   },
+   "CUSTFILE": {
+    "attributes": {
+     "member": "CUSTFILE",
+     "name": "CUSTFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "CUSTFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE CUSTOMER FILE'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "CLCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 27,
+      "data_line": 26,
+      "delimiter": 27,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(CUSTDAT ) CLO'"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 34,
+      "end_line": 38,
+      "data_line": 35,
+      "delimiter": 38,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 43,
+      "end_line": 43
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 44,
+      "end_line": 44
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 45,
+      "end_line": 60,
+      "data_line": 46,
+      "delimiter": 60,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(9 0) -",
+       "          RECORDSIZE(500 500) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 64,
+      "end_line": 64
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 65,
+      "end_line": 65
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTDATA",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.PS"
+      },
+      "positional": [],
+      "line": 66,
+      "end_line": 67
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 68,
+      "end_line": 69
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 70,
+      "end_line": 72,
+      "data_line": 71,
+      "delimiter": 72,
+      "data": [
+       "   REPRO INFILE(CUSTDATA) OUTFILE(CUSTVSAM)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "OPCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 76,
+      "end_line": 76
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 77,
+      "end_line": 77
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 78,
+      "end_line": 78
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 79,
+      "end_line": 81,
+      "data_line": 80,
+      "delimiter": 81,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(CUSTDAT ) OPE'"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:a5362a5a0aa8"
+    ]
+   },
+   "DALYREJS": {
+    "attributes": {
+     "member": "DALYREJS",
+     "name": "DALYREJS"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DALYREJS",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF GDG FOR REJS'"
+      ],
+      "line": 1,
+      "end_line": 1,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 21
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 23,
+      "end_line": 29,
+      "data_line": 24,
+      "delimiter": 29,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.DALYREJS) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:639b899804bd"
+    ]
+   },
+   "DEFCUST": {
+    "attributes": {
+     "member": "DEFCUST",
+     "name": "DEFCUST"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DEFCUST",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Define Customer Data File'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 27,
+      "data_line": 25,
+      "delimiter": 27,
+      "data": [
+       "   DELETE AWS.CCDA.CUSTDATA.CLUSTER -",
+       "          CLUSTER"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 34,
+      "end_line": 47,
+      "data_line": 35,
+      "delimiter": 47,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.CUSTDATA.CLUSTER) -",
+       "          CYLINDERS(1 5) -",
+       "          KEYS(10 0) -",
+       "          RECORDSIZE(500 500) -",
+       "          SHAREOPTIONS(1 4) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.CUSTDATA.CLUSTER.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.CUSTDATA.CLUSTER.INDEX) -",
+       "          )"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:992eedda1704"
+    ]
+   },
+   "DEFGDGB": {
+    "attributes": {
+     "member": "DEFGDGB",
+     "name": "DEFGDGB"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DEFGDGB",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF GDG BASES'"
+      ],
+      "line": 1,
+      "end_line": 1,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 21
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 23,
+      "end_line": 60,
+      "data_line": 24,
+      "delimiter": 60,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANSACT.BKUP) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0",
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANSACT.DALY) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0",
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANREPT) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0",
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TCATBALF.BKUP) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0",
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.SYSTRAN) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0",
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANSACT.COMBINED) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )",
+       "   IF LASTCC=12 THEN SET MAXCC=0"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:93d2e48666f3"
+    ]
+   },
+   "DEFGDGD": {
+    "attributes": {
+     "member": "DEFGDGD",
+     "name": "DEFGDGD"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DEFGDGD",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF DB2 GDG'"
+      ],
+      "line": 1,
+      "end_line": 1,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 25
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 26,
+      "end_line": 32,
+      "data_line": 27,
+      "delimiter": 32,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANTYPE.BKUP) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP20",
+      "operands": {
+       "PGM": "IEBGENER",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 36,
+      "end_line": 36
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 38,
+      "end_line": 38
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.PS"
+      },
+      "positional": [],
+      "line": 39,
+      "end_line": 39
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.BKUP(+1)",
+       "DISP": "(NEW,CATLG)",
+       "DCB": "(LRECL=60,RECFM=FB,BLKSIZE=600)",
+       "SPACE": "(TRK,(1,1),RLSE)"
+      },
+      "positional": [],
+      "line": 40,
+      "end_line": 43
+     },
+     {
+      "kind": "exec",
+      "name": "STEP30",
+      "operands": {
+       "PGM": "IDCAMS",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 47,
+      "end_line": 47
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 48,
+      "end_line": 48
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 49,
+      "end_line": 55,
+      "data_line": 50,
+      "delimiter": 55,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANCATG.PS.BKUP) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP40",
+      "operands": {
+       "PGM": "IEBGENER",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 60,
+      "end_line": 60
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 61,
+      "end_line": 61
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.PS"
+      },
+      "positional": [],
+      "line": 62,
+      "end_line": 62
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.PS.BKUP(+1)",
+       "DISP": "(NEW,CATLG)",
+       "DCB": "(LRECL=60,RECFM=FB,BLKSIZE=600)",
+       "SPACE": "(TRK,(1,1),RLSE)"
+      },
+      "positional": [],
+      "line": 63,
+      "end_line": 66
+     },
+     {
+      "kind": "exec",
+      "name": "STEP50",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 70,
+      "end_line": 70
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 71,
+      "end_line": 71
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 72,
+      "end_line": 78,
+      "data_line": 73,
+      "delimiter": 78,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.DISCGRP.BKUP) -",
+       "    LIMIT(5) -",
+       "    SCRATCH -",
+       "   )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP60",
+      "operands": {
+       "PGM": "IEBGENER",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 82,
+      "end_line": 82
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 83,
+      "end_line": 83
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 84,
+      "end_line": 84
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DISCGRP.PS"
+      },
+      "positional": [],
+      "line": 85,
+      "end_line": 85
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.DISCGRP.BKUP(+1)",
+       "DISP": "(NEW,CATLG)",
+       "DCB": "(LRECL=50,RECFM=FB,BLKSIZE=500)",
+       "SPACE": "(TRK,(1,1),RLSE)"
+      },
+      "positional": [],
+      "line": 86,
+      "end_line": 89
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 90,
+      "end_line": 90
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 91,
+      "end_line": 91
+     }
+    ],
+    "evidence": [
+     "ev:8a200c7285b4"
+    ]
+   },
+   "DISCGRP": {
+    "attributes": {
+     "member": "DISCGRP",
+     "name": "DISCGRP"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DISCGRP",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE DISCLOSURE GROUP FILE'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 28,
+      "data_line": 25,
+      "delimiter": 28,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS -",
+       "          CLUSTER",
+       "   SET    MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 50,
+      "data_line": 36,
+      "delimiter": 50,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(16 0) -",
+       "          RECORDSIZE(50 50) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 54,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 55
+     },
+     {
+      "kind": "dd",
+      "name": "DISCGRP",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DISCGRP.PS"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "DISCVSAM",
+      "operands": {
+       "DISP": "OLD",
+       "DSN": "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "   REPRO INFILE(DISCGRP) OUTFILE(DISCVSAM)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:5d03bf6bf390"
+    ]
+   },
+   "DUSRSECJ": {
+    "attributes": {
+     "member": "DUSRSECJ",
+     "name": "DUSRSECJ"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "DUSRSECJ",
+      "operands": {
+       "REGION": "8M",
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF USRSEC FILE'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "PREDEL",
+      "operands": {
+       "PGM": "IEFBR14"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "DD01",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.PS",
+       "DISP": "(MOD,DELETE,DELETE)"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01",
+      "operands": {
+       "PGM": "IEBGENER"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 34,
+      "end_line": 45,
+      "data_line": 35,
+      "delimiter": 45,
+      "data": [
+       "ADMIN001MARGARET            GOLD                PASSWORDA",
+       "ADMIN002RUSSELL             RUSSELL             PASSWORDA",
+       "ADMIN003RAYMOND             WHITMORE            PASSWORDA",
+       "ADMIN004EMMANUEL            CASGRAIN            PASSWORDA",
+       "ADMIN005GRANVILLE           LACHAPELLE          PASSWORDA",
+       "USER0001LAWRENCE            THOMAS              PASSWORDU",
+       "USER0002AJITH               KUMAR               PASSWORDU",
+       "USER0003LAURITZ             ALME                PASSWORDU",
+       "USER0004AVERARDO            MAZZI               PASSWORDU",
+       "USER0005LEE                 TING                PASSWORDU"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.PS",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DCB": "(LRECL=80,RECFM=FB,DSORG=PS,BLKSIZE=0)",
+       "UNIT": "SYSAD",
+       "SPACE": "(TRK,(10,5),RLSE)"
+      },
+      "positional": [],
+      "line": 46,
+      "end_line": 49
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 51,
+      "end_line": 51
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 52,
+      "end_line": 52
+     },
+     {
+      "kind": "exec",
+      "name": "STEP02",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 58
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 60,
+      "end_line": 60
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 61,
+      "end_line": 74,
+      "data_line": 62,
+      "delimiter": 74,
+      "data": [
+       " DELETE                  AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS",
+       " SET       MAXCC = 0",
+       " DEFINE    CLUSTER (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS)    -",
+       "                    KEYS(8,0)                                 -",
+       "                    RECORDSIZE(80,80)                         -",
+       "                    REUSE                                     -",
+       "                    INDEXED                                   -",
+       "                    TRACKS(45,15)                             -",
+       "                    FREESPACE(10,15)                          -",
+       "                    CISZ(8192))                               -",
+       "           DATA    (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.DAT)) -",
+       "           INDEX   (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.IDX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP03",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 80,
+      "end_line": 80
+     },
+     {
+      "kind": "dd",
+      "name": "IN",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.PS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 82,
+      "end_line": 82
+     },
+     {
+      "kind": "dd",
+      "name": "OUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 83,
+      "end_line": 83
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 84,
+      "end_line": 84
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 85,
+      "end_line": 85
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 86,
+      "end_line": 88,
+      "data_line": 87,
+      "delimiter": 88,
+      "data": [
+       "  REPRO INFILE(IN) OUTFILE(OUT)"
+      ]
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 89,
+      "end_line": 89
+     }
+    ],
+    "evidence": [
+     "ev:2d65f63cb5a9"
+    ]
+   },
+   "ESDSRRDS": {
+    "attributes": {
+     "member": "ESDSRRDS",
+     "name": "ESDSRRDS"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "ESDSRRDS",
+      "operands": {
+       "REGION": "8M",
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF ESDS RRDS  '"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "PREDEL",
+      "operands": {
+       "PGM": "IEFBR14"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "DD01",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+       "DISP": "(MOD,DELETE,DELETE)"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 27
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01",
+      "operands": {
+       "PGM": "IEBGENER"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 46,
+      "data_line": 36,
+      "delimiter": 46,
+      "data": [
+       "ADMIN001MARGARET            GOLD                PASSWORDA",
+       "ADMIN002RUSSELL             RUSSELL             PASSWORDA",
+       "ADMIN003RAYMOND             WHITMORE            PASSWORDA",
+       "ADMIN004EMMANUEL            CASGRAIN            PASSWORDA",
+       "ADMIN005GRANVILLE           LACHAPELLE          PASSWORDA",
+       "USER0001LAWRENCE            THOMAS              PASSWORDU",
+       "USER0002AJITH               KUMAR               PASSWORDU",
+       "USER0003LAURITZ             ALME                PASSWORDU",
+       "USER0004AVERARDO            MAZZI               PASSWORDU",
+       "USER0005LEE                 TING                PASSWORDU"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DCB": "(LRECL=80,RECFM=FB,DSORG=PS,BLKSIZE=0)",
+       "UNIT": "SYSAD",
+       "SPACE": "(TRK,(10,5),RLSE)"
+      },
+      "positional": [],
+      "line": 47,
+      "end_line": 50
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 52,
+      "end_line": 52
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 53,
+      "end_line": 53
+     },
+     {
+      "kind": "exec",
+      "name": "STEP02",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 61,
+      "end_line": 61
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 62,
+      "end_line": 73,
+      "data_line": 63,
+      "delimiter": 73,
+      "data": [
+       " DELETE                  AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS",
+       " SET       MAXCC = 0",
+       " DEFINE    CLUSTER (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS)    -",
+       "                    RECORDSIZE(80,80)                         -",
+       "                    REUSE                                     -",
+       "                    NONINDEXED                                -",
+       "                    TRACKS(45,15)                             -",
+       "                    FREESPACE(10,15)                          -",
+       "                    CISZ(8192))                               -",
+       "           DATA    (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS.DAT))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP03",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 79,
+      "end_line": 79
+     },
+     {
+      "kind": "dd",
+      "name": "IN",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 81,
+      "end_line": 81
+     },
+     {
+      "kind": "dd",
+      "name": "OUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 82,
+      "end_line": 82
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 83,
+      "end_line": 83
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 84,
+      "end_line": 84
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 85,
+      "end_line": 87,
+      "data_line": 86,
+      "delimiter": 87,
+      "data": [
+       "  REPRO INFILE(IN) OUTFILE(OUT)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP04",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 93,
+      "end_line": 93
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 95,
+      "end_line": 95
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 96,
+      "end_line": 107,
+      "data_line": 97,
+      "delimiter": 107,
+      "data": [
+       " DELETE                  AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
+       " SET       MAXCC = 0",
+       " DEFINE    CLUSTER (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS)    -",
+       "                    RECORDSIZE(80,80)                         -",
+       "                    REUSE                                     -",
+       "                    NUMBERED                                  -",
+       "                    TRACKS(45,15)                             -",
+       "                    FREESPACE(10,15)                          -",
+       "                    CISZ(8192))                               -",
+       "           DATA    (NAME(AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS.DAT))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 113,
+      "end_line": 113
+     },
+     {
+      "kind": "dd",
+      "name": "IN",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 115,
+      "end_line": 115
+     },
+     {
+      "kind": "dd",
+      "name": "OUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 116,
+      "end_line": 116
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 117,
+      "end_line": 117
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 118,
+      "end_line": 118
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 119,
+      "end_line": 121,
+      "data_line": 120,
+      "delimiter": 121,
+      "data": [
+       "  REPRO INFILE(IN) OUTFILE(OUT)"
+      ]
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 122,
+      "end_line": 122
+     }
+    ],
+    "evidence": [
+     "ev:f13b33453cbe"
+    ]
+   },
+   "FTPJCL": {
+    "attributes": {
+     "member": "FTPJCL",
+     "name": "FTPJCLS"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "FTPJCLS",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "MSGLEVEL": "(1,1)",
+       "REGION": "0M",
+       "NOTIFY": "&SYSUID",
+       "TIME": "1440"
+      },
+      "positional": [
+       "'FTP JCL'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP1",
+      "operands": {
+       "PGM": "FTP",
+       "REGION": "2048K"
+      },
+      "positional": [],
+      "line": 30,
+      "end_line": 30
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 32,
+      "end_line": 41,
+      "data_line": 33,
+      "data": [
+       " 172.31.21.124",
+       " carddemousr",
+       " ftpdemo1",
+       " ASCII",
+       " pwd",
+       " dir",
+       " cd /ftpfolder",
+       " PUT 'AWS.M2.CARDEMO.FTP.TEST' welcome.txt",
+       " QUIT"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:96b1b76b8408"
+    ]
+   },
+   "INTCALC": {
+    "attributes": {
+     "member": "INTCALC",
+     "name": "INTCALC"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "INTCALC",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'INTEREST CALCULATOR'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "CBACT04C",
+       "PARM": "'2022071800'"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 25
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "TCATBALF",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 28
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 29,
+      "end_line": 30
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFIL1",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH"
+      },
+      "positional": [],
+      "line": 31,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "DISCGRP",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 35,
+      "end_line": 36
+     },
+     {
+      "kind": "dd",
+      "name": "TRANSACT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(RECFM=F,LRECL=350,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.SYSTRAN(+1)"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 41
+     }
+    ],
+    "evidence": [
+     "ev:64cde4312fc0"
+    ]
+   },
+   "INTRDRJ1": {
+    "attributes": {
+     "member": "INTRDRJ1",
+     "name": "INTRDRJ1"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "INTRDRJ1",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "MSGLEVEL": "(1,1)",
+       "REGION": "5M",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "(COBOL)",
+       "'KSSOMAS'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "IDCAMS",
+      "operands": {
+       "PGM": "IDCAMS",
+       "DYNAMNBR": "200"
+      },
+      "positional": [],
+      "line": 6,
+      "end_line": 6
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 7,
+      "end_line": 7
+     },
+     {
+      "kind": "dd",
+      "name": "IN",
+      "operands": {
+       "DSN": "AWS.M2.CARDEMO.FTP.TEST",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 8,
+      "end_line": 8
+     },
+     {
+      "kind": "dd",
+      "name": "OUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDEMO.FTP.TEST.BKUP",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 9,
+      "end_line": 9
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 10,
+      "end_line": 12,
+      "data_line": 11,
+      "delimiter": 12,
+      "data": [
+       "  REPRO IFILE(IN) OFILE(OUT)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01",
+      "operands": {
+       "PGM": "IEBGENER"
+      },
+      "positional": [],
+      "line": 14,
+      "end_line": 14
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 15,
+      "end_line": 15
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "DUMMY"
+      ],
+      "line": 16,
+      "end_line": 16
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT1",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.JCL(INTRDRJ2)",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 17,
+      "end_line": 17
+     },
+     {
+      "kind": "dd",
+      "name": "SYSUT2",
+      "operands": {
+       "SYSOUT": "(A,INTRDR)",
+       "DCB": "(LRECL=80,BLKSIZE=80)"
+      },
+      "positional": [],
+      "line": 18,
+      "end_line": 18
+     }
+    ],
+    "evidence": [
+     "ev:6b58d2bc29ee"
+    ]
+   },
+   "INTRDRJ2": {
+    "attributes": {
+     "member": "INTRDRJ2",
+     "name": "INTRDRJ2"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "INTRDRJ2",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "MSGLEVEL": "(1,1)",
+       "REGION": "5M",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "(COBOL)",
+       "'KSSOMAS'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "IDCAMS",
+      "operands": {
+       "PGM": "IDCAMS",
+       "DYNAMNBR": "200"
+      },
+      "positional": [],
+      "line": 7,
+      "end_line": 7
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 8,
+      "end_line": 8
+     },
+     {
+      "kind": "dd",
+      "name": "IN",
+      "operands": {
+       "DSN": "AWS.M2.CARDEMO.FTP.TEST.BKUP",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 9,
+      "end_line": 9
+     },
+     {
+      "kind": "dd",
+      "name": "OUT",
+      "operands": {
+       "DSN": "AWS.M2.CARDEMO.FTP.TEST.BKUP.INTRDR",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 10,
+      "end_line": 10
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 11,
+      "end_line": 13,
+      "data_line": 12,
+      "delimiter": 13,
+      "data": [
+       "  REPRO IFILE(IN) OFILE(OUT)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:7377b06ab1e2"
+    ]
+   },
+   "OPENFIL": {
+    "attributes": {
+     "member": "OPENFIL",
+     "name": "OPENFIL"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "OPENFIL",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Open files in CICS'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "OPCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 31,
+      "data_line": 26,
+      "delimiter": 31,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(TRANSACT ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(CCXREF ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(ACCTDAT ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(CXACAIX ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(USRSEC ) OPE'"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:bab73d80e9a0"
+    ]
+   },
+   "POSTTRAN": {
+    "attributes": {
+     "member": "POSTTRAN",
+     "name": "POSTTRAN"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "POSTTRAN",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'POSTTRAN'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "CBTRN02C"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 25
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 27
+     },
+     {
+      "kind": "dd",
+      "name": "TRANFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 28,
+      "end_line": 29
+     },
+     {
+      "kind": "dd",
+      "name": "DALYTRAN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DALYTRAN.PS"
+      },
+      "positional": [],
+      "line": 30,
+      "end_line": 31
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "DALYREJS",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(RECFM=F,LRECL=430,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.DALYREJS(+1)"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 38
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 39,
+      "end_line": 40
+     },
+     {
+      "kind": "dd",
+      "name": "TCATBALF",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 41,
+      "end_line": 42
+     }
+    ],
+    "evidence": [
+     "ev:39baff3de78d"
+    ]
+   },
+   "PRTCATBL": {
+    "attributes": {
+     "member": "PRTCATBL",
+     "name": "PRTCATBL"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "PRTCATBL",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Print Trasaction Category Balance File'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "jcllib",
+      "name": "JOBLIB",
+      "operands": {
+       "ORDER": "('AWS.M2.CARDDEMO.PROC')"
+      },
+      "positional": [],
+      "line": 19,
+      "end_line": 19
+     },
+     {
+      "kind": "exec",
+      "name": "DELDEF",
+      "operands": {
+       "PGM": "IEFBR14"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 21
+     },
+     {
+      "kind": "dd",
+      "name": "THEFILE",
+      "operands": {
+       "DISP": "(MOD,DELETE)",
+       "UNIT": "SYSDA",
+       "SPACE": "(TRK,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.REPT"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 25
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PROC": "REPROC",
+       "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+      },
+      "positional": [],
+      "line": 29,
+      "end_line": 30
+     },
+     {
+      "kind": "dd",
+      "name": "FILEIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 33,
+      "step": "PRC001"
+     },
+     {
+      "kind": "dd",
+      "name": "FILEOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=50,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 35,
+      "end_line": 39,
+      "step": "PRC001"
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10R",
+      "operands": {
+       "PGM": "SORT"
+      },
+      "positional": [],
+      "line": 43,
+      "end_line": 43
+     },
+     {
+      "kind": "dd",
+      "name": "SORTIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 44,
+      "end_line": 45
+     },
+     {
+      "kind": "dd",
+      "name": "SYMNAMES",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 46,
+      "end_line": 50,
+      "data_line": 47,
+      "data": [
+       "TRANCAT-ACCT-ID,1,11,ZD",
+       "TRANCAT-TYPE-CD,12,2,CH",
+       "TRANCAT-CD,14,4,ZD",
+       "TRAN-CAT-BAL,18,11,ZD"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 51,
+      "end_line": 57,
+      "data_line": 52,
+      "delimiter": 57,
+      "data": [
+       " SORT FIELDS=(TRANCAT-ACCT-ID,A,TRANCAT-TYPE-CD,A,TRANCAT-CD,A)",
+       " OUTREC FIELDS=(TRANCAT-ACCT-ID,X,",
+       "     TRANCAT-TYPE-CD,X,",
+       "     TRANCAT-CD,X,",
+       "     TRAN-CAT-BAL,EDIT=(TTTTTTTTT.TT),9X)"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 58
+     },
+     {
+      "kind": "dd",
+      "name": "SORTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=40,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.REPT"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 63
+     }
+    ],
+    "evidence": [
+     "ev:1230b69b23ba"
+    ]
+   },
+   "READACCT": {
+    "attributes": {
+     "member": "READACCT",
+     "name": "READACCT"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "READACCT",
+      "operands": {
+       "REGION": "8M",
+       "CLASS": "A",
+       "MSGCLASS": "H",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'READACCT'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "PREDEL",
+      "operands": {
+       "PGM": "IEFBR14"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "DD01",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
+       "DISP": "(MOD,DELETE,DELETE)"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "DD02",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
+       "DISP": "(MOD,DELETE,DELETE)"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "DD03",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VBPS",
+       "DISP": "(MOD,DELETE,DELETE)"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 28
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "CBACT01C"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "ACCTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 35,
+      "end_line": 36
+     },
+     {
+      "kind": "dd",
+      "name": "OUTFILE",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DCB": "(LRECL=107,RECFM=FB,DSORG=PS,BLKSIZE=0)",
+       "UNIT": "SYSAD",
+       "SPACE": "(CYL,(1,2),RLSE)"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 40
+     },
+     {
+      "kind": "dd",
+      "name": "ARRYFILE",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DCB": "(LRECL=110,RECFM=FB,DSORG=PS,BLKSIZE=0)",
+       "UNIT": "SYSAD",
+       "SPACE": "(CYL,(1,2),RLSE)"
+      },
+      "positional": [],
+      "line": 41,
+      "end_line": 44
+     },
+     {
+      "kind": "dd",
+      "name": "VBRCFILE",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.ACCTDATA.VBPS",
+       "DISP": "(NEW,CATLG,DELETE)",
+       "DCB": "(LRECL=84,RECFM=VB,DSORG=PS,BLKSIZE=0)",
+       "UNIT": "SYSAD",
+       "SPACE": "(CYL,(1,2),RLSE)"
+      },
+      "positional": [],
+      "line": 45,
+      "end_line": 48
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 49,
+      "end_line": 49
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 50,
+      "end_line": 50
+     }
+    ],
+    "evidence": [
+     "ev:3bf7f4bc3f36"
+    ]
+   },
+   "READCARD": {
+    "attributes": {
+     "member": "READCARD",
+     "name": "READCARD"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "READCARD",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'READCARD'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "CBACT02C"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "CARDFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 27
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 28,
+      "end_line": 28
+     }
+    ],
+    "evidence": [
+     "ev:7a53e7fc11c4"
+    ]
+   },
+   "READCUST": {
+    "attributes": {
+     "member": "READCUST",
+     "name": "READCUST"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "READCUST",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYUID"
+      },
+      "positional": [
+       "'Read Customer Data file'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "CBCUS01C"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 21
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CUSTFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 25
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 27
+     }
+    ],
+    "evidence": [
+     "ev:b878d5f768ae"
+    ]
+   },
+   "READXREF": {
+    "attributes": {
+     "member": "READXREF",
+     "name": "READXREF"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "READXREF",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Read Cross Ref file'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "CBACT03C"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "XREFFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 27
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 28,
+      "end_line": 28
+     }
+    ],
+    "evidence": [
+     "ev:532a1e0bfaeb"
+    ]
+   },
+   "REPTFILE": {
+    "attributes": {
+     "member": "REPTFILE",
+     "name": "REPTFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "REPTFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEF GDG FOR REPORT FILE'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 29,
+      "data_line": 25,
+      "delimiter": 29,
+      "data": [
+       "   DEFINE GENERATIONDATAGROUP -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANREPT) -",
+       "    LIMIT(10) -",
+       "   )"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:12aea9276d40"
+    ]
+   },
+   "TCATBALF": {
+    "attributes": {
+     "member": "TCATBALF",
+     "name": "TCATBALF"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TCATBALF",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE TRANCAT BAL'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 28,
+      "data_line": 25,
+      "delimiter": 28,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS -",
+       "          CLUSTER",
+       "   SET    MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 50,
+      "data_line": 36,
+      "delimiter": 50,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(17 0) -",
+       "          RECORDSIZE(50 50) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 54,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 55
+     },
+     {
+      "kind": "dd",
+      "name": "TCATBAL",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.PS"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "TCATBALV",
+      "operands": {
+       "DISP": "OLD",
+       "DSN": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "   REPRO INFILE(TCATBAL) OUTFILE(TCATBALV)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:d4907a0b1219"
+    ]
+   },
+   "TRANBKP": {
+    "attributes": {
+     "member": "TRANBKP",
+     "name": "TRANBKP"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANBKP",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'REPRO and Delete Transaction Master'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "jcllib",
+      "name": "JOBLIB",
+      "operands": {
+       "ORDER": "('AWS.M2.CARDDEMO.PROC')"
+      },
+      "positional": [],
+      "line": 19,
+      "end_line": 19
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PROC": "REPROC",
+       "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "FILEIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 27,
+      "step": "PRC001"
+     },
+     {
+      "kind": "dd",
+      "name": "FILEOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=350,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 29,
+      "end_line": 33,
+      "step": "PRC001"
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 38,
+      "end_line": 38
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 39,
+      "end_line": 46,
+      "data_line": 40,
+      "delimiter": 46,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0",
+       "   DELETE AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX -",
+       "          ALTERNATEINDEX",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS",
+       "COND": "(4,LT)"
+      },
+      "positional": [],
+      "line": 51,
+      "end_line": 51
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 52,
+      "end_line": 52
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 53,
+      "end_line": 68,
+      "data_line": 54,
+      "delimiter": 68,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(16 0) -",
+       "          RECORDSIZE(350 350) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:ba5d193f7531"
+    ]
+   },
+   "TRANCATG": {
+    "attributes": {
+     "member": "TRANCATG",
+     "name": "TRANCATG"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANCATG",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE TRAN CATEGORY'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 28,
+      "data_line": 25,
+      "delimiter": 28,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS -",
+       "          CLUSTER",
+       "   SET    MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 50,
+      "data_line": 36,
+      "delimiter": 50,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(6 0) -",
+       "          RECORDSIZE(60 60) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 54,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 55
+     },
+     {
+      "kind": "dd",
+      "name": "TRANCATG",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.PS"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "TCATVSAM",
+      "operands": {
+       "DISP": "OLD",
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "   REPRO INFILE(TRANCATG) OUTFILE(TCATVSAM)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:6199dcbbfec1"
+    ]
+   },
+   "TRANFILE": {
+    "attributes": {
+     "member": "TRANFILE",
+     "name": "TRANFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE TRANSACTION MASTER'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "CLCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 28,
+      "data_line": 26,
+      "delimiter": 28,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(TRANSACT ) CLO'",
+       " /F CICSAWSA,'CEMT SET FIL(CXACAIX ) CLO'"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 32,
+      "end_line": 32
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 34,
+      "end_line": 41,
+      "data_line": 35,
+      "delimiter": 41,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0",
+       "   DELETE AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX -",
+       "          ALTERNATEINDEX",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 46,
+      "end_line": 46
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 47,
+      "end_line": 47
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 48,
+      "end_line": 63,
+      "data_line": 49,
+      "delimiter": 63,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(16 0) -",
+       "          RECORDSIZE(350 350) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 67,
+      "end_line": 67
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 68,
+      "end_line": 68
+     },
+     {
+      "kind": "dd",
+      "name": "TRANSACT",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DALYTRAN.PS.INIT"
+      },
+      "positional": [],
+      "line": 69,
+      "end_line": 70
+     },
+     {
+      "kind": "dd",
+      "name": "TRANVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 71,
+      "end_line": 72
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 73,
+      "end_line": 75,
+      "data_line": 74,
+      "delimiter": 75,
+      "data": [
+       "   REPRO INFILE(TRANSACT) OUTFILE(TRANVSAM)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP20",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 79,
+      "end_line": 79
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 80,
+      "end_line": 80
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 81,
+      "end_line": 92,
+      "data_line": 82,
+      "delimiter": 92,
+      "data": [
+       "   DEFINE ALTERNATEINDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX)-",
+       "   RELATE(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS)                    -",
+       "   KEYS(26 304)                                                  -",
+       "   NONUNIQUEKEY                                                  -",
+       "   UPGRADE                                                       -",
+       "   RECORDSIZE(350,350)                                           -",
+       "   VOLUMES(AWSHJ1)                                               -",
+       "   CYLINDERS(5,1))                                               -",
+       "   DATA (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA))           -",
+       "   INDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP25",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 96,
+      "end_line": 96
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 97,
+      "end_line": 97
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 98,
+      "end_line": 102,
+      "data_line": 99,
+      "delimiter": 102,
+      "data": [
+       "  DEFINE PATH                                           -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH)        -",
+       "    PATHENTRY(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP30",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 106,
+      "end_line": 106
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 107,
+      "end_line": 107
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 108,
+      "end_line": 112,
+      "data_line": 109,
+      "delimiter": 112,
+      "data": [
+       "   BLDINDEX                                                      -",
+       "   INDATASET(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS)                 -",
+       "   OUTDATASET(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "OPCIFIL",
+      "operands": {
+       "PGM": "SDSF"
+      },
+      "positional": [],
+      "line": 116,
+      "end_line": 116
+     },
+     {
+      "kind": "dd",
+      "name": "ISFOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 117,
+      "end_line": 117
+     },
+     {
+      "kind": "dd",
+      "name": "CMDOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 118,
+      "end_line": 118
+     },
+     {
+      "kind": "dd",
+      "name": "ISFIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 119,
+      "end_line": 122,
+      "data_line": 120,
+      "delimiter": 122,
+      "data": [
+       " /F CICSAWSA,'CEMT SET FIL(TRANSACT ) OPE'",
+       " /F CICSAWSA,'CEMT SET FIL(CXACAIX ) OPE'"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:d2dd44ae31de"
+    ]
+   },
+   "TRANIDX": {
+    "attributes": {
+     "member": "TRANIDX",
+     "name": "TRANIDX"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANIDX",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Define AIX on Transaction Master'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP20",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 35,
+      "data_line": 25,
+      "delimiter": 35,
+      "data": [
+       "   DEFINE ALTERNATEINDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX)-",
+       "   RELATE(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS)                    -",
+       "   KEYS(26 304)                                                  -",
+       "   NONUNIQUEKEY                                                  -",
+       "   UPGRADE                                                       -",
+       "   RECORDSIZE(350,350)                                           -",
+       "   VOLUMES(AWSHJ1)                                               -",
+       "   CYLINDERS(5,1))                                               -",
+       "   DATA (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA))           -",
+       "   INDEX (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP25",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 39,
+      "end_line": 39
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 40,
+      "end_line": 40
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 41,
+      "end_line": 45,
+      "data_line": 42,
+      "delimiter": 45,
+      "data": [
+       "  DEFINE PATH                                           -",
+       "   (NAME(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH)        -",
+       "    PATHENTRY(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP30",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 49,
+      "end_line": 49
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 50,
+      "end_line": 50
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 51,
+      "end_line": 55,
+      "data_line": 52,
+      "delimiter": 55,
+      "data": [
+       "   BLDINDEX                                                      -",
+       "   INDATASET(AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS)                 -",
+       "   OUTDATASET(AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:517eab4d5597"
+    ]
+   },
+   "TRANREPT": {
+    "attributes": {
+     "member": "TRANREPT",
+     "name": "TRANREPT"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANREPT",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'TRANSACTION REPORT'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "jcllib",
+      "name": "JOBLIB",
+      "operands": {
+       "ORDER": "('AWS.M2.CARDDEMO.PROC')"
+      },
+      "positional": [],
+      "line": 19,
+      "end_line": 19
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PROC": "REPROC",
+       "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "FILEIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 26,
+      "end_line": 27,
+      "step": "PRC001"
+     },
+     {
+      "kind": "dd",
+      "name": "FILEOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=350,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 29,
+      "end_line": 33,
+      "step": "PRC001"
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PGM": "SORT"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "SORTIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 38,
+      "end_line": 39
+     },
+     {
+      "kind": "dd",
+      "name": "SYMNAMES",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 40,
+      "end_line": 44,
+      "data_line": 41,
+      "data": [
+       "TRAN-CARD-NUM,263,16,ZD",
+       "TRAN-PROC-DT,305,10,CH",
+       "PARM-START-DATE,C'2022-01-01'                                      //Date",
+       "PARM-END-DATE,C'2022-07-06'                                        //Date"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 45,
+      "end_line": 49,
+      "data_line": 46,
+      "delimiter": 49,
+      "data": [
+       " SORT FIELDS=(TRAN-CARD-NUM,A)",
+       " INCLUDE COND=(TRAN-PROC-DT,GE,PARM-START-DATE,AND,",
+       "         TRAN-PROC-DT,LE,PARM-END-DATE)"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 50,
+      "end_line": 50
+     },
+     {
+      "kind": "dd",
+      "name": "SORTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(*.SORTIN)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+      },
+      "positional": [],
+      "line": 51,
+      "end_line": 55
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10R",
+      "operands": {
+       "PGM": "CBTRN03C"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 60,
+      "end_line": 61
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 62,
+      "end_line": 62
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 63,
+      "end_line": 63
+     },
+     {
+      "kind": "dd",
+      "name": "TRANFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+      },
+      "positional": [],
+      "line": 65,
+      "end_line": 66
+     },
+     {
+      "kind": "dd",
+      "name": "CARDXREF",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 67,
+      "end_line": 68
+     },
+     {
+      "kind": "dd",
+      "name": "TRANTYPE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 69,
+      "end_line": 70
+     },
+     {
+      "kind": "dd",
+      "name": "TRANCATG",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 71,
+      "end_line": 72
+     },
+     {
+      "kind": "dd",
+      "name": "DATEPARM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DATEPARM"
+      },
+      "positional": [],
+      "line": 73,
+      "end_line": 74
+     },
+     {
+      "kind": "dd",
+      "name": "TRANREPT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=133,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANREPT(+1)"
+      },
+      "positional": [],
+      "line": 76,
+      "end_line": 80
+     },
+     {
+      "kind": "null",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 81,
+      "end_line": 81
+     }
+    ],
+    "evidence": [
+     "ev:67878c795331"
+    ]
+   },
+   "TRANTYPE": {
+    "attributes": {
+     "member": "TRANTYPE",
+     "name": "TRANTYPE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TRANTYPE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'DEFINE TRAN TYPE'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 28,
+      "data_line": 25,
+      "delimiter": 28,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS -",
+       "          CLUSTER",
+       "   SET    MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 34,
+      "end_line": 34
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 35,
+      "end_line": 50,
+      "data_line": 36,
+      "delimiter": 50,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(2 0) -",
+       "          RECORDSIZE(60 60) -",
+       "          SHAREOPTIONS(1 4) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 54,
+      "end_line": 54
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 55,
+      "end_line": 55
+     },
+     {
+      "kind": "dd",
+      "name": "TRANTYPE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.PS"
+      },
+      "positional": [],
+      "line": 56,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "TTYPVSAM",
+      "operands": {
+       "DISP": "OLD",
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 60,
+      "end_line": 62,
+      "data_line": 61,
+      "delimiter": 62,
+      "data": [
+       "   REPRO INFILE(TRANTYPE) OUTFILE(TTYPVSAM)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:47b113fe78d7"
+    ]
+   },
+   "TXT2PDF1": {
+    "attributes": {
+     "member": "TXT2PDF1",
+     "name": "TXT2PDF1"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "TXT2PDF1",
+      "operands": {
+       "MSGCLASS": "X",
+       "CLASS": "A",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "(T,TEST)",
+       "'TXT2PDF'"
+      ],
+      "line": 1,
+      "end_line": 1,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "TXT2PDF",
+      "operands": {
+       "PGM": "IKJEFT1B",
+       "DYNAMNBR": "50",
+       "PARM": "('')",
+       "COND": "(0,NE)"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.LBD.TXT2PDF.LOAD"
+      },
+      "positional": [],
+      "line": 28,
+      "end_line": 29
+     },
+     {
+      "kind": "dd",
+      "name": "SYSEXEC",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.LBD.TXT2PDF.EXEC"
+      },
+      "positional": [],
+      "line": 31,
+      "end_line": 31
+     },
+     {
+      "kind": "dd",
+      "name": "INDD",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.STATEMNT.PS"
+      },
+      "positional": [],
+      "line": 33,
+      "end_line": 33
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 35,
+      "end_line": 35
+     },
+     {
+      "kind": "dd",
+      "name": "SYSTSPRT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 36,
+      "end_line": 36
+     },
+     {
+      "kind": "dd",
+      "name": "SYSTSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 37,
+      "end_line": 40,
+      "data_line": 38,
+      "delimiter": 40,
+      "data": [
+       " %TXT2PDF BROWSE Y IN DD:INDD +",
+       " OUT 'AWS.M2.CARDDEMO.STATEMNT.PS.PDF'"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:59f42de58395"
+    ]
+   },
+   "WAITSTEP": {
+    "attributes": {
+     "member": "WAITSTEP",
+     "name": "WAITSTEP"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "WAITSTEP",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'WAIT STEP'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "WAIT",
+      "operands": {
+       "PGM": "COBSWAIT"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB",
+       "DISP": "SHR"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 25,
+      "end_line": 27,
+      "data_line": 26,
+      "delimiter": 27,
+      "data": [
+       "00003600      VALUE IN CENTISECONDS                                     00080000"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:fefd0c7d9a2e"
+    ]
+   },
+   "XREFFILE": {
+    "attributes": {
+     "member": "XREFFILE",
+     "name": "XREFFILE"
+    },
+    "statements": [
+     {
+      "kind": "job",
+      "name": "XREFFILE",
+      "operands": {
+       "CLASS": "A",
+       "MSGCLASS": "0",
+       "NOTIFY": "&SYSUID"
+      },
+      "positional": [
+       "'Delete define cross ref file'"
+      ],
+      "line": 1,
+      "end_line": 2,
+      "symbols": [
+       "SYSUID"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 23
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 24,
+      "end_line": 31,
+      "data_line": 25,
+      "delimiter": 31,
+      "data": [
+       "   DELETE AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS -",
+       "          CLUSTER",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0",
+       "   DELETE  AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX  -",
+       "          ALTERNATEINDEX",
+       "   IF MAXCC LE 08 THEN SET MAXCC = 0"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 36,
+      "end_line": 36
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 37,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 38,
+      "end_line": 53,
+      "data_line": 39,
+      "delimiter": 53,
+      "data": [
+       "   DEFINE CLUSTER (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS) -",
+       "          CYLINDERS(1 5) -",
+       "          VOLUMES(AWSHJ1 -",
+       "          ) -",
+       "          KEYS(16 0) -",
+       "          RECORDSIZE(50 50) -",
+       "          SHAREOPTIONS(2 3) -",
+       "          ERASE -",
+       "          INDEXED -",
+       "          ) -",
+       "          DATA (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.DATA) -",
+       "          ) -",
+       "          INDEX (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.INDEX) -",
+       "          )"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP15",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 57,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 58
+     },
+     {
+      "kind": "dd",
+      "name": "XREFDATA",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.PS"
+      },
+      "positional": [],
+      "line": 59,
+      "end_line": 60
+     },
+     {
+      "kind": "dd",
+      "name": "XREFVSAM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 61,
+      "end_line": 62
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 63,
+      "end_line": 65,
+      "data_line": 64,
+      "delimiter": 65,
+      "data": [
+       "   REPRO INFILE(XREFDATA) OUTFILE(XREFVSAM)"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP20",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 69,
+      "end_line": 69
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 70,
+      "end_line": 70
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 71,
+      "end_line": 83,
+      "data_line": 72,
+      "delimiter": 83,
+      "data": [
+       "   DEFINE ALTERNATEINDEX (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX)-",
+       "   RELATE(AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS)                    -",
+       "   KEYS(11,25)                                                   -",
+       "   NONUNIQUEKEY                                                  -",
+       "   UPGRADE                                                       -",
+       "   RECORDSIZE(50,50)                                             -",
+       "   FREESPACE(10,20)                                              -",
+       "   VOLUMES(AWSHJ1)                                               -",
+       "   CYLINDERS(5,1))                                               -",
+       "   DATA (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA))           -",
+       "   INDEX (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP25",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 87,
+      "end_line": 87
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 88,
+      "end_line": 88
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 89,
+      "end_line": 93,
+      "data_line": 90,
+      "delimiter": 93,
+      "data": [
+       "  DEFINE PATH                                           -",
+       "   (NAME(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH)        -",
+       "    PATHENTRY(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX))"
+      ]
+     },
+     {
+      "kind": "exec",
+      "name": "STEP30",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 97,
+      "end_line": 97
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 98,
+      "end_line": 98
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 99,
+      "end_line": 103,
+      "data_line": 100,
+      "delimiter": 103,
+      "data": [
+       "   BLDINDEX                                                      -",
+       "   INDATASET(AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS)                 -",
+       "   OUTDATASET(AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX)"
+      ]
+     }
+    ],
+    "evidence": [
+     "ev:c73ec2b08a9d"
+    ]
+   }
+  },
+  "proc": {
+   "REPROC": {
+    "attributes": {
+     "member": "REPROC",
+     "name": "REPROC"
+    },
+    "statements": [
+     {
+      "kind": "proc",
+      "name": "REPROC",
+      "operands": {},
+      "positional": [],
+      "line": 1,
+      "end_line": 1
+     },
+     {
+      "kind": "exec",
+      "name": "PRC001",
+      "operands": {
+       "PGM": "IDCAMS"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 21
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 22,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "FILEIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "NULLFILE"
+      },
+      "positional": [],
+      "line": 23,
+      "end_line": 24
+     },
+     {
+      "kind": "dd",
+      "name": "FILEOUT",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "NULLFILE"
+      },
+      "positional": [],
+      "line": 25,
+      "end_line": 26
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "&CNTLLIB(REPROCT)"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 28,
+      "symbols": [
+       "CNTLLIB"
+      ]
+     },
+     {
+      "kind": "pend",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 29,
+      "end_line": 29
+     }
+    ],
+    "evidence": [
+     "ev:1c541cf416bd"
+    ]
+   },
+   "TRANREPT": {
+    "attributes": {
+     "member": "TRANREPT",
+     "name": "REPROC"
+    },
+    "statements": [
+     {
+      "kind": "proc",
+      "name": "REPROC",
+      "operands": {},
+      "positional": [],
+      "line": 1,
+      "end_line": 1
+     },
+     {
+      "kind": "exec",
+      "name": "STEP01R",
+      "operands": {
+       "PROC": "REPROC",
+       "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+      },
+      "positional": [],
+      "line": 21,
+      "end_line": 22
+     },
+     {
+      "kind": "dd",
+      "name": "FILEIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 24,
+      "end_line": 25,
+      "step": "PRC001"
+     },
+     {
+      "kind": "dd",
+      "name": "FILEOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=350,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 27,
+      "end_line": 31,
+      "step": "PRC001"
+     },
+     {
+      "kind": "exec",
+      "name": "STEP05R",
+      "operands": {
+       "PGM": "SORT"
+      },
+      "positional": [],
+      "line": 35,
+      "end_line": 35
+     },
+     {
+      "kind": "dd",
+      "name": "SORTIN",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)"
+      },
+      "positional": [],
+      "line": 36,
+      "end_line": 37
+     },
+     {
+      "kind": "dd",
+      "name": "SYMNAMES",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 38,
+      "end_line": 42,
+      "data_line": 39,
+      "data": [
+       "TRAN-CARD-NUM,263,16,ZD",
+       "TRAN-PROC-DT,305,10,CH",
+       "PARM-START-DATE,C'2022-01-01'                                      //Date",
+       "PARM-END-DATE,C'2022-07-06'                                        //Date"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSIN",
+      "operands": {},
+      "positional": [
+       "*"
+      ],
+      "line": 43,
+      "end_line": 47,
+      "data_line": 44,
+      "delimiter": 47,
+      "data": [
+       " SORT FIELDS=(TRAN-CARD-NUM,A)",
+       " INCLUDE COND=(TRAN-PROC-DT,GE,PARM-START-DATE,AND,",
+       "         TRAN-PROC-DT,LE,PARM-END-DATE)"
+      ]
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 48,
+      "end_line": 48
+     },
+     {
+      "kind": "dd",
+      "name": "SORTOUT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(*.SORTIN)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+      },
+      "positional": [],
+      "line": 49,
+      "end_line": 53
+     },
+     {
+      "kind": "exec",
+      "name": "STEP10R",
+      "operands": {
+       "PGM": "CBTRN03C"
+      },
+      "positional": [],
+      "line": 57,
+      "end_line": 57
+     },
+     {
+      "kind": "dd",
+      "name": "STEPLIB",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.LOADLIB"
+      },
+      "positional": [],
+      "line": 58,
+      "end_line": 59
+     },
+     {
+      "kind": "dd",
+      "name": "SYSOUT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 60,
+      "end_line": 60
+     },
+     {
+      "kind": "dd",
+      "name": "SYSPRINT",
+      "operands": {
+       "SYSOUT": "*"
+      },
+      "positional": [],
+      "line": 61,
+      "end_line": 61
+     },
+     {
+      "kind": "dd",
+      "name": "TRANFILE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANSACT.DALY(+1)"
+      },
+      "positional": [],
+      "line": 63,
+      "end_line": 64
+     },
+     {
+      "kind": "dd",
+      "name": "CARDXREF",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 65,
+      "end_line": 66
+     },
+     {
+      "kind": "dd",
+      "name": "TRANTYPE",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 67,
+      "end_line": 68
+     },
+     {
+      "kind": "dd",
+      "name": "TRANCATG",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS"
+      },
+      "positional": [],
+      "line": 69,
+      "end_line": 70
+     },
+     {
+      "kind": "dd",
+      "name": "DATEPARM",
+      "operands": {
+       "DISP": "SHR",
+       "DSN": "AWS.M2.CARDDEMO.DATEPARM"
+      },
+      "positional": [],
+      "line": 71,
+      "end_line": 72
+     },
+     {
+      "kind": "dd",
+      "name": "TRANREPT",
+      "operands": {
+       "DISP": "(NEW,CATLG,DELETE)",
+       "UNIT": "SYSDA",
+       "DCB": "(LRECL=133,RECFM=FB,BLKSIZE=0)",
+       "SPACE": "(CYL,(1,1),RLSE)",
+       "DSN": "AWS.M2.CARDDEMO.TRANREPT(+1)"
+      },
+      "positional": [],
+      "line": 74,
+      "end_line": 78
+     },
+     {
+      "kind": "pend",
+      "name": null,
+      "operands": {},
+      "positional": [],
+      "line": 79,
+      "end_line": 79
+     }
+    ],
+    "evidence": [
+     "ev:cf5bedcd08fb"
+    ]
+   }
+  },
+  "queue": {
+   "JOBS": {
+    "attributes": {
+     "queue_kind": "td",
+     "dest_type": "extrapartition",
+     "ddname": "INREADER",
+     "recordsize": "80",
+     "recordformat": "FIXED",
+     "description": "SUBMIT JOBS FROM CICS"
+    },
+    "evidence": [
+     "ev:a7e1b61e6761"
     ]
    }
   }
