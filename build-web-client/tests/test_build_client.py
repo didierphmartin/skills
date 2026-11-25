@@ -411,6 +411,18 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
         assert any("a 401 on any call but the sign-on shows the login form" in n for n in names)
         assert any("a screen starts with its own fields empty" in n for n in names)
         assert any("sign_on.test.ts" in n and "userid required gives its message" in n for n in names)
+        for title in ("test_signed_decimal_and_date_rules_block_the_call",
+                      "the update asks the program's confirmation before sending",
+                      "filters are sent as query parameters and their rules run first",
+                      "a row action opens another form with the key and runs its read",
+                      "a view entry has no input",
+                      "a changed-since-read answer shows the program's message",
+                      "a field the update does not send is shown only once the record is read",
+                      "a bytes value shows as text and goes back as it came unless edited"):
+            assert any(n.endswith(f"> {title}") for n in names), title
+        assert any("accounts.test.ts" in n and "date gives the program message of each failure kind" in n
+                   for n in names)
+        assert any("accounts.test.ts" in n and "decimal takes its sign and form only" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]
         assert any("sends the same per-tab session id" in n for n in names)
@@ -502,3 +514,84 @@ def test_a_rule_message_takes_the_values_the_program_moves():
                              "model_ids": ["u#VAR-NAME"], "evidence": ["ev:000000000001"]}]}]}
     (rule,) = build.form_rules(f, {"r.x": {}})
     assert rule["message"] == "Account Status must be supplied."
+
+
+# --------------------------------------------------------------------------- slice 2: accounts and cards
+
+
+def approve_doc(design, name, doc):
+    """Write an edited design document and its hash into approved_hash (as if approved so)."""
+    (design / name).write_text(json.dumps(doc, indent=1))
+    d = design / "decisions.json"
+    D = json.loads(d.read_text())
+    D["approved_hash"][name] = build._validate_module().document_hash(doc)
+    d.write_text(json.dumps(D, indent=1))
+
+
+def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
+    """C1: an operation with a confirming exchange carries the program's own message (x-confirm); C4: a list's
+    filters with the ids of their rules (S21); a field's keyboard from its x-cobol-type or rules (a signed amount
+    gets the full keyboard: a number pad has no minus)."""
+    m = app_model(built["carddemo"])
+    ops = m["operations"]
+    assert ops["accounts.update"]["confirm"] == {"message": "coactupc_29", "text": "Changes validated.Press F5 to save"}
+    assert ops["cards.update"]["confirm"]["text"] == "Changes validated.Press F5 to save"
+    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.update", "cards.update"]
+    cards = next(li for s in form(m, "cards")["screens"] for li in s["lists"])
+    assert cards["filters"] == [{"field": "acctsid", "query": "acctsid", "rules": ["account_filter_digits"]},
+                                {"field": "cardsid", "query": "cardsid", "rules": ["card_filter_digits"]}]
+    upd = next(s for s in form(m, "accounts")["screens"] if s["primary"] == "update")
+    modes = {f["name"]: f["mode"] for f in upd["fields"]}
+    assert (modes["acctsid"], modes["opnmon"], modes["acrdlim"], modes["acsfnam"]) == ("numeric", "numeric", None, None)
+    text = (built["carddemo"] / "src" / "validation" / "accounts.ts").read_text()
+    assert 'test: decimal(12, 2, false, true, "numval-c") }' in text
+    assert 'parts: ["opnyear", "opnmon", "opnday"]' in text
+    assert 'test: date("YYYYMMDD", false, {"day_31": "Open Date:Cannot have 31 days in this month.", ' in text
+    assert 'ids: ["account_filter_digits"]' in (built["carddemo"] / "src" / "validation" / "cards.ts").read_text()
+
+
+def test_a_message_with_a_run_time_value_is_never_the_clients():
+    """S13: a {NAME} no literal fills (a value the program computes, e.g. a date service's codes) leaves the rule
+    the client's default message, and a date failure kind with one is not shown; the others are, filled (S12)."""
+    values = [{"name": "V", "value": "Due Date"}]
+    f = {"name": "x", "rules": [
+        {"field": "y", "kind": "date", "origin": "program", "lines": {"unit": "u", "from": 1, "to": 2},
+         "operations": ["r.x"], "message": "{V} error {SEV}", "message_values": values,
+         "params": {"format": "YYYYMMDD", "parts": ["y", "m", "d"],
+                    "messages": {"day_31": "{V}: no 31st", "february_29": "{V}: {CODE}"}}},
+        {"field": "z", "kind": "required", "origin": "program", "lines": {"unit": "u", "from": 3, "to": 3},
+         "operations": ["r.x"], "message": "{V} must be supplied.", "message_values": values, "params": {}}]}
+    date_rule, required = build.form_rules(f, {"r.x": {}})
+    assert date_rule["message"] == "A date as YYYYMMDD"
+    assert date_rule["params"]["messages"] == {"day_31": "Due Date: no 31st"}
+    assert required["message"] == "Due Date must be supplied."
+
+
+def test_a_row_action_fill_its_entry_does_not_send_is_refused(tmp_path, capsys):
+    """S18: a `fill` field that is not an input the target entry sends would drop the row's value: refused, as the
+    key field is."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    S["forms"][i]["lists"][0]["actions"][0]["fill"][0]["field"] = "crdname"
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and not (tmp_path / "client").exists()
+    assert (f"screens.json/forms/{i}/lists/rows/actions/0/fill/0: crdname is not an input of the screen of "
+            "card_view/read that the entry sends: the row's acctno would be dropped") in out
+
+
+def test_a_filter_the_list_does_not_send_is_refused(tmp_path, capsys):
+    """C4: a filter field the list's operation does not take as a query parameter, or a rule id that is not the
+    form's, would filter or check nothing: refused."""
+    design = copy_design("carddemo", tmp_path)
+    S = json.loads((design / "screens.json").read_text())
+    i = next(k for k, f in enumerate(S["forms"]) if f["name"] == "cards")
+    S["forms"][i]["lists"][0]["filters"][0]["field"] = "pageno"
+    S["forms"][i]["lists"][0]["filters"][1]["rules"] = ["no_such_rule"]
+    approve_doc(design, "screens.json", S)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1
+    assert (f"screens.json/forms/{i}/lists/rows/filters/0: pageno is no query parameter the list's operation takes "
+            "from the form: the filter would not be sent") in out
+    assert f"screens.json/forms/{i}/lists/rows/filters/1: rule 'no_such_rule' is not a rule of the form" in out

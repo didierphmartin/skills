@@ -1974,7 +1974,7 @@
    "field": "opnyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20)"
+    "regex": "^(19|20).*$"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2305,7 +2305,7 @@
    "field": "expyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20)"
+    "regex": "^(19|20).*$"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2636,7 +2636,7 @@
    "field": "risyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20)"
+    "regex": "^(19|20).*$"
    },
    "message": "coactupc_41",
    "lines": {
@@ -2967,7 +2967,7 @@
    "field": "dobyear",
    "kind": "pattern",
    "params": {
-    "regex": "^(19|20)"
+    "regex": "^(19|20).*$"
    },
    "message": "coactupc_41",
    "lines": {

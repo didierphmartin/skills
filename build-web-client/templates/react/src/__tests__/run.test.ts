@@ -13,7 +13,7 @@ const op: Operation = {
     { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null },
     { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, bytes: false, cobol: null },
   ],
-  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [],
+  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [], confirm: null,
 };
 const entry: Entry = {
   name: 'update', kind: 'edit', operation: 'things.update', screen: 's', label: 'Update',
@@ -53,6 +53,23 @@ describe('an entry run', () => {
     expect(fieldErrors(entry, { thing_name: 'too long', other: 'bad' })).toEqual({
       placed: { nm: 'too long' }, rest: ['other: bad'],
     });
+  });
+});
+
+describe('what a response puts back (slice 2)', () => {
+  it('shows the information line as returned, beside the message', () => {
+    const lined = { ...op, response: [...op.response, 'info_message'] };
+    const { state } = applyResult(entry, lined, emptyState(), { message: null, info_message: 'Shown above' });
+    expect([state.message, state.info]).toEqual([null, 'Shown above']);
+  });
+
+  it('shows bytes as text, a NUL as a blank, and sends them back as they came unless edited', () => {
+    const bytes = { ...op, response_bytes: ['name'] };
+    const { state } = applyResult(entry, bytes, emptyState(), { name: toBase64('A\u0000\u0000') });
+    expect(state.fields.nm).toBe('A  ');
+    const body = (s: typeof state) => buildInput(entry, op, { ...s, fields: { ...s.fields, kin: 'K' } }, null).body;
+    expect(body(state)!.thing_name).toBe('A\u0000\u0000');
+    expect(body({ ...state, fields: { ...state.fields, nm: 'AB ' } })!.thing_name).toBe('AB ');
   });
 });
 

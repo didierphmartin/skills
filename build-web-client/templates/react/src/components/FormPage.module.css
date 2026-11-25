@@ -19,3 +19,6 @@
   .page { padding: 0.75rem; }
   .keys > * { flex: 1 1 45%; }
 }
+.line { margin: 0; }
+.line + .line { margin-top: 0.25rem; }
+.filters { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.75rem; background: var(--bg); }

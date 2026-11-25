@@ -2889,7 +2889,7 @@
      "field": "opnyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20)"
+      "regex": "^(19|20).*$"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -3283,7 +3283,7 @@
      "field": "expyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20)"
+      "regex": "^(19|20).*$"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -3677,7 +3677,7 @@
      "field": "risyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20)"
+      "regex": "^(19|20).*$"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",
@@ -4071,7 +4071,7 @@
      "field": "dobyear",
      "kind": "pattern",
      "params": {
-      "regex": "^(19|20)"
+      "regex": "^(19|20).*$"
      },
      "message": "{WS-EDIT-VARIABLE-NAME} : Century is not valid.",
      "origin": "program",

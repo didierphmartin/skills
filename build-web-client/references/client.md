@@ -15,7 +15,7 @@ serves it.
 | `src/api/operations.ts` | one typed function per operation (`<resource>_<operation>`) and the table the runtime calls them through |
 | `src/api/schema.d.ts` | the API's types, written by `npm run gen:api` (openapi-typescript from `design/openapi.yaml`; every `dev` and `build` runs it first) |
 | `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result), `keys.ts` (shortcuts) |
-| `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, with their CSS modules |
+| `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, `ConfirmDialog` (the program's confirmation), with their CSS modules |
 | `src/__tests__/` | generic tests of the rule kinds, an entry's run, the routes and guard of this application |
 
 Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGET`, default
@@ -66,22 +66,43 @@ routes built from the design.
   grouped by section: a label / input grid that becomes one column under 600 px. `maxLength` is the map length;
   the login's password field and every API input marked `format: password` are password inputs (an update shows the
   password empty: empty keeps it, the backend's rule; `autocomplete` is `current-password` on the login form,
-  `new-password` elsewhere).
+  `new-password` elsewhere). An input no entry of its screen sends is shown only (a view's record: a view entry's
+  only inputs are what it reads by); once an update's record is read (the screen holds its version token), the
+  inputs that update does not send are shown only too (S19: the server takes them from the token, as the program
+  takes its protected fields back from the screen), until the screen starts again. The keyboard (`inputMode`):
+  digits for an API input whose `x-cobol-type` is an unsigned whole number, digits and a point for an unsigned
+  decimal, else from the field's rules (`decimal`; `numeric` or a `range` of whole numbers from 0) or its map
+  type; a signed number keeps the full keyboard (a phone's number pad has no minus).
 - **Values on the wire** (R40): every API value is a string, sent as typed (a number keeps its leading zeros; an
   empty or wrong value reaches the program, whose message answers); a number's `x-cobol-type` (digits, scale, sign)
-  is in the model's params for the client's own formatting (no check is drawn from it: the data-entry checks are
-  the form's rules). A bytes value (`contentEncoding: base64`) is the base64 of its bytes, one latin-1 character per
-  byte on the form, both ways; a character beyond one byte is refused on the form before any call.
+  is in the model's params for the field's keyboard (no check is drawn from it: the data-entry checks are the
+  form's rules, whose `decimal` carries the digits, scale and sign). A bytes value (`contentEncoding: base64`) is
+  the base64 of its bytes, one latin-1 character per byte on the form, both ways; a character beyond one byte is
+  refused on the form before any call. A bytes response field shown in a form field is text (S24): a NUL (X'00',
+  bytes the program never set) shows as a blank, and the field sends back the bytes it came with, NULs included,
+  while it shows them unedited; edited, it sends what is typed (as the base64 of its bytes when its API input is
+  bytes, else as text).
 - **Lists.** A list an entry fills (`result.rows`) is a table, cards on phones; its input columns are inputs,
   validated by their rules (a cell's message is linked to it). A menu's option table is shown as its navigation.
+- **Filters** (`screens.json` list `filters`, C4): the filter fields are a bar above the list (`role="search"`);
+  the list's entry sends each as its `query` parameter (an empty one is left out: it filters nothing). Before the
+  call run the filter field's own checks (its map rules, e.g. length) and the rules the filter names by id
+  (S21/S22), whatever operations those list; a failure stops the call. Paging sends the cursor with the values on
+  the form, as the terminal sends the screen with PF7 / PF8; the program's own filtering runs on the server.
+  build.py refuses a filter field the list's operation does not take as a query parameter, and a rule id that is
+  not the form's.
 - **Row actions** (`screens.json` list `actions`, R31): the selection column they read is not shown; each row gets
   one button per action (its label). A button opens the action's `entry` of its `form` with the row's `key_from`
   value in the field that entry's route key is typed in, and runs it, as the target program's first show reads the
-  selected record. build.py refuses an action whose entry takes no such input.
+  selected record. Each `fill` column's row value goes into its field too (S18: the other values the program passes
+  along with the key, e.g. a second key the target's read also needs). build.py refuses an action whose entry takes no
+  such input, a `fill` field that is not an input of the target entry's screen that the entry sends, and a key or
+  `fill` column the list does not show (the value would be dropped); a value that still finds no field on arrival
+  stops the run with a message naming it.
 - **Screens and state.** Each screen's fields are its own, as each map is: when the screen changes (a tab, a key
   that navigates, a row action) the new screen starts empty (fields, list, message, errors, version token), so a
   value typed on another screen of a merged form (a password included) is never carried into it or sent; a row
-  action brings only the row's key.
+  action brings only the row's key and its `fill` values.
 - **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
   ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
   `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
@@ -99,16 +120,25 @@ routes built from the design.
 1. The validators run (below); a failure stops the call and shows the rule's message beside its field. A blank
    route key (`/<resource>/{key}`) is refused too ("Required"); build.py refuses an entry whose required input
    (route key, required query parameter or body property) no form field fills.
-2. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
+2. The confirmation (C1): an operation with `x-confirm` (an update whose program answers "validated, press F5 to
+   save" before its save key) shows that message, the program's own words, in a dialog first; its confirm button
+   carries the label of the key pressed (e.g. Save), Cancel or Escape sends nothing. One call then runs every
+   exchange; no confirmed flag is sent (S25).
+3. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
    `x-request-field`) takes the form field typed into the map field the operation's exchanges fill from that request
    field (`fields_from` `request.<f>`); a list adds `cursor`, an update with a version token adds `version` (the
    token its read returned).
-3. The response: `message` shown as returned (an operation whose response has none shows that it ran); each
+4. The response: `message` and `info_message` (the program's information line, e.g. changes committed: S14)
+   shown as returned, in one status area (an operation whose response has neither shows that it ran); each
    response field into the form fields of its map field (`result.fields`); `rows` into the list; the cursors and the
    version token kept; `next` (a conditional transfer) or `x-next` (an unconditional one) opens that form, `null`
    stays (R25).
-4. A refusal shows the error model as returned: `message` (with the abend code for `ABEND`), and `fields` beside
-   their fields (by API name or request name). 401: see the guard; 403, 409, 422, 500, 501 stay on the form.
+5. A refusal shows the error model as returned: `message` (with the abend code for `ABEND`), and `fields` beside
+   their fields (by API name or request name). 401: see the guard; 403, 409, 422, 500, 501 stay on the form: a 409
+   (`stale_version`: a version token that is not this record's or this server's) and a 422 (`not_confirmed`: the
+   program did not confirm, e.g. a check of its own failed; or a runtime refusal) show their message as returned.
+   A record someone else changed between the read and the save is the program's own answer (200, its message and
+   information line), shown as returned.
 
 ## Validators
 
@@ -117,9 +147,28 @@ form's `screens.json` rules, with its original message (a map rule with none get
 characters"). Kinds: `required` (non-blank), `numeric` (digits), `length` (`max`, `min`), `decimal`
 (`precision`, `scale`), `date` (`format` of `CCYY`/`YYYY`, `YY`, `MM`, `DD`), `in` (`values`, compared trimmed),
 `range` (`min`..`max`), `pattern` (the whole value), each with `allow_blank`; `custom` runs on the server only.
+`decimal` takes `signed` (a sign may be typed; absent: none) and `format`, the program's test of the text:
+`numval` (spaces around, a leading or trailing sign) or `numval-c` (also a currency sign before the number, comma
+separators in the whole part, a trailing CR / DB); absent: digits with a decimal point, and a leading sign when
+signed. The digits are counted without separators and leading zeros: at most `precision - scale` whole, `scale`
+decimals. A `date` with `parts` checks the value its parts make, in order (a date typed as year, month and day
+fields; a part of digits shorter than its place counts as its number, as the program's NUMVAL of it does: month
+`1` is `01`), and its message goes beside the rule's field. Its `messages` give the program's own words for the
+failures it names before its date service: `day_31` (day 31 in a shorter month), `february_30`, `february_29` (a
+year that is no leap year); any other failure gives the rule's message.
+
+**Messages.** A rule message keeps the program's words: each `{NAME}` the program STRINGs in is replaced by the
+literal the design gives it (`message_values`, S12). A message that still holds a `{NAME}` after that (a value the
+program computes at run time) is never shown by the client (S13): the rule gets the client's default message, a
+date failure kind with one is left out (the rule's message shows instead), and the program's own message comes
+back from the server if the call is made.
 
 When they run: as the user types (once a field was left) and before a submit. A map rule and a program rule with
 no `operations` run before every submit of their screen; a program rule with `operations` runs only before the
 entries and keys that submit those operations (R13; copies of one rule before several operations merge). A rule
 with a `screen` runs on that screen only. For a program in the form's `first_failure_only`, only the first failing
-check of that program shows, in the rules' order; otherwise each field shows its first failing rule.
+check of that program shows, in the rules' order; otherwise each field shows its first failing rule. So when
+several fields fail, the client shows its first failure's message, which may differ from the program's own
+combined message for that case (S20: e.g. a program with one message for "both keys blank",
+where the client names the first blank key); once the client's checks pass, the program's own checks still run
+and their message comes back as returned.

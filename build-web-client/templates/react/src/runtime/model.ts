@@ -33,6 +33,8 @@ export type Operation = {
   next: string | null;
   next_when: { when: unknown; form: string | null }[];
   not_available: string[];
+  /** C1: the program's own confirmation message (openapi.yaml x-confirm), shown in a dialog before the call */
+  confirm: { message: string | null; text: string } | null;
 };
 
 export type Entry = {
@@ -58,6 +60,8 @@ export type Field = {
   col: number;
   section: string | null;
   password: boolean;
+  /** the keyboard it is typed on (inputMode, from its x-cobol-type, rules or map type); null: text */
+  mode?: 'numeric' | 'decimal' | null;
 };
 
 export type Column = { name: string; label: string; length: number; type: string; input: boolean };
@@ -67,7 +71,10 @@ export type RowAction = {
   label: string; values: string[]; form: string; entry: string; key_from: string; field: string;
   fill: { column: string; field: string }[];
 };
-export type List = { name: string; rows: number; columns: Column[]; actions: RowAction[] };
+/** A list filter (C4): an input typed outside the list that the list program filters its rows by, sent as the
+ * `query` parameter; `rules`: the ids of the form's rules that check it before the call (S21). */
+export type Filter = { field: string; query: string; rules: string[] };
+export type List = { name: string; rows: number; columns: Column[]; actions: RowAction[]; filters?: Filter[] };
 
 export type Key = {
   aid: string;

@@ -60,6 +60,8 @@ login form: no JWT → the login form; a role not offered a form by `auth.json` 
 start form after sign-on is the one the sign-on returned, else the sign-on's conditional next on the claims), the
 JWT (memory + sessionStorage; a 401 on any call but the sign-on drops it and goes to the login form), the per-tab
 `X-Session-Id` without a login form, the forms (screens as tabs, fields grid, lists as tables / cards on phones,
-keys as buttons and shortcuts, a list's first page on opening, row actions, menus, not-available options disabled), the validators (`src/validation/<form>.ts`)
+keys as buttons and shortcuts, a list's first page on opening, list filters, row actions, menus, not-available
+options disabled, shown-only fields, bytes shown as text), the program's confirmation before a save, the validators
+(`src/validation/<form>.ts`)
 and when they run, the typed API client (`src/api/operations.ts` over openapi-typescript's `schema.d.ts`), and the
 error model shown as returned (field messages beside their fields).
