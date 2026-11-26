@@ -1,0 +1,21 @@
+{
+ "why": "a rule's when (P14) names input fields of the form",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/2/when",
+   "value": [
+    {
+     "field": "part_id",
+     "test": "filled"
+    },
+    {
+     "field": "nowhere",
+     "test": "blank"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/2/when/1/field: no input field named nowhere in form parts"
+}

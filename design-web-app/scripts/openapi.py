@@ -51,6 +51,7 @@ ERROR = {
     },
     "additionalProperties": False,
 }
+JOB_STATUS = ["held", "running", "ended", "jcl_error"]
 KEYED = {"read": "get", "update": "put", "delete": "delete"}
 UNKEYED = {"list": "get", "create": "post"}
 
@@ -289,6 +290,10 @@ class Api:
             props["version"] = {"type": "string", "description": "the signed version token the update sends back"}
         if sign_on:
             props["token"] = {"type": "string", "description": "the JWT every other call sends"}
+        if o.get("job"):
+            props["job_id"] = {"type": ["string", "null"],
+                               "description": f"the id of the {o['job']} job the program submitted in this call "
+                                              f"(GET /{r['name']}/{{id}}); null when it submitted none"}
         nxt = res["next"]
         if isinstance(nxt, list):
             forms = [self.form_of.get(x["unit"]) for x in nxt]
@@ -347,15 +352,93 @@ class Api:
                         f"/{r['name']}/{o['name']}" if keyed is None else f"/{r['name']}/{{key}}/{o['name']}"
                 self.routes[ref] = (path, method)
                 api["paths"].setdefault(path, {})[method] = self.operation(ref, r, o, keyed, method)
+        for r in self.R["resources"]:
+            if any(o.get("job") for o in r["operations"]):
+                self.job_routes(api, r)
         if not comp["parameters"]:
             del comp["parameters"]
         return api
+
+    def job_routes(self, api, r):
+        """D5: the jobs submitted through the resource's queue: `GET /<resource>` (the caller's submissions; every
+        one without a login), `GET /<resource>/{id}` (status, steps and condition codes, the JCL error) and
+        `GET /<resource>/{id}/output/{dd}` (a SYSOUT or output data set, as bytes). A job is its submitter's: another
+        user's id is 404."""
+        names = [o["job"] for o in r["operations"] if o.get("job")]
+        refs = [f"{r['name']}.{o['name']}" for o in r["operations"] if o.get("job")]
+        jobs = {j["name"]: j for j in self.R.get("jobs") or []}
+        comp = api["components"]["schemas"]
+        comp["Job"] = {
+            "type": "object", "required": ["id", "job", "status", "submitted", "steps", "error", "outputs"],
+            "description": "a submitted job (D5): `held` waits for the batch window, `running`, `ended` (each step "
+                           "with its condition code), `jcl_error` (the statement and the reason the job runner "
+                           "refused it)",
+            "properties": {
+                "id": {"type": "string", "description": "opaque"},
+                "job": {"type": "string", "enum": sorted(set(names))},
+                "status": {"type": "string", "enum": JOB_STATUS},
+                "submitted": {"type": "string", "format": "date-time"},
+                "steps": {"type": "array", "items": {
+                    "type": "object", "required": ["name", "condition_code"],
+                    "properties": {"name": {"type": "string"},
+                                   "condition_code": {"type": ["string", "null"], "pattern": "^[0-9]{1,4}$",
+                                                      "description": "the step's condition code as decimal text "
+                                                                     "(values are strings, R40); null until the "
+                                                                     "step has run"}},
+                    "additionalProperties": False}},
+                "error": {"type": ["object", "null"], "required": ["statement", "reason"],
+                          "properties": {"statement": {"type": "string"}, "reason": {"type": "string"}},
+                          "additionalProperties": False},
+                "outputs": {"type": "array", "description": "what GET .../output/{dd} downloads: each step's "
+                                                            "SYSOUT and output data sets",
+                            "items": {"type": "object", "required": ["dd", "step"],
+                                      "properties": {"dd": {"type": "string"}, "step": {"type": "string"}},
+                                      "additionalProperties": False}}},
+            "additionalProperties": False}
+        err = {"$ref": "#/components/responses/Error"}
+        common = {"tags": [r["name"]], "x-jobs": {n: {"queue": jobs[n]["queue"],
+                                                      "steps": [st["name"] for st in jobs[n]["steps"]]}
+                                                  for n in names if n in jobs}}
+        if self.login and self.A.get("access"):
+            common["x-roles"] = [a["role"] for a in self.A["access"] if set(refs) & set(a["operations"])]
+        session = [] if self.login else [{"$ref": "#/components/parameters/session_id"}]
+        errors = {"400": dict(err), **({"401": dict(err), "403": dict(err)} if self.login else {}),
+                  "500": dict(err), "default": dict(err)}
+        missing = {"404": {"description": "no job of the caller has that id (`code` not_found)",
+                           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+        ident = {"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}
+        base = f"/{r['name']}"
+        api["paths"].setdefault(base, {})["get"] = {
+            **common, "operationId": f"{r['name']}_submitted", "summary": f"List the submitted {words(r['name'])}",
+            "description": "the caller's submissions, newest first" if self.login else "every submission, newest "
+                           "first (no login: no owner)",
+            **({"parameters": session} if session else {}),
+            "responses": {"200": {"description": "the submissions", "content": {"application/json": {"schema": {
+                "type": "object", "required": ["jobs"], "additionalProperties": False,
+                "properties": {"jobs": {"type": "array", "items": {"$ref": "#/components/schemas/Job"}}}}}}},
+                **errors}}
+        api["paths"].setdefault(f"{base}/{{id}}", {})["get"] = {
+            **common, "operationId": f"{r['name']}_status", "summary": f"Read one of the submitted {words(r['name'])}",
+            "parameters": [ident, *session],
+            "responses": {"200": {"description": "the job", "content": {"application/json": {"schema": {
+                "$ref": "#/components/schemas/Job"}}}}, **missing, **errors}}
+        api["paths"].setdefault(f"{base}/{{id}}/output/{{dd}}", {})["get"] = {
+            **common, "operationId": f"{r['name']}_output",
+            "summary": f"Download an output of one of the submitted {words(r['name'])}",
+            "parameters": [ident, {"name": "dd", "in": "path", "required": True, "schema": {"type": "string"},
+                                   "description": "a `dd` of the job's outputs"}, *session],
+            "responses": {"200": {"description": "the SYSOUT or data set's records", "content": {
+                "application/octet-stream": {"schema": {"type": "string",
+                                                        "contentMediaType": "application/octet-stream"}}}},
+                **missing, **errors}}
 
     def route(self, r, o):
         """(path, method, key request field or None) of an operation (documents.md, "openapi.yaml")."""
         ref = f"{r['name']}.{o['name']}"
         if self.login and ref == self.login["operation"]:
             return "/session", "post", None
+        if o.get("job"):                 # D4 / P2: a submission is POST /<the queue's resource>/<the job's name>
+            return f"/{r['name']}/{o['job']}", "post", None
         # an operation's route depends on itself only: named as its kind, the plain route; else its name added
         plain = o["name"] == o["kind"]
         key = self.key_field(r, o)
@@ -375,6 +458,10 @@ class Api:
         op = {"operationId": f"{r['name']}_{o['name']}", "tags": [r["name"]],
               "summary": summary(r, o, sign_on),
               "x-kind": o["kind"], "x-operation": ref, "x-program": o["program"], "x-forms": forms}
+        if o.get("key_from"):
+            op["x-key-from"] = o["key_from"]       # a create: `allocated` when the program gives the new key
+        if o.get("job"):
+            op["x-job"] = o["job"]
         params = []
         if keyed is not None:
             params.append({**self.key_parameter(r), "x-request-field": keyed["name"]})
@@ -456,6 +543,8 @@ class Api:
             m = next((m for m in self.R["messages"] if m["id"] == confirm["confirm_message"]["id"]), {})
             op["x-confirm"] = {"message": confirm["confirm_message"]["id"], "text": m.get("text"),
                                "map_field": confirm["confirm_message"]["map_field"]}
+            if m.get("message_values"):
+                op["x-confirm"]["message_values"] = m["message_values"]
         if o.get("stores"):
             op["x-stores"] = [{"store": x["store"], "access": x["access"]} for x in o["stores"]]
         nxt = res["next"]

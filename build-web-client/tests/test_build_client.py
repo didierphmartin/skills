@@ -201,7 +201,8 @@ def test_routes_and_the_login(built):
                               {"claim": None, "values": None, "unknown": False, "form": "main_menu"}]
     assert L["roles"] == {"A": "admin", "U": "user"} and L["role_claim"] == "role"
     assert L["access"] == {"admin": ["admin_menu", "users"],
-                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update"]}
+                           "user": ["main_menu", "accounts", "cards", "card_view", "card_update", "transactions",
+                                    "transaction_reports", "bill_payment"]}
     ops = m["operations"]
     assert ops["users.sign_on"]["sign_on"] and (ops["users.sign_on"]["method"], ops["users.sign_on"]["path"]) == \
         ("POST", "/session")
@@ -212,7 +213,11 @@ def test_routes_and_the_login(built):
         "accounts.read": ("GET", "/accounts/{key}"), "accounts.update": ("PUT", "/accounts/{key}"),
         "accounts.read_for_update": ("GET", "/accounts/{key}/read_for_update"),
         "cards.list": ("GET", "/cards"), "cards.read": ("GET", "/cards/{key}"), "cards.update": ("PUT", "/cards/{key}"),
-        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update")}
+        "cards.read_for_update": ("GET", "/cards/{key}/read_for_update"),
+        "accounts.pay": ("POST", "/accounts/{key}/pay"), "accounts.read_balance": ("GET", "/accounts/{key}/read_balance"),
+        "transactions.list": ("GET", "/transactions"), "transactions.create": ("POST", "/transactions"),
+        "transactions.read": ("GET", "/transactions/{key}"),
+        "jobs.submit": ("POST", "/jobs/transaction_report")}         # D4 / P2 (the job routes: the jobs page)
     assert ops["users.list"]["cursor"] and not any(o["session_header"] for o in ops.values())
     signon = form(m, "sign_on")["screens"][0]
     assert [(f["name"], f["password"]) for f in signon["fields"]] == [("userid", False), ("passwd", True)]
@@ -264,9 +269,10 @@ def test_menus_and_not_available_options(built):
         ("4", "users", "read_for_delete")]
     assert [(u["option"], u["label"]) for u in admin["unavailable"]] == [
         ("5", "Transaction Type List/Update (Db2)"), ("6", "Transaction Type Maintenance (Db2)")]
-    # options 1-5 and 8 lead to programs of the model left out of the approved slice (no form, not offered)
-    assert [u["option"] for u in main["unavailable"]] == ["6", "7", "9", "10", "11"]
-    assert main["unavailable"][0]["label"] == "Transaction List"
+    # options 6-10 lead to programs of the model left out of the approved slice (no form, not offered); option 11's
+    # program is not in the model
+    assert [u["option"] for u in main["unavailable"]] == ["11"]
+    assert main["unavailable"][0]["label"] == "Pending Authorization View"
     assert admin["screens"][0]["lists"] == []          # the option table is the navigation, not a list
     assert all(set(u) == {"option", "label"} for f in m["forms"] for u in f["unavailable"])
     R = json.loads((DESIGNS["carddemo"] / "resources.json").read_text())
@@ -380,7 +386,7 @@ def test_the_typed_api_client_names_every_operation(built):
     assert "import type { paths } from './schema';" in text
     for ref, path, method in [("users.sign_on", "/session", "post"), ("users.update", "/users/{key}", "put")]:
         assert f'request("{ref}", input)' in text and f'paths["{path}"]["{method}"]' in text
-    assert text.count('as unknown as Call,') == 14
+    assert text.count('as unknown as Call,') == 20      # slice 3 Task 4: jobs.submit
 
 
 # --------------------------------------------------------------------------- the generated project runs
@@ -418,11 +424,22 @@ def test_the_generated_project_builds_and_passes_its_tests(installed, app):
                       "a view entry has no input",
                       "a changed-since-read answer shows the program's message",
                       "a field the update does not send is shown only once the record is read",
-                      "a bytes value shows as text and goes back as it came unless edited"):
+                      "a bytes value shows as text and goes back as it came unless edited",
+                      # slice 3
+                      "test_report_dates_are_checked_before_the_call",
+                      "the add sends no key and shows the program's message",
+                      "the payment asks the program's confirmation and sends once",
+                      "the report confirmation names the chosen report",
+                      "the jobs page lists the user's jobs and downloads the report",
+                      "a submission links to the jobs page",
+                      "the maintenance answer shows the maintenance page",
+                      "a decimal rule with a comma decimal point accepts 1.234,56"):
             assert any(n.endswith(f"> {title}") for n in names), title
         assert any("accounts.test.ts" in n and "date gives the program message of each failure kind" in n
                    for n in names)
         assert any("accounts.test.ts" in n and "decimal takes its sign and form only" in n for n in names)
+        assert any("transaction_reports.test.ts" in n and "runs only when its condition holds" in n for n in names)
+        assert any("transactions.test.ts" in n and "numeric takes every position as a digit" in n for n in names)
     else:
         assert any("has no login form and no guard" in n for n in names), out[-3000:]
         assert any("sends the same per-tab session id" in n for n in names)
@@ -439,14 +456,20 @@ def fixture_names():
     """Every name of the test applications (with the pattern it is looked for with), taken from their approved designs (slice 1's CardDemo and order list,
     and the fictional keeper and gate): programs, copybooks, maps and map sets, files, transactions and queues (the
     model ids), resources, operations, forms, fields, list columns, response fields and the map fields every one of
-    them names (fields, list columns, exchanges, results); and their message texts."""
+    them names (fields, list columns, exchanges, results); their jobs (job, procedures, steps, data set qualifiers)
+    and their queues' DD names (from the models); and their message texts."""
     generic = {"option", "rows", "list", "create", "read", "update", "delete", "count", "sign_on", "TERMINAL",
                "title", "message", "page", "name", "first", "last", "more", "next", "role", "user", "admin",
                "users", "orders",                  # English words (the documents' examples and prose use them)
                "cards",                            # English word (the client shows a list as cards on phones)
+               "transactions",                     # CICS's own word (the model's and resources.json transactions)
+               "jobs", "submit",                   # D4: the documents' resource and action for a submitted job
+               "custom",                           # a rule kind of the documents (a check the client cannot express)
+               "mid",                              # a message id's variable name in the scripts (also a map field)
                "applid", "sysid",                  # CICS's own names (ASSIGN APPLID / SYSID: the backend's settings)
                "read_for_update",                  # the converted runtime's KeyedStore call
-               "state", "zip"}                     # English words (state: React's and the adapter's; zip: Python's)
+               "state", "zip",                     # English words (state: React's and the adapter's; zip: Python's)
+               "VSAM", "KSDS", "CNTL"}             # IBM's own words (a data set qualifier, a JCL statement)
     names, texts, maps = set(), set(), set()
     for d in [*DESIGNS.values(), KEEPER, GATE]:
         text = "\n".join((d / n).read_text() for n in DOCS)
@@ -474,6 +497,16 @@ def fixture_names():
                 maps |= {f["map_field"] for f in res.get("fields") or []}
                 maps |= {res["message"]} if res.get("message") else set()
         texts |= {m["text"].strip() for m in R["messages"]}
+        # D4's jobs: the job, its procedures, its steps (each name of a step's path) and its data sets' qualifiers
+        for j in R.get("jobs") or []:
+            names |= {j["name"], j["queue"]} | {p["name"] for p in j["procs"]}
+            names |= {n for st in j["steps"] for n in st["name"].split(".")}
+            names |= {q for d in j["datasets"] for q in re.split(r"[.()]", d["dsn"]) if len(q) > 3}
+    # the queues' DD names, from the test applications' models (resources.json does not carry them)
+    for m in sorted((SKILL.parent / "design-web-app" / "tests" / "fixtures").glob("*/model/model.json")):
+        queues = (json.loads(m.read_text()).get("definitions") or {}).get("queue") or {}
+        names |= {str((q.get("attributes") or {}).get("ddname")) for q in queues.values()
+                  if (q.get("attributes") or {}).get("ddname")}
     names |= {"CardDemo", "carddemo", "keeper", "keep_app", "KPQUEUE", "KEEPAPPL", "gate_app"}
     names = {n for n in names if len(n) > 2 and n not in generic}
     # a name spelled like a generic word in another case (the file ORDERS) is looked for in its own case only
@@ -540,7 +573,15 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     ops = m["operations"]
     assert ops["accounts.update"]["confirm"] == {"message": "coactupc_29", "text": "Changes validated.Press F5 to save"}
     assert ops["cards.update"]["confirm"]["text"] == "Changes validated.Press F5 to save"
-    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.update", "cards.update"]
+    assert [r for r, o in ops.items() if o["confirm"]] == ["accounts.pay", "accounts.update", "cards.update",
+                                                          "transactions.create", "jobs.submit"]
+    # D3: the report's confirm text keeps its {NAME}, with the cases the typed input chooses the literal by
+    sub = ops["jobs.submit"]["confirm"]
+    assert sub["text"] == "Please confirm to print the {WS-REPORT-NAME} report..."
+    assert [c["literal"] for c in sub["message_values"][0]["cases"]] == ["Monthly", "Yearly", "Custom"]
+    # slice 3: a typed confirmation is the program's prompt too (D2)
+    assert ops["transactions.create"]["confirm"]["text"] == "Confirm to add this transaction..."
+    assert ops["accounts.pay"]["confirm"]["text"] == "Confirm to make a bill payment..."
     cards = next(li for s in form(m, "cards")["screens"] for li in s["lists"])
     assert cards["filters"] == [{"field": "acctsid", "query": "acctsid", "rules": ["account_filter_digits"]},
                                 {"field": "cardsid", "query": "cardsid", "rules": ["card_filter_digits"]}]
@@ -548,10 +589,41 @@ def test_the_confirmation_filters_and_keyboards_come_from_the_design(built):
     modes = {f["name"]: f["mode"] for f in upd["fields"]}
     assert (modes["acctsid"], modes["opnmon"], modes["acrdlim"], modes["acsfnam"]) == ("numeric", "numeric", None, None)
     text = (built["carddemo"] / "src" / "validation" / "accounts.ts").read_text()
-    assert 'test: decimal(12, 2, false, true, "numval-c") }' in text
+    assert 'test: decimal(12, 2, false, true, "numval-c", "$", ".") }' in text      # P9: the program's notation
     assert 'parts: ["opnyear", "opnmon", "opnday"]' in text
     assert 'test: date("YYYYMMDD", false, {"day_31": "Open Date:Cannot have 31 days in this month.", ' in text
     assert 'ids: ["account_filter_digits"]' in (built["carddemo"] / "src" / "validation" / "cards.ts").read_text()
+
+
+def test_no_function_key_reaches_the_web_form(built):
+    """P22: the web form shows no function keys. No label of the generated app (forms, screens, fields, keys, lists,
+    navigation) names a terminal key (PF7, F3, PA1, CLEAR), and no text of the screens' key legends (`F3=Back`)
+    is in app.json at all (the client renders no static screen text). The keys' `aid` is data, never shown."""
+    terminal_key = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
+    legend = re.compile(r"\b(?:ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=")
+
+    def strings(node, key=None):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield from strings(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                yield from strings(v, key)
+        elif isinstance(node, str):
+            yield key, node
+
+    shown = 0
+    for app, project in built.items():
+        found = list(strings(app_model(project)))
+        labels = [v for k, v in found if k in ("label", "title")]
+        assert labels, app
+        assert not [v for v in labels if terminal_key.search(v)], app
+        assert not [v for k, v in found if legend.search(v)], app
+        keys = [k for f in app_model(project)["forms"] for sc in f["screens"] for k in sc["keys"]]
+        assert all(not terminal_key.search(k["label"]) for k in keys), app
+        shown += len(keys)
+    assert shown                                       # a fixture shows keys
+    assert not (SKILL / "templates" / "react" / "src" / "runtime" / "keys.ts").exists()
 
 
 def test_a_message_with_a_run_time_value_is_never_the_clients():
@@ -640,10 +712,98 @@ def test_the_generated_tests_prove_each_pattern_accepts_its_example(built):
     message)."""
     S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
     patterns = [(f["name"], r) for f in S["forms"] for r in f["rules"] if r["kind"] == "pattern"]
-    assert len(patterns) == 24
+    assert len(patterns) == 27          # P18: the add program's amount and two date formats
     for name, r in patterns:
         tests = (built["carddemo"] / "src" / "validation" / f"{name}.test.ts").read_text()
         assert re.search(rf"expect\(checkRule\(rules\[\d+\], {re.escape(json.dumps(r['params']['example']))}\)\)"
                          r"\.toBeNull\(\);", tests), (name, r["field"])
     accounts = (built["carddemo"] / "src" / "validation" / "accounts.test.ts").read_text()
     assert 'expect(checkRule(rules[' in accounts and '"2015")).toBeNull();' in accounts
+
+
+# --------------------------------------------------------------------------- slice 3: transactions, payments, reports
+
+
+def test_the_jobs_page_serves_the_job_routes(built):
+    """D5: the job routes (x-jobs, no program) are the jobs page's: the caller's list, one job, an output; the roles
+    the routes are offered to and the jobs the application submits; the submission names its job, the add whose key
+    the program allocates says so (D1)."""
+    m = app_model(built["carddemo"])
+    assert m["jobs"] == {"list": "/jobs", "status": "/jobs/{id}", "output": "/jobs/{id}/output/{dd}",
+                         "roles": ["user"], "names": ["transaction_report"]}
+    ops = m["operations"]
+    assert ops["jobs.submit"]["job"] == "transaction_report" and "job_id" in ops["jobs.submit"]["response"]
+    assert ops["transactions.create"]["key_from"] == "allocated"
+    assert not any(p["in"] == "path" for p in ops["transactions.create"]["params"])
+    assert all(o["job"] is None for r, o in ops.items() if r != "jobs.submit")
+    assert app_model(built["orders-list"])["jobs"] is None
+    # TRNIDIN starts the list at a key (P6): a plain query parameter, no filter
+    tr = form(m, "transactions")
+    assert [(p["in"], p["name"], p["field"]) for p in tr["entries"]["list"]["params"]] == [("query", "tran_id", "trnidin")]
+    assert all(not li["filters"] for s in tr["screens"] for li in s["lists"])
+
+
+def test_a_submission_without_the_job_routes_is_refused(tmp_path, capsys):
+    """A design that submits a job but has no route to list it would leave the user without the job: refused."""
+    design = copy_design("carddemo", tmp_path)
+    api = yaml.safe_load((design / "openapi.yaml").read_text())
+    del api["paths"]["/jobs"]
+    approve_api(design, api)
+    code, out = run_build(design, tmp_path / "client", capsys)
+    assert code == 1 and not (tmp_path / "client").exists()
+    assert ("openapi.yaml: the jobs page needs GET /jobs, GET /jobs/{id} and GET /jobs/{id}/output/{dd} (x-jobs) for "
+            "jobs.submit; output, status given (write it again with design-web-app's openapi.py)") in out, out
+
+
+def test_the_confirmation_value_is_chosen_by_the_form_fields(built):
+    """D3: the report's confirm text names the report the user chose: each case's map input is the form field it is
+    typed in, in the program's order (its EVALUATE TRUE takes its first true WHEN)."""
+    f = form(app_model(built["carddemo"]), "transaction_reports")
+    assert f["entries"]["submit"]["confirm_values"] == [{"placeholder": "WS-REPORT-NAME", "cases": [
+        {"when": {"field": "monthly", "test": "filled"}, "literal": "Monthly"},
+        {"when": {"field": "yearly", "test": "filled"}, "literal": "Yearly"},
+        {"when": {"field": "custom", "test": "filled"}, "literal": "Custom"}]}]
+    assert "confirm_values" not in form(app_model(built["carddemo"]), "bill_payment")["entries"]["pay"]
+
+
+def test_checks_under_other_inputs_are_the_clients(built):
+    """P14: the report program's date and selection checks run in the browser, each only under the condition its
+    branches give (`when`), with the program's own messages; none is left to the server."""
+    S = json.loads((DESIGNS["carddemo"] / "screens.json").read_text())
+    reports = next(f for f in S["forms"] if f["name"] == "transaction_reports")
+    assert not [r for r in reports["rules"] if r["kind"] == "custom"]
+    text = (built["carddemo"] / "src" / "validation" / "transaction_reports.ts").read_text()
+    assert ('when: [{"field": "monthly", "test": "blank"}, {"field": "yearly", "test": "blank"}, '
+            '{"field": "custom", "test": "filled"}],') in text
+    assert 'message: "Start Date - Not a valid date...", test: date("YYYYMMDD", false, {}) },' in text
+    assert 'message: "Select a report type to print report...", test: required() },' in text
+    tests = (built["carddemo"] / "src" / "validation" / "transaction_reports.test.ts").read_text()
+    assert "import { applies, checkRule, rulesFor } from '../runtime/rules';" in tests
+    assert 'expect(applies(rules[' in tests and '.toBe(false);' in tests
+    rules = build.form_rules(reports, app_model(built["carddemo"])["operations"])
+    assert sum(1 for r in rules if r["when"]) == 15
+    # fix round 2: the update's empty password is passed as the placeholder: the user type is checked with a blank
+    # password too (its condition does not name the password)
+    users = (built["carddemo"] / "src" / "validation" / "users.ts").read_text()
+    assert ('when: [{"field": "usridin", "test": "filled"}],\n    message: "User Type can NOT be empty...", '
+            'test: required() },') in users
+    # P18: the add program's entry checks (after its cross-reference read) are the client's too; a class test on a
+    # field as typed reads every position (size)
+    adds = (built["carddemo"] / "src" / "validation" / "transactions.ts").read_text()
+    for message, test in [("Account ID must be Numeric...", "numeric(true, 11)"),
+                          ("Type CD must be Numeric...", "numeric(false, 2)"),
+                          ("Amount should be in format -99999999.99", 'pattern("[-+][0-9]{8}[.][0-9]{2}", false)'),
+                          ("Orig Date - Not a valid date...", 'date("YYYY-MM-DD", false, {})'),
+                          ("Merchant Zip can NOT be empty...", "required()")]:
+        assert f"message: {json.dumps(message)}, test: {test} }}," in adds, message
+
+
+def test_a_decimal_samples_follow_the_programs_notation():
+    """P9: the generated tests of a decimal rule type numbers in the program's notation (a comma point: the period
+    groups the thousands, never after the point)."""
+    good, bad = build._decimal_samples({"precision": 12, "scale": 2, "signed": False, "format": "numval-c",
+                                        "currency": "EUR", "decimal_point": ","})
+    assert "1,55" in good and "EUR1,55" in good and "1.000,55" in good
+    assert "1,5.5" in bad and "EUR".join(["", "1,55"]) not in bad
+    assert "decimal(12, 2, false, false, \"numval-c\", \"EUR\", \",\")" == build.CHECKS["decimal"](
+        {"precision": 12, "scale": 2, "format": "numval-c", "currency": "EUR", "decimal_point": ","})

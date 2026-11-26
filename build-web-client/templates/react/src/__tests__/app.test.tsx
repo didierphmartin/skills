@@ -5,9 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { request } from '../runtime/http';
-import { shortcutLabel } from '../runtime/keys';
 import { model, routeOf, screenOf, type Entry, type Form, type Screen } from '../runtime/model';
-import { checkRule, rulesFor, validate, type Rule } from '../runtime/rules';
+import { checkRule, rulesFor, validate, type Cond, type Rule } from '../runtime/rules';
+import { shownText } from '../runtime/run';
 import { validators } from '../validation';
 import { currentToken, reset, signIn } from '../runtime/session';
 
@@ -198,13 +198,18 @@ function validValue(form: Form, sc: Screen, field: string, operation: string, ex
   for (const r of rules) {
     const p = (r.params ?? {}) as Record<string, unknown>;
     if (r.parts?.length) {
+      // a part of a date first: a value its own rules accept may make no date (a month 0)
       const token = (String(p.format ?? '').match(TOKENS) ?? [])[r.parts.indexOf(field)];
-      if (token) candidates.push(DATE_PART[token]);
+      if (token) candidates.unshift(DATE_PART[token]);
     }
     if (r.field !== field) continue;
     if (Array.isArray(p.values)) candidates.push(...(p.values as string[]));
     if (r.kind === 'range') candidates.push(String(p.min), String(p.max));
     if (r.kind === 'decimal') candidates.push('0');
+    if (r.kind === 'pattern' && typeof p.example === 'string') candidates.unshift(p.example);   // S29: it accepts it
+    if (r.kind === 'date' && !r.parts?.length) {
+      candidates.push(String(p.format ?? '').replace(TOKENS, (t) => DATE_PART[t]));
+    }
   }
   candidates.push('1'.repeat(n), 'A'.repeat(n), '1', 'A');
   return candidates.find((v) => v.length <= n && own.every((r) => checkRule(r, v) === null)) ?? null;
@@ -231,7 +236,7 @@ function pressEntry(form: Form, sc: Screen, entry: string) {
     ?? (sc.primary === entry ? sc.keys.find((k) => k.does === 'submit') : undefined);
   const page = document.querySelector('main form, form') as HTMLFormElement;
   if (key && key.aid !== 'ENTER') {
-    fireEvent.click(screen.getByRole('button', { name: [shortcutLabel(key.aid), key.label].filter(Boolean).join(' ') }));
+    fireEvent.click(screen.getByRole('button', { name: key.label }));
   } else if (!key && sc.buttons.includes(entry)) {
     fireEvent.click(screen.getByRole('button', { name: form.entries[entry].label }));
   } else {
@@ -422,7 +427,8 @@ describe.skipIf(confirming.length === 0)("the program's confirmation", () => {
     const before = callsOf(fetch).length;
     pressEntry(form, sc, en.name);
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(op.confirm!.text)).toBeTruthy();
+    expect(within(dialog).getByText(shownText(op.confirm!.text, [...sc.keys, ...form.screens.flatMap((x) => x.keys)])))
+      .toBeTruthy();
     expect(callsOf(fetch).length).toBe(before);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -444,6 +450,42 @@ describe.skipIf(confirming.length === 0)("the program's confirmation", () => {
     pressEntry(form, sc, en.name);
     await confirmIfAsked(en);
     expect((await screen.findByRole('alert')).textContent).toBe('The program refused the change as it said');
+  });
+});
+
+// a terminal key's name: PF1-PF24 and F1-F24, PA1-PA3, and ENTER or CLEAR written as the key's own name
+const TERMINAL_KEY = /\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$/;
+const keyedForm = model.forms.find((f) => f.name !== model.login?.form && f.screens.some((x) => x.keys.length > 0));
+const keyedEntries = entriesWhere((_, en, sc) => !model.operations[en.operation].sign_on
+  && sc.keys.some((k) => /^PF\d+$/.test(k.aid)) && (en.kind === 'edit' || sc.primary === en.name));
+
+describe('terminal keys (P22, P23)', () => {
+  it('no key of any form is labelled with a terminal key', () => {
+    for (const f of model.forms) for (const x of f.screens) for (const k of x.keys) expect(k.label).not.toMatch(TERMINAL_KEY);
+  });
+
+  it.skipIf(!keyedForm)('a form shows its keys as buttons named by what they do, no function key', async () => {
+    const form = keyedForm!;
+    signInFor(form.name);
+    mockFetch(200, { message: null });
+    show(routeOf(form.name));
+    await screen.findByRole('heading', { name: form.title });
+    expect(document.querySelector('kbd')).toBeNull();
+    const labels = screen.getAllByRole('button').map((b) => (b.textContent ?? '').trim());
+    for (const k of screenOf(form, form.default_entry).keys) expect(labels).toContain(k.label);
+    for (const text of labels) expect(text).not.toMatch(TERMINAL_KEY);
+  });
+
+  it.skipIf(keyedEntries.length === 0)("a program message naming a key shows the label of that key's button", async () => {
+    const { form, sc, en } = keyedEntries[0];
+    const key = sc.keys.find((k) => /^PF\d+$/.test(k.aid))!;
+    signInFor(form.name);
+    show(routeOf(form.name, en.name));
+    typeAll(form, validValues(form, sc, en.operation));
+    mockFetch(422, { code: 'refused', message: `Press ${key.aid} key to go on` });
+    pressEntry(form, sc, en.name);
+    await confirmIfAsked(en);
+    expect((await screen.findByRole('alert')).textContent).toBe(`Press '${key.label}' to go on`);
   });
 });
 
@@ -635,5 +677,235 @@ describe.skipIf(updates.length === 0)('an update after its read', () => {
     await confirmIfAsked(x.upd);
     await waitFor(() => expect(callsOf(fetch).length).toBe(1));
     expect(JSON.parse(String(callsOf(fetch)[0][1].body))[p.name]).toBe(wire('B'));
+  });
+});
+
+// ---------------------------------------------------------------- slice 3: checks under conditions, typed
+// confirmations, allocated keys, submitted jobs, the batch window
+
+/** A value of `c.field` making the condition hold (or fail): typed, or left blank, or the literal compared with. */
+function condValue(form: Form, sc: Screen, operation: string, c: Cond, hold: boolean): string {
+  const typed = validValue(form, sc, c.field, operation) || 'X';
+  if (c.test === 'filled') return hold ? typed : '';
+  if (c.test === 'blank') return hold ? '' : typed;
+  return hold ? c.value ?? '' : '';
+}
+
+/** A date typed apart that the program checks only under a condition, with that condition's checks of its month
+ * part (empty, out of range): every section of the test below runs, none is optional. */
+const conditionalDay = (rules: Rule[]) => rules.find((r) => r.kind === 'date' && (r.parts?.length ?? 0) > 1
+  && (r.when?.length ?? 0) > 0);
+const monthPart = (day: Rule) => {
+  const tokens: string[] = String((day.params as { format: string }).format).match(TOKENS) ?? [];
+  return day.parts![tokens.indexOf('MM')];
+};
+const conditionalDates = entriesWhere((rules) => {
+  const day = conditionalDay(rules);
+  return !!day && ['required', 'range'].every((kind) => rules.some((r) => r.kind === kind && r.field === monthPart(day)
+    && (r.when?.length ?? 0) > 0));
+});
+
+describe.skipIf(conditionalDates.length === 0)('checks the program makes only when other inputs hold something', () => {
+  it('test_report_dates_are_checked_before_the_call', async () => {
+    const { form, sc, en } = conditionalDates[0];
+    const rules = rulesOn(form, sc, en.operation);
+    const day = conditionalDay(rules)!;
+    signInFor(form.name);
+    const fetch = mockFetch(200, { message: null });
+    show(routeOf(form.name, en.name));
+    const values = validValues(form, sc, en.operation);
+    for (const c of day.when!) values[c.field] = condValue(form, sc, en.operation, c, true);
+    typeAll(form, values);
+    const before = callsOf(fetch).length;
+    const tokens: string[] = String((day.params as { format: string }).format).match(TOKENS) ?? [];
+    const part = (t: string) => day.parts![tokens.indexOf(t)];
+
+    // a part of the date left empty: the program's own message for it, nothing sent
+    const empty = rules.find((r) => r.kind === 'required' && r.field === part('MM') && (r.when?.length ?? 0) > 0)!;
+    type(form, part('MM'), '');
+    pressEntry(form, sc, en.name);
+    expect(await screen.findByText(empty.message)).toBeTruthy();
+    expect(callsOf(fetch).length).toBe(before);
+    // a month the program refuses before its date service: its message, nothing sent
+    const month = rules.find((r) => r.kind === 'range' && r.field === part('MM') && (r.when?.length ?? 0) > 0)!;
+    type(form, part('MM'), '13');
+    pressEntry(form, sc, en.name);
+    expect(await screen.findByText(month.message)).toBeTruthy();
+    expect(callsOf(fetch).length).toBe(before);
+    // February 30th: the date check's message (the program's own words), nothing sent
+    const set = (y: string, m: string, d: string) => day.parts!.forEach((field, i) => type(form, field,
+      tokens[i] === 'MM' ? m : tokens[i] === 'DD' ? d : tokens[i] === 'YY' ? y.slice(-2) : y));
+    set('2024', '02', '30');
+    pressEntry(form, sc, en.name);
+    const messages = ((day.params as { messages?: Record<string, string> }).messages) ?? {};
+    expect(await screen.findByText(messages.february_30 ?? day.message)).toBeTruthy();
+    expect(day.message.includes('{')).toBe(false);
+    expect(callsOf(fetch).length).toBe(before);
+
+    // the condition no longer holds (another input chosen): the program does not check these dates, the call goes
+    const off = day.when!.find((c) => !day.parts!.includes(c.field))!;
+    type(form, off.field, condValue(form, sc, en.operation, off, false));
+    pressEntry(form, sc, en.name);
+    await confirmIfAsked(en);
+    await waitFor(() => expect(callsOf(fetch).length).toBe(before + 1));
+  });
+});
+
+const allocating = model.forms.flatMap((form) => Object.values(form.entries)
+  .filter((en) => en.kind === 'add' && model.operations[en.operation].key_from === 'allocated')
+  .map((en) => ({ form, sc: screenOf(form, en.name), en })));
+
+describe.skipIf(allocating.length === 0)('an add whose key the program allocates', () => {
+  it("the add sends no key and shows the program's message", async () => {
+    const { form, sc, en } = allocating[0];
+    const op = model.operations[en.operation];
+    expect(op.params.some((p) => p.in === 'path')).toBe(false);
+    signInFor(form.name);
+    const said = 'Added: the new key is 0000000000000042.';
+    const fetch = mockFetch(200, { message: said });
+    show(routeOf(form.name, en.name));
+    typeAll(form, validValues(form, sc, en.operation));
+    pressEntry(form, sc, en.name);
+    await confirmIfAsked(en);
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(callsOf(fetch).length).toBe(1);
+    const [url, init] = callsOf(fetch)[0];
+    expect(new URL(url, 'http://x').pathname.endsWith(op.path)).toBe(true);
+    expect(init.method).toBe('POST');
+    const sent = Object.keys(JSON.parse(String(init.body)));
+    expect(sent.every((n) => en.params.some((p) => p.in === 'body' && p.name === n))).toBe(true);
+  });
+});
+
+const paying = confirming.filter((x) => x.en.kind === 'action' && !model.operations[x.en.operation].job
+  && !x.en.confirm_values?.length);
+
+describe.skipIf(paying.length === 0)('a confirmed action', () => {
+  it("the payment asks the program's confirmation and sends once", async () => {
+    const { form, sc, en } = paying[0];
+    const op = model.operations[en.operation];
+    signInFor(form.name);
+    let answer: (r: Response) => void = () => undefined;
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    vi.stubGlobal('fetch', fetch);
+    show(routeOf(form.name, en.name));
+    typeAll(form, validValues(form, sc, en.operation));
+    // what runs it on the page (its button, else the form's submit), pressed again later
+    const button = sc.buttons.includes(en.name) ? screen.getByRole('button', { name: en.label }) : null;
+    const again = () => (button ? fireEvent.click(button) : pressEntry(form, sc, en.name));
+    pressEntry(form, sc, en.name);
+    again();                                                        // pressed twice: one confirmation
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(shownText(op.confirm!.text, [...sc.keys, ...form.screens.flatMap((x) => x.keys)])))
+      .toBeTruthy();
+    expect(screen.getAllByRole('alertdialog').length).toBe(1);
+    const ok = within(dialog).getAllByRole('button').find((b) => b.textContent !== 'Cancel')!;
+    fireEvent.click(ok);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect((ok as HTMLButtonElement).disabled).toBe(true);           // in flight: the confirm button is off
+    fireEvent.click(ok);
+    again();
+    answer(new Response(JSON.stringify({ message: 'Paid once' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    expect(await screen.findByText('Paid once')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+const chosen = confirming.filter((x) => (x.en.confirm_values ?? []).length > 0);
+
+describe.skipIf(chosen.length === 0)('a confirmation naming what was chosen', () => {
+  it('the report confirmation names the chosen report', async () => {
+    const { form, sc, en } = chosen[0];
+    const op = model.operations[en.operation];
+    const value = en.confirm_values![0];
+    signInFor(form.name);
+    for (let k = 0; k < value.cases.length; k++) {
+      const fetch = mockFetch(200, { message: null });
+      show(routeOf(form.name, en.name));
+      const values = validValues(form, sc, en.operation);
+      value.cases.slice(0, k).forEach((c) => { values[c.when.field] = condValue(form, sc, en.operation, c.when, false); });
+      values[value.cases[k].when.field] = condValue(form, sc, en.operation, value.cases[k].when, true);
+      typeAll(form, values);
+      pressEntry(form, sc, en.name);
+      const dialog = await screen.findByRole('alertdialog');
+      const shown = op.confirm!.text.split(`{${value.placeholder}}`).join(value.cases[k].literal);
+      expect(within(dialog).getByText(shown)).toBeTruthy();
+      expect(dialog.textContent).not.toContain('{');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(callsOf(fetch).length).toBe(0);
+      cleanup();
+    }
+  });
+});
+
+const jobs = model.jobs;
+
+describe.skipIf(!jobs)('the submitted jobs', () => {
+  const J = jobs ?? { list: '/jobs', status: '/jobs/{id}', output: '/jobs/{id}/output/{dd}', roles: [], names: ['job'] };
+  /** Claims of a user whose role may call the job routes. */
+  const jobClaims = (): Record<string, string> => {
+    const L = model.login;
+    if (!L || !L.role_claim || J.roles.length === 0) return {};
+    const value = Object.keys(L.roles).find((v) => J.roles.includes(L.roles[v]));
+    return value === undefined ? {} : { [L.role_claim]: value };
+  };
+  const job = {
+    id: 'j-1', job: J.names[0], status: 'ended', submitted: '2026-11-25T10:00:00Z',
+    steps: [{ name: 'STEP1', condition_code: '0' }, { name: 'STEP2', condition_code: '4' }], error: null,
+    outputs: [{ step: 'STEP2', dd: 'REPORT' }],
+  };
+
+  it("the jobs page lists the user's jobs and downloads the report", async () => {
+    if (model.login) signIn(jwt(jobClaims()), null);
+    const fetch = vi.fn(async (url: string) => {
+      const path = new URL(url, 'http://x').pathname;
+      if (path.endsWith('/output/STEP2.REPORT')) return new Response('THE REPORT\n', { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+      return new Response(JSON.stringify({ jobs: [job] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    show('/submitted-jobs');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Submitted jobs' })).toBeTruthy();
+    expect(await screen.findByText(job.id)).toBeTruthy();
+    expect(screen.getByText('ended')).toBeTruthy();
+    expect(screen.getByText('STEP2: 4')).toBeTruthy();
+    const [first] = callsOf(fetch)[0];
+    expect(new URL(first, 'http://x').pathname.endsWith(J.list)).toBe(true);
+    if (model.login) expect((callsOf(fetch)[0][1].headers as Record<string, string>).Authorization).toMatch(/^Bearer /);
+    fireEvent.click(screen.getByRole('button', { name: `Download REPORT of STEP2 (${job.id})` }));
+    await waitFor(() => expect(callsOf(fetch).length).toBe(2));
+    const want = J.output.replace('{id}', job.id).replace('{dd}', 'STEP2.REPORT');
+    expect(new URL(callsOf(fetch)[1][0], 'http://x').pathname.endsWith(want)).toBe(true);
+    expect(await screen.findByText('REPORT of STEP2 downloaded')).toBeTruthy();
+  });
+
+  const submitting = entriesWhere((_, en) => !!model.operations[en.operation].job)[0];
+  it.skipIf(!submitting)('a submission links to the jobs page', async () => {
+    const at = submitting!;
+    if (model.login) signIn(jwt({ ...claimsOf(at.form.name), ...jobClaims() }), null);
+    mockFetch(200, { message: 'submitted', job_id: 'j-9' });
+    show(routeOf(at.form.name, at.en.name));
+    typeAll(at.form, validValues(at.form, at.sc, at.en.operation));
+    pressEntry(at.form, at.sc, at.en.name);
+    await confirmIfAsked(at.en);
+    expect(await screen.findByText('submitted')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Follow the job j-9' }).getAttribute('href')).toBe('/submitted-jobs');
+  });
+});
+
+describe('the batch window', () => {
+  it('the maintenance answer shows the maintenance page', async () => {
+    const form = listForms[0] ?? model.forms.find((f) => f.kind !== 'login')!;
+    signInFor(form.name);
+    const text = 'Closed for the nightly batch: back at 6.';
+    mockFetch(503, { error: 'maintenance', message: text });
+    show(routeOf(form.name));
+    if (!listForms.length) await request(Object.keys(model.operations)[0], {}).catch(() => undefined);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Maintenance' })).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+    const fetch = mockFetch(200, { message: null, rows: [], next_cursor: null, previous_cursor: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { level: 1, name: form.title })).toBeTruthy();
+    if (listForms.length) await waitFor(() => expect(callsOf(fetch).length).toBe(1));   // its first show again
   });
 });

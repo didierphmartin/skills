@@ -147,6 +147,37 @@ def procedure(toks):
     return []
 
 
+def special_names(toks):
+    """The numeric notation the program's SPECIAL-NAMES paragraph states (before the PROCEDURE DIVISION):
+    {"currency": text or None, "decimal_point": "," or None, "lines": [line numbers of the clauses]} for `CURRENCY
+    [SIGN] [IS] <literal>` (the first one: the sign a PICTURE's currency symbol stands for) and `DECIMAL-POINT [IS]
+    COMMA`; None when the program has no SPECIAL-NAMES paragraph."""
+    out, i, seen = {"currency": None, "decimal_point": None, "lines": []}, 0, False
+    while i < len(toks):
+        text = toks[i][1]
+        if text == "PROCEDURE" and i + 1 < len(toks) and toks[i + 1][1] == "DIVISION":
+            break
+        if text == "SPECIAL-NAMES":
+            seen = True
+            out["lines"].append(toks[i][2])
+        elif seen and text == "CURRENCY" and out["currency"] is None:
+            j = i + 1
+            while j < len(toks) and toks[j][1] in ("SIGN", "IS"):
+                j += 1
+            if j < len(toks) and toks[j][0] == "lit":
+                out["currency"] = toks[j][1]
+                out["lines"].append(toks[i][2])
+        elif seen and text == "DECIMAL-POINT":
+            j = i + 1
+            if j < len(toks) and toks[j][1] == "IS":
+                j += 1
+            if j < len(toks) and toks[j][1] == "COMMA":
+                out["decimal_point"] = ","
+                out["lines"].append(toks[i][2])
+        i += 1
+    return out if seen else None
+
+
 class Scan:
     """The statements of one program that discovery reads, resolved to the unit's field ids by `resolve(name,
     qualifiers) -> id or None`.
@@ -163,6 +194,10 @@ class Scan:
     - execs: [(line, [words], guards)] for each EXEC ... END-EXEC; guards is the list of enclosing conditions, each
       {"kind": "if", "cond": [tokens], "branch": "then" | "else"} or {"kind": "when", "subject": [tokens],
       "cond": [tokens]}.
+    - adds: [(line, amount, [target ids])] for `ADD <integer> TO <data name>...` (a counter stepped by a constant).
+    - arms: {(n, branch): {"kind": "if" | "else" | "when", "subject": [tokens] or None, "conds": [[tokens], ...]}}:
+      the condition of each IF branch (`if` for THEN; `else`: the branch runs when that condition is false) and of
+      each EVALUATE WHEN body (the conditions of the WHENs sharing it, in order), keyed as `branches` numbers them.
     - branches: {line: ((n, branch), ...)}: the IF / ELSE / WHEN branches the line's first statement stands in, n
       numbering each IF and EVALUATE; `exclusive(a, b)` says two lines stand in different branches of one of them.
     """
@@ -173,8 +208,14 @@ class Scan:
         self.moves, self.compares, self.execs = [], [], []
         self.sets = []      # [(line, [condition names])] for SET <condition name>... TO TRUE
         self.slices = []    # [(line, (source id, refmod), [(target id, refmod)])] for MOVE <data name> TO ...
+        self.adds = []      # [(line, amount, [target ids])] for ADD <integer> TO ...
+        self.arms = {}      # {(n, branch): {kind, subject, conds}}
         self.branches = {}
         self._walk()
+
+    def in_arm(self, line, arm):
+        """The statement at `line` stands in the branch `arm` ((n, branch), as `arms` keys them)."""
+        return arm in self.branches.get(line, ())
 
     def exclusive(self, a, b):
         """Lines a and b stand in different branches of one IF or EVALUATE (both cannot run in one pass)."""
@@ -366,7 +407,7 @@ class Scan:
                 i = max(j, i + 1)
             elif text == "STRING":
                 parts, j = [], i + 1
-                while j < len(t) and t[j][1] not in ("INTO", "."):
+                while j < len(t) and not (t[j][0] != "lit" and t[j][1] in ("INTO", ".")):
                     if t[j][1] == "DELIMITED":
                         j += 2 if j + 1 < len(t) and t[j + 1][1] != "BY" else 3
                         continue
@@ -380,10 +421,19 @@ class Scan:
                     targets, j = self._targets(j + 1)
                     self.moves.append((line, ("string", parts), targets))
                 i = max(j, i + 1)
+            elif text == "ADD" and i + 2 < len(t) and t[i + 1][0] == "num" and t[i + 2][1] == "TO":
+                targets, j = self._targets(i + 3)
+                if not re.fullmatch(r"[+-]?\d+", t[i + 1][1]):
+                    targets = []
+                if targets:
+                    self.adds.append((line, int(t[i + 1][1]), targets))
+                i = max(j, i + 1)
             elif text == "IF":
                 cond, i = self._condition(i + 1)
                 serial += 1
                 guards.append({"kind": "if", "cond": cond, "branch": "then", "n": serial})
+                self.arms[(serial, "then")] = {"kind": "if", "subject": None, "conds": [cond]}
+                self.arms[(serial, "else")] = {"kind": "else", "subject": None, "conds": [cond]}
             elif text == "ELSE":
                 for g in reversed(guards):
                     if g["kind"] == "if" and g["branch"] == "then":
@@ -411,6 +461,9 @@ class Scan:
                         del guards[k:]
                         guards.append({"kind": "when", "subject": g["subject"], "cond": cond, "n": g["n"],
                                        "branch": g["branch"] + (0 if shared else 1), "end": i})
+                        arm = self.arms.setdefault((g["n"], guards[-1]["branch"]),
+                                                   {"kind": "when", "subject": g["subject"], "conds": []})
+                        arm["conds"].append(cond)
                         break
             elif text == "END-EVALUATE":
                 for k in range(len(guards) - 1, -1, -1):

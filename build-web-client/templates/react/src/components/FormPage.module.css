@@ -13,7 +13,6 @@
   background: transparent; color: var(--text); }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .key:disabled, .primary:disabled { opacity: 0.5; cursor: default; }
-.kbd { font-family: ui-monospace, monospace; font-size: 0.75em; opacity: 0.75; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; padding: 0; }
 @media (max-width: 600px) {
   .page { padding: 0.75rem; }

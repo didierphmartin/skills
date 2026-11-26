@@ -1,18 +1,19 @@
 // One web form of design/screens.json: its screens (one per entry group, as tabs), fields, list, keys and
 // messages. Entries run their operation; a list shows its first page on opening, as the program's first show
-// does; menus pick their navigation item; server messages show as returned; an operation the program asks to
-// confirm (C1) asks first, in the program's words.
+// does; menus pick their navigation item; the keys are buttons named by what they do (no function keys, P22);
+// server messages show as returned, a terminal key they name shown as the label of its button (P23); an operation
+// the program asks to confirm (C1) asks first, in the program's words (a value it names chosen by what was typed,
+// D3), and its confirm button stays off while the call runs: one call per confirmation, however often it is pressed.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { operations } from '../api/operations';
 import { ApiError } from '../runtime/http';
-import { shortcutLabel, useShortcuts } from '../runtime/keys';
-import { model, routeOf, screenOf, type Form, type Key, type RowAction } from '../runtime/model';
+import { JOBS_ROUTE, model, routeOf, screenOf, type Form, type Key, type RowAction } from '../runtime/model';
 import { rulesFor, validate, type Rule } from '../runtime/rules';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
-  applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, menuChoice, nextForm, pickKey, without,
-  type FormState, type Row,
+  applyResult, badBytes, buildInput, confirmText, emptyKeys, emptyState, fieldErrors, menuChoice, nextForm, pickKey,
+  shownText, without, type FormState, type Row,
 } from '../runtime/run';
 import { home, mayOpen, signIn, signOut } from '../runtime/session';
 import { validators } from '../validation';
@@ -49,7 +50,9 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     [screen, listInputs],
   );
   const filters = useMemo(() => screen.lists.flatMap((l) => l.filters ?? []), [screen]);
-  const [asking, setAsking] = useState<{ text: string; ok: string; answer: (yes: boolean) => void } | null>(null);
+  const [asking, setAsking] = useState<{ text: string; ok: string; answer: (yes: boolean) => void; sending?: boolean } | null>(null);
+  /** a call is running: another run waits for it (a double press sends once) */
+  const inFlight = useRef(false);
 
   /** The rules that run before `operation`: the screen's (R13), and before a list's operation the rules its
    * filters name (S21: the filter field's own map checks run as the field's). */
@@ -103,16 +106,24 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     if (!en) return;
     const op = model.operations[en.operation];
     const from = base ?? current.current;
+    if (inFlight.current) return;
     const errors = { ...check(from, en.operation), ...emptyKeys(en, from), ...badBytes(en, from) };
     if (Object.keys(errors).length) {
       setTouched((t) => new Set([...t, ...Object.keys(errors)]));
       setState((s) => ({ ...s, errors, error: null }));
       return;
     }
+    // the program's own confirmation before the call that runs its save, its values chosen by what was typed
+    const asked = op.confirm ? confirmText(en, op, from.fields) : null;
+    if (op.confirm && asked === null) {
+      setState((s) => ({ ...s, errors: {}, message: null, info: null,
+        error: "The program's confirmation names a value none of what is typed chooses: nothing was sent." }));
+      return;
+    }
+    inFlight.current = true;
     setBusy(true);
     try {
-      // the program's own confirmation before the call that runs its save (cancel: nothing is sent)
-      if (op.confirm && !(await confirmed(op.confirm.text, key?.label ?? en.label))) return;
+      if (asked !== null && !(await confirmed(asked, key?.label ?? en.label))) return;    // cancel: nothing is sent
       const data = await operations[en.operation](buildInput(en, op, from, cursor));
       if (op.sign_on) {
         const d = data as { token: string; next: string | null };
@@ -133,7 +144,9 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       const text = [e.message, ...rest].join(' ') + (e.abend ? ` (abend ${e.abend})` : '');
       setState((s) => ({ ...s, errors: placed, error: text, message: null, info: null }));
     } finally {
+      inFlight.current = false;
       setBusy(false);
+      setAsking(null);
     }
   };
 
@@ -211,7 +224,6 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       }
     }
   };
-  useShortcuts(screen.keys, press);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -248,6 +260,9 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
     busy || (k.does === 'page_next' && !state.cursor.next) || (k.does === 'page_previous' && !state.cursor.previous);
 
   const enterKey = screen.keys.find((k) => k.aid === 'ENTER');
+  // a program text naming a terminal key names the button bound to it: this screen's first, then the form's
+  const formKeys = useMemo(() => [...screen.keys, ...form.screens.flatMap((s) => s.keys)], [form, screen]);
+  const display = (text: string) => shownText(text, formKeys);
   return (
     <section className={css.page} aria-labelledby={`title-${form.name}`}>
       <h1 id={`title-${form.name}`} className={css.title}>{form.title}</h1>
@@ -264,11 +279,14 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
       <form className={css.form} onSubmit={onSubmit} noValidate>
         {(state.message || state.info) && (
           <div className={css.message} role="status">
-            {state.info && <p className={css.line}>{state.info}</p>}
-            {state.message && <p className={css.line}>{state.message}</p>}
+            {state.info && <p className={css.line}>{display(state.info)}</p>}
+            {state.message && <p className={css.line}>{display(state.message)}</p>}
           </div>
         )}
-        {state.error && <p className={css.error} role="alert">{state.error}</p>}
+        {state.error && <p className={css.error} role="alert">{display(state.error)}</p>}
+        {state.job && (
+          <p className={css.line}><Link to={JOBS_ROUTE}>Follow the job {state.job}</Link></p>
+        )}
         {filterFields.length > 0 && (
           <div role="search" aria-label="Filters" className={css.filters}>
             <Fields form={form} fields={filterFields} values={state.fields} errors={state.errors} locked={locked}
@@ -286,7 +304,7 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
           {screen.keys.map((k) => (
             <button key={`${k.aid}-${k.label}`} type={k === enterKey ? 'submit' : 'button'} disabled={disabled(k)}
               className={k === enterKey ? css.primary : css.key} onClick={k === enterKey ? undefined : () => press(k)}>
-              {shortcutLabel(k.aid) && <kbd className={css.kbd}>{shortcutLabel(k.aid)}</kbd>} {k.label}
+              {k.label}
             </button>
           ))}
           {screen.buttons.map((name) => (
@@ -301,8 +319,13 @@ export function FormPage({ form, entry }: { form: Form; entry: string | null }) 
         </div>
       </form>
       {asking && (
-        <ConfirmDialog text={asking.text} ok={asking.ok}
-          onAnswer={(yes) => { asking.answer(yes); setAsking(null); }} />
+        <ConfirmDialog text={display(asking.text)} ok={asking.ok} sending={asking.sending ?? false}
+          onAnswer={(yes) => {
+            if (asking.sending) return;
+            asking.answer(yes);
+            // confirmed: the dialog stays, its buttons off, until the call ends (run closes it)
+            setAsking(yes ? { ...asking, sending: true } : null);
+          }} />
       )}
     </section>
   );

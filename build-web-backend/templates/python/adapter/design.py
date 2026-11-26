@@ -140,6 +140,31 @@ class Design:
             return False
         return bool(q["recoverable"])
 
+    def notation(self, op: Operation, src: str) -> dict | None:
+        """How a number given by a request field is written (P9): the `currency` and `decimal_point` of the decimal
+        rule (screens.json) on the form field the operation types it into (the map field its exchanges' fields_from
+        give that request field), on a form offering the operation; None when no such rule (plain digits, an
+        optional sign and `.`) or the value is no request field's."""
+        if not src.startswith("request."):
+            return None
+        xs = list(op.exchanges)
+        for side in ("next_exchange", "previous_exchange"):
+            if op.paging and op.paging.get(side):
+                xs.append(op.paging[side])
+        map_fields = {f["map_field"] for x in xs for f in x.get("fields_from") or [] if f["from"] == src}
+        if not map_fields:
+            return None
+        for form in self.screens["forms"]:
+            if not any(e.get("operation") == op.ref for e in form.get("entries") or []):
+                continue
+            names = {f["name"] for f in form.get("fields") or [] if f.get("map_field") in map_fields}
+            for r in form.get("rules") or []:
+                if r.get("kind") == "decimal" and r.get("field") in names:
+                    pr = r.get("params") or {}
+                    return {"currency": pr.get("currency") or "", "decimal_point": pr.get("decimal_point") or ".",
+                            "format": pr.get("format")}
+        return None
+
     def form_of(self, program: str) -> str | None:
         """The form a program belongs to (screens.json): the first holding it."""
         uid = next((f for f in self.screens["forms"] if any(unit_name(p) == program for p in f["programs"])), None)

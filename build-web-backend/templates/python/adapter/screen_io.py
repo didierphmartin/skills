@@ -16,7 +16,8 @@ converted project's `handlers.run` with
   exchange the RETURN TRANSID of the previous one, whose program it names), the session's terminal id (EIBTRMID:
   4 characters allocated when the session starts, unique among the live sessions: adapter/work.py Sessions, R39),
   its temporary storage and transient data queues (kept per session across requests),
-  APPLID / SYSID (settings), and the unit of work as the task's commit collaborator.
+  APPLID / SYSID (settings), the clock (settings RUNTIME_CLOCK: every task runs at that time; unset: the
+  runtime's real clock), and the unit of work as the task's commit collaborator.
 An exchange the user confirms (`confirms`, C1: an update's changes before its save key) lets the next run only when
 the program shows its confirmation message (`confirm_message`): else its own checks answered, and the operation is
 NotConfirmed (422) with the program's message, nothing after it run.
@@ -41,14 +42,17 @@ Errors: an abend is ProgramAbend (500, its code), after the unit of work rolled 
 runtime refusal goes through as raised (422); a program or store the converted project lacks is NotAvailable
 (501); a token this server did not sign is StaleVersion (409) or InvalidRequest (400, a cursor); anything the
 documents do not say how to read is an internal error naming it (500), a COMMAREA that cannot be placed included
-(each operation's program, and the programs its later exchanges may run that it cites, are placed at the start:
-one that cannot be placed stops it, naming the operation, the program and the fields). Nothing is guessed.
+(each operation's program, and every program a transaction of resources.json starts, which its later exchanges
+may run, are placed at the start: one that cannot be placed stops it, naming the operation, the program and the
+fields). Nothing is guessed.
 """
 from __future__ import annotations
 
 import contextvars
 import inspect
 import logging
+import re
+import threading
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -57,13 +61,14 @@ from app import errors, settings
 from data import config, schema
 from data.keyed_store import open_store
 
-from .commarea import Layout, LayoutError
+from .commarea import Layout, LayoutError, holds
 from .design import Design, Operation, field_name, unit_name
 from .tokens import BadToken, Signer
 from .work import Journaled, Sessions, SignOn, UnitOfWork
 
 log = logging.getLogger("adapter")
 _TASK = contextvars.ContextVar("adapter_task", default=None)
+_CALL = contextvars.ContextVar("adapter_call", default=None)       # (operation, call, [job ids submitted])
 MAX_CHAIN = 32
 
 
@@ -99,6 +104,14 @@ def install(handlers) -> None:
 
     Task.__name__ = base.__name__
     handlers.Cics = Task
+
+
+def _module(name: str):
+    """A module of the converted package (None when it has none)."""
+    try:
+        return schema.package_module(name)
+    except ImportError:
+        return None
 
 
 def _text(v) -> str | None:
@@ -143,6 +156,15 @@ class ScreenIO:
         self.entities = schema.entities()
         self.engine = schema.engine()
         self.applid, self.sysid = s.APPLID, s.SYSID
+        self.clock = s.RUNTIME_CLOCK
+        # the runtime freezes its clock for each run (handlers.run clock=) through a process-wide override it puts
+        # back afterwards: set here once, every run puts back the same time, whatever runs at once (unset: none)
+        env = _module("runtime.cobol.env")
+        if env is not None and hasattr(env, "override") and hasattr(env, "unset"):
+            if self.clock is not None:
+                env.override({"RUNTIME_CLOCK": self.clock.strftime(settings.CLOCK_FORMAT)})
+            else:
+                env.unset("RUNTIME_CLOCK")
         tokens = any(o.kind == "list" or o.version for o in self.design.operations.values())
         if tokens and len(s.JWT_SECRET.encode("utf-8")) < settings.MIN_SECRET_BYTES:
             raise RuntimeError(f"JWT_SECRET: set it to a random secret of at least {settings.MIN_SECRET_BYTES} bytes "
@@ -153,6 +175,13 @@ class ScreenIO:
         self.sessions = Sessions(self.new_ts, getattr(self.handlers, "TD_DEFINITIONS", {}) or {},
                                  idle_seconds=s.SESSION_IDLE_SECONDS, limit=s.SESSION_LIMIT)
         self._layouts: dict = {}
+        # the design's jobs by the queue their programs write them to (resources.json jobs[].queue, D4): the records
+        # of such a queue go to the job runner (batch/runner.py), each job once its /*EOF is written
+        self.job_queues: dict[str, list[str]] = {}
+        for j in self.design.resources.get("jobs") or []:
+            self.job_queues.setdefault(j["queue"].rstrip(" "), []).append(j["name"])
+        self._pending: dict[str, list[bytes]] = {}
+        self._pending_lock = threading.Lock()
         for op in self.design.operations.values():      # what cannot be placed or chosen stops the start
             if op.program in self.handlers.PROGRAMS:
                 try:
@@ -165,7 +194,7 @@ class ScreenIO:
                     raise RuntimeError(f"{op.ref}: {e}") from None
                 for program, x in self._reached(op):
                     try:
-                        self.layout(program, self._fields(op, program, x))
+                        self.layout(program, self._start_fields(op, program, x))
                     except LayoutError as e:
                         raise RuntimeError(f"{op.ref}: a later exchange runs {program} (RETURN TRANSID, "
                                            f"resources.json transactions): {e}") from None
@@ -178,13 +207,20 @@ class ScreenIO:
         out |= {s["field"] for s in (exchange or {}).get("state_from") or []}
         return frozenset(out)
 
+    def _start_fields(self, op: Operation, program: str, exchange: dict) -> frozenset:
+        """The fields a later exchange's program is placed with at the start: the claims', and those of the
+        exchange's state_from its storage holds. A program whose storage has no field of a state_from's name is not
+        one that exchange can run (the field is another program's own, e.g. the operation program's area): it is
+        placed with the rest; should it run the exchange after all, that is the named 500 of run time."""
+        out = {c["commarea_field"] for c in self.design.claims}
+        out |= {s["field"] for s in exchange.get("state_from") or [] if holds(self.handlers, program, s["field"])}
+        return frozenset(out)
+
     def _reached(self, op: Operation):
-        """(program, exchange) for each later exchange of the operation and each program it may run there: a
-        program a transaction of resources.json starts (a RETURN TRANSID names it) that the operation's model_ids
-        cite (the units it reaches), other than its own (placed with every field the operation names)."""
-        cited = {unit_name(m) for m in op.op.get("model_ids") or [] if m.startswith("prog:")}
-        programs = sorted((set(self.design.transactions.values()) & cited & set(self.handlers.PROGRAMS))
-                          - {op.program})
+        """(program, exchange) for each later exchange of the operation and each program it may run there: every
+        program a transaction of resources.json starts (a RETURN TRANSID names it; which one a run gives is the
+        program's), other than its own (placed with every field the operation names)."""
+        programs = sorted((set(self.design.transactions.values()) & set(self.handlers.PROGRAMS)) - {op.program})
         for x in op.exchanges[1:]:
             for program in programs:
                 yield program, x
@@ -234,7 +270,7 @@ class ScreenIO:
                 lay.put_bytes(buf, s["field"], text.encode("latin-1"))
             else:
                 try:
-                    lay.put_value(buf, s["field"], text, s["from"])
+                    lay.put_value(buf, s["field"], text, s["from"], self.design.notation(op, s["from"]))
                 except ValueError as e:
                     raise errors.InvalidRequest(str(e), {s["from"].partition(".")[2] or s["from"]: str(e)}) from None
         # the claims last (R38): who the user is comes from the JWT only; put_bytes pads each to its field (R37)
@@ -251,9 +287,12 @@ class ScreenIO:
                  "ts": state.get("ts")}
         if state.get("td") or getattr(self.handlers, "TD_DEFINITIONS", None):
             extra["td"] = state["td"]
+        if self.clock is not None:
+            at = self.clock
+            extra["clock"] = lambda: at
         for _ in range(MAX_CHAIN):
             kw = {"commarea": commarea, "aid": aid, "map_input": map_input, "stores": stores, "transid": transid}
-            for k in ("termid", "ts", "td"):
+            for k in ("termid", "ts", "td", "clock"):
                 if k in self.run_params and k in extra:
                     kw[k] = extra[k]
             token = _TASK.set(extra)
@@ -284,17 +323,46 @@ class ScreenIO:
 
     def _queues(self, res, state) -> None:
         """The session's transient data queues after a task: the intrapartition ones are kept as the task left
-        them; records written to the others (extrapartition, ...) are logged and kept in `written`."""
+        them; the records written to a design job's queue (the internal reader, D4) go to the job runner; records
+        written to the others (extrapartition, ...) are logged and kept in `written`."""
         defined = getattr(self.handlers, "TD_DEFINITIONS", {}) or {}
         for name, records in (getattr(res, "queues", None) or {}).items():
             if defined.get(name) == "intrapartition" or name in state.get("td", {}):
                 state["td"][name] = list(records)
+            elif name.rstrip(" ") in self.job_queues:
+                self._submit(name.rstrip(" "), [bytes(r) for r in records])
             elif records:
                 done = state.setdefault("written", {}).setdefault(name, [])
                 new = list(records)[len(done):] if list(records)[:len(done)] == done else list(records)
                 for r in new:
                     log.info("TD %s: %r", name, bytes(r))
                 done.extend(new)
+
+    def _submit(self, queue: str, records: list[bytes]) -> None:
+        """A task's records on a job queue (each is the queue's records of that task, as the runtime returns an
+        extrapartition queue's): every job they complete, up to its `/*EOF`, submitted to the job runner as the
+        operation's job (resources.json operation `job`, else the queue's only job); the records after the last
+        `/*EOF` wait for the next one (as the internal reader keeps them), in this process."""
+        from app import api
+        from batch import jcl, runner
+        current = _CALL.get()
+        op, call, submitted = current if current else (None, None, [])
+        names = self.job_queues[queue]
+        job = op.op.get("job") if op is not None and op.op.get("job") in names else \
+            (names[0] if len(names) == 1 else None)
+        with self._pending_lock:
+            done, rest = jcl.split_jobs(self._pending.pop(queue, []) + records)
+            if rest:
+                self._pending[queue] = rest
+        if done and job is None:
+            log.warning("TD %s: a job was written, and the design names %s on that queue: which one it is is not "
+                        "known (nothing submitted)", queue, ", ".join(names))
+            return
+        owner = None
+        if api.LOGIN and call is not None:
+            owner = (call.claims.get(api.JOB_ROUTES["owner_claim"]) or "").rstrip(" ") or None
+        for recs in done:
+            submitted.append(runner.get().submit(job, recs, owner))
 
     def went(self, program: str, res) -> str | None:
         """The program a task transferred to: an XCTL's, a RETURN TRANSID's (resources.json transactions), None
@@ -318,6 +386,8 @@ class ScreenIO:
         if op.program not in self.handlers.PROGRAMS:
             raise errors.NotAvailable(f"{call.operation}: its program {op.program} is not in the converted project")
         ctx = {"cursor": {}, "version": {}, "direction": None, "page": 0}
+        submitted: list[str] = []
+        _CALL.set((op, call, submitted))
         if op.kind == "list" and call.cursor:
             try:
                 c = self.signer.verify("cursor", call.cursor)
@@ -382,15 +452,46 @@ class ScreenIO:
                                               "not in the converted project")
                 base = bytes(chain.last.commarea or b"")
             ca = self.commarea(op, program, x, call, ctx, base)
-            chain = self.task(program, ca, x["aid"], self._map_input(op, x, call, ctx, stores), transid, stores,
-                              uow, state, call)
+            typed = self._map_input(op, x, call, ctx, stores)
+            chain = self.task(program, ca, x["aid"], typed, transid, stores, uow, state, call)
             if chain.abend:
                 break
             if x.get("confirms"):
-                self._confirmed(op, x, chain, uow)
+                self._confirmed(op, x, chain, uow, typed)
         return chain
 
-    def _confirmed(self, op, x, chain, uow) -> None:
+    @staticmethod
+    def _expected(m: dict, typed: dict) -> re.Pattern:
+        """The confirmation message as the program shows it: its text, each run-time value (`message_values`) the
+        literal of the case the typed input chooses (D3: `filled` / `equals` on an input field), any of the cases'
+        literals when none is chosen, any text for a value with no cases."""
+        values = {v["placeholder"]: v for v in m.get("message_values") or []}
+        out, pos = "", 0
+        for hit in re.finditer(r"\{([^{}]+)\}", m["text"]):
+            out += re.escape(m["text"][pos:hit.start()])
+            pos = hit.end()
+            v = values.get(hit.group(1))
+            cases = (v or {}).get("cases") or []
+            chosen = None
+            for c in cases:
+                w = c.get("when") or {}
+                given = (typed.get(w.get("field")) or "")
+                if (w.get("test") == "filled" and given.strip()) or \
+                        (w.get("test") == "equals" and given.rstrip(" ") == (w.get("value") or "").rstrip(" ")):
+                    chosen = c["literal"]
+                    break
+            if chosen is not None:
+                out += re.escape(chosen)
+            elif cases:
+                out += "(?:" + "|".join(re.escape(c["literal"]) for c in cases) + ")"
+            elif v is not None:
+                out += ".+?"
+            else:
+                out += re.escape(hit.group(0))
+        out += re.escape(m["text"][pos:])
+        return re.compile(out.rstrip(" ") + r"\Z", re.S)
+
+    def _confirmed(self, op, x, chain, uow, typed: dict | None = None) -> None:
         """An exchange the user confirms (C1): what follows runs only when the program shows its confirmation
         message (`confirm_message`, in its map field); else its own checks answered: its task ended normally (its
         work committed, R27) and the operation is 422 not_confirmed with the program's message, nothing after it
@@ -402,7 +503,7 @@ class ScreenIO:
                                   "design/resources.json")
         out_map = chain.own.map_output or {}
         shown = _shown(out_map.get(cm["map_field"]))
-        if shown is not None and shown == m["text"].rstrip(" "):
+        if shown is not None and self._expected(m, typed or {}).match(shown):
             return
         uow.finish()
         said = [_shown(out_map.get(f)) for f in (op.result.get("message"), op.result.get("info_message")) if f]
@@ -522,6 +623,9 @@ class ScreenIO:
         if op.sign_on:
             return self._signed_on(op, program, res, out_map)
         body: dict = {}
+        if "job_id" in op.response:                       # the job this call submitted (D5), if any
+            current = _CALL.get()
+            body["job_id"] = (current[2][0] if current and current[2] else None)
         msg_field = op.result.get("message")
         if "message" in op.response:
             body["message"] = _shown(out_map.get(msg_field)) if msg_field else None

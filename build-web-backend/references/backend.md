@@ -34,13 +34,15 @@ Reformatting a document (indentation, key order) does not change its hash.
   app/
     main.py               create_app(adapter) -> FastAPI (adapter: given, else the ADAPTER setting, else none);
                           `app` for uvicorn (built on first use); GET /openapi.yaml
-    settings.py           DATABASE_URL, JWT_SECRET, JWT_TTL_SECONDS (default 3600), ADAPTER, from the environment
+    settings.py           DATABASE_URL, JWT_SECRET, JWT_TTL_SECONDS (default 3600), ADAPTER, ... from the environment
     auth.py               issue(claims, session_id) -> str, require(roles) -> Depends, session() -> Depends, decode(token)
     errors.py             the error model and its exception handlers
     adapter.py            Call, the Adapter protocol, NoAdapter (every operation 501: ADAPTER=none)
     routes.py             add_operation(router, opRef): one route per operation
     routers/<resource>.py one router per resource: its operations, in openapi.yaml's paths
     api.py                what the routes and the JWT need from the documents (generated data, no logic)
+    jobs.py               the job routes (x-jobs) and the batch window (its endpoint, the 503 middleware): batch.md
+    batch.py              `python -m app.batch window start|end|status` (the batch window's operator command)
   data/
     config.py             the converted package's name and its profile's collation (handlers.py PROFILE)
     columns.py            how each entities.json table is stored (pure Python; the build writes the migration with it)
@@ -55,11 +57,17 @@ Reformatting a document (indentation, key order) does not change its hash.
     commarea.py           where a COMMAREA field lies in the program's storage (its COMMAREA group)
     tokens.py             the list cursor and the version token (HMAC-SHA256, each with its key derived from JWT_SECRET)
     work.py               the unit of work (the runtime's commit collaborator), the session's TS / TD queues
-  scripts/load.py         the data loader (fixed-length records -> rows, and back)
+  batch/                  the job runner (references/batch.md): jcl.py (the JCL subset), runner.py (jobs, steps),
+                          datasets.py (stores and the catalog), utilities.py (IDCAMS REPRO, DFSORT), step.py (one
+                          program step's process), window.py (the batch window), config.py (the batch project)
+  scripts/load.py         the data loader (fixed-length records -> rows, and back; `dataset`: a batch data set into
+                          the catalog)
   alembic.ini             `alembic upgrade head` (URL: DATABASE_URL)
   compose.yaml            a local MySQL 8 (`docker compose up -d`)
   design/                 the approved documents the project was built from (and openapi.yaml)
   <package>/              the converted package (convert-to-python's src/<package>/), copied without caches
+  <batch package>/        the converted batch package (--batch-project), copied without caches
+  var/                    DATA_DIR by default: the jobs, the catalog, the window's state (not the build's: kept)
   .build-web-backend.json the build's marker: a rebuild replaces what the build writes (above), nothing else
 ```
 
@@ -139,7 +147,9 @@ request field; `abend` with `ABEND` only); 422 and 500 are declared on every ope
 | 401 | `unauthenticated` | `auth.require` |
 | 401 | `sign_on_refused` | the adapter (`SignOnRefused(message)`: the program's message) |
 | 403 | `forbidden` | `auth.require` |
+| 404 | `not_found` | the job routes: a job the caller did not submit or that does not exist, an output it lacks |
 | 409 | `stale_version` | the adapter (`StaleVersion`) |
+| 409 | `window_not_started` | `POST /admin/batch-window` start: the requests in flight did not end in time |
 | 422 | the refusal's kind (class name, e.g. `RefusedValue`) | a `RuntimeRefusal` of the converted runtime, recognised by its class ancestry (the app does not import the runtime) |
 | 500 | `ABEND`, plus `abend`: the code | the adapter (`ProgramAbend(code)`) |
 | 500 | `internal_error` | anything else (logged; the client gets no detail) |
@@ -341,6 +351,11 @@ set (`docker compose -f templates/python/compose.yaml up -d`, then
 | `SYSID` | empty | the region's system id the programs see (`ASSIGN SYSID`; up to 4 characters) |
 | `SESSION_IDLE_SECONDS` | 3600 | a session's TS / TD queues are dropped once it is idle this long |
 | `SESSION_LIMIT` | 10000 | at most this many sessions' queues are kept (the least recently used go first) |
+| `RUNTIME_CLOCK` | none (the real clock) | `YYYY/MM/DD HH:MM:SS`, local time of the server's `TZ`: the time every task runs at (D7; another form stops the start, `RUNTIME_CLOCK: ...`); the batch programs run at it too |
+| `DATA_DIR`, `BATCH_DRAIN_SECONDS`, `BATCH_WINDOW_TOKEN`, `BATCH_STEP_SECONDS` | see references/batch.md | the job runner and the batch window |
+
+While the batch window is closing or closed (references/batch.md) every request is answered `503 {"error":
+"maintenance", "message": ...}` (not the Error body: the window's own answer).
 
 `settings.get()` reads them once; `create_app` reads them again.
 
@@ -358,7 +373,10 @@ values). Nothing in it names an application: every name comes from `design/` and
   COMMAREA field the operation names (`state_from`, `state_to`, the `next` conditions, the paging keys, the
   version values, every `auth.json` claim's `commarea_field`). The exchange starts from that group's fresh bytes
   (its initial values) "as if the user had come through the menus", then each `state_from` gets its source
-  (`literal:` and `request.` values moved as COBOL moves them: a number into a numeric field; `cursor.`,
+  (`literal:` and `request.` values moved as COBOL moves them: a number into a numeric field, read in the notation
+  of the decimal rule on the form field the request field is typed into: its `currency` sign dropped, its
+  `decimal_point` the point and the other of `.` and `,` a grouping separator, P9; no rule: digits, a sign and `.`;
+  `cursor.`,
   `version.`, `claim.` and `session.id` byte for byte), then every claim's field the JWT's value, padded to the
   field (R37), last: nothing the request gives overwrites who the user is (R38; design-web-app's validate.py also
   refuses a `state_from` on a claim's field). A later exchange starts from the
@@ -367,12 +385,15 @@ values). Nothing in it names an application: every name comes from `design/` and
   into each, e.g. the shared area then its own after it, and returns them at the same places) has each field
   placed at its part's offset plus its offset in that item, and starts from each item's fresh bytes at its place. A
   field the storage does not hold once, or fields in no single item (nor in the parts), stop the start, naming the
-  operation and the fields. This covers the programs a later exchange runs too (Ruling S31): for each exchange
-  after the first, every program a `transactions` entry starts (a RETURN TRANSID names it) that the operation's
-  `model_ids` cite (the units it reaches) is placed at the start with that exchange's `state_from` fields and the
-  claims' fields. A later exchange that reaches a program the start did not place (one the operation does not
-  cite) and cannot be placed there answers 500 `internal_error` whose message names the operation, the program
-  and the fields; that task is rolled back, the earlier exchanges' work stays committed (R27).
+  operation and the fields. This covers the programs a later exchange runs too (Ruling S31 as worded, slice-2
+  recommendation (b)): for each exchange after the first, every program a `transactions` entry starts (a RETURN
+  TRANSID names it; which one is the program's choice at run time), whether the operation's `model_ids` cite it or
+  not, is placed at the start with the claims' fields and those of that exchange's `state_from` its storage holds
+  (a program whose storage has no field of that name cannot be the one running the exchange: the field is another
+  program's own, e.g. the operation program's area): one that cannot be placed stops the start, naming the
+  operation, the program and the fields. (Should a later exchange still meet a
+  COMMAREA it cannot place, it answers 500 `internal_error` naming the operation, the program and the fields; that
+  task is rolled back, the earlier exchanges' work stays committed, R27.)
 - **Map input:** `fields_from` (a request field the request does not give is not sent, as a field the user did
   not type). The login's password field of an update of its user store: empty is sent as the placeholder.
 - **The task:** the attention key; the transaction id (the one of `resources.json` `transactions` that starts
@@ -383,6 +404,10 @@ values). Nothing in it names an application: every name comes from `design/` and
   work as its commit collaborator. What `handlers.run` does not take (APPLID, SYSID and the commit collaborator,
   and the terminal and queues for a `handlers.py` that predates them) reaches the task through a subclass of
   handlers' `Cics` the adapter installs once.
+- **The clock** (D7): with `RUNTIME_CLOCK` set, every task runs at that time: `handlers.run(clock=...)` (EIBDATE /
+  EIBTIME, ASKTIME / FORMATTIME) freezes the runtime's clock for the run (FUNCTION CURRENT-DATE, ACCEPT FROM DATE /
+  TIME), and the runtime's own `RUNTIME_CLOCK` override is set once at the start, so runs at the same moment put
+  back the same time. Unset: the runtime's real clock (production). The tests set it from a written case's clock.
 - **XCTL** to a program of the converted project runs it in the same request, task and unit of work (same
   transaction id and key, no screen input, the COMMAREA passed); to a program it does not hold, the task ends
   there (logged). At most 32 in one task.
@@ -434,12 +459,19 @@ request with no session id (the sign-on) gets queues of its own, dropped after i
 - a read's `version` (when it has one): the values it keeps (`version[]`, from its COMMAREA), signed and bound to
   the read and the record's key; the update replays them (`version.<v>`) so the program's own "changed since
   read" check runs; a token not signed here, of another read or another record is 409 `stale_version`;
-- an update's exchange the user confirms (`confirms`, C1; e.g. the changes before the save key, one call running
-  both in one task chain, R27): the exchanges after it run only when the program shows its `confirm_message` in
-  that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
+- an exchange the user confirms (`confirms`, C1; e.g. an update's changes before the save key, one call running
+  both in one task chain, R27; or a typed confirmation, D2: the check exchange with the confirm field blank, then
+  the writing one typing the literal the program tests, e.g. a create or an action): the exchanges after it run
+  only when the program shows its `confirm_message` in that map field; otherwise the program's own checks answered (a value it refuses, no change at all) and the
   operation is 422 `not_confirmed` with the program's message (`result.message`, else its information line):
   nothing after that exchange ran, its own task ended normally. A failure the save itself meets (the record
   changed since the read, or gone when it is locked for update) is the program's message on its own screen (200);
+- a create whose key the program allocates (`key_from: allocated`, D1: a browse to the last key, + 1) takes no key
+  in its request; the program's message (`result.message`) carries the new key as the program wrote it. Two adds
+  that allocate the same key at once: the second WRITE is DUPREC in its savepoint and the program answers its own
+  message (200, its own screen), as on CICS;
+- a read for update the program never rewrites (a view, an amount shown before a payment) holds its row lock until
+  its task ends: the call's transaction ends with it, so the lock never outlives the call;
 - `next` of a conditional transfer: the form of the unit whose condition holds on the COMMAREA (or claim); the
   program's actual transfer must agree, else 500 naming both.
 - **The sign-on:** the program's transfer (XCTL, or a RETURN TRANSID of another program's transaction) to another
@@ -458,6 +490,6 @@ token: without it the start stops (`JWT_SECRET: ...`).
 Tests: `tests/test_adapter.py` (a small fictional application in `tests/fixtures/`: the version token, rollback
 per recoverability, RETURN TRANSID, XCTL in one unit of work, TS per session, APPLID), `tests/test_gate.py`
 (another, with a sign-on: a refused sign-on's work committed, claims trimmed and re-applied last, values as
-strings and bytes as base64, terminal ids) and `tests/test_slice1_api.py`
-(the slice's two test applications, their converted projects and written cases; where they are is set in
+strings and bytes as base64, terminal ids), `tests/test_slice1_api.py`, `tests/test_slice2_api.py` and
+`tests/test_slice3_api.py` (the slices' test applications, their converted projects and written cases; where they are is set in
 `tests/conftest.py`: skipped, and said, when they are not there).

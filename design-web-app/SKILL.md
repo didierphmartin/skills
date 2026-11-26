@@ -38,6 +38,7 @@ context-references: references/documents.md, references/answer.md
 |---|---|---|
 | the model: a codemap export folder | `--model <dir>` | `NEED_SETTINGS`: ask once (chat) / stop and say so (workflow) |
 | the converted project's package folder (convert-to-python output: `src/<package>/`, holding `handlers.py` and `screen_layouts.py`) | `--project <dir>` | `NEED_SETTINGS` |
+| the converted batch project's package folder (convert-to-python's batch output: `src/<package>/`, holding `batch.py` and its `PROGRAMS`), when a program submits jobs | `--batch-project <dir>` (discover.py) | every program step of a submitted job is drafted refused, with a question |
 | the design folder (the output project's `design/`) | `--design <dir>` | `NEED_SETTINGS` |
 | the folder holds discovery's drafts (`design/draft/`, before judgment and approval) | `--draft` | final documents |
 | a judgment answer (the JSON you wrote for one bundle) | `-i <file>` (place.py) | `NEED_SETTINGS` |
@@ -48,6 +49,7 @@ context-references: references/documents.md, references/answer.md
 Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, and `argv` as below.
 
 1. **Discover.** `{"script": "scripts/discover.py", "argv": ["--model", "<dir>", "--project", "<dir>", "--design", "<dir>"]}`
+   (add `"--batch-project", "<dir>"` when the application has a converted batch project)
    - Writes `<design>/draft/{resources,entities,screens,auth}.json` and `<design>/decisions.json` (every question
      with its proposal, `approved: false`), then checks the drafts as `validate.py --draft` does.
    - Exit 0: `DISCOVERED: <n> resources, <n> operations, <n> forms, login <program or none>, <n> questions` and
@@ -55,7 +57,7 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
    - Exit 1: `decisions.json: already holds answers ...` or `judgment: ... answers are placed` (move them away,
      never delete a person's or a judgment's answers), `evidence: ...` (the export is malformed: say so), or the
      drafts' `path: problem` lines (a discovery defect: report them, do not edit the drafts by hand).
-   - Exit 2 `model: ...` / `project: ...` / `NEED_SETTINGS: ...`: say which input and stop.
+   - Exit 2 `model: ...` / `project: ...` / `batch-project: ...` / `NEED_SETTINGS: ...`: say which input and stop.
    - What it decides and how: `references/documents.md`, "Discovery".
 2. **Judge, one bundle at a time.** Repeat until `next.py` says `ALL_DONE`:
    - `{"script": "scripts/next.py", "argv": ["--model", "<dir>", "--design", "<dir>"]}` prints the bundle of the

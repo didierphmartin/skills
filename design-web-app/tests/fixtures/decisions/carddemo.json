@@ -1,5 +1,5 @@
 {
- "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo (tests/fixtures/answers/carddemo: slice 1's user programs, slice 2's account and card programs), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
+ "about": "A reviewer's answers to the questions left after the saved judgment answers of CardDemo (tests/fixtures/answers/carddemo: slice 1's user programs, slice 2's account and card programs, slice 3's transaction list, view and add, the bill payment and the transaction reports), read from the COBOL evidence each question cites. `why` says what each answer rests on; the answers marked `judgment: true` needed a choice the source does not make.",
  "approved": true,
  "answers": {
   "access_roles": true,
@@ -26,7 +26,6 @@
   },
   "application_name": "CardDemo",
   "bytes_usrsec_sec_usr_filler": true,
-  "menu_option_comen01c_8": true,
   "path_ccxref_cxacaix": true,
   "path_unique_ccxref_cxacaix": true,
   "key_custdat": true,
@@ -44,12 +43,19 @@
   "bytes_acctdat_acct_group_id": true,
   "bytes_acctdat_filler": true,
   "bytes_custdat_filler": true,
-  "bytes_carddat_filler": true
+  "bytes_carddat_filler": true,
+  "add_pf5_copy_last": {
+   "aid": "PF5",
+   "screen": "screen:COTRN02.COTRN2A",
+   "does": null
+  },
+  "job_corpt00c_step_1": true,
+  "internal_reader_jobs": true
  },
  "why": {
   "access_roles": {
    "judgment": false,
-   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's options 1 and 2 to the account view and update (the accounts form), its options 3, 4 and 5 to the card list, view and update (the cards, card_view and card_update forms; the list's row actions open the other two)."
+   "text": "COSGN00C lines 230-240: IF CDEMO-USRTYP-ADMIN XCTL COADM01C ELSE XCTL COMEN01C; the admin menu's options 1-4 lead to the user programs, the main menu's options 1 and 2 to the account view and update (the accounts form), its options 3, 4 and 5 to the card list, view and update (the cards, card_view and card_update forms; the list's row actions open the other two), its options 6, 7 and 8 to the transaction list, view and add (the transactions form), its option 9 to the transaction reports (the transaction_reports form, which submits the report job) and its option 10 to the bill payment (the bill_payment form). No admin menu option leads to a transaction, report or bill payment program (COADM02Y), so the admin has none of them (R12)."
   },
   "login_form": {
    "judgment": false,
@@ -61,7 +67,7 @@
   },
   "not_available_comen01c": {
    "judgment": false,
-   "text": "The main menu's options 6, 7, 9, 10 and 11 name programs outside the model (later slices): kept as refusals."
+   "text": "The main menu's option 11 names a program outside the model (a later slice): kept as a refusal."
   },
   "update_password_not_required": {
    "judgment": false,
@@ -78,10 +84,6 @@
   "bytes_usrsec_sec_usr_filler": {
    "judgment": false,
    "text": "COUSR01C lines 154-158 move the five screen fields into SEC-USER-DATA and line 240 WRITEs it; SEC-USR-FILLER (CSUSR01Y) is never moved to, so the new record holds LOW-VALUES there: kept byte for byte."
-  },
-  "menu_option_comen01c_8": {
-   "judgment": false,
-   "text": "Option 8 (Transaction Add) transfers to COTRN02C, which is in the model but not judged in this design (the fixture project lists the judged programs only; the transaction programs are later slices): it has no form, so the main menu does not offer it until its program is judged."
   },
   "path_ccxref_cxacaix": {
    "judgment": false,
@@ -154,6 +156,18 @@
   "bytes_carddat_filler": {
    "judgment": false,
    "text": "COCRDUPC 9200-WRITE-PROCESSING INITIALIZEs CARD-UPDATE-RECORD (line 1461) and REWRITEs CARDDAT FROM it (1479): its FILLER PIC X(59) (line 321) is never moved to (INITIALIZE leaves FILLER alone; the COMMAREA brings back only the program's own earlier bytes), so the record's FILLER gets LOW-VALUES, kept byte for byte."
+  },
+  "add_pf5_copy_last": {
+   "judgment": true,
+   "text": "COTRN02C lines 471-499: PF5 copies the last stored transaction's values into the add screen's inputs and runs the ENTER path; it changes no store by itself. The web add form is typed by the user; offering a copy of the last transaction would be a separate read the design does not have, so PF5 is not offered (the add itself is unchanged)."
+  },
+  "job_corpt00c_step_1": {
+   "judgment": false,
+   "text": "CardDemo proc/REPROC.prc: PRC001 EXEC PGM=IDCAMS with FILEIN and FILEOUT and SYSIN DSN=&CNTLLIB(REPROCT), the member ctl/REPROCT.ctl holding `REPRO INFILE(FILEIN) OUTFILE(FILEOUT)` (not in the model export): the step is a REPRO, which the job runner reads from that catalog data set at run time."
+  },
+  "internal_reader_jobs": {
+   "judgment": false,
+   "text": "CardDemo app/csd/CARDDEMO.CSD 499-501 defines TDQUEUE(JOBS) TYPE(EXTRA) DDNAME(INREADER) with DESCRIPTION(SUBMIT JOBS FROM CICS), and CORPT00C writes its JOB-DATA lines there in the paragraph SUBMIT-JOB-TO-INTRDR: the region's DD INREADER (its JCL is not in the sources) is the internal reader."
   }
  }
 }

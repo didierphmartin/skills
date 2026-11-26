@@ -1,4 +1,4 @@
-# A converted package for the data layer's tests: the record types are convert-to-python's output for five record
+# A converted package for the data layer's tests: the record types are convert-to-python's output for six record
 # layouts (copied, imports made relative); runtime/ and support/keyed_store.py are copied from convert-to-python at
 # test time (tests/conftest.py, data_package).
 """PROFILE and RECORDS as convert-to-python's handlers.py states them."""
@@ -10,6 +10,7 @@ from .types.card_record import CardRecord
 from .types.card_xref_record import CardXrefRecord
 from .types.customer_record_2 import CustomerRecord2
 from .types.sec_user_data import SecUserData
+from .types.tran_record import TranRecord
 
 PROFILE: dict[str, str | None] = {'encoding': 'cp037', 'collation': 'cp037'}
 
@@ -90,4 +91,20 @@ RECORDS: dict[str, Record] = {
         'XREF-ACCT-ID': ('xref_acct_id', 'xref_acct_id_area()'),
         'FILLER': ('filler', 'filler_area()'),
     }, numbers=frozenset(['XREF-ACCT-ID', 'XREF-CUST-ID']), overlays=frozenset([])),
+    'file:TRANSACT': Record(TranRecord, {
+        'TRAN-ID': ('tran_id', 'tran_id_area()'),
+        'TRAN-TYPE-CD': ('tran_type_cd', 'tran_type_cd_area()'),
+        'TRAN-CAT-CD': ('tran_cat_cd', 'tran_cat_cd_area()'),
+        'TRAN-SOURCE': ('tran_source', 'tran_source_area()'),
+        'TRAN-DESC': ('tran_desc', 'tran_desc_area()'),
+        'TRAN-AMT': ('tran_amt', 'tran_amt_area()'),
+        'TRAN-MERCHANT-ID': ('tran_merchant_id', 'tran_merchant_id_area()'),
+        'TRAN-MERCHANT-NAME': ('tran_merchant_name', 'tran_merchant_name_area()'),
+        'TRAN-MERCHANT-CITY': ('tran_merchant_city', 'tran_merchant_city_area()'),
+        'TRAN-MERCHANT-ZIP': ('tran_merchant_zip', 'tran_merchant_zip_area()'),
+        'TRAN-CARD-NUM': ('tran_card_num', 'tran_card_num_area()'),
+        'TRAN-ORIG-TS': ('tran_orig_ts', 'tran_orig_ts_area()'),
+        'TRAN-PROC-TS': ('tran_proc_ts', 'tran_proc_ts_area()'),
+        'FILLER': ('filler', 'filler_area()'),
+    }, numbers=frozenset(['TRAN-AMT', 'TRAN-CAT-CD', 'TRAN-MERCHANT-ID']), overlays=frozenset([])),
 }

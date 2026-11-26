@@ -1,0 +1,647 @@
+{
+ "program": "prog:CORPT00C",
+ "operations": [
+  {
+   "operation": "jobs.submit",
+   "name": "submit",
+   "job": "transaction_report",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "MONTHLY",
+        "from": "request.monthly"
+       },
+       {
+        "map_field": "YEARLY",
+        "from": "request.yearly"
+       },
+       {
+        "map_field": "CUSTOM",
+        "from": "request.custom"
+       },
+       {
+        "map_field": "SDTMM",
+        "from": "request.sdtmm"
+       },
+       {
+        "map_field": "SDTDD",
+        "from": "request.sdtdd"
+       },
+       {
+        "map_field": "SDTYYYY",
+        "from": "request.sdtyyyy"
+       },
+       {
+        "map_field": "EDTMM",
+        "from": "request.edtmm"
+       },
+       {
+        "map_field": "EDTDD",
+        "from": "request.edtdd"
+       },
+       {
+        "map_field": "EDTYYYY",
+        "from": "request.edtyyyy"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program takes the report type typed (monthly, yearly, or custom with its start and end dates, each part checked) and asks to confirm printing that report, or says why not (no type selected, a date part empty or not valid)",
+      "confirms": true,
+      "confirm_message": {
+       "id": "corpt00c_21",
+       "map_field": "ERRMSG"
+      }
+     },
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "MONTHLY",
+        "from": "request.monthly"
+       },
+       {
+        "map_field": "YEARLY",
+        "from": "request.yearly"
+       },
+       {
+        "map_field": "CUSTOM",
+        "from": "request.custom"
+       },
+       {
+        "map_field": "SDTMM",
+        "from": "request.sdtmm"
+       },
+       {
+        "map_field": "SDTDD",
+        "from": "request.sdtdd"
+       },
+       {
+        "map_field": "SDTYYYY",
+        "from": "request.sdtyyyy"
+       },
+       {
+        "map_field": "EDTMM",
+        "from": "request.edtmm"
+       },
+       {
+        "map_field": "EDTDD",
+        "from": "request.edtdd"
+       },
+       {
+        "map_field": "EDTYYYY",
+        "from": "request.edtyyyy"
+       },
+       {
+        "map_field": "CONFIRM",
+        "from": "literal:Y"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "the program computes the report's dates again, writes the job's JCL lines (the JOB-DATA template with the dates) to the internal reader queue up to the /*EOF line, clears the inputs and says the report was submitted, or says why not (the queue write fails)"
+     }
+    ],
+    "result": {
+     "fields": [],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:a701492bfbff",
+    "ev:53658279a68d",
+    "ev:0d52b701586d",
+    "ev:801a3978759b",
+    "ev:0577ba3f78c3",
+    "ev:d8b911430430"
+   ]
+  }
+ ],
+ "form": {
+  "name": "transaction_reports",
+  "title": "Transaction Reports",
+  "labels": {
+   "monthly": "Monthly (current month)",
+   "yearly": "Yearly (current year)",
+   "custom": "Custom (date range)",
+   "sdtmm": "Start date: month",
+   "sdtdd": "Start date: day",
+   "sdtyyyy": "Start date: year",
+   "edtmm": "End date: month",
+   "edtdd": "End date: day",
+   "edtyyyy": "End date: year"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Submit report",
+    "does": "entry",
+    "target": "submit"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:d8b911430430",
+   "ev:a701492bfbff",
+   "ev:cf61d52c76ea",
+   "ev:bbf88463bda3"
+  ]
+ },
+ "messages": [
+  {
+   "id": "corpt00c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:d8b911430430"
+   ]
+  },
+  {
+   "id": "corpt00c_2",
+   "keep": false,
+   "why": "the report's name: MOVEd into WS-REPORT-NAME and shown only inside the success and confirm texts (corpt00c_20, corpt00c_21), whose message_values carry it",
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_3",
+   "keep": false,
+   "why": "the report's name: MOVEd into WS-REPORT-NAME and shown only inside the success and confirm texts (corpt00c_20, corpt00c_21), whose message_values carry it",
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_4",
+   "keep": true,
+   "condition": "the custom report is selected and the start date's month is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_5",
+   "keep": true,
+   "condition": "the custom report is selected and the start date's day is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_6",
+   "keep": true,
+   "condition": "the custom report is selected and the start date's year is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_7",
+   "keep": true,
+   "condition": "the custom report is selected and the end date's month is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_8",
+   "keep": true,
+   "condition": "the custom report is selected and the end date's day is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_9",
+   "keep": true,
+   "condition": "the custom report is selected and the end date's year is empty",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_10",
+   "keep": true,
+   "condition": "the custom report's start month is not numeric or greater than 12",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_11",
+   "keep": true,
+   "condition": "the custom report's start day is not numeric or greater than 31",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_12",
+   "keep": true,
+   "condition": "the custom report's start year is not numeric",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_13",
+   "keep": true,
+   "condition": "the custom report's end month is not numeric or greater than 12",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_14",
+   "keep": true,
+   "condition": "the custom report's end day is not numeric or greater than 31",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_15",
+   "keep": true,
+   "condition": "the custom report's end year is not numeric",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_16",
+   "keep": true,
+   "condition": "the custom report's start date is not a valid date (the date service CSUTLDTC refuses it)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_17",
+   "keep": true,
+   "condition": "the custom report's end date is not a valid date (the date service CSUTLDTC refuses it)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_18",
+   "keep": false,
+   "why": "the report's name: MOVEd into WS-REPORT-NAME and shown only inside the success and confirm texts (corpt00c_20, corpt00c_21), whose message_values carry it",
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_19",
+   "keep": true,
+   "condition": "no report type is selected (monthly, yearly and custom all blank)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_20",
+   "keep": true,
+   "condition": "the job was written to the internal reader queue: the report's name and that it was submitted (shown in green)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "id": "corpt00c_21",
+   "keep": true,
+   "condition": "a report type is selected (and its dates are valid) and CONFIRM is blank: the program asks to confirm printing the report (the confirming exchange's message)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:53658279a68d"
+   ]
+  },
+  {
+   "id": "corpt00c_22",
+   "keep": false,
+   "why": "CONFIRM is the typed confirmation: the client confirms in a dialog and the submitting exchange types Y, so no other value is ever sent",
+   "evidence": [
+    "ev:53658279a68d"
+   ]
+  },
+  {
+   "id": "corpt00c_23",
+   "keep": true,
+   "condition": "writing a job line to the internal reader queue fails (WRITEQ TD RESP not NORMAL)",
+   "operations": [
+    "jobs.submit"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:0d52b701586d"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "monthly",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_19",
+   "lines": {
+    "from": 437,
+    "to": 442
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtmm",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_4",
+   "lines": {
+    "from": 259,
+    "to": 265
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtdd",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_5",
+   "lines": {
+    "from": 266,
+    "to": 272
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtyyyy",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_6",
+   "lines": {
+    "from": 273,
+    "to": 279
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtmm",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_7",
+   "lines": {
+    "from": 280,
+    "to": 286
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtdd",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_8",
+   "lines": {
+    "from": 287,
+    "to": 293
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtyyyy",
+   "kind": "required",
+   "params": {},
+   "message": "corpt00c_9",
+   "lines": {
+    "from": 294,
+    "to": 300
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtmm",
+   "kind": "range",
+   "params": {
+    "min": 0,
+    "max": 12
+   },
+   "message": "corpt00c_10",
+   "lines": {
+    "from": 329,
+    "to": 336
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtdd",
+   "kind": "range",
+   "params": {
+    "min": 0,
+    "max": 31
+   },
+   "message": "corpt00c_11",
+   "lines": {
+    "from": 338,
+    "to": 345
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtyyyy",
+   "kind": "numeric",
+   "params": {},
+   "message": "corpt00c_12",
+   "lines": {
+    "from": 347,
+    "to": 353
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtmm",
+   "kind": "range",
+   "params": {
+    "min": 0,
+    "max": 12
+   },
+   "message": "corpt00c_13",
+   "lines": {
+    "from": 355,
+    "to": 362
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtdd",
+   "kind": "range",
+   "params": {
+    "min": 0,
+    "max": 31
+   },
+   "message": "corpt00c_14",
+   "lines": {
+    "from": 364,
+    "to": 371
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "edtyyyy",
+   "kind": "numeric",
+   "params": {},
+   "message": "corpt00c_15",
+   "lines": {
+    "from": 373,
+    "to": 379
+   },
+   "evidence": [
+    "ev:a701492bfbff"
+   ]
+  },
+  {
+   "field": "sdtyyyy",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "sdtyyyy",
+     "sdtmm",
+     "sdtdd"
+    ]
+   },
+   "message": "corpt00c_16",
+   "lines": {
+    "from": 381,
+    "to": 406
+   },
+   "evidence": [
+    "ev:a701492bfbff",
+    "ev:93a2e391c5b0"
+   ]
+  },
+  {
+   "field": "edtyyyy",
+   "kind": "date",
+   "params": {
+    "format": "YYYYMMDD",
+    "parts": [
+     "edtyyyy",
+     "edtmm",
+     "edtdd"
+    ]
+   },
+   "message": "corpt00c_17",
+   "lines": {
+    "from": 408,
+    "to": 426
+   },
+   "evidence": [
+    "ev:a701492bfbff",
+    "ev:1372b57f0066"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

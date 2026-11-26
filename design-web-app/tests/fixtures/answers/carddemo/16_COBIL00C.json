@@ -1,0 +1,328 @@
+{
+ "program": "prog:COBIL00C",
+ "operations": [
+  {
+   "operation": "accounts.action",
+   "name": "pay",
+   "kind": "action",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACTIDIN",
+        "from": "request.actidin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the account for update, shows its balance and asks to confirm the payment, or says why not (no account id, account not found, nothing to pay)",
+      "confirms": true,
+      "confirm_message": {
+       "id": "cobil00c_5",
+       "map_field": "ERRMSG"
+      }
+     },
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACTIDIN",
+        "from": "request.actidin"
+       },
+       {
+        "map_field": "CONFIRM",
+        "from": "literal:Y"
+       }
+      ],
+      "state_from": [],
+      "ends_when": "in one task the program reads the account for update again, looks its card up in the cross-reference, allocates the next transaction id (the last one + 1), writes a bill payment transaction of the whole balance, rewrites the account with the balance less the payment and shows the new transaction id, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "CURBAL",
+       "to": "current_balance"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "evidence": [
+    "ev:fb693475ab67",
+    "ev:0671b39503ed",
+    "ev:54e40727c3d2",
+    "ev:6f3b859c80c4",
+    "ev:09df12b6a68f",
+    "ev:675aaf807242",
+    "ev:6c015b263b08",
+    "ev:9fcef3b6c197"
+   ]
+  },
+  {
+   "operation": "accounts.read_cobil00c",
+   "name": "read_balance",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "ACTIDIN",
+        "from": "request.actidin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the account (for update: the lock ends with the task) and shows its balance with the request to confirm the payment, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "CURBAL",
+       "to": "current_balance"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": null,
+   "evidence": [
+    "ev:fb693475ab67",
+    "ev:0671b39503ed",
+    "ev:f40f0c42914a"
+   ]
+  }
+ ],
+ "form": {
+  "name": "bill_payment",
+  "title": "Bill Payment",
+  "labels": {
+   "actidin": "Account ID",
+   "curbal": "Current balance"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Show balance",
+    "does": "entry",
+    "target": "read_cobil00c"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   }
+  },
+  "evidence": [
+   "ev:015ca94eedf9",
+   "ev:0274a8b8da78",
+   "ev:078a28fb1e1f",
+   "ev:abca8a0895de"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cobil00c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:015ca94eedf9"
+   ]
+  },
+  {
+   "id": "cobil00c_2",
+   "keep": true,
+   "condition": "the account id is empty",
+   "operations": [
+    "accounts.action",
+    "accounts.read_cobil00c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fb693475ab67"
+   ]
+  },
+  {
+   "id": "cobil00c_3",
+   "keep": false,
+   "why": "CONFIRM is the typed confirmation: the client confirms in a dialog and the paying exchange types Y, the balance read leaves it blank, so no other value is ever sent",
+   "evidence": [
+    "ev:fb693475ab67"
+   ]
+  },
+  {
+   "id": "cobil00c_4",
+   "keep": true,
+   "condition": "the account's balance is zero or less",
+   "operations": [
+    "accounts.action",
+    "accounts.read_cobil00c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fb693475ab67"
+   ]
+  },
+  {
+   "id": "cobil00c_5",
+   "keep": true,
+   "condition": "the account is read and CONFIRM is blank: the program shows the balance and asks to confirm (the confirming exchange's message)",
+   "operations": [
+    "accounts.action",
+    "accounts.read_cobil00c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:fb693475ab67"
+   ]
+  },
+  {
+   "id": "cobil00c_6",
+   "keep": true,
+   "condition": "no account has the id typed (READ NOTFND)",
+   "operations": [
+    "accounts.action",
+    "accounts.read_cobil00c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:0671b39503ed"
+   ]
+  },
+  {
+   "id": "cobil00c_7",
+   "keep": true,
+   "condition": "the read of the account fails with another response",
+   "operations": [
+    "accounts.action",
+    "accounts.read_cobil00c"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:0671b39503ed"
+   ]
+  },
+  {
+   "id": "cobil00c_8",
+   "keep": true,
+   "condition": "the rewrite of the account fails",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:a6374bfb6c47"
+   ]
+  },
+  {
+   "id": "cobil00c_9",
+   "keep": true,
+   "condition": "the cross-reference read by account fails (NOTFND or another response)",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:54e40727c3d2"
+   ]
+  },
+  {
+   "id": "cobil00c_10",
+   "keep": true,
+   "condition": "the backward browse from HIGH-VALUES finds no position (STARTBR NOTFND) while allocating the new id",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:6668df7f7be3"
+   ]
+  },
+  {
+   "id": "cobil00c_11",
+   "keep": true,
+   "condition": "the browse of the transaction file fails with another response while allocating the new id",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:6668df7f7be3",
+    "ev:50dfec48e27a"
+   ]
+  },
+  {
+   "id": "cobil00c_12",
+   "keep": true,
+   "condition": "the payment transaction is written and the account rewritten: its new id is shown (a run-time value, returned as the program shows it)",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ]
+  },
+  {
+   "id": "cobil00c_13",
+   "keep": true,
+   "condition": "another transaction already has the allocated id (WRITE DUPREC / DUPKEY); the program's SEND does not end the task, so it goes on to rewrite the account as it does on CICS",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ]
+  },
+  {
+   "id": "cobil00c_14",
+   "keep": true,
+   "condition": "the write of the payment transaction fails with another response",
+   "operations": [
+    "accounts.action"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:eaa5da2245b6"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "actidin",
+   "kind": "required",
+   "params": {},
+   "message": "cobil00c_2",
+   "lines": {
+    "from": 158,
+    "to": 164
+   },
+   "evidence": [
+    "ev:fb693475ab67"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

@@ -1,0 +1,192 @@
+{
+ "program": "prog:COTRN01C",
+ "operations": [
+  {
+   "operation": "transactions.read",
+   "name": "read",
+   "conversation": {
+    "exchanges": [
+     {
+      "aid": "ENTER",
+      "fields_from": [
+       {
+        "map_field": "TRNIDIN",
+        "from": "request.trnidin"
+       }
+      ],
+      "state_from": [
+       {
+        "field": "cpy:COCOM01Y#CDEMO-PGM-CONTEXT",
+        "from": "literal:1"
+       }
+      ],
+      "ends_when": "the program reads the transaction by the id typed and shows it, or says why not"
+     }
+    ],
+    "result": {
+     "fields": [
+      {
+       "map_field": "TRNID",
+       "to": "transaction_id"
+      },
+      {
+       "map_field": "CARDNUM",
+       "to": "card_number"
+      },
+      {
+       "map_field": "TTYPCD",
+       "to": "tran_type"
+      },
+      {
+       "map_field": "TCATCD",
+       "to": "tran_category"
+      },
+      {
+       "map_field": "TRNSRC",
+       "to": "tran_source"
+      },
+      {
+       "map_field": "TDESC",
+       "to": "tran_description"
+      },
+      {
+       "map_field": "TRNAMT",
+       "to": "tran_amount"
+      },
+      {
+       "map_field": "TORIGDT",
+       "to": "tran_orig_date"
+      },
+      {
+       "map_field": "TPROCDT",
+       "to": "tran_proc_date"
+      },
+      {
+       "map_field": "MID",
+       "to": "merchant_id"
+      },
+      {
+       "map_field": "MNAME",
+       "to": "merchant_name"
+      },
+      {
+       "map_field": "MCITY",
+       "to": "merchant_city"
+      },
+      {
+       "map_field": "MZIP",
+       "to": "merchant_zip"
+      }
+     ],
+     "message": "ERRMSG",
+     "next": null,
+     "state_to": []
+    }
+   },
+   "version": null,
+   "evidence": [
+    "ev:379457e55f7f",
+    "ev:82bd0649784c",
+    "ev:93e8d585ee18",
+    "ev:086626b453d4"
+   ]
+  }
+ ],
+ "form": {
+  "labels": {
+   "trnidin": "Tran ID"
+  },
+  "keys": {
+   "ENTER": {
+    "label": "Fetch",
+    "does": "entry",
+    "target": "read"
+   },
+   "PF3": {
+    "label": "Back",
+    "does": "back",
+    "target": null
+   },
+   "PF4": {
+    "label": "Clear",
+    "does": "clear",
+    "target": null
+   },
+   "PF5": {
+    "label": "Transaction list",
+    "does": "entry",
+    "target": "list"
+   }
+  },
+  "first_failure_only": true,
+  "evidence": [
+   "ev:379457e55f7f",
+   "ev:28200d9e5d88",
+   "ev:5df312c5aee2",
+   "ev:e0622ca9f542"
+  ]
+ },
+ "messages": [
+  {
+   "id": "cotrn01c_1",
+   "keep": false,
+   "why": "sent only for a key the program does not test (WHEN OTHER on EIBAID); the web form offers only the keys it tests",
+   "evidence": [
+    "ev:379457e55f7f"
+   ]
+  },
+  {
+   "id": "cotrn01c_2",
+   "keep": true,
+   "condition": "the transaction id is empty",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:82bd0649784c"
+   ]
+  },
+  {
+   "id": "cotrn01c_3",
+   "keep": true,
+   "condition": "no transaction has the id typed (READ NOTFND)",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:93e8d585ee18"
+   ]
+  },
+  {
+   "id": "cotrn01c_4",
+   "keep": true,
+   "condition": "the read of the transaction fails with another response",
+   "operations": [
+    "transactions.read"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:93e8d585ee18"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "field": "trnidin",
+   "kind": "required",
+   "params": {},
+   "message": "cotrn01c_2",
+   "lines": {
+    "from": 147,
+    "to": 152
+   },
+   "evidence": [
+    "ev:82bd0649784c"
+   ]
+  }
+ ],
+ "questions": [],
+ "review": []
+}

@@ -5,3 +5,4 @@
 .signOut { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 6px;
   padding: 0.3rem 0.8rem; cursor: pointer; }
 .main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+.links { display: flex; align-items: center; gap: 1rem; }

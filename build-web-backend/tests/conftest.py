@@ -161,6 +161,9 @@ CARDDEMO_PY = Path(os.environ.get("CARDDEMO_PY") or
                    "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-screens-py/src/carddemo_screens")
 CARDDEMO_CASES = Path(os.environ.get("CARDDEMO_CASES") or
                       "/Applications/XAMPP/xamppfiles/htdocs/codemap-java/oracle/cases/carddemo")
+CARDDEMO_BATCH_PY = Path(os.environ.get("CARDDEMO_BATCH_PY") or
+                         "/Users/didierphmartin/Documents/synergyAI/converted/carddemo-batch-py/src/carddemo_batch")
+CARDDEMO_SRC = Path(os.environ.get("CARDDEMO_SRC") or "/Users/didierphmartin/Documents/synergyAI/sources/carddemo/app")
 
 
 def converted_package(root, src):
@@ -209,6 +212,22 @@ def carddemo(tmp_path_factory):
     if not (CARDDEMO_PY / "handlers.py").is_file():
         pytest.skip(f"the CardDemo converted project is not at {CARDDEMO_PY} (set CARDDEMO_PY)")
     return build_backend(tmp_path_factory, "carddemo", CARDDEMO_PY, DESIGNS["carddemo"])
+
+
+@pytest.fixture(scope="session")
+def carddemo_jobs(tmp_path_factory):
+    """CardDemo's backend over its converted online project and its converted batch project (CARDDEMO_BATCH_PY,
+    read-only): the job runner runs the report job's program."""
+    import build
+    if not (CARDDEMO_PY / "handlers.py").is_file():
+        pytest.skip(f"the CardDemo converted project is not at {CARDDEMO_PY} (set CARDDEMO_PY)")
+    if not (CARDDEMO_BATCH_PY / "batch.py").is_file():
+        pytest.skip(f"the CardDemo converted batch project is not at {CARDDEMO_BATCH_PY} (set CARDDEMO_BATCH_PY)")
+    root = tmp_path_factory.mktemp("run-carddemo-jobs")
+    pkg = converted_package(root / "src", CARDDEMO_PY)
+    assert build.main(["--design", str(DESIGNS["carddemo"]), "--project", str(pkg), "--out", str(root / "backend"),
+                       "--batch-project", str(CARDDEMO_BATCH_PY)]) == 0
+    return root / "backend"
 
 
 @pytest.fixture(scope="session")

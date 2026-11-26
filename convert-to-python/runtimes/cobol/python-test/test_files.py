@@ -105,3 +105,38 @@ def test_indexed_file_keeps_write_order_and_unloads_in_key_order(tmp_path):
         assert cf.unloaded(f, 4, cf.Key(0, 2)) == b"10aa\n20bb\n30cc\n"
     finally:
         env.clear()
+
+
+# GnuCOBOL 3.2, cobc -x -std=ibm -fsign=EBCDIC (as the oracle compiles), on a program with
+#   SELECT F ASSIGN TO INFILE ORGANIZATION IS SEQUENTIAL FILE STATUS IS FS.  FD F. 01 F-REC PIC X(10).
+# reading the file to its end (READ F INTO WS-REC, DISPLAY FS and F-REC after each READ): a file whose length is not a
+# multiple of 10 gives its short last piece as a record with status 00, its bytes over the first bytes of F-REC and the
+# rest of F-REC as the previous READ left it (X'00' when it is the first: the record area's initial bytes).
+SHORT_LAST = [
+    (b"AAAAAAAAAABBBBBBBBBBCCCCC", [("00", b"AAAAAAAAAA"), ("00", b"BBBBBBBBBB"), ("00", b"CCCCCBBBBB"),
+                                    ("10", b"CCCCCBBBBB")]),
+    (b"AAAAAAAAAAB", [("00", b"AAAAAAAAAA"), ("00", b"BAAAAAAAAA"), ("10", b"BAAAAAAAAA")]),
+    (b"2022-07-01 2022-07-31\n", [("00", b"2022-07-01"), ("00", b" 2022-07-3"), ("00", b"1\n022-07-3"),
+                                  ("10", b"1\n022-07-3")]),
+    (b"CCC", [("00", b"CCC" + b"\0" * 7), ("10", b"CCC" + b"\0" * 7)]),
+    (b"AAAAAAAAAA", [("00", b"AAAAAAAAAA"), ("10", b"AAAAAAAAAA")]),
+]
+
+
+@pytest.mark.parametrize("data,reads", SHORT_LAST, ids=[str(len(d)) + " bytes" for d, _ in SHORT_LAST])
+def test_short_last_sequential_record_is_read_as_gnucobol_reads_it(data, reads, tmp_path):
+    f = tmp_path / "INFILE"
+    f.write_bytes(data)
+    env.clear()
+    env.override({"DD_INFILE": str(f)})
+    try:
+        file, rec = cf.CobolFile.sequential("INFILE", 10), Area.of(10)
+        assert file.open(cf.INPUT) == "00"
+        got = []
+        for _ in reads:
+            got.append((file.read(rec), rec.bytes()))
+        assert got == reads
+        assert file.close() == "00"
+        assert f.read_bytes() == data            # read only: the file is left as it was
+    finally:
+        env.clear()

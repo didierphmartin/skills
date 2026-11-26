@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Discovery: draft the design documents of a web application from its codemap model and its converted project.
 
-    discover.py --model <export dir> --project <converted package dir> --design <dir>
+    discover.py --model <export dir> --project <converted package dir> --design <dir> [--batch-project <dir>]
 
 Writes <dir>/draft/{resources,entities,screens,auth}.json and <dir>/decisions.json (questions with proposals,
 `approved: false`), then checks them with validate.py --draft. Exit 0 prints `DISCOVERED: ...` and the validator's
@@ -36,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cobol_scan  # noqa: E402
+import jobs as jcl  # noqa: E402
 import validate  # noqa: E402
 
 FILE_COMMANDS = {"READ", "READNEXT", "READPREV", "STARTBR", "RESETBR", "ENDBR", "WRITE", "REWRITE", "DELETE",
@@ -45,6 +46,7 @@ BROWSE = {"STARTBR", "READNEXT", "READPREV", "RESETBR"}
 ACCESS = {"READ": "read", "READNEXT": "read", "READPREV": "read", "STARTBR": "read", "REWRITE": "rewrite",
           "WRITE": "write", "DELETE": "delete"}
 ACCESS_ORDER = ["read", "rewrite", "write", "delete"]
+BLANK = {"SPACE", "SPACES", "LOW-VALUE", "LOW-VALUES"}
 KIND_ORDER = ["action", "list", "create", "read", "update", "delete"]
 ENTRY_KIND = {"list": "list", "create": "add", "read": "view", "update": "edit", "delete": "delete",
               "action": "action"}
@@ -116,6 +118,17 @@ class Export:
         self.screen_programs = sorted(uid for uid, u in self.units.items()
                                       if any(s.get("layout") == "map" and s.get("screen") in self.screens
                                              for s in u.get("screens") or []))
+        self._submission_queues = None
+
+    def submission_queues(self):
+        """{queue: definition} of the extrapartition TD queues the model points at the internal reader (D4,
+        jobs.py), and {queue: definition} of the other extrapartition TD queues: one of those is the internal
+        reader only when a program writes a job to it (Program.submissions), and then by a question."""
+        if self._submission_queues is None:
+            proven = jcl.submission_queues(self.root)
+            others = {n: d for n, d in jcl.extrapartition_queues(self.root).items() if n not in proven}
+            self._submission_queues = proven, others
+        return self._submission_queues
 
     def _index(self, fields, owner):
         for f in fields or []:
@@ -263,6 +276,18 @@ class Project:
         return m.group(1) if m else ""
 
 
+class BatchProject:
+    """The converted batch project (convert-to-python's batch package): the programs its batch.py lists in
+    `PROGRAMS`, read as text (parsed, never imported). A job step runs one of them, or a utility of the job runner's
+    subset, or is refused (D4)."""
+
+    def __init__(self, folder):
+        try:
+            self.programs = jcl.batch_programs(folder)
+        except jcl.BatchError as e:
+            raise InputError("batch-project", str(e))
+
+
 # ------------------------------------------------------------------------------------------- one program
 
 class Program:
@@ -273,7 +298,9 @@ class Program:
         self.name = self.u.get("name") or uid.split(":", 1)[-1]
         self._names = ex.names(uid)
         lines = cobol_scan.code_lines(ex.source(uid), cobol_scan.source_format(self.u), self.u.get("file"))
-        self.scan = cobol_scan.Scan(cobol_scan.procedure(cobol_scan.tokens(lines)), self.resolve)
+        toks = cobol_scan.tokens(lines)
+        self.special = cobol_scan.special_names(toks)
+        self.scan = cobol_scan.Scan(cobol_scan.procedure(toks), self.resolve)
         self.into = {}   # target id -> [source ids]
         self.lits = {}   # target id -> [(text, line, explicit)]
         self.strings = {}  # target id -> the texts STRING ... INTO gives it
@@ -315,11 +342,12 @@ class Program:
                             if s.get("layout") == "map" and s.get("screen") in ex.screens]
 
     def unprotected(self):
-        """{map field name: evidence} of the fields of the program's maps that the map protects but the program
-        makes typable at run time: it MOVEs an attribute constant that leaves a field unprotected
-        (Export.typable_constants, e.g. DFHBMFSE) into the field's attribute byte (the symbolic map's `<name>A`),
-        and it MOVEs the field's input (`<name>I`) somewhere (it reads what is typed). The evidence is the MOVEs'
-        routines'."""
+        """{(screen id, map field name): evidence} of the fields of the program's maps that the map protects but the
+        program makes typable at run time: it MOVEs an attribute constant that leaves a field unprotected
+        (Export.typable_constants, e.g. DFHBMFSE) into the field's attribute byte (that map's symbolic `<name>A`),
+        and it MOVEs the field's input (that map's `<name>I`) somewhere (it reads what is typed). Keyed by map: a
+        field of the same name on another map of the program is that map's own (its symbolic fields are other
+        fields). The evidence is the MOVEs' routines'."""
         if hasattr(self, "_unprotected"):
             return self._unprotected
         typable = self.ex.typable_constants()
@@ -341,7 +369,7 @@ class Program:
                     if src[0] in ("unknown", "id") and str(src[1]).upper() in typable and attr & set(targets):
                         ev += (self.routine_at(line) or {}).get("evidence") or []
                 if ev:
-                    out[name] = sorted(set(ev))
+                    out[(sid, name)] = sorted(set(ev))
         self._unprotected = out
         return out
 
@@ -505,6 +533,551 @@ class Program:
         return {"program": self.id, "parts": parts, "model_ids": sorted({self.id, *(p["field"] for p in parts)}),
                 "evidence": sorted(set(ev))}
 
+    # the language's notation when SPECIAL-NAMES says nothing (IBM Enterprise COBOL Language Reference,
+    # "SPECIAL-NAMES paragraph": CURRENCY SIGN omitted -> the dollar sign; DECIMAL-POINT IS COMMA omitted -> the period)
+    DEFAULT_CURRENCY, DEFAULT_DECIMAL_POINT = "$", "."
+
+    def notation(self):
+        """The currency sign and decimal point the program's numeric edits use: {currency, decimal_point, notation
+        {from, why, evidence}}: from its SPECIAL-NAMES clauses (CURRENCY SIGN, DECIMAL-POINT IS COMMA), each one not
+        stated being the language's default; `from: default` when it has no SPECIAL-NAMES paragraph. Evidence: the
+        program's (its text holds the clauses, or none)."""
+        sp = self.special
+        ev = list(self.u.get("evidence") or [])
+        if sp is None:
+            return {"currency": self.DEFAULT_CURRENCY, "decimal_point": self.DEFAULT_DECIMAL_POINT,
+                    "notation": {"from": "default", "why": "no SPECIAL-NAMES clause", "evidence": ev}}
+        said = [f"CURRENCY SIGN IS '{sp['currency']}'" if sp["currency"] else "no CURRENCY SIGN (default $)",
+                "DECIMAL-POINT IS COMMA" if sp["decimal_point"] else "no DECIMAL-POINT IS COMMA (default .)"]
+        return {"currency": sp["currency"] or self.DEFAULT_CURRENCY,
+                "decimal_point": sp["decimal_point"] or self.DEFAULT_DECIMAL_POINT,
+                "notation": {"from": "special_names" if sp["currency"] or sp["decimal_point"] else "default",
+                             "why": f"SPECIAL-NAMES (line {sp['lines'][0]}): {'; '.join(said)}", "evidence": ev}}
+
+    def commarea_pieces(self):
+        """The items the program reads its COMMAREA into by reference modification (`MOVE DFHCOMMAREA(start:length)
+        TO <item>`), in line order."""
+        ca = next((f["id"] for f in self.u.get("fields") or [] if f.get("lang_kind") == "cobol.cics-commarea"),
+                  None)
+        out = []
+        for _, (src, src_rm), targets in self.scan.slices:
+            if src == ca and src_rm is not None:
+                out += [t for t, _ in targets if t not in out]
+        return out
+
+    WRITES = {"WRITE", "REWRITE", "DELETE"}
+
+    def performs(self):
+        """{routine id: [(line, routine id)]}: the PERFORMs of each routine (the model's routine calls)."""
+        out = {}
+        for r in self.u.get("routines") or []:
+            for c in r.get("calls") or []:
+                for t in c.get("candidates") or ([c["target"]] if c.get("target") else []):
+                    if t.startswith(self.id + "#") and isinstance(c.get("line"), int):
+                        out.setdefault(r["id"], []).append((c["line"], t))
+        return out
+
+    def submissions(self):
+        """[(routine, command, queue)] of the WRITEQ TD commands naming (as a literal) a queue the model defines as
+        extrapartition to the internal reader, or another extrapartition queue the command writes a job to (its
+        template's first line a JOB statement: discovery asks whether that queue is the internal reader): each
+        record written is a line of a job submitted (D4)."""
+        out = []
+        for r, c in self.commands:
+            if (c.get("command") or "").upper() == "WRITEQ TD":
+                proven, others = self.ex.submission_queues()
+                q = ((c.get("options") or {}).get("QUEUE") or {}).get("literal")
+                area = ((c.get("options") or {}).get("FROM") or {}).get("field")
+                if q in proven or (q in others and area and jcl.job_card(self.ex, self, area)):
+                    out.append((r, c, q))
+        return out
+
+    def writing_routines(self):
+        """The routines that run a file WRITE, REWRITE or DELETE, or submit a job (WRITEQ TD to the internal reader,
+        D4), themselves or through the routines they PERFORM."""
+        calls = self.performs()
+        direct = {r["id"] for r in self.u.get("routines") or []
+                  if any(c.get("command") in self.WRITES and str(c.get("target") or "").startswith("file:")
+                         for c in r.get("commands") or [])}
+        direct |= {r["id"] for r, _, _ in self.submissions()}
+        out, changed = set(direct), True
+        while changed:
+            changed = False
+            for rid, cs in calls.items():
+                if rid not in out and any(t in out for _, t in cs):
+                    out.add(rid)
+                    changed = True
+        return out
+
+    def allocated_keys(self):
+        """{(store, key field): evidence} of the keys the program allocates for a WRITE (D1): it moves HIGH-VALUES
+        into the key field, browses the store backwards from there (STARTBR and READPREV by that key, ENDBR; no
+        READNEXT or RESETBR on the store), steps the key read by a constant (`ADD n TO` the key, or a field the key
+        is moved to and back from) and WRITEs the store by that key. The new record's key is the last one plus the
+        step: no map input gives it. Evidence: the commands and the routines of the MOVE and the ADD."""
+        cmds = {}
+        for r, c in self.file_commands():
+            cmds.setdefault(c["target"], []).append(c)
+        out = {}
+        for store, cs in cmds.items():
+            by = {}
+            for c in cs:
+                key = ((c.get("options") or {}).get("RIDFLD") or {}).get("field")
+                by.setdefault(c.get("command"), []).append((c, key))
+            if by.get("READNEXT") or by.get("RESETBR") or not by.get("ENDBR"):
+                continue
+            for w, key in by.get("WRITE", []):
+                if not key or not any(k == key for _, k in by.get("STARTBR", [])) \
+                        or not any(k == key for _, k in by.get("READPREV", [])):
+                    continue
+                high = [line for line, src, targets in self.scan.moves
+                        if src[0] == "fig" and src[1] in ("HIGH-VALUE", "HIGH-VALUES") and key in targets]
+                fwd = self.reaches(key)
+                step = [line for line, n, targets in self.scan.adds if n > 0 and any(
+                    t == key or (t in fwd and key in self.reaches(t)) for t in targets)]
+                if not high or not step:
+                    continue
+                ev = [x for c, _ in [*by["STARTBR"], *by["READPREV"], *by["ENDBR"], (w, key)]
+                      for x in c.get("evidence") or []]
+                ev += [x for line in high + step for x in (self.routine_at(line) or {}).get("evidence") or []]
+                out[(store, key)] = list(dict.fromkeys(ev))
+        return out
+
+    def _literals(self, toks):
+        """The literal texts of a WHEN condition that is one literal, else None."""
+        if len(toks) == 1 and toks[0][0] == "lit":
+            return [toks[0][1]]
+        return None
+
+    def _tested_literals(self, cond):
+        """(field id, [literal texts]) of a condition `<data name> [IS] = <literal> [OR <literal>]...`, else None."""
+        fid, j = self.scan._ident_in(cond, 0)
+        if fid is None:
+            return None
+        if j < len(cond) and cond[j][1] == "IS":
+            j += 1
+        if j < len(cond) and cond[j][1] in ("=", "EQUAL", "EQUALS"):
+            j += 1
+            if j < len(cond) and cond[j][1] == "TO":
+                j += 1
+        else:
+            return None
+        values = []
+        while j < len(cond) and cond[j][0] == "lit":
+            values += self._literals([cond[j]])
+            j += 1
+            if j < len(cond) and cond[j][1] == "OR":
+                j += 1
+            else:
+                break
+        return (fid, values) if values and j == len(cond) else None
+
+    def _blank_tested(self, cond):
+        """The field id a condition `<data name> [IS] = <SPACES | LOW-VALUES> [OR <SPACES | LOW-VALUES>]...` tests
+        blank, else None."""
+        fid, j = self.scan._ident_in(cond, 0)
+        if fid is None:
+            return None
+        if j < len(cond) and cond[j][1] == "IS":
+            j += 1
+        if not (j < len(cond) and cond[j][1] in ("=", "EQUAL", "EQUALS")):
+            return None
+        j += 1
+        if j < len(cond) and cond[j][1] == "TO":
+            j += 1
+        n = 0
+        while j < len(cond) and cond[j][1] in BLANK:
+            n += 1
+            j += 1
+            if j < len(cond) and cond[j][1] == "OR":
+                j += 1
+            else:
+                break
+        return fid if n and j == len(cond) else None
+
+    def ending_routines(self):
+        """The routines that always end the task: they run a CICS RETURN or XCTL, or PERFORM / GO TO a routine that
+        does, outside any IF or EVALUATE branch of their own."""
+        if hasattr(self, "_ending"):
+            return self._ending
+        plain = lambda line: isinstance(line, int) and not self.scan.branches.get(line)   # noqa: E731
+        out = {r["id"] for r in self.u.get("routines") or []
+               if any((c.get("command") or "").upper() in ("RETURN", "XCTL") and plain(c.get("line"))
+                      for c in r.get("commands") or [])}
+        calls = self.performs()
+        changed = True
+        while changed:
+            changed = False
+            for rid, cs in calls.items():
+                if rid not in out and any(t in out and plain(line) for line, t in cs):
+                    out.add(rid)
+                    changed = True
+        self._ending = out
+        return out
+
+    def typed_confirm(self):
+        """The map input the program reads as a typed confirmation (D2), or None: an input whose value the program
+        never moves anywhere, only tests against literals (`EVALUATE <input> WHEN <literal>...`, `IF <input> =
+        <literal> [OR <literal>]`, or `WHEN <input> = <literal>...` of an EVALUATE TRUE), where exactly one branch so
+        tested leads to a write (a file WRITE, REWRITE or DELETE, or a job submitted, D4), in one of two shapes:
+        - it PERFORMs a routine that writes, or sets a condition (`SET <name> TO TRUE`) that an `IF <name>` tests
+          before PERFORMing one; and the same EVALUATE tests the input blank (`WHEN SPACES` / `WHEN LOW-VALUES`,
+          alone or with other values) in a branch that writes nothing;
+        - it is a WHEN that does nothing (CONTINUE) while every other branch of its EVALUATE PERFORMs a routine
+          that ends the task (Program.ending_routines: e.g. it sends the screen and RETURNs), and the routine of the
+          EVALUATE PERFORMs a writing routine after it; and some IF or WHEN tests the input blank (`<input> = SPACES
+          [OR LOW-VALUES]`) in a branch that writes nothing.
+        The blank branch is where the program asks for the confirmation when it is left empty. An action-code field
+        (e.g. one letter to delete, another to show) has no such blank branch and is no confirmation.
+        -> {map_field, screen, values (the literals of that branch, in order), literal (the first), lines {from,
+        to}, evidence}; None when no input or several inputs qualify."""
+        inputs = self.screen_inputs()
+        by_fid = {fid: name for name, (_, fid) in inputs.items()}
+        moved = {s[1] for _, s, _ in self.scan.moves if s[0] == "id"}
+        writing = self.writing_routines()
+        performs = [(line, t) for cs in self.performs().values() for line, t in cs]
+
+        def writes_in(arm):
+            return [line for line, t in performs if t in writing and self.scan.in_arm(line, arm)]
+
+        def leads_to_write(arm):
+            lines = writes_in(arm)
+            if not lines:
+                names = {n for line, ns in self.scan.sets if self.scan.in_arm(line, arm) for n in ns}
+                for other, b in self.scan.arms.items():
+                    if b["kind"] == "if" and [x[1] for x in b["conds"][0]] in ([n] for n in names):
+                        lines += writes_in(other)
+            return lines
+
+        def blank_branch(fid, n):
+            """A WHEN of the EVALUATE n on the input that tests it blank and writes nothing."""
+            for (m, br), b in self.scan.arms.items():
+                if m != n or b["kind"] != "when" or not subject(b):
+                    continue
+                f, j = self.scan._ident_in(b["subject"], 0)
+                if f != fid or j != len(b["subject"]):
+                    continue
+                if any(len(c) == 1 and c[0][1] in BLANK for c in b["conds"]) and not leads_to_write((m, br)):
+                    return (m, br)
+            return None
+
+        def blank_test(fid):
+            """An IF or WHEN anywhere testing the input blank (`<input> = SPACES ...`) that writes nothing."""
+            for arm, b in sorted(self.scan.arms.items()):
+                if b["kind"] in ("if", "when") and not subject(b) and len(b["conds"]) == 1 \
+                        and self._blank_tested(b["conds"][0]) == fid and not leads_to_write(arm):
+                    return arm
+            return None
+
+        def body(arm):
+            return {line for line in self.scan.branches if self.scan.in_arm(line, arm)}
+
+        def falls_through(arm):
+            """Shape 2: the WHEN does nothing, every other branch of its EVALUATE ends the task, and the routine of
+            the EVALUATE PERFORMs a writing routine after it: the lines of those PERFORMs."""
+            n = arm[0]
+            mine = body(arm)
+            if any(line in mine for line, _, _ in self.scan.moves) or any(line in mine for line, _ in self.scan.sets) \
+                    or any(line in mine for line, _, _ in self.scan.execs) or any(line in mine for line, _ in performs):
+                return []
+            others = [k for k in self.scan.arms if k[0] == n and k != arm]
+            ending = self.ending_routines()
+            if not others or not all(any(t in ending and (self.scan.branches.get(line) or ())[-1:] == (k,)
+                                         for line, t in performs) for k in others):
+                return []
+            last = max(line for k in [arm, *others] for line in body(k))
+            routine = self.routine_at(last)
+            if routine is None:
+                return []
+            a, b = routine.get("lines") or (0, 0)
+            return [line for line, t in performs if t in writing and last < line <= b
+                    and not any(self.scan.in_arm(line, k) for k in [arm, *others])]
+
+        def subject(b):
+            """The EVALUATE's subject, None for EVALUATE TRUE (each WHEN is then a condition of its own)."""
+            sub = b.get("subject")
+            return None if not sub or [x[1] for x in sub] == ["TRUE"] else sub
+        found = {}
+        for arm, a in self.scan.arms.items():
+            tested = None
+            if a["kind"] == "when" and subject(a):
+                fid, j = self.scan._ident_in(a["subject"], 0)
+                lits = [self._literals(c) for c in a["conds"]]
+                if fid in by_fid and j == len(a["subject"]) and lits and None not in lits:
+                    tested = (fid, [x for x in lits for x in x])
+            elif a["kind"] in ("if", "when") and len(a["conds"]) == 1:
+                tested = self._tested_literals(a["conds"][0])
+            if not tested or tested[0] not in by_fid or tested[0] in moved:
+                continue
+            lines = leads_to_write(arm)
+            blank = blank_branch(tested[0], arm[0]) if a["kind"] == "when" else None
+            if not (lines and blank) and a["kind"] == "when":
+                lines = falls_through(arm)
+                blank = blank_test(tested[0]) if lines else None
+            if lines and blank:
+                found.setdefault(tested[0], []).append((arm, tested[1], lines, blank))
+        if len(found) != 1:
+            return None
+        fid, arms = next(iter(found.items()))
+        if len(arms) != 1:
+            return None
+        arm, values, lines, blank = arms[0]
+        test = sorted(line for line in self.scan.branches if self.scan.in_arm(line, arm) or self.scan.in_arm(line, blank))
+        at = [*test, *lines]
+        ev = [x for line in at for x in (self.routine_at(line) or {}).get("evidence") or []]
+        name = by_fid[fid]
+        return {"map_field": name, "screen": inputs[name][0], "values": values, "literal": values[0],
+                "lines": {"from": min(at), "to": max(at)}, "evidence": list(dict.fromkeys(ev))}
+
+    def _input_test(self, arm, inputs):
+        """D3: the test of one map input an IF / WHEN branch stands for: {field (map field), test: filled} for
+        `<input> NOT = SPACES [AND LOW-VALUES]...` (the input typed, not blank), {field, test: equals, value} for
+        `<input> = <literal>` or `WHEN <literal>` of an EVALUATE on the input; None for anything else (an ELSE, a
+        test of several fields, of a field no input is)."""
+        a = self.scan.arms.get(arm)
+        if a is None or a["kind"] not in ("if", "when") or len(a["conds"]) != 1:
+            return None
+        cond = a["conds"][0]
+        sub = a["subject"] if a["kind"] == "when" else None
+        if sub and [x[1] for x in sub] != ["TRUE"]:
+            f, j = self.scan._ident_in(sub, 0)
+            if f in inputs and j == len(sub) and len(cond) == 1 and cond[0][0] == "lit":
+                return {"field": inputs[f], "test": "equals", "value": cond[0][1]}
+            return None
+        f, j = self.scan._ident_in(cond, 0)
+        if f not in inputs:
+            return None
+        rest = cond[j:]
+        if rest and rest[0][1] == "IS":
+            rest = rest[1:]
+        negated = bool(rest) and rest[0][1] == "NOT"
+        if negated:
+            rest = rest[1:]
+        if not rest or rest[0][1] not in ("=", "EQUAL", "EQUALS"):
+            return None
+        rest = rest[1:]
+        if rest and rest[0][1] == "TO":
+            rest = rest[1:]
+        if negated:
+            words = [x[1] for x in rest]
+            if words and len(words) % 2 == 1 and all(w in BLANK for w in words[0::2]) \
+                    and all(w == "AND" for w in words[1::2]):
+                return {"field": inputs[f], "test": "filled"}
+            return None
+        if len(rest) == 1 and rest[0][0] == "lit":
+            return {"field": inputs[f], "test": "equals", "value": rest[0][1]}
+        return None
+
+    def guarding_inputs(self, line, own=()):
+        """The map inputs (map field names, `own` aside) that the IF / WHEN branches enclosing the statement at `line`
+        test: a check standing there runs only on those inputs' values, a check across fields. The branches of the
+        IF or EVALUATE whose condition starts on `line` (the check's own test, its sibling WHENs) are not counted."""
+        inputs = {fid: name for name, (_, fid) in self.screen_inputs().items()}
+        mine = {n for (n, _), a in self.scan.arms.items() if a["conds"] and a["conds"][0]
+                and a["conds"][0][0][2] == line}
+        out = set()
+        for arm in self.scan.branches.get(line, ()):
+            a = self.scan.arms.get(arm)
+            if a is None or arm[0] in mine:
+                continue
+            sub = a.get("subject") or []
+            toks = [t for c in a["conds"] for t in c] + ([] if [x[1] for x in sub] == ["TRUE"] else list(sub))
+            for j in range(len(toks)):
+                f, _ = self.scan._ident_in(toks, j)
+                if f in inputs and inputs[f] not in own:
+                    out.add(inputs[f])
+        return sorted(out)
+
+    def _cond_test(self, cond, inputs):
+        """One condition on one map input, as a rule's `when` states it: {field, test: filled} (`<input> NOT =
+        SPACES [AND LOW-VALUES]`), {field, test: blank} (`<input> = SPACES [OR LOW-VALUES]`), {field, test: equals,
+        value} (`<input> = <literal>`); None for anything else."""
+        fid = self._blank_tested(cond)
+        if fid in inputs:
+            return {"field": inputs[fid], "test": "blank"}
+        f, j = self.scan._ident_in(cond, 0)
+        if f not in inputs:
+            return None
+        rest = cond[j:]
+        if rest and rest[0][1] == "IS":
+            rest = rest[1:]
+        negated = bool(rest) and rest[0][1] == "NOT"
+        if negated:
+            rest = rest[1:]
+        if not rest or rest[0][1] not in ("=", "EQUAL", "EQUALS"):
+            return None
+        rest = rest[1:]
+        if rest and rest[0][1] == "TO":
+            rest = rest[1:]
+        words = [x[1] for x in rest]
+        if negated:
+            if words and len(words) % 2 == 1 and all(w in BLANK for w in words[0::2]) \
+                    and all(w == "AND" for w in words[1::2]):
+                return {"field": inputs[f], "test": "filled"}
+            return None
+        if len(rest) == 1 and rest[0][0] == "lit":
+            return {"field": inputs[f], "test": "equals", "value": rest[0][1]}
+        return None
+
+    def _mentions_input(self, toks, inputs):
+        return any(self.scan._ident_in(toks, j)[0] in inputs for j in range(len(toks)))
+
+    def guard_conditions(self, line, chained=frozenset(), filled=frozenset()):
+        """See _guards: the conditions alone."""
+        return self._guards(line, frozenset(chained), frozenset(filled), ())[0]
+
+    def guard_inputs(self, line, chained=frozenset(), filled=frozenset()):
+        """The map inputs (map field names) the branches and PERFORM sites guarding the statement at `line` test, as
+        guard_conditions reads them (stated or not)."""
+        return sorted(self._guards(line, frozenset(chained), frozenset(filled), ())[1])
+
+    def _guards(self, line, chained, filled, _seen):
+        """The conditions on the map inputs under which the statement at `line` runs, as a rule's `when` states them
+        (every one holds):
+        - each enclosing IF branch's condition (an ELSE's negated);
+        - each enclosing WHEN of an EVALUATE TRUE, with the WHENs before it negated (it takes its first true WHEN);
+        - a WHEN of an EVALUATE on an input, as that input equal to its literal;
+        - the conditions under which the paragraph holding the statement is PERFORMed: those of its PERFORM sites,
+          which must all give the same ones (a paragraph reached under different conditions: None).
+        The IF or WHEN whose condition starts on `line` is the check's own test, no condition of it; the WHENs
+        before it count negated too, except a WHEN whose condition starts on a line of `chained` (the first lines of
+        the other checks of the same first-failure chain: the program's earlier checks, which the chain orders).
+        `filled`: map inputs the program never receives blank (the design gives them a value when the user leaves them
+        empty, e.g. an update's empty password passed as the store's placeholder): a condition that such an input is
+        filled always holds and is left out; one that it is blank never holds (None: the check never runs so).
+        Branches testing no map input (the key pressed, a flag) are no conditions on the inputs: left out. [] when no
+        branch tests an input; None when one does in a way a `when` cannot state (a test of several inputs, OR over
+        inputs, a comparison other than blank / filled / equal, an equality negated by an ELSE or a later WHEN), or
+        the PERFORM sites disagree: the check then stays the program's (custom)."""
+        inputs = {fid: name for name, (_, fid) in self.screen_inputs().items()}
+        negate = {"filled": "blank", "blank": "filled"}
+        arms = self.scan.arms
+        mine = {(n, b) for (n, b), a in arms.items() if a["kind"] in ("if", "when") and a["conds"]
+                and a["conds"][0] and a["conds"][0][0][2] == line}
+        enclosing = list(self.scan.branches.get(line, ()))
+        for n, b in sorted(mine):               # the line of a WHEN is read before its branch starts
+            if arms[(n, b)]["kind"] == "when":
+                enclosing = [x for x in enclosing if x[0] != n] + [(n, b)]
+        out, mentioned = [], set()
+
+        def note(toks):
+            for j in range(len(toks)):
+                f, _ = self.scan._ident_in(toks, j)
+                if f in inputs:
+                    mentioned.add(inputs[f])
+
+        def add(cond, negated):
+            if not self._mentions_input(cond, inputs):
+                return True
+            note(cond)
+            t = self._cond_test(cond, inputs)
+            if t is None or (negated and t["test"] not in negate):
+                return False
+            t = {**t, "test": negate[t["test"]]} if negated else t
+            if t["field"] in filled and t["test"] in negate:
+                return t["test"] == "filled"    # never blank: filled always holds, blank never does
+            out.append(t)
+            return True
+
+        for arm in enclosing:
+            a = arms.get(arm)
+            if a is None:
+                continue
+            own = arm in mine
+            if a["kind"] in ("if", "else"):
+                if own and a["kind"] == "if":
+                    continue                    # the check's own test
+                if not add(a["conds"][0], a["kind"] == "else"):
+                    return None, mentioned
+                continue
+            n, b = arm
+            sub = a.get("subject") or []
+            if sub and [x[1] for x in sub] != ["TRUE"]:
+                if own or not self._mentions_input(sub, inputs):
+                    continue                    # the check's own WHEN on the input, or a key / flag EVALUATE
+                note(sub)
+                f, j = self.scan._ident_in(sub, 0)
+                if f not in inputs or j != len(sub) or len(a["conds"]) != 1 or len(a["conds"][0]) != 1 \
+                        or a["conds"][0][0][0] != "lit":
+                    return None, mentioned
+                out.append({"field": inputs[f], "test": "equals", "value": a["conds"][0][0][1]})
+                continue
+            for k in range(1, b):               # EVALUATE TRUE: the WHENs before this one did not hold
+                conds = (arms.get((n, k)) or {}).get("conds") or []
+                if own and conds and conds[0] and conds[0][0][2] in chained:
+                    continue                    # an earlier check of the same chain: the chain orders it
+                for cond in conds:
+                    if not add(cond, True):
+                        return None, mentioned
+            if own:
+                continue
+            conds = [c for c in a["conds"] if [x[1] for x in c] != ["OTHER"]]
+            if len(conds) > 1 and any(self._mentions_input(c, inputs) for c in conds):
+                for c in conds:
+                    note(c)
+                return None, mentioned          # WHEN a WHEN b sharing one body: either holds (OR)
+            for cond in conds:
+                if not add(cond, False):
+                    return None, mentioned
+        # the paragraph's PERFORM sites: the conditions it is performed under, the same at every site
+        routine = self.routine_at(line)
+        if routine is not None and routine["id"] not in _seen:
+            sites = [site for calls in self.performs().values() for site, target in calls if target == routine["id"]]
+            if sites:
+                results = [self._guards(site, frozenset(), filled, _seen + (routine["id"],)) for site in sites]
+                for _, m in results:
+                    mentioned |= m
+                found = [f for f, _ in results]
+                if any(f is None for f in found):
+                    return None, mentioned
+                first = sorted(found[0], key=lambda c: json.dumps(c, sort_keys=True))
+                if any(sorted(f, key=lambda c: json.dumps(c, sort_keys=True)) != first for f in found[1:]):
+                    return None, mentioned
+                out = found[0] + out
+        unique = []
+        for c in out:
+            if c not in unique:
+                unique.append(c)
+        return unique, mentioned
+
+    def literal_cases(self, fid):
+        """D3: the literals the program MOVEs into fid (a field it STRINGs into a message) and, when the first of them
+        that the input typed selects is the one the program moves, the case each literal is chosen by, in the
+        program's order (the first case that holds gives the literal). That holds for the WHENs of one EVALUATE (it
+        takes its first true WHEN) and for one IF / ELSE IF chain (each IF in the ELSE of the one before), each MOVE in
+        its own branch testing one map input (Program._input_test) under the same outer branches. Separate IFs do
+        not qualify: there the last true one's MOVE stays. None when no literal is moved there; cases None when they
+        cannot be told from what was typed (another branch shape, separate IFs, two literals in one branch, a value
+        moved from a field). -> {literals, cases, evidence}"""
+        moves = sorted(((text, line) for text, line, explicit in self.lits.get(fid, []) if explicit),
+                       key=lambda m: m[1])
+        if not moves:
+            return None
+        inputs = {f: name for name, (_, f) in self.screen_inputs().items()}
+        routine_ev = lambda line: (self.routine_at(line) or {}).get("evidence") or []   # noqa: E731
+        ev = [x for _, line in moves for x in routine_ev(line)]
+        result = {"literals": list(dict.fromkeys(t for t, _ in moves)), "cases": None,
+                  "evidence": list(dict.fromkeys(ev))}
+        branches = [tuple(self.scan.branches.get(line) or ()) for _, line in moves]
+        if self.into.get(fid) or not all(branches):
+            return result
+        outer = branches[0][:-1]
+        one_evaluate = all(b[:-1] == outer and b[-1][0] == branches[0][-1][0]
+                           and self.scan.arms.get(b[-1], {}).get("kind") == "when" for b in branches) \
+            and len({b[-1] for b in branches}) == len(branches)
+        chain = all(b == outer + tuple((x[-1][0], "else") for x in branches[:i]) + (b[-1],)
+                    and b[-1][1] == "then" for i, b in enumerate(branches))
+        if not (one_evaluate or chain):
+            return result
+        cases = []
+        for (text, line), b in zip(moves, branches):
+            when = self._input_test(b[-1], inputs)
+            if when is None:
+                return result
+            cases.append({"when": when, "literal": text, "evidence": list(dict.fromkeys(routine_ev(line)))})
+        result["cases"] = cases
+        return result
+
     def file_commands(self):
         return [(r, c) for r, c in self.commands
                 if c.get("command") in FILE_COMMANDS and str(c.get("target") or "").startswith("file:")]
@@ -530,14 +1103,17 @@ class Program:
 # ------------------------------------------------------------------------------------------- discovery
 
 class Discovery:
-    def __init__(self, ex, project, force_login=None):
-        """force_login: the program a review chose as the login form (approve.py); None: discovery decides."""
-        self.ex, self.pr, self.force_login = ex, project, force_login
+    def __init__(self, ex, project, force_login=None, batch=None):
+        """force_login: the program a review chose as the login form (approve.py); None: discovery decides.
+        batch: the converted batch project (BatchProject: the programs a job step may run), or None."""
+        self.ex, self.pr, self.force_login, self.batch = ex, project, force_login, batch
         self.progs = {uid: Program(ex, uid) for uid in ex.units}
         # a field the map protects but a program of the map makes typable and reads is an input (with the MOVEs'
         # evidence): computed for every program first, then marked on the screens
-        typable = {(sid, name): ev for p in self.progs.values() for name, ev in p.unprotected().items()
-                   for sid in p.map_screens}
+        typable = {}
+        for p in self.progs.values():
+            for at, ev in p.unprotected().items():
+                typable[at] = sorted(set(typable.get(at, [])) | set(ev))
         for (sid, name), ev in typable.items():
             for f in self.ex.screens[sid].get("fields") or []:
                 if f.get("name") == name:
@@ -558,6 +1134,10 @@ class Discovery:
 
     def header(self, doc):
         return {**HEADER, "document": doc, "model": {"index_id": self.ex.index_id}}
+
+    def typed_confirm(self, uid):
+        """The program's typed confirmation (Program.typed_confirm), for the screen programs only."""
+        return self.progs[uid].typed_confirm() if uid in self.ex.screen_programs else None
 
     # -- which programs a screen program's request runs
     def reached(self, uid):
@@ -729,6 +1309,14 @@ class Discovery:
                 self.left_out.append({"program": uid, "reason": b["reason"], "model_ids": [uid],
                                       "evidence": _ev(b.get("evidence"))})
         kept = [u for u in kept if not any(lo["program"] == u for lo in self.left_out)]
+        # D4: a screen program whose only store command is a WRITEQ TD to the internal reader submits a job
+        self.submitting, self.mixed_submitters = {}, []
+        for uid in kept:
+            subs = self.progs[uid].submissions() if uid in ex.screen_programs else []
+            if subs and not self.effects(uid):
+                self.submitting[uid] = subs
+            elif subs:
+                self.mixed_submitters.append((uid, subs))
         self.paths = self._find_paths()
         records, others = {}, {}
         self.primary = {}
@@ -762,11 +1350,13 @@ class Discovery:
                                     "operations": [], "table_only": True})
         self._keys()
         self._operations(kept)
+        self._submissions()
         self._forms(kept)
         self._messages(kept)
         self._not_available(kept)
         self._entities()
         self._project_records()
+        self._jobs()
         self._auth()
         self._grouping()
 
@@ -798,7 +1388,13 @@ class Discovery:
         """The store a screen program's request is about: the one store (a base store, not through an
         alternate-index path) some command of the request reads, rewrites or deletes by a key a map input reaches.
         A store read through a path, or by a key taken from stored data, is a store the request reaches beside it.
-        None when no store or several stores are so keyed (each store is then a resource of the program)."""
+        Beside that rule: a request that WRITEs one store, only READs the others and fills the written record from
+        its map inputs (an input reaches a field of that record other than its key; e.g. a cross-reference looked up
+        before an add) is about the store it writes; the others are reads of its stores[]. When the typed-key rule
+        names another store (e.g. an inquiry reading a master record by the key typed and writing a history record),
+        the typed key wins and the choice is a question (`own_store_<program>`, self.own_store_asks). None when no
+        store or several stores are so keyed (each store is then a resource of the program)."""
+        bases = {self.base_of(e["store"], e["record"]) for e in effects}
         typed = self.typed_keys(self.progs[uid])
         keyed = set()
         for e in effects:
@@ -807,8 +1403,28 @@ class Discovery:
                 continue
             if self.aliases(e["key"]) & typed:
                 keyed.add(base)
-        bases = {self.base_of(e["store"], e["record"]) for e in effects}
-        return next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
+        by_key = next(iter(keyed)) if len(keyed) == 1 and len(bases) > 1 else None
+        cmds = {}
+        for e in effects:
+            cmds.setdefault(self.base_of(e["store"], e["record"]), set()).add(
+                (e["command"].get("command") or "").upper())
+        written = [b for b, cs in cmds.items() if "WRITE" in cs]
+        by_write = None
+        if len(written) == 1 and len(bases) > 1 and all(cs <= {"READ"} for b, cs in cmds.items() if b != written[0]):
+            w = [e for e in effects if self.base_of(e["store"], e["record"]) == written[0]
+                 and (e["command"].get("command") or "").upper() == "WRITE"]
+            fed = set()
+            for e in w:
+                fields = self.ex.all_fields(e["record"]) | {e["record"]} if e["record"] else set()
+                fed |= (fields & typed) - self.aliases(e["key"] or "") - {e["record"]}
+            if fed:
+                by_write = written[0]   # an add that looks other records up first: they are its stores[] reads
+        if by_write and by_key and by_write != by_key:
+            if not hasattr(self, "own_store_asks"):
+                self.own_store_asks = []
+            self.own_store_asks.append((uid, by_key, by_write, effects))
+            return by_key
+        return by_write or by_key
 
     def stores_of(self, uid):
         """An operation's stores[]: every file command of the units one request of uid runs, per (store, access):
@@ -973,25 +1589,46 @@ class Discovery:
                 for_update = any(e["command"]["command"] == "READ" and (e["command"].get("options") or {}).get("UPDATE")
                                  for e in es)
                 kinds = {}  # kind -> None (the rule holds) or why it is only proposed
+                base = {}   # kind -> the operation's name before the program is added to it (else the kind)
+                allocated = {k: ev for u in self.reached(uid) for k, ev in self.progs[u].allocated_keys().items()
+                             if k[0] in {e["store"] for e in es}}
+                alloc_keys = {k for _, k in allocated}
+                # the browse of a key allocation (HIGH-VALUES, READPREV, ENDBR, then WRITE by the key + 1) is no list
+                browse = [e for e in es if e["command"]["command"] in BROWSE
+                          and not (e["command"]["command"] in ("STARTBR", "READPREV") and e["key"] in alloc_keys)]
+                writes_beside = sorted({e["store"] for e in effs if e["command"]["command"] == "WRITE"
+                                        and self.base_of(e["store"], e["record"]) != r["store"]})
                 if login_prog == uid and r["store"] == self.login["store"]:
                     kinds["action"] = None
+                    base["action"] = SIGN_ON
                 else:
-                    if cmds & BROWSE:
+                    if browse:
                         kinds["list"] = None if self._selects(self.progs[uid]) else (
                             "it browses the store but its screen has no repeated rows with an input to select one")
                     if "WRITE" in cmds:
                         kinds["create"] = None
                     if "READ" in cmds:
                         kinds["read"] = None
-                    if "REWRITE" in cmds:
+                    if "REWRITE" in cmds and for_update and writes_beside:
+                        kinds["action"] = (f"it rewrites the record it read for update and, in the same request, "
+                                           f"writes a new record of {', '.join(writes_beside)}: an action (e.g. a "
+                                           f"payment recorded as a new record) rather than an update of the record")
+                        base["action"] = "action"
+                    elif "REWRITE" in cmds:
                         kinds["update"] = None if for_update else "it rewrites with no READ UPDATE before"
                     if "DELETE" in cmds:
                         kinds["delete"] = None
                 for kind in sorted(kinds, key=KIND_ORDER.index):
-                    op = self._operation(r, uid, kind, es)
+                    op = self._operation(r, uid, kind, es, base.get(kind, kind))
                     op["_why"] = kinds[kind]
                     if kinds[kind]:
                         op["decided_by"] = "discovery-proposal"
+                    if kind == "create":
+                        mine = {k: ev for k, ev in allocated.items() if k[0] == r["store"] or
+                                self.base_of(k[0], r["record"]) == r["store"]}
+                        op["key_from"] = "allocated" if mine else "request"
+                        if mine:
+                            op["evidence"] = _ev([*op["evidence"], *(x for ev in mine.values() for x in ev)])
                     r["operations"].append(op)
         for r in self.resources:
             taken = set()
@@ -1013,14 +1650,17 @@ class Discovery:
                         return True
         return False
 
-    def _operation(self, r, uid, kind, es):
+    def _operation(self, r, uid, kind, es, base):
         p = self.progs[uid]
         units = sorted({e["unit"] for e in es})
         ev = []
         for e in es:
             ev += e["command"].get("evidence") or []
+        confirm = self.typed_confirm(uid)
+        if confirm:
+            ev += confirm["evidence"]
         ambiguous = []
-        op = {"_base": SIGN_ON if kind == "action" else kind, "name": None, "kind": kind, "program": uid,
+        op = {"_base": base, "name": None, "kind": kind, "program": uid,
               "request": self._request(p, r, ambiguous), "_ambiguous": ambiguous, "conversation": None,
               "model_ids": sorted({uid, r["store"], *units, *(e["store"] for e in es)}), "evidence": _ev(ev),
               "stores": self.stores_of(uid), "decided_by": "discovery"}
@@ -1029,7 +1669,8 @@ class Discovery:
         return op
 
     def _request(self, p, r, ambiguous=None):
-        """One request field per map input outside the repeated rows: the record field the input is moved to (or
+        """One request field per map input outside the repeated rows (a typed confirmation aside, D2: the
+        conversation types its literal): the record field the input is moved to (or
         the resource key when it reaches the key a command on the resource's own store reads by, or a path's key
         field when it reaches the key a command through that path reads by), else null. An input reaching keys
         that stand for different fields is null and listed in `ambiguous` [(index, name, fields)] (a question)."""
@@ -1047,9 +1688,10 @@ class Discovery:
             for a in self.aliases(k) - {k}:
                 stands.setdefault(a, set()).update(stands[k])
         repeated = self._repeated_names(p)
+        confirm = self.typed_confirm(getattr(p, "id", None))
         out, taken = [], set()
         for name, (sid, fid) in sorted(p.screen_inputs().items(), key=lambda kv: self._pos(kv[1][0], kv[0])):
-            if name in repeated:
+            if name in repeated or (confirm and (sid, name) == (confirm["screen"], confirm["map_field"])):
                 continue
             reached = p.reaches(fid)
             field = sorted(f for f in reached if f in rfields and f != r["record"])
@@ -1076,6 +1718,136 @@ class Discovery:
                     out |= set(col.get("names") or [])
         return out
 
+    # -- job submission (D4)
+    def _submissions(self):
+        """Per program whose only store command is a WRITEQ TD to the internal reader: the action `submit` on a
+        resource `jobs` whose store is the queue (one resource per queue; no key and no table: a submission is never
+        read back by key, the job runner gives it an opaque id), naming its job (jobs[], completed by _jobs)."""
+        self.job_res, self.jobs = [], []
+        taken = {r["name"] for r in self.resources}
+        names = set()
+        for uid, subs in sorted(self.submitting.items()):
+            p = self.progs[uid]
+            queue = subs[0][2]
+            area = ((subs[0][1].get("options") or {}).get("FROM") or {}).get("field") or uid
+            r = next((x for x in self.job_res if x["store"] == f"queue:{queue}"), None)
+            if r is None:
+                r = {"name": unique("jobs", taken), "store": f"queue:{queue}", "record": area, "key": None,
+                     "effects": [], "operations": [], "key_question": None}
+                self.job_res.append(r)
+            job = unique(name_of(p.name), names)
+            ev = [x for _, c, _ in subs for x in c.get("evidence") or []]
+            confirm = self.typed_confirm(uid)
+            if confirm:
+                ev += confirm["evidence"]
+            r["operations"].append({"_base": "submit", "name": None, "kind": "action", "job": job, "program": uid,
+                                    "request": self._request(p, r), "conversation": None,
+                                    "model_ids": sorted({uid, r["store"]}), "evidence": _ev(ev), "stores": [],
+                                    "decided_by": "discovery"})
+            self.jobs.append({"name": job, "queue": queue, "_program": uid, "_subs": subs, "_area": area})
+        for r in self.job_res:
+            taken_ops = set()
+            for o in r["operations"]:
+                name = "submit" if len(r["operations"]) == 1 else f"submit_{name_of(self.progs[o['program']].name)}"
+                o["name"] = unique(name, taken_ops)
+        for uid, subs in self.mixed_submitters:
+            self.ask(f"submit_{name_of(self.progs[uid].name)}", "other", "resources.json", "",
+                     f"{uid} writes job lines to the internal reader ({', '.join(sorted({q for _, _, q in subs}))}) "
+                     f"and also acts on files in the same request: the design models a submission only for a "
+                     f"program whose only store command is the WRITEQ TD. Its file operations are drafted; the "
+                     f"submission is not (the TD records are kept as any other queue's).", {"submission": None},
+                     [uid], [x for _, c, _ in subs for x in c.get("evidence") or []])
+
+    def _jobs(self):
+        """jobs[]: per submitting program, the job it writes. The template is the record whose VALUE lines the
+        WRITEQ takes its records from (jobs.template_record); the procedures are the model's definitions.proc the
+        template's EXEC PROC= calls (nested ones too), their statements as the model gives them; each program step
+        runs a program of the converted batch project, a utility of the runner's subset, or is refused (a question);
+        each data set binds an online store when its name is the dataset of that store's file definition (a store
+        with a table, or a path of one), else the catalog (a question when a file definition names it but its store
+        has no table, or when its name keeps a symbol with no value)."""
+        tables = {e["store"] for e in self.entities} | {pa["store"] for e in self.entities
+                                                         for pa in e.get("paths") or []}
+        procs = (self.ex.root.get("definitions") or {}).get("proc") or {}
+        by_dsn = {}
+        for name, d in ((self.ex.root.get("definitions") or {}).get("file") or {}).items():
+            ds = (d.get("attributes") or {}).get("dataset")
+            if ds:
+                by_dsn.setdefault(ds.upper(), []).append(f"file:{name}")
+        programs = self.batch.programs if self.batch is not None else None
+        out, asked_readers = [], set()
+        for i, j in enumerate(self.jobs):
+            uid, area = j["_program"], j["_area"]
+            p = self.progs[uid]
+            ev = [x for _, c, _ in j["_subs"] for x in c.get("evidence") or []]
+            record, chain = jcl.template_record(self.ex, p, area)
+            entry = {"name": j["name"], "queue": j["queue"], "template": {"model_ids": [area], "evidence": _ev(ev)},
+                     "procs": [], "steps": [], "datasets": [], "model_ids": [uid, f"queue:{j['queue']}"],
+                     "evidence": _ev(ev)}
+            out.append(entry)
+            if record is None:
+                self.ask(f"job_{j['name']}_template", "other", "resources.json", f"/jobs/{i}/template",
+                         f"{uid} writes the records of {area} to the internal reader ({j['queue']}), but no record "
+                         f"of its storage holds the job's lines (VALUE clauses) it moves there: the job is built "
+                         f"at run time and its procedures, steps and data sets are not known to the design.",
+                         {"template": None}, [uid, area], ev)
+                continue
+            t_ev = [*(self.ex.fields[record].get("evidence") or []),
+                    *(x for _, f, _ in self.ex.leaves(record) for x in f.get("evidence") or [])]
+            entry["template"] = {"model_ids": list(dict.fromkeys([record, *chain, area])),
+                                 "evidence": _ev([*t_ev, *ev])}
+            if j["queue"] not in self.ex.submission_queues()[0] and j["queue"] not in asked_readers:
+                asked_readers.add(j["queue"])
+                card, c_ev = jcl.job_card(self.ex, p, area)
+                dd = ((self.ex.root["definitions"]["queue"][j["queue"]].get("attributes") or {}).get("ddname")
+                      or "no DD")
+                self.ask(f"internal_reader_{name_of(j['queue'])}", "other", "resources.json", f"/jobs/{i}/queue",
+                         f"Is the extrapartition queue {j['queue']} (DD {dd}) the internal reader? No JCL member of "
+                         f"the model writes that DD SYSOUT=(class,INTRDR), but {uid} writes a job to it: its first "
+                         f"line is a JOB statement ({card!r}). Proposed: yes, what {uid} writes there is submitted "
+                         f"as a job. If it is not, the design cannot model what {uid} writes there.",
+                         {"queue": j["queue"], "internal_reader": True},
+                         [uid, f"queue:{j['queue']}", record], [*c_ev, *ev])
+            length = (self.ex.fields.get(area) or {}).get("length") or 80
+            stmts = jcl.read_jcl(jcl.template_lines(self.ex, record, length))
+            odd = sorted({s["kind"] for s in stmts} - {"job", "jcllib", "exec", "dd", "eof", "null"})
+            if odd:
+                self.ask(f"job_{j['name']}_template", "other", "resources.json", f"/jobs/{i}/template",
+                         f"The job {uid} submits holds JCL statements outside the job runner's subset "
+                         f"({', '.join(odd)}): the runner ends the job with a JCL error naming them.",
+                         {"template": "refused"}, [uid, record], t_ev)
+            used = []
+            steps = jcl.expand(stmts, procs, evidence=t_ev, used=used)
+            entry["procs"] = [{"name": n, "statements": procs[n].get("statements") or [],
+                               "evidence": _ev(procs[n].get("evidence"))} for n in used]
+            entry["model_ids"] += [f"proc:{n}" for n in used]
+            for k, st in enumerate(steps):
+                run, why = jcl.step_run(st, programs)
+                entry["steps"].append({"name": st["name"], "run": run})
+                if why:
+                    self.ask(f"job_{j['name']}_step_{k + 1}", "other", "resources.json", f"/jobs/{i}/steps/{k}/run",
+                             f"Step {st['name']} of the job {j['name']} (submitted by {uid}) runs "
+                             f"{st['pgm'] or 'no program'}: {why}. What does it run? `program:<name>` (a program "
+                             f"of the converted batch project), `utility:repro`, `utility:sort`, or "
+                             f"`refused:<reason>` (the job runner then ends the job with a JCL error naming it).",
+                             run, [uid, *(f"proc:{n}" for n in used)], st["evidence"] or t_ev)
+            for k, (dsn, _, why, dev) in enumerate(jcl.datasets(steps)):
+                stores = by_dsn.get(dsn.upper(), [])
+                bound = [x for x in stores if x in tables]
+                bind = f"store:{bound[0]}" if why is None and len(bound) == 1 else "catalog"
+                entry["datasets"].append({"dsn": dsn, "bind": bind, "evidence": _ev(dev or t_ev)})
+                if why or (stores and len(bound) != 1):
+                    reason = why or (f"the online file definition of {', '.join(stores)} names it, but "
+                                     + ("that store has no table in the design" if not bound else
+                                        f"several stores with a table do ({', '.join(bound)})"))
+                    self.ask(f"job_{j['name']}_dataset_{k + 1}", "other", "resources.json",
+                             f"/jobs/{i}/datasets/{k}/bind",
+                             f"The data set {dsn} of the job {j['name']} (submitted by {uid}): {reason}. Is it a "
+                             f"catalog data set (loaded by the data loader before the job reads it) or "
+                             f"`store:<store>` (the table of an online store)?", "catalog",
+                             [uid, *bound, *(f"proc:{n}" for n in used)], dev or t_ev)
+        self.jobs = out
+
     # -- forms
     def _forms(self, kept):
         self.forms = []
@@ -1083,7 +1855,7 @@ class Discovery:
         self.form_of = {}  # program -> [form names]
         for uid in kept:
             p = self.progs[uid]
-            res = [r for r in self.resources if any(o["program"] == uid for o in r["operations"])]
+            res = [r for r in self.resources + self.job_res if any(o["program"] == uid for o in r["operations"])]
             groups = [(r, [o for o in r["operations"] if o["program"] == uid]) for r in res] or [(None, [])]
             for r, ops in groups:
                 base = name_of(p.name) if len(groups) == 1 else f"{name_of(p.name)}_{r['name']}"
@@ -1100,6 +1872,7 @@ class Discovery:
         screens = p.map_screens
         fields, lists, rules = [], [], []
         taken = set()
+        confirm = self.typed_confirm(p.id)
         for sid in screens:
             s = self.ex.screens[sid]
             repeated = {n for rep in s.get("repeats") or [] for c in _columns(rep) for n in c["names"]}
@@ -1107,6 +1880,8 @@ class Discovery:
             for f in s.get("fields") or []:
                 if not f.get("name") or f["name"] in repeated:
                     continue
+                if confirm and (sid, f["name"]) == (confirm["screen"], confirm["map_field"]):
+                    continue        # a typed confirmation (D2): the client confirms, the conversation types it
                 field_name = name_of(f["name"])
                 if field_name in taken and any(x["name"] == field_name and x["screen"] == sid for x in fields):
                     continue
@@ -1202,7 +1977,9 @@ class Discovery:
         out = [{"field": field_name, "kind": "length", "params": {"max": f["length"]}, "message": None, **cite}]
         attrs = set(f.get("attrb") or []) | {str(v).upper() for v in (f.get("validn") or [])}
         if "NUM" in attrs:
-            out.append({"field": field_name, "kind": "numeric", "params": {}, "message": None, **cite})
+            # NUM limits what is keyed, it asks for nothing (MUSTENTER / MUSTFILL do): a blank field passes
+            out.append({"field": field_name, "kind": "numeric", "params": {"allow_blank": True}, "message": None,
+                        **cite})
         if attrs & {"MUSTENTER", "MUSTFILL"}:
             out.append({"field": field_name, "kind": "required", "params": {}, "message": None, **cite})
         return out
@@ -1222,13 +1999,13 @@ class Discovery:
             if aid in seen or not re.match(r"^(ENTER|CLEAR|PF([1-9]|1[0-9]|2[0-4])|PA[1-3])$", aid):
                 continue
             seen.add(aid)
-            keys.append({"aid": aid, "label": legend.get(aid, (aid,))[0], "does": "submit", "target": None,
+            keys.append({"aid": aid, **key_label(legend, aid), "does": "submit", "target": None,
                          "model_ids": [p.id], "evidence": _ev(ev or p.u.get("evidence"))})
         if "ENTER" not in seen:
             # the program tests other keys only: ENTER (the key a map is sent with) takes its default path
             receive = [c for _, c in p.commands if c.get("command") == "RECEIVE MAP"]
             if receive:
-                keys.insert(0, {"aid": "ENTER", "label": legend.get("ENTER", ("ENTER",))[0], "does": "submit",
+                keys.insert(0, {"aid": "ENTER", **key_label(legend, "ENTER"), "does": "submit",
                                 "target": None, "model_ids": [p.id], "evidence": _ev(receive[0].get("evidence"))})
         return keys
 
@@ -1358,17 +2135,22 @@ class Discovery:
                     words = re.sub(r"\{[^}]*\}", "", text) if text in strings.get(target, ()) else text
                     if re.search(r"[A-Za-z]", words) and (text, target) not in [(f[0], f[1]) for f in found]:
                         found.append((text, target, line))
-            refs = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"] if o["program"] == uid]
+            refs = [f"{r['name']}.{o['name']}" for r in self.resources + self.job_res for o in r["operations"]
+                    if o["program"] == uid]
             forms = [] if refs else self.form_of.get(uid, [])
+            confirm = self.typed_confirm(uid)
             for text, target, line in sorted(found, key=lambda f: f[2]):
                 r = p.routine_at(line)
-                self.messages.append({
+                msg = {
                     "id": unique(f"{name_of(p.name)}_{len([m for m in self.messages if m['program'] == uid]) + 1}", ids),
                     "text": text, "program": uid, "field": target,
                     "map_fields": sorted({outs[o][1]["name"] for o in p.reaches(target) & set(outs)}),
                     "condition": None, "operations": refs,
                     "forms": forms, "model_ids": [r["id"]] if r else [uid],
-                    "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery-proposal"})
+                    "evidence": _ev((r or p.u).get("evidence")), "decided_by": "discovery-proposal"}
+                self.messages.append(msg)
+                if confirm and text in strings.get(target, ()):
+                    self._message_values(p, msg, len(self.messages) - 1)
             mine = [i for i, m in enumerate(self.messages) if m["program"] == uid]
             if mine:
                 self.ask(f"messages_{name_of(p.name)}", "condition", "resources.json", f"/messages/{mine[0]}",
@@ -1378,6 +2160,32 @@ class Discovery:
                          f"re-attach each one, and give its condition.",
                          {"messages": [self.messages[i]["id"] for i in mine], "operations": refs, "forms": forms},
                          [uid], [x for i in mine for x in self.messages[i]["evidence"]])
+
+    def _message_values(self, p, msg, i):
+        """D3: for a message a program with a typed confirmation STRINGs a field into (`{NAME}`), the literal each
+        NAME takes, chosen by the input typed (Program.literal_cases): `message_values` [{placeholder, cases[] {when
+        {field, test: filled | equals, value?}, literal, evidence}, model_ids, evidence}], the client showing the
+        program's words in its confirm dialog. Literals the input typed does not choose are a question (proposal:
+        no client text, the message comes back as the program shows it), never dropped silently."""
+        values = []
+        for name in dict.fromkeys(re.findall(r"\{([^{}]+)\}", msg["text"])):
+            fid = p.resolve(name.upper(), [])
+            lc = p.literal_cases(fid) if fid else None
+            if lc is None:
+                continue
+            if lc["cases"] is None:
+                self.ask(f"message_values_{msg['id']}", "other", "resources.json", f"/messages/{i}",
+                         f"{p.id} puts {name} into the message {msg['text']!r}; it moves "
+                         f"{', '.join(repr(x) for x in lc['literals'])} there, but not each in a branch of its own "
+                         f"testing one input, so the literal cannot be chosen from what was typed: no client text "
+                         f"for it, the message comes back as the program shows it.",
+                         {"placeholder": name, "literals": lc["literals"], "cases": None}, [p.id, fid],
+                         lc["evidence"])
+                continue
+            values.append({"placeholder": name, "cases": lc["cases"], "model_ids": [fid],
+                           "evidence": _ev(lc["evidence"])})
+        if values:
+            msg["message_values"] = values
 
     # -- programs with blockers
     def _not_available(self, kept):
@@ -1394,7 +2202,7 @@ class Discovery:
                                                    for opt, label, target, ev in o["options"]],
                                        "model_ids": o["model_ids"], "evidence": o["evidence"]})
         for unit, bs in sorted(self.blockers.items()):
-            ops = [f"{r['name']}.{o['name']}" for r in self.resources for o in r["operations"]
+            ops = [f"{r['name']}.{o['name']}" for r in self.resources + self.job_res for o in r["operations"]
                    if unit in o["model_ids"]]
             forms = [f["name"] for f in self.forms if unit in f["programs"]]
             if not ops and not forms:
@@ -1824,7 +2632,10 @@ class Discovery:
     def _grouping(self):
         login = self.login["program"] if self.login else None
         for r in self.resources:
-            programs = sorted({o["program"] for o in r["operations"]} - {login})
+            # a program running an action on the resource (a sign-on, a payment: no plain CRUD step) keeps its own
+            # page, as the login does
+            acting = {o["program"] for o in r["operations"] if o["kind"] == "action"}
+            programs = sorted({o["program"] for o in r["operations"]} - {login} - acting)
             if len(programs) > 1:
                 i = next(k for k, f in enumerate(self.forms) if f["resource"] == r["name"] and f["kind"] != "login")
                 self.ask(f"merge_{r['name']}_forms", "grouping", "screens.json", f"/forms/{i}",
@@ -1870,6 +2681,12 @@ class Discovery:
                          f"The commands on {r['store']} name no key field inside the record {r['record']}"
                          + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
                          r["key"], [r["store"], r["record"]], ev)
+        for r in self.job_res:
+            ops = sorted(r["operations"], key=lambda o: o["name"])
+            resources.append({"name": r["name"], "store": r["store"], "record": r["record"], "key": None,
+                              "operations": [{k: v for k, v in o.items() if not k.startswith("_")} for o in ops],
+                              "model_ids": sorted({r["store"], r["record"]}),
+                              "evidence": _ev([x for o in ops for x in o["evidence"]]), "decided_by": "discovery"})
         for k, r in enumerate(self.table_only):
             if r["key_question"] is not None:
                 inside, lengths, ev = r["key_question"]
@@ -1880,6 +2697,30 @@ class Discovery:
                          f"resource of its own) name no key field inside the record {r['record']}"
                          + (f" (keys of {lengths} bytes)" if lengths else "") + ": which field is the key?",
                          r["key"], [r["store"], r["record"]], ev)
+        for uid, by_key, by_write, effs in getattr(self, "own_store_asks", []):
+            self.ask(f"own_store_{name_of(self.progs[uid].name)}", "other", "resources.json", "",
+                     f"{uid} reads {by_key} by a key a map input reaches, and in the same request WRITEs {by_write} "
+                     f"from its inputs while it only READs the other stores: is its request about {by_key} (its "
+                     f"operations on {by_key}, the WRITE of {by_write} in their stores[]), or about {by_write} (a "
+                     f"create, the reads in its stores[])? Drafted on {by_key}; answer {{own_store: {by_write}}} to "
+                     f"re-run discovery with the other choice.", {"own_store": by_key}, [uid, by_key, by_write],
+                     [x for e in effs for x in e["command"].get("evidence") or []])
+        for uid in sorted(self.progs):
+            prog = self.progs[uid]
+            pieces = prog.commarea_pieces()
+            if len(pieces) >= 2 and prog.commarea_layout() is None:
+                rets = [x for _, c in prog.commands if c.get("command") == "RETURN"
+                        and ((c.get("options") or {}).get("COMMAREA") or {}).get("field") for x in c.get("evidence") or []]
+                lines = [line for line, (src, _), targets in prog.scan.slices
+                         if src in pieces or any(t in pieces for t, _ in targets)]
+                ev = [x for line in lines for x in (prog.routine_at(line) or {}).get("evidence") or []] + rets
+                self.ask(f"commarea_{name_of(prog.name)}", "other", "resources.json", "",
+                         f"{uid} reads its COMMAREA in pieces into {', '.join(pieces)}, but what it returns is not "
+                         f"built from the same items at the same places (or a start or length is not a number or "
+                         f"LENGTH OF): no COMMAREA layout is drafted, so the backend does not start while an "
+                         f"operation names its COMMAREA fields. Proposed: leave it so (correct the program or the "
+                         f"model, then re-run discovery).", {"commarea": None, "program": uid},
+                         [uid, *pieces], ev or prog.u.get("evidence"))
         for i, n in enumerate(self.not_available):
             self.ask(f"not_available_{name_of(n['program'].split(':', 1)[-1])}", "other", "resources.json",
                      f"/not_available/{i}",
@@ -1914,6 +2755,11 @@ class Discovery:
             untitled = f.pop("_untitled", False)
             title_from = (f"its screens show no title, so the title {f['title']!r} is proposed from what the form is "
                           f"(a map name is never shown to users)" if untitled else "its title is the screen's")
+            unlabelled = [k["aid"] for k in f["keys"] if k.pop("_proposed", False)]
+            if unlabelled:
+                title_from += (f"; its screens show no legend for {', '.join(unlabelled)}, so their labels are action "
+                               f"words proposed from what they do (a key's own name is never shown: the web form has "
+                               f"no function keys)")
             self.ask(f"name_form_{f['name']}", "name", "screens.json", f"/forms/{i}",
                      f"Form {f['name']} ({', '.join(f['programs'])}): its name and field labels are taken from the "
                      f"program and the map (labels without their trailing ':'), {title_from}, and every key only "
@@ -1926,7 +2772,7 @@ class Discovery:
             "resources.json": {**self.header("resources"), "resources": resources, "messages": self.messages,
                                "left_out": self.left_out, "not_available": self.not_available,
                                "transactions": self.transactions(), "queues": self.queues(),
-                               "commareas": self.commareas()},
+                               "commareas": self.commareas(), **({"jobs": self.jobs} if self.jobs else {})},
             "entities.json": {**self.header("entities"), "entities": self.entities},
             "screens.json": {**self.header("screens"), "forms": self.forms},
             "auth.json": {**self.header("auth"), **self.auth},
@@ -1945,10 +2791,25 @@ def _app_name(folder, source_root):
     return "application"
 
 
+# the action word a key's label is proposed as when its screens show no legend for it: discovery drafts every key as
+# `submit`, so it continues the conversation (P22: the web form has buttons, not function keys, so a key's own name is
+# never its label); the form's name question says so and the judgment or the review gives the label of what it does
+PROPOSED_LABEL = "Continue"
+
+
+def key_label(legend, aid):
+    """{label} of a key from its screens' legend, else {label: PROPOSED_LABEL, _proposed: True}."""
+    if aid in legend:
+        return {"label": legend[aid][0]}
+    return {"label": PROPOSED_LABEL, "_proposed": True}
+
+
 def key_legend(text):
     """[(aid, label)] of a map's key legend text (`ENTER=Sign-on  F3=Exit  PA1=Cancel`): `F<n>` is `PF<n>`."""
     out = []
-    for aid, label in re.findall(r"\b(ENTER|CLEAR|PA[1-3]|P?F\d{1,2})=([A-Za-z][\w-]*(?: [A-Za-z][\w-]*)*)", text):
+    key = r"(?:ENTER|CLEAR|PA[1-3]|P?F\d{1,2})"
+    # a label is the words after `=` up to the next key's `<key>=` (`F3=Exit F7=Backward`: Exit, then Backward)
+    for aid, label in re.findall(rf"\b({key})=([A-Za-z][\w-]*(?: (?!{key}=)[A-Za-z][\w-]*)*)", text):
         if re.match(r"^F\d+$", aid):
             aid = "P" + aid
         out.append((aid, label.strip()))
@@ -2007,6 +2868,54 @@ class EvidenceError(Exception):
     pass
 
 
+def given_message_values(prog, text, value):
+    """D3 values an answer gives for a message of `prog` (a judgment answer's message, or a review's answer to its
+    `message_values_<message>` question): [{placeholder, cases[] {when {field, test, value?}, literal, evidence}}] or
+    one such object. -> (the values as the documents hold them, with model_ids and evidence, or None; [(where,
+    problem)]): each placeholder a {NAME} of the text, each case's field an input map field of the program's screens,
+    `test` filled or equals (`value` with equals only), a literal and evidence."""
+    items = [value] if isinstance(value, dict) else value
+    if not isinstance(items, list) or not items:
+        return None, [("", "is a list of {placeholder, cases[] {when {field, test, value?}, literal, evidence}}")]
+    holes = set(re.findall(r"\{([^{}]+)\}", text))
+    inputs = set(prog.screen_inputs())
+    out, problems = [], []
+    for k, v in enumerate(items):
+        w = f"/{k}"
+        if not isinstance(v, dict) or v.get("placeholder") not in holes:
+            problems.append((w + "/placeholder", f"names no {{NAME}} of {text!r}"))
+            continue
+        cases = v.get("cases")
+        if not isinstance(cases, list) or not cases:
+            problems.append((w + "/cases", "gives no cases (the literal chosen by the input typed)"))
+            continue
+        ev = []
+        for n, c in enumerate(cases):
+            cw = f"{w}/cases/{n}"
+            when = c.get("when") if isinstance(c, dict) else None
+            if not isinstance(when, dict) or set(when) - {"field", "test", "value"}:
+                problems.append((cw + "/when", "is {field, test, value?}"))
+                continue
+            if when.get("field") not in inputs:
+                problems.append((cw + "/when/field", f"{when.get('field')} is no input field of {prog.id}'s screens"))
+            if when.get("test") not in ("filled", "equals"):
+                problems.append((cw + "/when/test", f"{when.get('test')!r} is not filled or equals"))
+            if (when.get("test") == "equals") != isinstance(when.get("value"), str):
+                problems.append((cw + "/when/value", "a value with equals, and only with it"))
+            if not isinstance(c.get("literal"), str):
+                problems.append((cw + "/literal", "is not a text"))
+            if not isinstance(c.get("evidence"), list) or not c["evidence"] \
+                    or not all(isinstance(x, str) and validate.EVIDENCE.match(x) for x in c["evidence"]):
+                problems.append((cw + "/evidence", "cites no evidence"))
+            else:
+                ev += c["evidence"]
+        out.append({"placeholder": v["placeholder"],
+                    "cases": [{"when": c["when"], "literal": c.get("literal"), "evidence": c.get("evidence")}
+                              for c in cases if isinstance(c, dict)],
+                    "model_ids": [prog.id], "evidence": list(dict.fromkeys(ev))})
+    return (None if problems else out), problems
+
+
 def _ev(ids):
     """The evidence ids, once each, in order. A malformed id, or none at all where the contract needs one, is an
     error (the model export is not as codemap writes it): never dropped silently."""
@@ -2026,6 +2935,9 @@ def main(argv=None):
     ap.add_argument("--model", help="the codemap model export folder")
     ap.add_argument("--project", help="the converted project's package folder (handlers.py, screen_layouts.py)")
     ap.add_argument("--design", help="the design folder; drafts go to <design>/draft")
+    ap.add_argument("--batch-project", help="the converted batch project's package folder (batch.py and its "
+                    "PROGRAMS: the programs a submitted job's steps may run); without it every program step is "
+                    "refused, with a question")
     args = ap.parse_args(argv)
     missing = [f"--{k}" for k in ("model", "project", "design") if not getattr(args, k)]
     if missing:
@@ -2051,10 +2963,11 @@ def main(argv=None):
     try:
         ex = Export(args.model)
         pr = Project(args.project)
+        batch = BatchProject(args.batch_project) if args.batch_project else None
     except InputError as e:
         print(f"{e.what}: {e}")
         return 2
-    d = Discovery(ex, pr)
+    d = Discovery(ex, pr, batch=batch)
     try:
         d.run()
         docs = d.documents()

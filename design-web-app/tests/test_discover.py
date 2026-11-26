@@ -1,11 +1,12 @@
 """discover.py: the drafts and decisions.json from a codemap export and its converted project.
 
 Fixtures (checked in, small):
-- tests/fixtures/carddemo: a 0.7 export of converted/carddemo-screens-src made with codemap-java feat/web-slice2
-  (per-file `recoverable`, the CSD's DESCRIPTION), trimmed to the slice-1 programs (sign-on, admin menu, the regular
-  users' menu, the four user programs), the slice-2 programs (account view and update, card list, view and update),
-  COTRN02C (the one program reading the card cross-reference by its own key as well as through the account path)
-  and CSUTLDTC (called by the account update), with their copybooks and maps. project-full/ holds the converted
+- tests/fixtures/carddemo: a 0.7 export of converted/carddemo-screens-src plus CardDemo's app/jcl and app/proc made
+  with codemap-java feat/web-slice3 (per-file `recoverable`, the CSD's DESCRIPTION, the CSD's TD queues, the JCL
+  jobs and procedures as definitions.job / definitions.proc): every program of that source (the slice-1 programs:
+  sign-on, admin menu, the regular users' menu, the four user programs; the slice-2 programs: account view and
+  update, card list, view and update; slice 3's transaction list, view and add, bill payment and reports; CSUTLDTC,
+  called by the account update), with the copybooks they use and their maps. project-full/ holds the converted
   project's handlers.py and screen_layouts.py (read as text); project/ is the same with PROGRAMS limited to the
   programs whose judgment answers are saved (tests/fixtures/answers/carddemo): the others are left out, as discovery
   leaves out a program the converted project lacks.
@@ -28,6 +29,7 @@ import pytest
 SKILL = Path(__file__).resolve().parents[1]
 FIX = SKILL / "tests" / "fixtures"
 CARDDEMO, ORDERS, ORDERS_LIST = FIX / "carddemo", FIX / "orders", FIX / "orders-list"
+BATCH = CARDDEMO / "batch"          # the converted batch project's batch.py (its PROGRAMS), read as text
 TX_PATHS = FIX / "txseries-paths"
 sys.path.insert(0, str(SKILL / "scripts"))
 import discover  # noqa: E402
@@ -36,10 +38,10 @@ import validate  # noqa: E402
 NOT_BUILT = "family not built yet: deferred until client code shows it is used"
 
 
-def run(app, tmp, capsys, model=None, project=None):
+def run(app, tmp, capsys, model=None, project=None, batch=None):
     design = tmp / "design"
     code = discover.main(["--model", str(model or app / "model"), "--project", str(project or app / "project"),
-                          "--design", str(design)])
+                          "--design", str(design), *(["--batch-project", str(batch)] if batch else [])])
     out = capsys.readouterr().out.splitlines()
     docs = {}
     for name in ("resources.json", "entities.json", "screens.json", "auth.json"):
@@ -54,7 +56,7 @@ def run(app, tmp, capsys, model=None, project=None):
 def carddemo(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("carddemo")
     code = discover.main(["--model", str(CARDDEMO / "model"), "--project", str(CARDDEMO / "project"),
-                          "--design", str(tmp / "design")])
+                          "--batch-project", str(BATCH), "--design", str(tmp / "design")])
     assert code == 0
     docs = {n: json.loads((tmp / "design" / "draft" / n).read_text())
             for n in ("resources.json", "entities.json", "screens.json", "auth.json")}
@@ -115,7 +117,8 @@ def test_carddemo_one_users_resource_with_crud(carddemo):
     res = carddemo["resources.json"]["resources"]
     assert [(r["store"], r["record"], r["key"]) for r in res] == [
         ("file:ACCTDAT", "cpy:CVACT01Y", "cpy:CVACT01Y#ACCT-ID"), ("file:CARDDAT", "cpy:CVACT02Y", "cpy:CVACT02Y#CARD-NUM"),
-        ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID")]
+        ("file:TRANSACT", "cpy:CVTRA05Y", "cpy:CVTRA05Y#TRAN-ID"), ("file:USRSEC", "cpy:CSUSR01Y", "cpy:CSUSR01Y#SEC-USR-ID"),
+        ("queue:JOBS", "prog:CORPT00C#JCL-RECORD", None)]      # the jobs the report program submits (D4)
     res = [r for r in res if r["store"] == "file:USRSEC"]
     ops = sorted((o["kind"], o["program"]) for o in res[0]["operations"])
     # list: browse + a selection column; update: READ UPDATE + REWRITE; the delete program reads too
@@ -176,24 +179,21 @@ def test_carddemo_admin_menu_is_navigation(carddemo):
 
 def test_carddemo_regular_users_menu(carddemo):
     """COMEN01C, the menu the sign-on transfers regular users to: a menu whose options (a table row also holding a
-    user type) lead to programs outside the model (one not_available entry) or to programs of the model that have
-    no form here (left out of the judged slice: one question each). Options to the judged account and card programs
-    are menu items."""
+    user type) lead to programs outside the model (one not_available entry) or to programs of the model (menu
+    items: the account, card, transaction, report and bill payment programs, all judged)."""
     menu = form(carddemo, "comen01c")
     assert menu["kind"] == "menu" and [(n["option"], n["label"], n["to"]) for n in menu["navigation"]] == [
         ("1", "Account View", "coactvwc"), ("2", "Account Update", "coactupc"), ("3", "Credit Card List", "cocrdlic"),
-        ("4", "Credit Card View", "cocrdslc"), ("5", "Credit Card Update", "cocrdupc"), (None, "Sign on", "cosgn00c")]
-    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"] in (
-        "menu_option_comen01c_1", "menu_option_comen01c_2", "menu_option_comen01c_3", "menu_option_comen01c_4",
-        "menu_option_comen01c_5")]
+        ("4", "Credit Card View", "cocrdslc"), ("5", "Credit Card Update", "cocrdupc"),
+        ("6", "Transaction List", "cotrn00c"), ("7", "Transaction View", "cotrn01c"),
+        ("8", "Transaction Add", "cotrn02c"), ("9", "Transaction Reports", "corpt00c"),
+        ("10", "Bill Payment", "cobil00c"), (None, "Sign on", "cosgn00c")]
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("menu_option_")]
     na = next(n for n in carddemo["resources.json"]["not_available"] if n["program"] == "prog:COMEN01C")
-    assert na["reason"].count(" -> ") == 5 and "6 (Transaction List) -> COTRN00C" in na["reason"]
-    assert [o["option"] for o in na["options"]] == ["6", "7", "9", "10", "11"]
-    assert na["options"][0] == {"option": "6", "label": "Transaction List", "program": "COTRN00C",
+    assert na["reason"].count(" -> ") == 1 and "11 (Pending Authorization View) -> COPAUS0C" in na["reason"]
+    assert [o["option"] for o in na["options"]] == ["11"]
+    assert na["options"][0] == {"option": "11", "label": "Pending Authorization View", "program": "COPAUS0C",
                                 "evidence": na["evidence"]}
-    q = question(carddemo, "menu_option_comen01c_8")
-    assert (q["proposal"], q["document"]) == ("leave it out", "screens.json")
-    assert "Option 8 (Transaction Add) of the menu of prog:COMEN01C transfers to prog:COTRN02C" in q["question"]
 
 
 def test_carddemo_access_follows_the_login_branches(carddemo):
@@ -202,10 +202,14 @@ def test_carddemo_access_follows_the_login_branches(carddemo):
     assert sorted(access["admin"]["operations"]) == ["usrsec.create", "usrsec.delete", "usrsec.list",
                                                      "usrsec.read_cousr02c", "usrsec.read_cousr03c", "usrsec.update"]
     # the regular users' menu and its pages
-    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc", "cocrdlic", "cocrdslc", "cocrdupc"]
+    assert access["user"]["forms"] == ["comen01c", "coactvwc", "coactupc", "cocrdlic", "cocrdslc", "cocrdupc",
+                                       "cotrn00c", "cotrn01c", "cotrn02c", "corpt00c", "cobil00c"]
     assert sorted(access["user"]["operations"]) == [
-        "acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.update", "carddat.list", "carddat.read_cocrdslc",
-        "carddat.read_cocrdupc", "carddat.update"]
+        "acctdat.action", "acctdat.read_coactupc", "acctdat.read_coactvwc", "acctdat.read_cobil00c", "acctdat.update",
+        "carddat.list", "carddat.read_cocrdslc", "carddat.read_cocrdupc", "carddat.update", "jobs.submit",
+        "transact.create", "transact.list", "transact.read"]
+    # no admin menu option leads to a transaction, report or bill payment program (R12): the admin has none of them
+    assert not any(o.startswith(("transact.", "acctdat.", "jobs.")) for o in access["admin"]["operations"])
     assert question(carddemo, "access_roles")["kind"] == "access"
 
 
@@ -228,7 +232,7 @@ def test_carddemo_forms_from_the_maps(carddemo):
     assert rows["columns"][0]["map_fields"][:2] == ["SEL0001", "SEL0002"] and rows["columns"][0]["input"] is True
     assert [k["aid"] for k in lst["keys"]] == ["ENTER", "PF3", "PF7", "PF8"]
     menu = form(carddemo, "coadm01c")
-    assert {"field": "option", "kind": "numeric", "params": {}} in [
+    assert {"field": "option", "kind": "numeric", "params": {"allow_blank": True}} in [   # NUM asks for nothing
         {k: r[k] for k in ("field", "kind", "params")} for r in menu["rules"]]
 
 
@@ -410,7 +414,7 @@ def test_program_missing_from_the_converted_project_is_left_out(tmp_path, capsys
     assert code == 0, "\n".join(out)
     assert [(x["program"], x["reason"]) for x in docs["resources.json"]["left_out"]] == [
         (f"prog:{p}", "not in the converted project (handlers.py PROGRAMS)")
-        for p in ("COTRN02C", "COUSR03C")]
+        for p in ("COUSR03C",)]
     assert not any(o["kind"] == "delete" for r in docs["resources.json"]["resources"] for o in r["operations"])
 
 
@@ -537,6 +541,21 @@ def test_names_titles_labels_and_keys_are_a_question(carddemo):
         q["id"][len("name_form_"):] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("name_form_")}
 
 
+def test_a_key_its_screens_show_no_legend_for_gets_an_action_word_never_its_own_name(carddemo):
+    """P22: the web form has no function keys, so a key's label is never its name (PF7, CLEAR): a key the screens
+    show no legend for is labelled with the action word of what it does, and the form's name question says so."""
+    aid = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
+    forms = carddemo["screens.json"]["forms"]
+    assert not [(f["name"], k["aid"], k["label"]) for f in forms for k in f["keys"] if aid.search(k["label"])]
+    proposed = [(f, k) for f in forms for k in f["keys"] if k["label"] == discover.PROPOSED_LABEL]
+    assert proposed                                    # the fixture has keys its screens give no legend for
+    f, k = proposed[0]
+    q = question(carddemo, f"name_form_{f['name']}")
+    assert q["proposal"]["keys"][k["aid"]] == {"label": "Continue", "does": "submit"}
+    assert "show no legend for " in q["question"] and k["aid"] in q["question"] and "action words" in q["question"]
+    assert "_proposed" not in json.dumps(carddemo["screens.json"])
+
+
 def test_labels_lose_the_trailing_colon():
     assert discover.clean_label("User ID     :") == "User ID"
     assert discover.clean_label("  First   Name: ") == "First Name"
@@ -546,6 +565,9 @@ def test_labels_lose_the_trailing_colon():
 def test_key_legend_keeps_pa_keys():
     assert discover.key_legend("ENTER=Sign-on  F3=Exit  PA1=Cancel  PF12=Back") == [
         ("ENTER", "Sign-on"), ("PF3", "Exit"), ("PA1", "Cancel"), ("PF12", "Back")]
+    # one space between two keys: a label stops at the next key's `<key>=`
+    assert discover.key_legend("F3=Exit F7=Backward  F8=Forward") == [
+        ("PF3", "Exit"), ("PF7", "Backward"), ("PF8", "Forward")]
 
 
 def test_browse_without_selection_is_a_proposed_list(orders):
@@ -596,7 +618,8 @@ def test_login_question_says_whether_it_is_the_transaction_entry(carddemo):
     q = question(carddemo, "login_form")
     assert q["proposal"]["transactions"] == ["CC00"] and "transaction:CC00" in q["model_ids"]
     assert "started by transaction CC00" in q["question"]
-    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COMEN01C", "prog:COTRN02C", "prog:COUSR00C",
+    assert q["proposal"]["entered_from"] == ["prog:COADM01C", "prog:COBIL00C", "prog:COMEN01C", "prog:CORPT00C",
+                                             "prog:COTRN00C", "prog:COTRN01C", "prog:COTRN02C", "prog:COUSR00C",
                                              "prog:COUSR01C", "prog:COUSR02C", "prog:COUSR03C"]
 
 
@@ -634,8 +657,9 @@ def test_transactions_of_the_programs_in_the_export(carddemo, orders):
     unit of the export, each citing the transaction and the program."""
     tx = carddemo["resources.json"]["transactions"]
     assert [(t["transid"], t["program"]) for t in tx] == [
-        ("CA00", "prog:COADM01C"), ("CAUP", "prog:COACTUPC"), ("CAVW", "prog:COACTVWC"), ("CC00", "prog:COSGN00C"),
-        ("CCDL", "prog:COCRDSLC"), ("CCLI", "prog:COCRDLIC"), ("CCUP", "prog:COCRDUPC"), ("CM00", "prog:COMEN01C"),
+        ("CA00", "prog:COADM01C"), ("CAUP", "prog:COACTUPC"), ("CAVW", "prog:COACTVWC"), ("CB00", "prog:COBIL00C"),
+        ("CC00", "prog:COSGN00C"), ("CCDL", "prog:COCRDSLC"), ("CCLI", "prog:COCRDLIC"), ("CCUP", "prog:COCRDUPC"),
+        ("CM00", "prog:COMEN01C"), ("CR00", "prog:CORPT00C"), ("CT00", "prog:COTRN00C"), ("CT01", "prog:COTRN01C"),
         ("CT02", "prog:COTRN02C"), ("CU00", "prog:COUSR00C"), ("CU01", "prog:COUSR01C"), ("CU02", "prog:COUSR02C"),
         ("CU03", "prog:COUSR03C")]
     assert all(t["model_ids"] == [f"transaction:{t['transid']}", t["program"]] and t["evidence"] for t in tx)
@@ -648,8 +672,11 @@ def test_the_login_comparison_is_left_to_the_judgment(carddemo):
 
 
 def test_queues_with_their_recoverability(carddemo, orders):
-    """R29: the region's TS and TD queues with the recoverability the model states (null: not stated)."""
-    assert carddemo["resources.json"]["queues"] == []
+    """R29: the region's TS and TD queues with the recoverability the model states (null: not stated). CardDemo's
+    CSD defines one, JOBS (DEFINE TDQUEUE: extrapartition, the internal reader): not recoverable, as CICS recovers
+    no extrapartition data set."""
+    assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
+            for q in carddemo["resources.json"]["queues"]] == [("JOBS", "td", "extrapartition", False, ["queue:JOBS"])]
     assert [(q["name"], q["kind"], q["dest_type"], q["recoverable"], q["model_ids"])
             for q in orders["resources.json"]["queues"]] == [
         ("OLOG", "td", "extrapartition", None, ["queue:OLOG"]), ("ORDQ", "ts", None, False, ["queue:ORDQ"])]
@@ -746,7 +773,7 @@ def test_carddemo_project_holds_the_judged_programs():
               for f in (FIX / "answers" / "carddemo").glob("*.json")}
     assert discover.Project(CARDDEMO / "project").programs == judged
     full = discover.Project(CARDDEMO / "project-full")
-    assert judged < full.programs
+    assert judged <= full.programs      # slice 3 Task 4 judges the last screen program (CORPT00C)
     assert (CARDDEMO / "project" / "screen_layouts.py").read_text() == \
         (CARDDEMO / "project-full" / "screen_layouts.py").read_text()
 
@@ -826,9 +853,11 @@ def test_a_path_proposed_from_one_record_read_two_ways_is_a_question(carddemo_fu
         r["store"] for r in docs["resources.json"]["resources"]}
     assert "file:CXACAIX" not in stores
     # (the account programs' own store is the account file: they reach the cross-reference beside it, through
-    # the path, in their operations' stores[]; COTRN02C keeps its operations on the cross-reference)
-    r = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:CCXREF")
-    assert {o["program"] for o in r["operations"]} == {"prog:COTRN02C"}
+    # the path, in their operations' stores[]; COTRN02C only reads it before it adds a transaction: its create's
+    # stores[], no resource on the cross-reference)
+    assert "file:CCXREF" not in {r["store"] for r in docs["resources.json"]["resources"]}
+    add = next(o for r in docs["resources.json"]["resources"] for o in r["operations"] if o["program"] == "prog:COTRN02C")
+    assert {("file:CCXREF", "read"), ("file:CXACAIX", "read")} <= {(x["store"], x["access"]) for x in add["stores"]}
     acct = next(r for r in docs["resources.json"]["resources"] if r["store"] == "file:ACCTDAT")
     for o in acct["operations"]:
         if o["program"] in ("prog:COACTVWC", "prog:COACTUPC"):
@@ -887,7 +916,7 @@ def test_carddemo_judged_slice_has_the_account_path(carddemo):
     account path beside their own store: a table with the path (no resource), and the path's questions; the card
     programs read the card file through its account path (the card table has it)."""
     assert [e["store"] for e in carddemo["entities.json"]["entities"]] == [
-        "file:ACCTDAT", "file:CARDDAT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
+        "file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC", "file:CCXREF", "file:CUSTDAT"]
     assert [p["store"] for p in entity(carddemo, "file:CCXREF")["paths"]] == ["file:CXACAIX"]
     assert [p["store"] for p in entity(carddemo, "file:CARDDAT")["paths"]] == ["file:CARDAIX"]
     assert sorted(q["id"] for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("path_")) == [
@@ -1020,10 +1049,11 @@ def test_a_programs_own_store_and_the_stores_it_reaches_beside(carddemo):
     account path and the customer by the id the cross-reference gives: one resource on the account store, the
     other stores in the operations' stores[] and as tables with no resource (a key question on the table)."""
     res = {r["store"]: r for r in carddemo["resources.json"]["resources"]}
-    assert set(res) == {"file:ACCTDAT", "file:CARDDAT", "file:USRSEC"}
+    assert set(res) == {"file:ACCTDAT", "file:CARDDAT", "file:TRANSACT", "file:USRSEC", "queue:JOBS"}
     acct = res["file:ACCTDAT"]
     assert sorted((o["name"], o["program"]) for o in acct["operations"]) == [
-        ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"), ("update", "prog:COACTUPC")]
+        ("action", "prog:COBIL00C"), ("read_coactupc", "prog:COACTUPC"), ("read_coactvwc", "prog:COACTVWC"),
+        ("read_cobil00c", "prog:COBIL00C"), ("update", "prog:COACTUPC")]
     # the REWRITE FROM ACCT-UPDATE-RECORD (the program's own area of the record's 300 bytes) writes CVACT01Y
     assert acct["record"] == "cpy:CVACT01Y"
     upd = next(o for o in acct["operations"] if o["name"] == "update")
@@ -1061,8 +1091,804 @@ def test_a_protected_field_the_program_unprotects_and_reads_is_an_input(carddemo
     assert upc["expday"]["input"] is False                  # read, but never unprotected: the program shows it only
     ev = discover.Export(CARDDEMO / "model")
     p = discover.Program(ev, "prog:COCRDUPC")
-    assert sorted(p.unprotected()) == ["ACCTSID"]           # the others are UNPROT in the map already
+    assert sorted(p.unprotected()) == [("screen:COCRDUP.CCRDUPA", "ACCTSID")]   # the others are UNPROT already
     assert all(p.unprotected()[n] for n in p.unprotected())           # each with the MOVE's evidence
     res = next(r for r in carddemo["resources.json"]["resources"] if r["store"] == "file:CARDDAT")
     rfu = next(o for o in res["operations"] if o["program"] == "prog:COCRDUPC" and o["kind"] == "read")
     assert [q["name"] for q in rfu["request"]][:2] == ["acctsid", "cardsid"]
+
+
+# --------------------------------------------------------------------------- slice 3: transactions, bill payment
+
+def ops_of(docs, program):
+    return [(r, o) for r in docs["resources.json"]["resources"] for o in r["operations"] if o["program"] == program]
+
+
+def test_an_allocated_key_is_a_create_not_a_list(carddemo):
+    """D1: COTRN02C and COBIL00C move HIGH-VALUES into TRAN-ID, STARTBR and READPREV TRANSACT by it, ENDBR, add 1 to
+    the id read (through WS-TRAN-ID-N / WS-TRAN-ID-NUM, moved from and back to TRAN-ID) and WRITE by it: the key is
+    allocated. The add is a create with key_from allocated (the browse, the MOVE, the ADD and the WRITE its evidence),
+    no list is drafted for the browse and no question asks about one; the request has no key field. The bill payment
+    writes TRANSACT beside its own store, so it drafts nothing on TRANSACT. Every other create's key is typed."""
+    ex = discover.Export(CARDDEMO / "model")
+    for prog, ev in (("prog:COTRN02C", ["ev:c63b06db1819", "ev:3286d97c745e", "ev:8cdc7096503f", "ev:b12a0801f43a"]),
+                     ("prog:COBIL00C", ["ev:6f3b859c80c4", "ev:09df12b6a68f", "ev:647f714323d2", "ev:675aaf807242"])):
+        got = discover.Program(ex, prog).allocated_keys()
+        assert list(got) == [("file:TRANSACT", "cpy:CVTRA05Y#TRAN-ID")], prog
+        assert set(ev) <= set(got[("file:TRANSACT", "cpy:CVTRA05Y#TRAN-ID")])
+    add = ops_of(carddemo, "prog:COTRN02C")
+    assert [(r["store"], o["kind"], o.get("key_from")) for r, o in add] == [("file:TRANSACT", "create", "allocated")]
+    r, o = add[0]
+    assert r["key"] == "cpy:CVTRA05Y#TRAN-ID" and all(q["field"] != r["key"] for q in o["request"])
+    assert {"ev:c63b06db1819", "ev:3286d97c745e", "ev:b12a0801f43a"} <= set(o["evidence"])
+    assert o["decided_by"] == "discovery"
+    assert [r["store"] for r, _ in ops_of(carddemo, "prog:COBIL00C")] == ["file:ACCTDAT", "file:ACCTDAT"]
+    ids = {q["id"] for q in carddemo["decisions.json"]["questions"]}
+    assert not any(i.startswith("kind_transact") for i in ids)
+    users = next(r for r in carddemo["resources.json"]["resources"] if r["store"] == "file:USRSEC")
+    assert [o.get("key_from") for o in users["operations"] if o["kind"] == "create"] == ["request"]
+    assert all("key_from" not in o for r in carddemo["resources.json"]["resources"] for o in r["operations"]
+               if o["kind"] != "create")
+    # the list program's browse is a list (its own READNEXT, typed start key): not an allocation
+    assert discover.Program(ex, "prog:COTRN00C").allocated_keys() == {}
+    assert [(o["kind"], o.get("key_from")) for _, o in ops_of(carddemo, "prog:COTRN00C")] == [("list", None)]
+
+
+def test_reads_before_an_add_do_not_split_the_form(carddemo):
+    """COTRN02C reads the cross-reference (CCXREF by card, CXACAIX by account) before it adds to TRANSACT, and only
+    reads it: the request is about the store it writes, so TRANSACT is its own store and the cross-reference reads are
+    the create's stores[]. One form, no split question, no resource on CCXREF (a table, with the CXACAIX path)."""
+    forms = [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COTRN02C" in f["programs"]]
+    assert forms == ["cotrn02c"]
+    ids = {q["id"] for q in carddemo["decisions.json"]["questions"]}
+    assert "split_cotrn02c_forms" not in ids and "name_resource_ccxref" not in ids
+    assert "file:CCXREF" not in {r["store"] for r in carddemo["resources.json"]["resources"]}
+    assert "file:CCXREF" in {e["store"] for e in carddemo["entities.json"]["entities"]}
+    (_, o), = ops_of(carddemo, "prog:COTRN02C")
+    assert {(s["store"], s["access"]) for s in o["stores"]} == {
+        ("file:CCXREF", "read"), ("file:CXACAIX", "read"), ("file:TRANSACT", "read"), ("file:TRANSACT", "write")}
+    # the bill payment rewrites its account: the WRITE beside it does not make TRANSACT its own store
+    assert {r["store"] for r, _ in ops_of(carddemo, "prog:COBIL00C")} == {"file:ACCTDAT"}
+
+
+def test_a_typed_confirmation_is_found_and_is_no_input(carddemo):
+    """D2 (discovery's part): COTRN02C tests CONFIRMI with EVALUATE ... WHEN 'Y' WHEN 'y' PERFORM ADD-TRANSACTION
+    (which WRITEs); COBIL00C's WHEN 'Y' WHEN 'y' SETs CONF-PAY-YES, which IF CONF-PAY-YES tests before PERFORMing the
+    WRITE and the REWRITE. Neither moves CONFIRMI anywhere. CONFIRM is the typed confirmation: no request field, no
+    form field (the client confirms; the writing exchange types Y). Programs without one have none."""
+    ex = discover.Export(CARDDEMO / "model")
+    for prog, sid in (("prog:COTRN02C", "screen:COTRN02.COTRN2A"), ("prog:COBIL00C", "screen:COBIL00.COBIL0A")):
+        tc = discover.Program(ex, prog).typed_confirm()
+        assert (tc["map_field"], tc["screen"], tc["values"], tc["literal"]) == ("CONFIRM", sid, ["Y", "y"], "Y")
+        assert tc["evidence"] and tc["lines"]["from"] <= tc["lines"]["to"]
+        assert all(q["name"] != "confirm" for _, o in ops_of(carddemo, prog) for q in o["request"])
+        form = next(f for f in carddemo["screens.json"]["forms"] if prog in f["programs"])
+        assert "confirm" not in {f["name"] for f in form["fields"]}
+        assert not any(r["field"] == "confirm" for r in form["rules"])
+        assert all(set(tc["evidence"]) <= set(o["evidence"]) for _, o in ops_of(carddemo, prog))
+    for prog in ("prog:COUSR01C", "prog:COUSR02C", "prog:COACTUPC", "prog:COCRDUPC", "prog:COTRN00C"):
+        assert discover.Program(ex, prog).typed_confirm() is None, prog
+
+
+def test_an_update_that_also_writes_another_store_is_a_proposed_action(carddemo):
+    """COBIL00C reads ACCTDAT for update, REWRITEs it and in the same request WRITEs a TRANSACT record: an action (a
+    payment), proposed with a kind question; its read of the account stays a read. A program running an action keeps
+    its own form: the accounts grouping asks about the view and the update only."""
+    ops = {o["kind"]: o for _, o in ops_of(carddemo, "prog:COBIL00C")}
+    assert set(ops) == {"action", "read"}
+    assert ops["action"]["decided_by"] == "discovery-proposal" and ops["read"]["decided_by"] == "discovery"
+    q = question(carddemo, "kind_acctdat_action")
+    assert q["proposal"] == "action" and "file:TRANSACT" in q["question"]
+    assert question(carddemo, "merge_acctdat_forms")["proposal"] == {"programs": ["prog:COACTUPC", "prog:COACTVWC"]}
+    assert [f["name"] for f in carddemo["screens.json"]["forms"] if "prog:COBIL00C" in f["programs"]] == ["cobil00c"]
+
+
+def test_two_maps_do_not_promote_each_others_fields(tmp_path):
+    """Slice-2 follow-up (d): a field a program unprotects on one map is that map's: a second map of the program with
+    a protected field of the same name keeps it protected (the program MOVEs the attribute and reads the input of the
+    first map's symbolic fields only)."""
+    import copy
+    ex = discover.Export(CARDDEMO / "model")
+    prog = "prog:COCRDUPC"
+    first = "screen:COCRDUP.CCRDUPA"
+    # a second map of the program, no other program's: the card view's map (its own symbolic fields, an ACCTSID among
+    # them) under another name, its ACCTSID protected
+    other = "screen:COCRDSL.TWOMAPS"
+    ex.screens[other] = copy.deepcopy(ex.screens["screen:COCRDSL.CCRDSLA"])
+    for f in ex.screens[other]["fields"]:
+        if f.get("name") == "ACCTSID":
+            f["input"] = False
+    ex.units[prog] = copy.deepcopy(ex.units[prog])
+    ex.units[prog]["screens"].append({"screen": other, "layout": "map"})
+    p = discover.Program(ex, prog)
+    assert p.map_screens == [first, other]
+    assert sorted(p.unprotected()) == [(first, "ACCTSID")]
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    acct = {sid: next(f for f in ex.screens[sid]["fields"] if f.get("name") == "ACCTSID") for sid in (first, other)}
+    assert acct[first]["input"] is True and acct[first]["_typable"]
+    assert acct[other]["input"] is False and "_typable" not in acct[other]
+    assert d.progs[prog].unprotected() == p.unprotected()
+
+
+def test_commarea_read_and_return_disagree_is_a_question():
+    """Slice-2 follow-up (c): a program that reads its COMMAREA in pieces (MOVE DFHCOMMAREA(start:length) TO two
+    items) but returns an item built otherwise (here: the MOVE of its own area into the returned item is taken away)
+    gets no commareas[] entry and the question commarea_<program>, citing the program, its pieces and the routines;
+    the fixture's programs, which agree, get none."""
+    ex = discover.Export(CARDDEMO / "model")
+    d = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    prog = d.progs["prog:COACTUPC"]
+    pieces = prog.commarea_pieces()
+    assert [x.split("#")[1] for x in pieces] == ["CARDDEMO-COMMAREA", "WS-THIS-PROGCOMMAREA"]
+    assert prog.commarea_layout() is not None
+    prog.scan.slices = [s for s in prog.scan.slices if s[1][0] != pieces[1]]   # the return no longer holds it
+    assert prog.commarea_layout() is None
+    d.run()
+    docs = d.documents()
+    assert "prog:COACTUPC" not in {c["program"] for c in docs["resources.json"]["commareas"]}
+    qs = [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("commarea_")]
+    assert [q["id"] for q in qs] == ["commarea_coactupc"]
+    q = qs[0]
+    assert (q["kind"], q["document"], q["path"]) == ("other", "resources.json", "")
+    assert set(q["model_ids"]) == {"prog:COACTUPC", *pieces} and q["evidence"]
+    assert q["proposal"] == {"commarea": None, "program": "prog:COACTUPC"}
+    d2 = discover.Discovery(ex, discover.Project(CARDDEMO / "project"))
+    d2.run()
+    assert not [q for q in d2.documents()["decisions.json"]["questions"] if q["id"].startswith("commarea_")]
+
+
+# --------------------------------------------------------------------------- fix round 1: synthetic counter-examples
+
+class SourceProgram(discover.Program):
+    """A Program read from a few lines of COBOL written here (no model export): its data names resolve to ids
+    `x#<NAME>`, its paragraphs are the routines (their PERFORMs the routine calls, `file` the paragraphs that WRITE),
+    and `inputs` are the map inputs {map field: symbolic input id}."""
+
+    def __init__(self, text, inputs, writes):
+        import cobol_scan
+        self.id, self.name = "prog:SYNTH", "SYNTH"
+        lines = [(n, line) for n, line in enumerate(text.splitlines(), start=1)]
+        toks = cobol_scan.tokens(lines)
+        self.special = None
+        self.scan = cobol_scan.Scan(toks, lambda name, quals: f"x#{name}")
+        routines, cur = [], None
+        for n, line in lines:
+            m = re.match(r"^([A-Z0-9-]+)\.$", line.strip())
+            if m:
+                cur = {"id": f"prog:SYNTH#{m.group(1)}", "lines": [n, n], "calls": [], "commands": [],
+                       "evidence": ["ev:000000000001"]}
+                routines.append(cur)
+                if m.group(1) in writes:
+                    cur["commands"].append({"command": "WRITE", "target": "file:SYNTH"})
+            elif cur:
+                cur["lines"][1] = n
+                p = re.search(r"PERFORM ([A-Z0-9-]+)", line)
+                if p:
+                    cur["calls"].append({"target": f"prog:SYNTH#{p.group(1)}", "line": n})
+        self.u = {"routines": routines}
+        self.commands = []
+        self.into, self.lits, self.strings = {}, {}, {}
+        for line, src, targets in self.scan.moves:
+            for t in targets:
+                if src[0] == "id" and src[1]:
+                    self.into.setdefault(t, []).append(src[1])
+        self._inputs = {name: ("screen:SYNTH.MAP", fid) for name, fid in inputs.items()}
+
+    def screen_inputs(self):
+        return self._inputs
+
+
+CONFIRMING = """
+MAIN.
+    EVALUATE CONFI
+        WHEN 'Y'
+        WHEN 'y'
+            PERFORM ADD-REC
+        WHEN SPACES
+        WHEN LOW-VALUES
+            MOVE 'Confirm to add' TO MSG
+        WHEN OTHER
+            MOVE 'Y or N' TO MSG
+    END-EVALUATE.
+ADD-REC.
+    MOVE 1 TO REC.
+"""
+ACTION_CODE = """
+MAIN.
+    EVALUATE FUNCI
+        WHEN 'D'
+            PERFORM DELETE-REC
+        WHEN 'I'
+            PERFORM SHOW-REC
+        WHEN OTHER
+            MOVE 'Bad function' TO MSG
+    END-EVALUATE.
+DELETE-REC.
+    MOVE 1 TO REC.
+SHOW-REC.
+    MOVE REC TO OUT.
+"""
+
+
+def test_an_action_code_field_is_no_typed_confirmation():
+    """Fix round 1 (Important 1): a function code tested only against literals, with one writing branch, is no typed
+    confirmation: a confirmation also has a branch for the blank input that writes nothing (the program asks for it).
+    The same shape with that blank branch is one."""
+    yes = SourceProgram(CONFIRMING, {"CONF": "x#CONFI"}, {"ADD-REC"}).typed_confirm()
+    assert (yes["map_field"], yes["values"], yes["literal"]) == ("CONF", ["Y", "y"], "Y")
+    assert SourceProgram(ACTION_CODE, {"FUNC": "x#FUNCI"}, {"DELETE-REC"}).typed_confirm() is None
+    # a blank branch that itself writes is no prompt either
+    writing_blank = CONFIRMING.replace("MOVE 'Confirm to add' TO MSG", "PERFORM ADD-REC")
+    assert SourceProgram(writing_blank, {"CONF": "x#CONFI"}, {"ADD-REC"}).typed_confirm() is None
+
+
+class _Stub:
+    """The parts of Export that Discovery._primary reads, for two stores written here."""
+    fields = {}
+
+    def all_fields(self, record):
+        return {f"{record}#{n}" for n in ("KEY", "DATA", "USER")}
+
+
+class _Inputs:
+    def __init__(self, flows):
+        self.flows = flows
+
+    def screen_inputs(self):
+        return {name: ("screen:SYNTH.MAP", fid) for name, fid in [("IN", "in:typed")]}
+
+    def reaches(self, fid):
+        return {fid} | self.flows
+
+
+def _primary(flows, writes_fed=True):
+    d = object.__new__(discover.Discovery)
+    d.ex, d.path_base = _Stub(), {}
+    d.progs = {"prog:SYNTH": _Inputs(flows)}
+    read = {"store": "file:MASTER", "record": "rec:MASTER", "command": {"command": "READ"}, "unit": "prog:SYNTH",
+            "key": "rec:MASTER#KEY", "area": None}
+    write = {"store": "file:AUDIT", "record": "rec:AUDIT", "command": {"command": "WRITE"}, "unit": "prog:SYNTH",
+             "key": "rec:AUDIT#KEY", "area": None}
+    return d, d._primary("prog:SYNTH", [read, write])
+
+
+def test_an_inquiry_that_writes_an_audit_record_keeps_its_master_read():
+    """Fix round 1 (Important 2): an inquiry reads a master record by the key typed and WRITEs an audit record. The
+    typed key names the master: the request stays about it, and since the write rule would name the audit store,
+    that choice is a question (own_store_<program>). An add that only looks the typed value up elsewhere (no
+    typed-key read beside) and fills the written record from its inputs stays about the store it writes; one whose
+    inputs fill nothing of the written record is not (no rule picks it)."""
+    # the typed value reaches the master key and an audit field
+    d, own = _primary({"rec:MASTER#KEY", "rec:AUDIT#DATA"})
+    assert own == "file:MASTER"
+    assert [(u, k, w) for u, k, w, _ in d.own_store_asks] == [("prog:SYNTH", "file:MASTER", "file:AUDIT")]
+    # it reaches only the master key: the audit record is not filled from the inputs, no conflict, no question
+    d, own = _primary({"rec:MASTER#KEY"})
+    assert own == "file:MASTER" and not getattr(d, "own_store_asks", [])
+    # no typed key on the master (looked up by stored data), the inputs fill the written record: the written store
+    d, own = _primary({"rec:AUDIT#DATA"})
+    assert own == "file:AUDIT" and not getattr(d, "own_store_asks", [])
+    # neither: no own store (each store a resource)
+    d, own = _primary(set())
+    assert own is None
+
+
+# ------------------------------------------------------------------------------------------- job submission (D4)
+
+def _jobs_resource(docs):
+    return next(r for r in docs["resources.json"]["resources"] if r["store"].startswith("queue:"))
+
+
+def test_writeq_td_to_the_internal_reader_is_a_submission(carddemo):
+    """D4: CORPT00C's only store command is WRITEQ TD QUEUE('JOBS') (CORPT00C.cbl 515-523), and the model defines
+    JOBS as an extrapartition queue (CSD TYPE(EXTRA) DDNAME(INREADER)); no JCL member of the model writes that DD
+    SYSOUT=(class,INTRDR), but the template CORPT00C writes there starts with a JOB statement, so the queue is the
+    internal reader by a question (proposed yes, the JOB line as evidence). Its request is the
+    action `submit` on a `jobs` resource whose store is the queue (no key: a submission is never read back by key);
+    jobs[] records the template (the program's JOB-DATA lines, which JOB-LINES redefines), the procedures the template
+    calls with the model's statements, the steps and the datasets. CONFIRM is the typed confirmation (D2: blank asks,
+    Y/y goes on to the submission, the other answers end the task): no request field."""
+    R = carddemo["resources.json"]
+    jobs = _jobs_resource(carddemo)
+    assert (jobs["name"], jobs["store"], jobs["record"], jobs["key"]) == \
+        ("jobs", "queue:JOBS", "prog:CORPT00C#JCL-RECORD", None)
+    (op,) = jobs["operations"]
+    assert (op["name"], op["kind"], op["program"], op["job"]) == ("submit", "action", "prog:CORPT00C", "corpt00c")
+    assert [q["name"] for q in op["request"]] == ["monthly", "yearly", "custom", "sdtmm", "sdtdd", "sdtyyyy",
+                                                  "edtmm", "edtdd", "edtyyyy"]
+    assert op["stores"] == []
+    (job,) = R["jobs"]
+    assert (job["name"], job["queue"]) == ("corpt00c", "JOBS")
+    assert {"prog:CORPT00C", "queue:JOBS", "proc:TRANREPT", "proc:REPROC"} <= set(job["model_ids"])
+    assert "prog:CORPT00C#JOB-DATA-1" in job["template"]["model_ids"] and job["template"]["evidence"]
+    model = json.loads((CARDDEMO / "model" / "model.json").read_text())["definitions"]["proc"]
+    assert [p["name"] for p in job["procs"]] == ["TRANREPT", "REPROC"]
+    for p in job["procs"]:
+        assert p["statements"] == model[p["name"]]["statements"] and p["evidence"] == model[p["name"]]["evidence"]
+    assert [(s["name"], s["run"]) for s in job["steps"]] == [
+        ("STEP10.STEP01R.PRC001", "utility:repro"), ("STEP10.STEP05R", "utility:sort"),
+        ("STEP10.STEP10R", "program:CBTRN03C")]
+    tc = discover.Program(discover.Export(CARDDEMO / "model"), "prog:CORPT00C").typed_confirm()
+    assert (tc["map_field"], tc["values"], tc["literal"]) == ("CONFIRM", ["Y", "y"], "Y")
+    f = form(carddemo, "corpt00c")
+    assert f["resource"] == "jobs" and f["entries"] == [{"name": "submit", "kind": "action",
+                                                          "operation": "jobs.submit"}]
+    assert "confirm" not in {x["name"] for x in f["fields"]}
+    q = question(carddemo, "internal_reader_jobs")
+    assert (q["kind"], q["document"], q["path"]) == ("other", "resources.json", "/jobs/0/queue")
+    assert q["proposal"] == {"queue": "JOBS", "internal_reader": True}
+    assert "JOB statement" in q["question"] and "DD INREADER" in q["question"] and q["evidence"]
+    assert {"prog:CORPT00C", "queue:JOBS"} <= set(q["model_ids"])
+    # IDCAMS's commands are in a SYSIN data set the model does not hold: REPRO is proposed, with a question
+    q = question(carddemo, "job_corpt00c_step_1")
+    assert (q["path"], q["proposal"]) == ("/jobs/0/steps/0/run", "utility:repro")
+    assert "AWS.M2.CARDDEMO.CNTL(REPROCT)" in q["question"]
+    assert not [x for x in carddemo["decisions.json"]["questions"] if x["id"].startswith("job_corpt00c_step_")
+                and x["id"] != "job_corpt00c_step_1"]
+
+
+def _queue_model(tmp_path, edit):
+    import shutil
+    m = tmp_path / "model"
+    shutil.copytree(CARDDEMO / "model", m)
+    mj = json.loads((m / "model.json").read_text())
+    edit(mj["definitions"])
+    (m / "model.json").write_text(json.dumps(mj))
+    return m
+
+
+def test_a_queue_that_is_not_extrapartition_is_no_submission(tmp_path, capsys):
+    """The same program writing to an intrapartition queue submits nothing: no jobs, no operation (the form stays a
+    form with no resource)."""
+    m = _queue_model(tmp_path, lambda d: d["queue"]["JOBS"]["attributes"].update(dest_type="intrapartition"))
+    code, out, docs = run(CARDDEMO, tmp_path, capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    assert not docs["resources.json"].get("jobs")
+    assert not any(r["store"].startswith("queue:") for r in docs["resources.json"]["resources"])
+    assert form(docs, "corpt00c")["resource"] is None
+    assert not [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("internal_reader_")]
+
+
+def test_the_internal_reader_is_known_by_its_dd_or_asked_never_by_a_dd_name(tmp_path, capsys):
+    """No DD name is the internal reader's by itself: whatever the queue's DD is called, a job written to it is a
+    submission with the question; a DD a JCL member of the model writes SYSOUT=(class,INTRDR) is the internal reader
+    with no question."""
+    m = _queue_model(tmp_path / "a", lambda d: d["queue"]["JOBS"]["attributes"].update(ddname="ANYDD"))
+    code, out, docs = run(CARDDEMO, tmp_path / "a", capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    assert [j["queue"] for j in docs["resources.json"]["jobs"]] == ["JOBS"]
+    assert "DD ANYDD" in question(docs, "internal_reader_jobs")["question"]
+
+    def intrdr(d):
+        d["queue"]["JOBS"]["attributes"]["ddname"] = "ANYDD"
+        job = next(iter(d["job"].values()))
+        job["statements"].append({"kind": "dd", "name": "ANYDD", "operands": {"SYSOUT": "(A,INTRDR)"},
+                                  "positional": [], "line": 99, "end_line": 99})
+    m = _queue_model(tmp_path / "b", intrdr)
+    code, out, docs = run(CARDDEMO, tmp_path / "b", capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    assert [j["queue"] for j in docs["resources.json"]["jobs"]] == ["JOBS"]
+    assert not [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("internal_reader_")]
+
+
+def test_a_job_step_program_not_converted_is_refused_with_a_question(tmp_path, capsys):
+    """P1: a step program that is neither in the converted batch project's PROGRAMS nor a utility of the runner's
+    subset (IDCAMS REPRO, DFSORT) is drafted refused, with a question. Without --batch-project, every program step
+    is refused; with a batch project that does not list it, the same."""
+    for batch in (None, tmp_path / "other-batch"):
+        if batch:
+            batch.mkdir()
+            (batch / "batch.py").write_text("PROGRAMS = ['CBACT01C']\n")
+        code, out, docs = run(CARDDEMO, tmp_path / (batch.name if batch else "none"), capsys, batch=batch)
+        assert code == 0, out
+        (job,) = docs["resources.json"]["jobs"]
+        step = job["steps"][2]
+        assert step["name"] == "STEP10.STEP10R"
+        assert step["run"].startswith("refused:") and "CBTRN03C" in step["run"]
+        q = question(docs, "job_corpt00c_step_3")
+        assert q["path"] == "/jobs/0/steps/2/run" and q["proposal"] == step["run"]
+        assert "CBTRN03C" in q["question"] and q["evidence"]
+        # the utilities stay what they are
+        assert [s["run"] for s in job["steps"][:2]] == ["utility:repro", "utility:sort"]
+
+
+def test_the_batch_project_is_read_as_text(tmp_path):
+    """--batch-project reads PROGRAMS from batch.py without importing it."""
+    assert discover.BatchProject(BATCH).programs == {"CBTRN03C"}
+    (tmp_path / "batch.py").write_text("import nothing_here\nPROGRAMS: list = ['A1', 'B2']\n")
+    assert discover.BatchProject(tmp_path).programs == {"A1", "B2"}
+    with pytest.raises(discover.InputError):
+        discover.BatchProject(tmp_path / "missing")
+
+
+def test_dataset_bound_to_a_store_by_its_file_definition(carddemo):
+    """D4: a DD whose data set name is the dataset of a store's file definition (and the store has a table) reads that
+    store's table (TRANSACT's KSDS -> store file:TRANSACT; the card cross-reference's -> file:CCXREF); any other
+    data set lives in the catalog (TRANTYPE, TRANCATG: read by no online program, loaded by the data loader, D8; the
+    generations the job makes, the IDCAMS control member). A relative generation binds its base; instream DDs
+    (the template's DATEPARM and SYMNAMES overrides), SYSOUT, DUMMY and program libraries are no data sets."""
+    (job,) = carddemo["resources.json"]["jobs"]
+    got = {d["dsn"]: d["bind"] for d in job["datasets"]}
+    assert got == {
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS": "store:file:TRANSACT",
+        "AWS.M2.CARDDEMO.TRANSACT.BKUP": "catalog",
+        "AWS.M2.CARDDEMO.CNTL(REPROCT)": "catalog",
+        "AWS.M2.CARDDEMO.TRANSACT.DALY": "catalog",
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS": "store:file:CCXREF",
+        "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS": "catalog",
+        "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS": "catalog",
+        "AWS.M2.CARDDEMO.TRANREPT": "catalog"}
+    assert all(d["evidence"] for d in job["datasets"])
+    assert not [q for q in carddemo["decisions.json"]["questions"] if q["id"].startswith("job_corpt00c_dataset")]
+
+
+def test_a_dataset_of_a_store_with_no_table_is_a_question(tmp_path, capsys):
+    """A data set the online region defines as a file whose store has no table in the design (here: TRANTYPE's KSDS
+    given a CSD file definition) is not silently a catalog data set: a question, proposing the catalog."""
+    import shutil
+    m = tmp_path / "model"
+    shutil.copytree(CARDDEMO / "model", m)
+    mj = json.loads((m / "model.json").read_text())
+    mj["definitions"]["file"]["TRANTYPE"] = {"attributes": {"dataset": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"},
+                                             "recoverable": False,
+                                             "evidence": mj["definitions"]["file"]["TRANSACT"]["evidence"]}
+    (m / "model.json").write_text(json.dumps(mj))
+    code, out, docs = run(CARDDEMO, tmp_path, capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    (job,) = docs["resources.json"]["jobs"]
+    k = next(i for i, d in enumerate(job["datasets"]) if d["dsn"] == "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS")
+    assert job["datasets"][k]["bind"] == "catalog"
+    q = next(q for q in docs["decisions.json"]["questions"] if q["path"] == f"/jobs/0/datasets/{k}/bind")
+    assert q["proposal"] == "catalog" and "file:TRANTYPE" in q["question"]
+
+
+# ------------------------------------------------------------------------------------------- D3
+
+def test_confirm_text_with_a_value_chosen_by_the_filled_input(carddemo):
+    """D3: CORPT00C STRINGs WS-REPORT-NAME into its confirm prompt and its success text; it MOVEs 'Monthly',
+    'Yearly' or 'Custom' there in the WHEN of an EVALUATE TRUE that tests MONTHLYI / YEARLYI / CUSTOMI NOT = SPACES
+    AND LOW-VALUES. The messages carry conditional message_values: the first case whose input is filled gives the
+    literal (the client's confirm dialog shows the program's own words)."""
+    msgs = {m["text"]: m for m in carddemo["resources.json"]["messages"] if m["program"] == "prog:CORPT00C"}
+    for text in ("Please confirm to print the {WS-REPORT-NAME} report...",
+                 "{WS-REPORT-NAME} report submitted for printing ..."):
+        (v,) = msgs[text]["message_values"]
+        assert v["placeholder"] == "WS-REPORT-NAME" and v["model_ids"] and v["evidence"]
+        assert [(c["when"], c["literal"]) for c in v["cases"]] == [
+            ({"field": "MONTHLY", "test": "filled"}, "Monthly"),
+            ({"field": "YEARLY", "test": "filled"}, "Yearly"),
+            ({"field": "CUSTOM", "test": "filled"}, "Custom")]
+        assert all(c["evidence"] for c in v["cases"])
+    # a placeholder no literal reaches (the typed value) has none; programs without a typed confirmation none at all
+    assert "message_values" not in msgs['"{CONFIRMI}" is not a valid value to confirm...']
+    assert not any("message_values" in m for m in carddemo["resources.json"]["messages"]
+                   if m["program"] != "prog:CORPT00C")
+
+
+def _corpt00c_variant(tmp, old, new):
+    import shutil
+    m = tmp / "model"
+    shutil.copytree(CARDDEMO / "model", m)
+    f = m / "items" / "item_prog_CORPT00C.json"
+    text = f.read_text()
+    assert old in text
+    f.write_text(text.replace(old, new))
+    return m
+
+
+def test_exclusive_literals_not_on_one_input_are_a_question(tmp_path, capsys):
+    """D3: when a literal's branch does not test one input field (here YEARLY's WHEN also tests MONTHLY), the value
+    cannot be chosen from what was typed: no message_values, a question per message (proposal: no client text, the
+    message comes back as the program shows it), never a silent refusal."""
+    m = _corpt00c_variant(tmp_path, "WHEN YEARLYI OF CORPT0AI NOT = SPACES AND LOW-VALUES",
+                          "WHEN YEARLYI OF CORPT0AI NOT = SPACES AND MONTHLYI OF CORPT0AI = 'X'")
+    code, out, docs = run(CARDDEMO, tmp_path, capsys, model=m, batch=BATCH)
+    assert code == 0, out
+    msgs = docs["resources.json"]["messages"]
+    i = next(k for k, x in enumerate(msgs) if x["text"] == "Please confirm to print the {WS-REPORT-NAME} report...")
+    assert "message_values" not in msgs[i]
+    q = next(q for q in docs["decisions.json"]["questions"] if q["path"] == f"/messages/{i}" and q["kind"] == "other")
+    assert q["proposal"] == {"placeholder": "WS-REPORT-NAME", "literals": ["Monthly", "Yearly", "Custom"],
+                             "cases": None}
+    assert "WS-REPORT-NAME" in q["question"] and q["evidence"]
+
+
+FALLS_THROUGH = """
+MAIN.
+    IF CONFI = SPACES OR LOW-VALUES
+        MOVE 'Please confirm' TO MSG
+        PERFORM SEND-SCREEN
+    END-IF
+    EVALUATE TRUE
+        WHEN CONFI = 'Y' OR 'y'
+            CONTINUE
+        WHEN CONFI = 'N'
+            MOVE 'Cancelled' TO MSG
+            PERFORM SEND-SCREEN
+        WHEN OTHER
+            MOVE 'Y or N' TO MSG
+            PERFORM SEND-SCREEN
+    END-EVALUATE
+    PERFORM ADD-REC.
+ADD-REC.
+    MOVE 1 TO REC.
+SEND-SCREEN.
+    MOVE MSG TO OUT
+    GO TO END-TASK.
+END-TASK.
+    MOVE 1 TO DONE.
+"""
+
+
+def _ending(text, writes):
+    """A SourceProgram whose END-TASK paragraph RETURNs (a CICS RETURN on its line) and whose GO TOs are calls."""
+    p = SourceProgram(text, {"CONF": "x#CONFI"}, writes)
+    lines = text.splitlines()
+    for r in p.u["routines"]:
+        if r["id"].endswith("#END-TASK"):
+            r["commands"].append({"command": "RETURN", "line": r["lines"][0] + 1})
+        for n in range(r["lines"][0], r["lines"][1] + 1):
+            m = re.search(r"GO TO ([A-Z0-9-]+)", lines[n - 1])
+            if m:
+                r["calls"].append({"target": f"prog:SYNTH#{m.group(1)}", "line": n})
+    return p
+
+
+def test_a_confirmation_that_falls_through_to_the_write_is_typed():
+    """D2, the second shape (CORPT00C's): an IF asks when the input is blank; a WHEN of an EVALUATE TRUE accepts Y
+    with CONTINUE while every other WHEN sends the screen and ends the task (GO TO a paragraph that RETURNs); the
+    write follows the EVALUATE. It is a typed confirmation. When another WHEN does not end the task (it could fall
+    through to the write too), it is none."""
+    yes = _ending(FALLS_THROUGH, {"ADD-REC"}).typed_confirm()
+    assert (yes["map_field"], yes["values"], yes["literal"]) == ("CONF", ["Y", "y"], "Y")
+    open_branch = FALLS_THROUGH.replace("            MOVE 'Cancelled' TO MSG\n            PERFORM SEND-SCREEN\n",
+                                        "            MOVE 'Cancelled' TO MSG\n")
+    assert _ending(open_branch, {"ADD-REC"}).typed_confirm() is None
+    no_blank_test = FALLS_THROUGH.replace("IF CONFI = SPACES OR LOW-VALUES", "IF MSG = SPACES")
+    assert _ending(no_blank_test, {"ADD-REC"}).typed_confirm() is None
+
+
+def _named(text):
+    """A SourceProgram over `text` with inputs A and B (and SEL), whose literal MOVEs are its lits (as Program reads
+    them from the model)."""
+    p = SourceProgram(text, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    for line, src, targets in p.scan.moves:
+        for t in targets:
+            if src[0] == "lit":
+                p.lits.setdefault(t, []).append((src[1], line, True))
+    return p
+
+
+SEPARATE_IFS = """
+MAIN.
+    IF AI NOT = SPACES
+        MOVE 'Alpha' TO NAME
+    END-IF
+    IF BI NOT = SPACES
+        MOVE 'Beta' TO NAME
+    END-IF.
+"""
+ELSE_IF_CHAIN = """
+MAIN.
+    IF AI NOT = SPACES AND LOW-VALUES
+        MOVE 'Alpha' TO NAME
+    ELSE
+        IF BI NOT = SPACES
+            MOVE 'Beta' TO NAME
+        END-IF
+    END-IF.
+"""
+EVALUATE_INPUT = """
+MAIN.
+    EVALUATE SELI
+        WHEN 'M'
+            MOVE 'Monthly' TO NAME
+        WHEN 'Y'
+            MOVE 'Yearly' TO NAME
+    END-EVALUATE.
+"""
+
+
+def test_literals_of_separate_ifs_are_no_cases():
+    """Fix round 1 (Important 1): the first case that holds gives the literal, as an EVALUATE takes its first true
+    WHEN and an IF / ELSE IF chain its first true IF. Two separate IFs leave the last true one's MOVE (both typed:
+    Beta), so they give no cases (the question); the chain and an EVALUATE on the input (equals) do."""
+    lc = _named(SEPARATE_IFS).literal_cases("x#NAME")
+    assert lc["literals"] == ["Alpha", "Beta"] and lc["cases"] is None
+    chain = _named(ELSE_IF_CHAIN).literal_cases("x#NAME")["cases"]
+    assert [(c["when"], c["literal"]) for c in chain] == [({"field": "A", "test": "filled"}, "Alpha"),
+                                                         ({"field": "B", "test": "filled"}, "Beta")]
+    equals = _named(EVALUATE_INPUT).literal_cases("x#NAME")["cases"]
+    assert [(c["when"], c["literal"]) for c in equals] == [
+        ({"field": "SEL", "test": "equals", "value": "M"}, "Monthly"),
+        ({"field": "SEL", "test": "equals", "value": "Y"}, "Yearly")]
+
+
+GUARDED = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI NOT = SPACES AND LOW-VALUES
+            MOVE 'Alpha' TO NAME
+        WHEN BI NOT = SPACES
+            EVALUATE TRUE
+                WHEN SELI = SPACES OR LOW-VALUES
+                    MOVE 'Sel empty' TO MSG
+                WHEN SELI = SPACES
+                    MOVE 'Never' TO MSG
+            END-EVALUATE
+            IF SELI > 'X'
+                MOVE 'Too big' TO MSG
+            END-IF
+        WHEN OTHER
+            MOVE 'Pick one' TO MSG
+    END-EVALUATE.
+OTHERS.
+    IF AI = 'K'
+        CONTINUE
+    ELSE
+        MOVE 'Not K' TO MSG
+    END-IF
+    EVALUATE SELI
+        WHEN 'A'
+            MOVE 'Is A' TO MSG
+        WHEN OTHER
+            MOVE 'Not A' TO MSG
+    END-EVALUATE
+    EVALUATE EIBAID
+        WHEN DFHENTER
+            IF AI = SPACES
+                MOVE 'A empty' TO MSG
+            END-IF
+    END-EVALUATE
+    IF AI NOT = SPACES OR BI NOT = SPACES
+        MOVE 'Either' TO MSG
+    END-IF.
+"""
+
+
+def _line_of(text, needle):
+    return next(n for n, line in enumerate(text.splitlines(), start=1) if needle in line)
+
+
+def test_guard_conditions_state_when_a_check_runs():
+    """P14: a check standing under branches on other inputs runs under conditions a rule's `when` states (every one
+    holds): an EVALUATE TRUE takes its first true WHEN (the WHENs before it negated: filled <-> blank), the check's
+    own WHEN counts only through the WHENs before it, a WHEN OTHER is the negation of all; a branch on the key
+    pressed is no input condition. A guard a `when` cannot state (an equality negated by an ELSE or a WHEN OTHER,
+    an OR over inputs) gives None: the check stays custom."""
+    p = SourceProgram(GUARDED, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    at = lambda needle: p.guard_conditions(_line_of(GUARDED, needle))   # noqa: E731
+    filled, blank = (lambda f: {"field": f, "test": "filled"}), (lambda f: {"field": f, "test": "blank"})
+    assert at("WHEN SELI = SPACES OR") == [blank("A"), filled("B")]
+    # the check's own WHEN: the WHENs before it count negated, unless they are checks of its chain
+    first, second = [n for n, line in enumerate(GUARDED.splitlines(), start=1) if "WHEN SELI = SPACES" in line]
+    assert p.guard_conditions(second) == [blank("A"), filled("B"), filled("SEL")]
+    assert p.guard_conditions(second, chained={first}) == [blank("A"), filled("B")]
+    # a WHEN OTHER's check runs when no WHEN before it held
+    assert p.guard_conditions(_line_of(GUARDED, "WHEN OTHER")) == [blank("A"), blank("B")]
+    # a statement inside a later WHEN: the WHENs before it negated, its own condition holding
+    assert at("MOVE 'Never'") == [blank("A"), filled("B"), filled("SEL"), blank("SEL")]
+    assert at("IF SELI > 'X'") == [blank("A"), filled("B")]
+    assert at("MOVE 'Pick one'") == [blank("A"), blank("B")]
+    assert at("MOVE 'Alpha'") == [filled("A")]
+    assert at("IF AI = SPACES") == []                  # under the key pressed only: no input condition
+    assert at("MOVE 'Is A'") == [{"field": "SEL", "test": "equals", "value": "A"}]
+    assert at("MOVE 'Not K'") is None                  # NOT equal to a literal: no `when` states it
+    assert at("MOVE 'Not A'") is None
+    assert at("MOVE 'Either'") is None                 # OR over two inputs
+
+
+NESTED_PROCS = {
+    "OUTER": {"statements": [{"kind": "proc", "name": "OUTER", "operands": {}, "positional": [], "line": 1},
+                             {"kind": "exec", "name": "IN", "operands": {"PROC": "INNER", "Q": "&HLQ"},
+                              "positional": [], "line": 2}],
+              "evidence": ["ev:000000000001"]},
+    "INNER": {"statements": [{"kind": "proc", "name": "INNER", "operands": {"Q": "DEFAULT"}, "positional": [],
+                              "line": 1},
+                             {"kind": "exec", "name": "RUN", "operands": {"PGM": "PROG1"}, "positional": [], "line": 2},
+                             {"kind": "dd", "name": "INPUT", "operands": {"DSN": "&Q..DATA", "DISP": "SHR"},
+                              "positional": [], "line": 3}],
+              "evidence": ["ev:000000000002"]}}
+
+
+def test_symbols_pass_down_nested_procedures():
+    """Fix round 1 (Important 2): a value an EXEC passes to a procedure is written in the caller's symbols: the
+    job's HLQ=PROD reaches the inner procedure's Q through the outer one (PROD.DATA). Without HLQ the name keeps a
+    symbol with no value: it is no data set name (why given: discovery asks), never the inner default or the text
+    as written."""
+    import jobs
+    given = jobs.read_jcl(["//JOB1 JOB", "//S1 EXEC PROC=OUTER,HLQ=PROD"])
+    ((dsn, _, why, _),) = jobs.datasets(jobs.expand(given, NESTED_PROCS))
+    assert (dsn, why) == ("PROD.DATA", None)
+    bare = jobs.read_jcl(["//JOB1 JOB", "//S1 EXEC PROC=OUTER"])
+    ((dsn, _, why, _),) = jobs.datasets(jobs.expand(bare, NESTED_PROCS))
+    assert why and "&Q" in why and dsn == "&Q..DATA"
+
+
+GUARDED_BY_CALLER = """
+MAIN.
+    IF CI NOT = SPACES AND LOW-VALUES
+        PERFORM CHECK-DATES
+    END-IF
+    PERFORM CHECK-OTHER.
+CHECK-DATES.
+    IF SELI = SPACES
+        MOVE 'Sel empty' TO MSG
+    END-IF.
+CHECK-OTHER.
+    IF BI = SPACES
+        MOVE 'B empty' TO MSG
+    END-IF.
+TWICE.
+    IF AI = SPACES
+        MOVE 'A empty' TO MSG
+    END-IF.
+CALLER-ONE.
+    IF CI NOT = SPACES
+        PERFORM TWICE
+    END-IF.
+CALLER-TWO.
+    PERFORM TWICE.
+"""
+
+SELECTOR_THEN_CHECK = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI NOT = SPACES AND LOW-VALUES
+            MOVE 'Alpha' TO NAME
+        WHEN SELI = SPACES OR LOW-VALUES
+            MOVE 'Sel empty' TO MSG
+        WHEN BI = SPACES OR LOW-VALUES
+            MOVE 'B empty' TO MSG
+    END-EVALUATE.
+"""
+
+
+def test_guard_conditions_follow_the_performs_that_reach_a_check():
+    """Fix round 1 (I1a): a check in a paragraph PERFORMed under a branch on another input runs only when that branch
+    holds: the conditions of the PERFORM sites count; sites that disagree cannot be stated (None: custom)."""
+    p = SourceProgram(GUARDED_BY_CALLER, {"A": "x#AI", "B": "x#BI", "C": "x#CI", "SEL": "x#SELI"}, set())
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF SELI = SPACES")) == [{"field": "C", "test": "filled"}]
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF BI = SPACES")) == []
+    assert p.guard_conditions(_line_of(GUARDED_BY_CALLER, "IF AI = SPACES")) is None      # one site guarded, one not
+
+
+def test_guard_conditions_negate_earlier_whens_that_are_no_checks():
+    """Fix round 1 (I1b): the WHENs before the check's own WHEN are negated (the program takes its first true WHEN),
+    unless each is a check of the same first-failure chain (`chained`: the first lines of those checks)."""
+    p = SourceProgram(SELECTOR_THEN_CHECK, {"A": "x#AI", "B": "x#BI", "SEL": "x#SELI"}, set())
+    sel = _line_of(SELECTOR_THEN_CHECK, "WHEN SELI")
+    b = _line_of(SELECTOR_THEN_CHECK, "WHEN BI")
+    assert p.guard_conditions(sel) == [{"field": "A", "test": "blank"}]
+    assert p.guard_conditions(b) == [{"field": "A", "test": "blank"}, {"field": "SEL", "test": "filled"}]
+    # the SEL check is a rule of the chain: only the selector before it counts
+    assert p.guard_conditions(b, chained={sel}) == [{"field": "A", "test": "blank"}]
+
+
+NEVER_BLANK = """
+MAIN.
+    EVALUATE TRUE
+        WHEN AI = SPACES OR LOW-VALUES
+            MOVE 'A empty' TO MSG
+        WHEN PWI = SPACES OR LOW-VALUES
+            MOVE 'PW empty' TO MSG
+        WHEN BI = SPACES OR LOW-VALUES
+            MOVE 'B empty' TO MSG
+    END-EVALUATE.
+    IF PWI = SPACES
+        IF CI = SPACES
+            MOVE 'C empty' TO MSG
+        END-IF
+    END-IF.
+"""
+
+
+def test_guard_conditions_know_an_input_the_program_never_gets_blank():
+    """Fix round 2: an input the design never passes blank (e.g. an update's empty password sent as the store's
+    placeholder) makes `filled` always hold (no condition) and `blank` never (the check never runs so: None)."""
+    p = SourceProgram(NEVER_BLANK, {"A": "x#AI", "B": "x#BI", "C": "x#CI", "PW": "x#PWI"}, set())
+    b = _line_of(NEVER_BLANK, "WHEN BI")
+    a = _line_of(NEVER_BLANK, "WHEN AI")
+    assert p.guard_conditions(b, chained={a}) == [{"field": "PW", "test": "filled"}]
+    assert p.guard_conditions(b, chained={a}, filled={"PW"}) == []
+    assert p.guard_conditions(_line_of(NEVER_BLANK, "IF CI = SPACES"), filled={"PW"}) is None

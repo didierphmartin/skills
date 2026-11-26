@@ -39,8 +39,9 @@ def answer(app, program):
 
 def discovered(app, tmp):
     design = tmp / "design"
+    batch = app / "batch"            # the converted batch project a submitted job's steps run (CardDemo)
     assert discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
-                          "--design", str(design)]) == 0
+                          "--design", str(design), *(["--batch-project", str(batch)] if batch.is_dir() else [])]) == 0
     return design
 
 
@@ -113,15 +114,16 @@ def test_saved_answers_place(carddemo, capsys):
     code, b = bundle(CARDDEMO, design, capsys)
     assert code == 0 and b["status"] == "ALL_DONE"
     placed = sorted(f.name for f in (design / "judgment").glob("*.json"))
-    assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COCRDLIC.json",
-                      "prog_COCRDSLC.json", "prog_COCRDUPC.json", "prog_COMEN01C.json", "prog_COSGN00C.json", "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json",
-                      "prog_COUSR03C.json"]
+    assert placed == ["prog_COACTUPC.json", "prog_COACTVWC.json", "prog_COADM01C.json", "prog_COBIL00C.json",
+                      "prog_COCRDLIC.json", "prog_COCRDSLC.json", "prog_COCRDUPC.json", "prog_COMEN01C.json",
+                      "prog_CORPT00C.json", "prog_COSGN00C.json", "prog_COTRN00C.json", "prog_COTRN01C.json", "prog_COTRN02C.json",
+                      "prog_COUSR00C.json", "prog_COUSR01C.json", "prog_COUSR02C.json", "prog_COUSR03C.json"]
 
 
 def test_judged_carddemo_users_resource_and_form(carddemo):
     R = carddemo["resources.json"]
-    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "users"]
-    users = R["resources"][2]
+    assert [r["name"] for r in R["resources"]] == ["accounts", "cards", "transactions", "users", "jobs"]
+    users = R["resources"][3]
     assert users["decided_by"] == "judgment"
     assert [o["name"] for o in users["operations"]] == ["sign_on", "list", "create", "read_for_update",
                                                        "read_for_delete", "update", "delete"]
@@ -138,7 +140,8 @@ def test_judged_carddemo_users_resource_and_form(carddemo):
     pf5 = [(k["screen"], k["target"]) for k in f["keys"] if k["aid"] == "PF5"]
     assert pf5 == [("screen:COUSR02.COUSR2A", "update"), ("screen:COUSR03.COUSR3A", "delete")]
     names = [x["name"] for x in carddemo["screens.json"]["forms"]]
-    assert names == ["accounts", "admin_menu", "cards", "card_view", "card_update", "main_menu", "sign_on", "users"]
+    assert names == ["accounts", "admin_menu", "bill_payment", "cards", "card_view", "card_update", "main_menu",
+                     "transaction_reports", "sign_on", "transactions", "users"]
     menu = form(carddemo, "admin_menu")
     assert [(n["option"], n["to"], n.get("entry")) for n in menu["navigation"] if n["option"]] == [
         ("1", "users", "list"), ("2", "users", "create"), ("3", "users", "read_for_update"), ("4", "users", "read_for_delete")]
@@ -158,7 +161,10 @@ def test_judged_carddemo_references_follow_the_renames(carddemo):
     admin = next(a for a in A["access"] if a["role"] == "admin")
     assert admin["forms"] == ["admin_menu", "users"]
     assert next(a for a in A["access"] if a["role"] == "user")["forms"] == ["main_menu", "accounts", "cards",
-                                                                                   "card_view", "card_update"]
+                                                                                   "card_view", "card_update",
+                                                                                   "transactions",
+                                                                                   "transaction_reports",
+                                                                                   "bill_payment"]
     assert "users.read_for_delete" in admin["operations"]
     access_q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "access_roles")
     assert access_q["proposal"][0]["forms"] == ["admin_menu", "users"]
@@ -184,17 +190,19 @@ def test_judged_carddemo_messages_and_rules(carddemo):
 
 def test_judged_carddemo_questions_left(carddemo):
     ids = sorted(q["id"] for q in carddemo["decisions.json"]["questions"])
-    assert ids == ["access_roles", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
-                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler", "key_custdat",
-                   "login_form", "menu_option_comen01c_8",
+    assert ids == ["access_roles", "add_pf5_copy_last", "application_name", "bytes_acctdat_acct_group_id", "bytes_acctdat_filler",
+                   "bytes_carddat_filler", "bytes_custdat_filler", "bytes_usrsec_sec_usr_filler",
+                   "internal_reader_jobs", "job_corpt00c_step_1", "key_custdat", "login_form",
                    *[f"message_accounts_{f}" for f in ("dobyear", "expyear", "opnyear", "risyear")],
                    "not_available_coadm01c",
                    "not_available_comen01c", "path_carddat_cardaix", "path_ccxref_cxacaix",
                    "path_unique_carddat_cardaix", "path_unique_ccxref_cxacaix", "repeat_cocrdlic_crdstp",
                    "rule_accounts_acsph1a", "rule_accounts_acsph2a", "rule_accounts_acszipc", "rule_accounts_dobyear",
+                   # the report's selection and custom dates' checks are the client's, with their `when` (P14): no
+                   # question
                    "update_password_not_required", "update_pf3_save_and_back"]
     q = next(q for q in carddemo["decisions.json"]["questions"] if q["id"] == "update_password_not_required")
-    assert q["path"] == "/resources/2/operations/5" and q["document"] == "resources.json"
+    assert q["path"] == "/resources/3/operations/5" and q["document"] == "resources.json"
 
 
 def test_saved_answer_places_for_the_order_list(tmp_path, capsys):
@@ -257,8 +265,9 @@ def test_bundle_refuses_a_placed_program(tmp_path, capsys):
 
 
 def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
-    """A data-entry check that reads stored data ("user already exists") stays server side: refused as a rule,
-    whether the lines it cites run the file command or only the message it sends comes after one."""
+    """A data-entry check that reads stored data ("user already exists") stays server side: refused as a rule when
+    the lines it cites run the file command; citing other lines with that message is refused as the message is not
+    moved there (P18: where a check stands does not decide, what it reads does)."""
     design = discovered(CARDDEMO, tmp_path)
     up_to(CARDDEMO, design, tmp_path, capsys, "COUSR01C")
     before = digest(design)
@@ -269,13 +278,11 @@ def test_check_reading_a_file_is_not_a_client_rule(tmp_path, capsys):
     assert code == 1
     (line,) = [x for x in out if x.startswith("answer/rules/5")]
     assert "stays on the server" in line and "WRITE on file:USRSEC" in line
-    # citing innocent lines does not help: the message is sent only after the WRITE
+    # citing innocent lines does not help: the message is not sent there
     sly = dict(exists, kind="required", params={}, lines={"from": 130, "to": 135}, evidence=["ev:608f8b1d3ad1"])
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [sly]), tmp_path, capsys)
     assert code == 1
-    (line,) = [x for x in out if x.startswith("answer/rules/5:")]
-    assert "stays on the server" in line and "only after a file command" in line
-    # and the lines cited are not where the program sends that message
+    # the lines cited are not where the program sends that message
     assert "answer/rules/5/message: cousr01c_8 is not moved in lines 130-135 or right after (moved at 263)" in out
     assert digest(design) == before
 
@@ -305,7 +312,7 @@ def test_a_check_after_a_read_in_another_branch_is_a_client_rule(tmp_path, capsy
     up_to(CARDDEMO, design2, tmp_path, capsys, "COUSR02C")
     ans = answer("carddemo", "COUSR02C")
     code, out = place(CARDDEMO, design2, dict(ans, rules=ans["rules"] + [modify]), tmp_path, capsys)
-    assert code == 1 and any("only after a file command" in x for x in out)
+    assert code == 1 and any("names USR-MODIFIED-YES" in x and "the check runs on stored data" in x for x in out), out
 
 
 # --------------------------------------------------------------------------- refusals
@@ -448,8 +455,8 @@ REFUSALS = {
     "lines_outside": (_lines_outside, "answer/rules/0/lines: needs the check's lines {from, to} inside prog:COUSR01C (1-299)"),
     "unknown_answer_key": (_unknown_key_in_answer, "answer/notes: is not a key of the answer (references/answer.md)"),
     "rename_named_form": (_rename_named_form, "answer/form/name: the form is already named users"),
-    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
-    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/2/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
+    "unknown_request_field": (_bad_source, "after placing, the drafts do not validate: resources.json/resources/3/operations/2/conversation/exchanges/0/fields_from/0/from: request.nosuch names no request field of users.create"),
+    "unknown_map_field": (_bad_map_field, "after placing, the drafts do not validate: resources.json/resources/3/operations/2/conversation/exchanges/0/fields_from/0/map_field: NOSUCH is not a field of the screens of prog:COUSR01C"),
     "unknown_operation": (_unknown_operation, "answer/operations/0/operation: users.nosuch is no operation of prog:COUSR01C"),
     "question_cites_no_evidence": (_question_without_evidence, "answer/questions/0/evidence: cites no evidence"),
     "question_about_nothing": (_question_about_nothing, "answer/questions/0/about: names one operation, resource, message or form of the program (or a rule of the answer by its index)"),
@@ -607,14 +614,15 @@ def _before_cousr02c_placed(tmp_path, capsys):
 
 def test_a_check_after_a_read_is_no_rule_even_without_a_message(tmp_path, capsys):
     """The reviewer's probe: lines 236-238 test a flag the program set by comparing with the record it read at
-    line 217; no message named. The cited lines come after the READ: refused."""
+    line 217; no message named. The flag depends on stored data: refused (P18: not because it comes after the
+    READ)."""
     design, ans = _before_cousr02c_placed(tmp_path, capsys)
     probe = {"field": "fname", "kind": "custom", "params": {"description": "a value changed"},
              "message": None, "lines": {"from": 236, "to": 238}, "evidence": ["ev:d8381c567672"]}
     code, out = place(CARDDEMO, design, dict(ans, rules=ans["rules"] + [probe]), tmp_path, capsys)
     assert code == 1
     (line,) = [x for x in out if x.startswith("answer/rules/5:")]
-    assert "line 236 comes after a file command" in line and "stays on the server" in line
+    assert "names USR-MODIFIED-YES" in line and "stays on the server" in line
 
 
 def test_a_check_that_performs_a_reading_paragraph_is_no_rule(tmp_path, capsys):
@@ -1016,3 +1024,226 @@ def test_a_filter_on_a_field_with_no_rule_has_empty_rules(before_cocrdlic, tmp_p
     ans["filters"][1]["rules"] = []
     code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
     assert code == 0, "\n".join(out)
+
+
+# --------------------------------------------------------------------------- slice 3: transactions and bill payment
+
+@pytest.fixture(scope="module")
+def before_cotrn02c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-cotrn02c")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "COTRN02C":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_a_typed_confirmation_is_a_confirm_on_the_writing_exchange(carddemo):
+    """D2: the add (COTRN02C) and the payment (COBIL00C) write only when CONFIRM holds Y. Each writing operation is
+    the exchange without it, which the program answers with its prompt (confirms, confirm_message: "Confirm to add this
+    transaction..." / "Confirm to make a bill payment..."), then the writing exchange typing CONFIRM = literal:Y. The
+    request has no confirm field; the payment's balance read leaves CONFIRM blank (the program then only shows)."""
+    msgs = {m["id"]: m for m in carddemo["resources.json"]["messages"]}
+    for ref, prompt in (("transactions.create", "Confirm to add this transaction..."),
+                        ("accounts.pay", "Confirm to make a bill payment...")):
+        o = op(carddemo, ref)
+        first, writing = o["conversation"]["exchanges"]
+        assert first["confirms"] is True and msgs[first["confirm_message"]["id"]]["text"] == prompt
+        assert first["confirm_message"]["map_field"] == "ERRMSG"
+        assert all(f["map_field"] != "CONFIRM" for f in first["fields_from"])
+        assert {"map_field": "CONFIRM", "from": "literal:Y"} in writing["fields_from"] and "confirms" not in writing
+        assert all(q["name"] != "confirm" for q in o["request"])
+        assert ref in msgs[first["confirm_message"]["id"]]["operations"]
+    assert op(carddemo, "transactions.create")["kind"] == "create"
+    assert op(carddemo, "accounts.pay")["kind"] == "action"
+    read = op(carddemo, "accounts.read_balance")
+    assert [f["map_field"] for e in read["conversation"]["exchanges"] for f in e["fields_from"]] == ["ACTIDIN"]
+
+
+@pytest.mark.parametrize("change,problem", [
+    ("from_request", "CONFIRM is the program's typed confirmation (lines 171-182): it takes literal:Y or literal:y, "
+                     "not request.trnamt"),
+    ("not_typed", "transactions.create writes only once the confirmation CONFIRM is typed (lines 171-182): its writing "
+                  "exchange sets it to literal:Y, after a confirming exchange"),
+    ("no_confirming_exchange", "types the confirmation CONFIRM with no earlier exchange the user confirms"),
+], ids=["from_request", "not_typed", "no_confirming_exchange"])
+def test_a_typed_confirmation_is_refused_otherwise(change, problem, before_cotrn02c, tmp_path, capsys):
+    design = tmp_path / "design"
+    shutil.copytree(before_cotrn02c, design)
+    ans = copy.deepcopy(answer("carddemo", "COTRN02C"))
+    first, writing = ans["operations"][0]["conversation"]["exchanges"]
+    conf = next(f for f in writing["fields_from"] if f["map_field"] == "CONFIRM")
+    if change == "from_request":
+        conf["from"] = "request.trnamt"
+    elif change == "not_typed":
+        writing["fields_from"].remove(conf)
+    else:
+        ans["operations"][0]["conversation"]["exchanges"] = [writing]
+    before = digest(design)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any(problem in line for line in out), out
+    assert digest(design) == before
+
+
+@pytest.fixture(scope="module")
+def before_cobil00c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-cobil00c")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "COBIL00C":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_an_operation_that_does_not_write_leaves_the_typed_confirmation_out(before_cobil00c, tmp_path, capsys):
+    """D2 (documents.md, answer.md): only a writing operation types the confirmation. COBIL00C's balance read given a
+    confirming exchange then CONFIRM = literal:Y is refused: a read leaves the field as the program finds it."""
+    design = tmp_path / "design"
+    shutil.copytree(before_cobil00c, design)
+    ans = copy.deepcopy(answer("carddemo", "COBIL00C"))
+    read = next(o for o in ans["operations"] if o["operation"] != "accounts.action")
+    (only,) = read["conversation"]["exchanges"]
+    pay = next(o for o in ans["operations"] if o["operation"] == "accounts.action")
+    read["conversation"]["exchanges"] = [{**only, "confirms": True,
+                                          "confirm_message": pay["conversation"]["exchanges"][0]["confirm_message"]},
+                                         {**copy.deepcopy(only), "fields_from": [
+                                             *only["fields_from"], {"map_field": "CONFIRM", "from": "literal:Y"}]}]
+    before = digest(design)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any(f"{read['operation']} does not write (read): it leaves the typed confirmation CONFIRM "
+                             "out" in line for line in out), out
+    assert digest(design) == before
+
+
+def test_decimal_rule_carries_currency_and_decimal_point(carddemo, tmp_path, capsys):
+    """Slice-2 follow-up (a): a decimal rule states the currency sign and the decimal point the program's edits use,
+    from its SPECIAL-NAMES (CURRENCY SIGN IS, DECIMAL-POINT IS COMMA), the language's defaults $ and . written out when
+    it has none, with where they come from. COACTUPC has no SPECIAL-NAMES paragraph. A program that states them gets
+    its own; an answer that gives other values is refused."""
+    rules = [r for f in carddemo["screens.json"]["forms"] for r in f["rules"] if r["kind"] == "decimal"]
+    assert rules
+    for r in rules:
+        assert (r["params"]["currency"], r["params"]["decimal_point"]) == ("$", ".")
+        assert r["params"]["notation"]["from"] == "default"
+        assert r["params"]["notation"]["why"] == "no SPECIAL-NAMES clause" and r["params"]["notation"]["evidence"]
+    import cobol_scan
+    text = ("       IDENTIFICATION DIVISION.\n       PROGRAM-ID. X.\n       ENVIRONMENT DIVISION.\n"
+            "       CONFIGURATION SECTION.\n       SPECIAL-NAMES.\n           CURRENCY SIGN IS 'E'\n"
+            "           DECIMAL-POINT IS COMMA.\n       PROCEDURE DIVISION.\n           MOVE 1 TO X.\n")
+    toks = cobol_scan.tokens(cobol_scan.code_lines([{"lines": [1, 9], "text": text}], "fixed"))
+    assert cobol_scan.special_names(toks) == {"currency": "E", "decimal_point": ",", "lines": [5, 6, 7]}
+    ex = discover.Export(CARDDEMO / "model")
+    p = discover.Program(ex, "prog:COACTUPC")
+    assert p.special is None
+    p.special = cobol_scan.special_names(toks)
+    got = p.notation()
+    assert (got["currency"], got["decimal_point"], got["notation"]["from"]) == ("E", ",", "special_names")
+    assert "CURRENCY SIGN IS 'E'" in got["notation"]["why"] and "DECIMAL-POINT IS COMMA" in got["notation"]["why"]
+    # an answer stating another notation than the program's is refused
+    design = discovered(CARDDEMO, tmp_path)
+    up_to(CARDDEMO, design, tmp_path, capsys, "COACTUPC")
+    ans = copy.deepcopy(answer("carddemo", "COACTUPC"))
+    rule = next(r for r in ans["rules"] if r["kind"] == "decimal")
+    rule["params"]["decimal_point"] = ","
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any("/params/decimal_point: is ',', the program's is '.'" in line for line in out), out
+
+
+# --------------------------------------------------------------------------- slice 3 Task 4: the report program
+
+@pytest.fixture(scope="module")
+def before_corpt00c(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("before-corpt00c")
+    design = discovered(CARDDEMO, tmp)
+    for f in answers("carddemo"):
+        if f.stem.split("_", 1)[1] == "CORPT00C":
+            break
+        assert place_script.main(["--model", str(CARDDEMO / "model"), "--design", str(design), "-i", str(f)]) == 0
+    return design
+
+
+def test_the_submission_bundle_and_its_job_name(carddemo, before_corpt00c):
+    """D4 judged: CORPT00C's bundle shows its job and the typed confirmation; the answer names the job (the route's
+    last segment) and the jobs[] entry follows; the submission is a writing operation, so it types CONFIRM = Y after
+    the exchange whose prompt names the report the user chose (D3)."""
+    d = judgment.Design(before_corpt00c, CARDDEMO / "model")
+    b = d.bundle("prog:CORPT00C")
+    assert [j["name"] for j in b["drafts"]["jobs"]] == ["corpt00c"]
+    assert b["answer_template"]["operations"][0]["job"] == "corpt00c"
+    assert b["typed_confirm"]["map_field"] == "CONFIRM"
+    o = op(carddemo, "jobs.submit")
+    assert o["job"] == "transaction_report" and [j["name"] for j in carddemo["resources.json"]["jobs"]] == \
+        ["transaction_report"]
+    first, writing = o["conversation"]["exchanges"]
+    assert first["confirms"] and {"map_field": "CONFIRM", "from": "literal:Y"} in writing["fields_from"]
+
+
+@pytest.mark.parametrize("change, problem", [
+    ("no_confirm", "writes only once the confirmation CONFIRM is typed"),
+    ("job_on_other", "submits no job"),
+    ("cross_field", "the branches the check stands in give [{'field': 'monthly', 'test': 'blank'}"),
+], ids=["no_confirm", "job_on_other", "cross_field"])
+def test_a_submission_answer_is_refused_otherwise(change, problem, before_corpt00c, tmp_path, capsys):
+    """The submission writes (a job): an answer without the typed confirmation is refused; `job` names the job of an
+    operation that submits one, so it is refused on any other (here the drafts' operation stripped of its job); a
+    check standing under branches on other inputs runs under the `when` those branches give (P14), which the answer
+    cannot change."""
+    design = tmp_path / "design"
+    shutil.copytree(before_corpt00c, design)
+    ans = copy.deepcopy(answer("carddemo", "CORPT00C"))
+    if change == "no_confirm":
+        x = ans["operations"][0]["conversation"]
+        x["exchanges"] = x["exchanges"][:1]
+        del x["exchanges"][0]["confirms"], x["exchanges"][0]["confirm_message"]
+    elif change == "cross_field":
+        # P14: the start month's emptiness is checked only when CUSTOM is typed (and neither MONTHLY nor YEARLY):
+        # place.py writes that `when` from the program's branches; an answer giving another is refused
+        rule = next(r for r in ans["rules"] if r["message"] == "corpt00c_4")
+        rule["when"] = [{"field": "custom", "test": "filled"}]
+    else:
+        d = judgment.Design(design, CARDDEMO / "model")
+        d.op_by_ref("jobs.submit")[1].pop("job")
+        d.save()
+    before = digest(design)
+    code, out = place(CARDDEMO, design, ans, tmp_path, capsys)
+    assert code == 1 and any(problem in line for line in out), out
+    assert digest(design) == before
+
+
+def test_a_rule_guarded_by_other_inputs_is_never_left_unconditioned(before_corpt00c, tmp_path, capsys, monkeypatch):
+    """Fix round 1 (P20): when the branches name other inputs but no condition comes out of them, the rule is refused
+    (custom), never placed as a client rule that runs always."""
+    design = tmp_path / "design"
+    shutil.copytree(before_corpt00c, design)
+    monkeypatch.setattr(discover.Program, "guard_conditions", lambda self, line, chained=frozenset(), filled=frozenset(): [])
+    code, out = place(CARDDEMO, design, answer("carddemo", "CORPT00C"), tmp_path, capsys)
+    assert code == 1
+    assert any("runs only under a branch testing" in x and "give it as custom" in x for x in out), out
+
+
+def test_entry_checks_after_a_read_are_client_rules(carddemo):
+    """P18: the add program reads the cross-reference by the key typed, then checks the other inputs: those checks
+    test what was typed, so they are the client's (where they stand does not decide); the class tests on fields as
+    typed read every position (size); the card's check runs only when no account id is typed (when)."""
+    rules = [r for r in form(carddemo, "transactions")["rules"] if r.get("lines", {}).get("unit") == "prog:COTRN02C"]
+    assert len(rules) == 22 and "custom" not in {r["kind"] for r in rules}
+    by = {(r["field"], r["kind"]): r for r in rules}
+    assert by[("ttypcd", "numeric")]["params"] == {"size": 2} and by[("mid", "numeric")]["params"] == {"size": 9}
+    assert by[("actidin", "numeric")]["params"] == {"allow_blank": True, "size": 11}
+    assert by[("cardnin", "numeric")]["when"] == [{"field": "actidin", "test": "blank"},
+                                                  {"field": "cardnin", "test": "filled"}]
+    assert by[("actidin", "required")]["when"] == [{"field": "actidin", "test": "blank"},
+                                                   {"field": "cardnin", "test": "blank"}]
+    assert by[("torigdt", "date")]["params"] == {"format": "YYYY-MM-DD"}
+    assert "when" not in by[("tcatcd", "required")]          # an earlier check of the chain is no condition
+
+
+def test_an_input_passed_as_the_placeholder_is_no_condition(carddemo):
+    """Fix round 2: the user update's empty password reaches the program as the store's placeholder (never blank),
+    so the program's password-empty WHEN never holds and the user type is always checked: its rule's `when` does not
+    name the password."""
+    usrtype = next(r for r in form(carddemo, "users")["rules"] if r.get("lines", {}).get("unit") == "prog:COUSR02C"
+                   and r["field"] == "usrtype" and r["kind"] == "required")
+    assert usrtype["when"] == [{"field": "usridin", "test": "filled"}]

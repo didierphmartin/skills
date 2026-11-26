@@ -49,10 +49,12 @@
             "$ref": "common.schema.json#/$defs/modelId"
           },
           "key": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
-            "description": "a codemap model id: the key field of the record (null in a draft when discovery could not tell)",
-            "x-draft-nullable": true
+            "description": "a codemap model id: the key field of the record (null in a draft when discovery could not tell; always null on a queue's resource: a submission is never read back by key)"
           },
           "operations": {
             "type": "array",
@@ -424,6 +426,13 @@
                   },
                   "minItems": 1
                 },
+                "key_from": {
+                  "description": "a create only: where the new record's key comes from: `request` (a request field the user types), `allocated` (the program allocates it: it browses its store back from HIGH-VALUES, READPREV, ENDBR, steps the key read and WRITEs by it; the request has no key and the program's message carries the new key)",
+                  "enum": [
+                    "request",
+                    "allocated"
+                  ]
+                },
                 "uses_version": {
                   "$ref": "common.schema.json#/$defs/opRef"
                 },
@@ -501,10 +510,33 @@
                     },
                     "additionalProperties": false
                   }
+                },
+                "job": {
+                  "$ref": "common.schema.json#/$defs/name",
+                  "description": "an action that submits a job (D4): the name of its resources.json jobs[] entry"
                 }
               },
               "additionalProperties": false,
               "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "create"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "key_from": {
+                        "not": {},
+                        "description": "only a create says where its key comes from"
+                      }
+                    }
+                  }
+                },
                 {
                   "if": {
                     "properties": {
@@ -598,6 +630,25 @@
                       }
                     }
                   }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "not": {
+                          "const": "action"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "job": {
+                        "not": {},
+                        "description": "only an action submits a job"
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -613,7 +664,37 @@
             "$ref": "common.schema.json#/$defs/decidedBy"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "store"
+              ],
+              "properties": {
+                "store": {
+                  "pattern": "^queue:"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "key": {
+                  "type": "null",
+                  "description": "a resource on a TD queue (D4: the jobs a program submits) has no key"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "x-draft-nullable": true
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "messages": {
@@ -686,6 +767,102 @@
             "type": "array",
             "items": {
               "$ref": "common.schema.json#/$defs/mapField"
+            }
+          },
+          "message_values": {
+            "description": "D3: the literal each {NAME} of the text takes, chosen by the input the user typed: the client shows the program's words (e.g. in its confirm dialog) with each {NAME} replaced",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "placeholder",
+                "cases",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "placeholder": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cases": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "in the program's order: the first case whose `when` holds gives the literal",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "when",
+                      "literal",
+                      "evidence"
+                    ],
+                    "properties": {
+                      "when": {
+                        "type": "object",
+                        "required": [
+                          "field",
+                          "test"
+                        ],
+                        "properties": {
+                          "field": {
+                            "$ref": "common.schema.json#/$defs/mapField",
+                            "description": "an input map field of the message's program"
+                          },
+                          "test": {
+                            "enum": [
+                              "filled",
+                              "equals"
+                            ],
+                            "description": "filled: the input is not blank; equals: it holds `value`"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "allOf": [
+                          {
+                            "if": {
+                              "properties": {
+                                "test": {
+                                  "const": "equals"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "value"
+                              ]
+                            },
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "not": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "literal": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "$ref": "common.schema.json#/$defs/evidence"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
             }
           }
         },
@@ -918,6 +1095,131 @@
                 "length": {
                   "type": "integer",
                   "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "model_ids": {
+            "$ref": "common.schema.json#/$defs/modelIds"
+          },
+          "evidence": {
+            "$ref": "common.schema.json#/$defs/evidence"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "description": "D4: the jobs the screen programs submit through a TD queue to the internal reader",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "queue",
+          "template",
+          "procs",
+          "steps",
+          "datasets",
+          "model_ids",
+          "evidence"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "common.schema.json#/$defs/name"
+          },
+          "queue": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the TD queue the program writes the job's lines to"
+          },
+          "template": {
+            "type": "object",
+            "required": [
+              "model_ids",
+              "evidence"
+            ],
+            "description": "the program's storage holding the job's lines (VALUE clauses), cited",
+            "properties": {
+              "model_ids": {
+                "$ref": "common.schema.json#/$defs/modelIds"
+              },
+              "evidence": {
+                "$ref": "common.schema.json#/$defs/evidence"
+              }
+            },
+            "additionalProperties": false
+          },
+          "procs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "statements",
+                "evidence"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "statements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "the model's definitions.proc statements, as exported"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "run"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "run": {
+                  "type": "string",
+                  "pattern": "^(program:[A-Za-z0-9@#$-]+|utility:(repro|sort)|refused:.+)$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "dsn",
+                "bind",
+                "evidence"
+              ],
+              "properties": {
+                "dsn": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "bind": {
+                  "type": "string",
+                  "pattern": "^(catalog|store:[A-Za-z][A-Za-z0-9_-]*:\\S+)$"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
                 }
               },
               "additionalProperties": false

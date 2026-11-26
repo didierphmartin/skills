@@ -1,5 +1,7 @@
 """A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status).
-Physical forms: sequential = fixed records with no line ends (variable: a 4-byte header, length big-endian then two
+Physical forms: sequential = fixed records with no line ends (a short last record, a file whose length is not a
+multiple of the record length, is read as GnuCOBOL reads it: status 00, its bytes over the first bytes of the record
+area, the rest of the area as it was; variable: a 4-byte header, length big-endian then two
 zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then
 LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the
 primary-key order the oracle compares); relative = 8-byte slot number then the record.
@@ -134,7 +136,9 @@ class CobolFile:
                 self.records.append(b[i + 4:i + 4 + k])
                 i += 4 + k
         elif self.org == SEQUENTIAL:
-            self.records = [b[i:i + n] for i in range(0, len(b) - n + 1, n)]
+            # a short last piece is a record too: GnuCOBOL -std=ibm reads it with status 00 into the first bytes of
+            # the record area, the rest of the area unchanged (_copy_in copies only its bytes)
+            self.records = [b[i:i + n] for i in range(0, len(b), n)]
         elif self.org == LINE:
             lines = b.split(b"\n")
             if lines and lines[-1] == b"":

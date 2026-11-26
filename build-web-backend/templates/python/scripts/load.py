@@ -4,6 +4,8 @@ records into its table, and back out.
 
     python scripts/load.py load   --store <store id> --file <path> [--form fixed|lines|unloaded]
     python scripts/load.py export --store <store id> --file <path> [--form fixed|lines|unloaded]
+    python scripts/load.py dataset --dsn <data set name> --file <path> --lrecl <n> [--key <offset>,<length>]
+                                   [--form fixed|lines|unloaded]
 
 From the project folder, in its venv, with the DATABASE_URL setting and the tables made (`alembic upgrade head`).
 The records are the bytes the converted programs read (the runtime's form: one latin-1 character per byte, numbers
@@ -25,7 +27,13 @@ path's order.
 `export` writes the table's records in key order (the profile's collation): byte for byte the records loaded,
 except the password field, which holds the placeholder (the clear passwords are not kept).
 
-Exit 0 `LOADED: <store> <n> records into <table>` / `CHECKED: <path store> <n> records agree with <base store> (...)`
+`dataset` (design D8) puts a batch data set no online store owns (a data set the design's jobs bind to the catalog,
+resources.json jobs[].datasets `bind: catalog`) into the job runner's catalog (DATA_DIR/datasets): records of
+`--lrecl` bytes from the same export the tables come from, as a key-sequenced data set (kept in key order, a key
+given twice refused) when `--key` gives its key's offset and length, else as a sequential one. It replaces the data
+set the catalog held under that name.
+
+Exit 0 `LOADED: <store> <n> records into <table>` / `LOADED: <dsn> <n> records into the catalog` / `CHECKED: <path store> <n> records agree with <base store> (...)`
 / `EXPORTED: <store> <n> records to <file>` · 1 a record refused
 (one line each, nothing loaded) · 2 a setting or input missing.
 """
@@ -108,13 +116,81 @@ def export(session, entity) -> list[bytes]:
     return out
 
 
+def dataset(a) -> int:
+    """`dataset`: a catalog data set of the design's jobs loaded from a file (D8)."""
+    import json
+    from batch import datasets as ds
+    from app import settings
+    for flag in ("dsn", "file", "lrecl"):
+        if not getattr(a, flag):
+            print(f"NEED_SETTINGS: --{flag}")
+            return 2
+    name = ds.parse_name(a.dsn)
+    if name is None or name.rel is not None:
+        print(f"dsn: {a.dsn!r} is not a data set name (a generation is made by the jobs, not loaded)")
+        return 2
+    R = json.loads((ROOT / "design" / "resources.json").read_text(encoding="utf-8"))
+    binds = {d["dsn"]: d["bind"] for j in R.get("jobs") or [] for d in j.get("datasets") or []}
+    if binds.get(name.design) != "catalog":
+        known = ", ".join(sorted(k for k, v in binds.items() if v == "catalog")) or "none"
+        print(f"dsn: {name.design} is not a catalog data set of the design's jobs (resources.json jobs[].datasets "
+              f"bind catalog: {known})")
+        return 2
+    if not a.lrecl.isdigit() or int(a.lrecl) <= 0:
+        print(f"lrecl: {a.lrecl!r} is not a record length")
+        return 2
+    lrecl, key = int(a.lrecl), None
+    if a.key:
+        try:
+            off, n = (int(x) for x in a.key.split(","))
+        except ValueError:
+            print(f"key: {a.key!r} is not <offset>,<length>")
+            return 2
+        if off < 0 or n <= 0 or off + n > lrecl:
+            print(f"key: {a.key} does not lie in a {lrecl}-byte record")
+            return 2
+        key = (off, n)
+    try:
+        records = split(Path(a.file).read_bytes(), lrecl, a.form)
+    except OSError as e:
+        print(f"file: {e}")
+        return 2
+    except ValueError as e:
+        print(f"{a.file}: {e}")
+        return 1
+    data = ds.Dataset(lrecl=lrecl, records=records, org="indexed" if key else "sequential", key=key)
+    if key:
+        from data import config as data_config
+        from data.columns import sort_bytes
+        seen, problems = set(), []
+        for n, r in enumerate(records, 1):
+            k = r[key[0]:key[0] + key[1]]
+            if k in seen:
+                problems.append(f"record {n}: key {k.decode('latin-1')!r} given twice")
+            seen.add(k)
+        if problems:
+            for line in problems:
+                print(line)
+            return 1
+        ds.sort_indexed(data, lambda k: sort_bytes(k, data_config.COLLATION))
+    catalog = ds.Catalog(Path(settings.get().DATA_DIR) / "datasets")
+    catalog.write(name.design, data)
+    print(f"LOADED: {name.design} {len(records)} records into the catalog")
+    return 0
+
+
 def main(argv=None, url=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("action", choices=["load", "export"])
+    ap.add_argument("action", choices=["load", "export", "dataset"])
     ap.add_argument("--store")
     ap.add_argument("--file")
     ap.add_argument("--form", choices=["fixed", "lines", "unloaded"], default="fixed")
+    ap.add_argument("--dsn")
+    ap.add_argument("--lrecl")
+    ap.add_argument("--key")
     a = ap.parse_args(argv)
+    if a.action == "dataset":
+        return dataset(a)
     for flag in ("store", "file"):
         if not getattr(a, flag):
             print(f"NEED_SETTINGS: --{flag}")

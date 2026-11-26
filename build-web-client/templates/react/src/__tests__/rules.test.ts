@@ -1,8 +1,8 @@
 // The validators of every rule kind, with the rule's message (generic: the rules here are made up).
 import { describe, expect, it } from 'vitest';
 import {
-  checkRule, date, decimal, length, numeric, oneOf, pattern, range, required, ruleValue, rulesFor, serverOnly,
-  validate, type Rule, type Test,
+  applies, checkRule, date, decimal, length, numeric, oneOf, pattern, range, required, ruleValue, rulesFor, serverOnly,
+  validate, type Cond, type Rule, type Test,
 } from '../runtime/rules';
 
 const rule = (test: Test, extra: Partial<Rule> = {}): Rule => ({
@@ -14,6 +14,8 @@ describe('rule kinds', () => {
     ['required', required(), ['', '   '], ['a']],
     ['numeric', numeric(), ['', 'a1', '1.5', '-1'], ['0', '42']],
     ['numeric allow_blank', numeric(true), ['x'], ['', '7']],
+    // the program's class test on a 4-position field as typed: a shorter number is padded with spaces, no number
+    ['numeric size', numeric(false, 4), ['24', ' 024', '0024 ', '', 'x024'], ['0024', '2024']],
     ['length', length(3, 2), ['abcd', 'a'], ['ab', 'abc']],
     ['decimal', decimal(5, 2), ['1234', '1.234', 'x', '.', '-1.5', '1,000', '$1'], ['123.45', '0', '.5', ' 1.5 ']],
     ['decimal signed', decimal(5, 2, false, true), ['- 1', '1-', '+-1'], ['-1.5', '+123.45']],
@@ -22,6 +24,11 @@ describe('rule kinds', () => {
       ['12,34x.5', '$-1', '-1-', '1.234', '12345678901', 'CR'],
       ['-$1,000.50', '$ 1,234.56 CR', '1,500.00-', ' + 1,500.00', '1db', '.5', '9999999999.99']],
     ['decimal numval-c unsigned', decimal(12, 2, false, false, 'numval-c'), ['-1', '1CR'], ['$1,000.50']],
+    // P9: the program's currency sign and decimal point (SPECIAL-NAMES): with DECIMAL-POINT IS COMMA the point
+    // separates the thousands, and only in the whole part
+    ['decimal numval-c comma point', decimal(12, 2, false, false, 'numval-c', 'EUR', ','),
+      ['1,234.56', '$1', '1.234,5.6', '1,23.4', '1,234'], ['1.234,56', 'EUR 1.234,56', '1234,5', ',5']],
+    ['decimal comma point', decimal(5, 2, false, true, null, '$', ','), ['1.5', '1.234,5'], ['-1,5', '123,45']],
     ['date', date('YYYY-MM-DD'), ['2024-02-30', '2024/01/01', 'x'], ['2024-02-29']],
     ['date CCYYMMDD', date('CCYYMMDD'), ['20230229'], ['20240229']],
     ['date MM/DD/YY', date('MM/DD/YY'), ['13/01/24'], ['12/31/24']],
@@ -101,5 +108,37 @@ describe('validate', () => {
   it('checks each row of a list column and skips fields not typed on the screen', () => {
     const rules = [rule(oneOf(['U'], true), { field: 'pick', message: 'bad' }), rule(required(), { field: 'gone' })];
     expect(validate(rules, values({}, { pick: { 0: '', 1: 'X' } }), new Set(['pick']), 2)).toEqual({ 'pick.1': 'bad' });
+  });
+});
+
+describe('a rule that runs only when other inputs hold something (P14)', () => {
+  const when = [{ field: 'kind', test: 'filled' }, { field: 'other', test: 'blank' }, { field: 'pick', test: 'equals', value: 'C' }] as Cond[];
+  const r = rule(required(), { field: 'f', when, message: 'f is needed' } as Partial<Rule>);
+  const values = (fields: Record<string, string>) => ({ fields, rows: {} });
+  const all = new Set(['f', 'kind', 'other', 'pick']);
+
+  it('runs when every condition holds, and not otherwise', () => {
+    expect(applies(r, { kind: 'x', other: ' ', pick: 'C ' })).toBe(true);
+    expect(applies(r, { kind: '', other: '', pick: 'C' })).toBe(false);
+    expect(applies(r, { kind: 'x', other: 'y', pick: 'C' })).toBe(false);
+    expect(applies(r, { kind: 'x', other: '', pick: ' C' })).toBe(false);
+    expect(applies(rule(required()), {})).toBe(true);
+    expect(validate([r], values({ f: '', kind: 'x', other: '', pick: 'C' }), all, 0)).toEqual({ f: 'f is needed' });
+    expect(validate([r], values({ f: '', kind: '', other: '', pick: 'C' }), all, 0)).toEqual({});
+  });
+  it('a rule left out by its condition does not stop its chain', () => {
+    const skipped = rule(required(), { field: 'a', chain: 'p', when: [{ field: 'kind', test: 'filled' }] as Cond[], message: 'a' } as Partial<Rule>);
+    const next = rule(required(), { field: 'b', chain: 'p', message: 'b' });
+    expect(validate([skipped, next], values({ kind: '' }), new Set(['a', 'b', 'kind']), 0)).toEqual({ b: 'b' });
+  });
+});
+
+describe("the program's notation (P9)", () => {
+  it('a decimal rule with a comma decimal point accepts 1.234,56', () => {
+    const r = rule(decimal(12, 2, false, false, 'numval-c', '$', ','));
+    expect(checkRule(r, '1.234,56')).toBeNull();
+    expect(checkRule(r, '$1.234,56')).toBeNull();
+    expect(checkRule(r, '1,234.56')).toBe('the message');        // the other notation's point is no point here
+    expect(checkRule(r, '1.234,5.6')).toBe('the message');       // no grouping separator after the point
   });
 });

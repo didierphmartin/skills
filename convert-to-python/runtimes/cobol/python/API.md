@@ -147,7 +147,7 @@ The one clock FUNCTION CURRENT-DATE, ACCEPT FROM DATE/DAY/TIME/DAY-OF-WEEK and C
 - `frozen(at: _dt.datetime)` — The clock frozen at `at` (to the second) inside the block, as RUNTIME_CLOCK freezes it; as it was after.
 
 ### module `cobol_file`
-A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status). Physical forms: sequential = fixed records with no line ends (variable: a 4-byte header, length big-endian then two zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the primary-key order the oracle compares); relative = 8-byte slot number then the record. The file name comes from DD_<assign> (then dd_<assign>), else the assign name itself.
+A COBOL file as GnuCOBOL -std=ibm runs it: every verb returns the two-character file status (also in .status). Physical forms: sequential = fixed records with no line ends (a short last record, a file whose length is not a multiple of the record length, is read as GnuCOBOL reads it: status 00, its bytes over the first bytes of the record area, the rest of the area as it was; variable: a 4-byte header, length big-endian then two zero bytes); line = one record per line, trailing spaces dropped; indexed = each record (record-length bytes) then LF, in the order written, which keeps duplicate alternate keys in write order across runs (unloaded() gives the primary-key order the oracle compares); relative = 8-byte slot number then the record. The file name comes from DD_<assign> (then dd_<assign>), else the assign name itself.
 - class `Key(NamedTuple)`
   - `offset: int`
   - `length: int`

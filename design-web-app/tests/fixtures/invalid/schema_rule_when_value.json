@@ -1,0 +1,17 @@
+{
+ "why": "a when condition testing equals gives the value it compares with",
+ "edits": [
+  {
+   "doc": "screens.json",
+   "op": "set",
+   "path": "/forms/2/rules/2/when",
+   "value": [
+    {
+     "field": "part_id",
+     "test": "equals"
+    }
+   ]
+  }
+ ],
+ "expect": "screens.json/forms/2/rules/2/when/0: missing 'value'"
+}

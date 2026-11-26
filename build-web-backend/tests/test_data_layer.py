@@ -87,7 +87,7 @@ with eng.connect() as c:
     out['diff'] = [str(d) for d in compare_metadata(MigrationContext.configure(c), schema.metadata())]
     out['tables'] = sorted(sa.inspect(c).get_table_names())
 """, database)
-    assert got["tables"] == ["acctdat", "alembic_version", "carddat", "ccxref", "custdat", "usrsec"]
+    assert got["tables"] == ["acctdat", "alembic_version", "carddat", "ccxref", "custdat", "transact", "usrsec"]
     assert got["diff"] == [], got["diff"]                       # the migration and data/schema.py agree
 
 

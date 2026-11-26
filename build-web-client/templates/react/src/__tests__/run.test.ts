@@ -1,9 +1,10 @@
 // Running an entry (generic: the entry and operation here are made up).
 import { describe, expect, it } from 'vitest';
-import type { Entry, Operation } from '../runtime/model';
+import type { Entry, Key, Operation } from '../runtime/model';
 import type { Form } from '../runtime/model';
 import {
-  applyResult, badBytes, buildInput, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, toBase64,
+  applyResult, badBytes, buildInput, confirmText, emptyKeys, emptyState, fieldErrors, fromBase64, menuChoice, shownText,
+  toBase64,
 } from '../runtime/run';
 
 const op: Operation = {
@@ -13,7 +14,7 @@ const op: Operation = {
     { in: 'path', name: 'key', request: 'kin', password: false, required: true, bytes: false, cobol: null },
     { in: 'body', name: 'thing_name', request: 'nm', password: false, required: false, bytes: false, cobol: null },
   ],
-  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [], confirm: null,
+  response_bytes: [], next: 'elsewhere', next_when: [], not_available: [], confirm: null, key_from: null, job: null,
 };
 const entry: Entry = {
   name: 'update', kind: 'edit', operation: 'things.update', screen: 's', label: 'Update',
@@ -126,5 +127,40 @@ describe('values on the wire (R40)', () => {
     expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'caf\u00e9' } })).toEqual({});
     expect(badBytes(bytesEntry, { ...emptyState(), fields: { n: 'snow \u2603' } })).toEqual({
       n: 'Only characters of one byte (latin-1)' });
+  });
+});
+
+describe("the program's confirmation (D3)", () => {
+  const asking: Operation = { ...op, confirm: { message: 'm1', text: 'Print the {KIND} report?' } };
+  const choosing: Entry = { ...entry, confirm_values: [{ placeholder: 'KIND', cases: [
+    { when: { field: 'a', test: 'filled' }, literal: 'Alpha' },
+    { when: { field: 'b', test: 'equals', value: 'Y' }, literal: 'Beta' }] }] };
+
+  it('names what was typed: the first case that holds', () => {
+    expect(confirmText(choosing, asking, { a: 'x', b: 'Y' })).toBe('Print the Alpha report?');
+    expect(confirmText(choosing, asking, { a: ' ', b: 'Y' })).toBe('Print the Beta report?');
+  });
+  it('shows no text it cannot fill', () => {
+    expect(confirmText(choosing, asking, { a: '', b: 'N' })).toBeNull();
+    expect(confirmText(entry, asking, {})).toBeNull();
+    expect(confirmText(entry, { ...op, confirm: { message: null, text: 'Save?' } }, {})).toBe('Save?');
+    expect(confirmText(entry, op, {})).toBeNull();
+  });
+});
+
+describe('a program text that names a terminal key (P23)', () => {
+  const key = (aid: string, label: string): Key => ({ aid, label, does: 'submit', target: null, then: null });
+  const keys = [key('ENTER', 'Continue'), key('PF5', 'Store'), key('PF13', 'Drop')];
+
+  it("shows the key as the label of the button bound to it on the form", () => {
+    expect(shownText('Press PF5 key to store your changes ...', keys)).toBe("Press 'Store' to store your changes ...");
+    expect(shownText('Checked.Press F5 to store', keys)).toBe("Checked.Press 'Store' to store");
+    expect(shownText('PF13=drop it', keys)).toBe("'Drop'=drop it");
+  });
+
+  it('keeps a key no button of the form is bound to, and text that names no key, as written', () => {
+    expect(shownText('Press PF7 to go on', keys)).toBe('Press PF7 to go on');
+    expect(shownText('Record F5X1 or PF55 or OFF5 kept', keys)).toBe('Record F5X1 or PF55 or OFF5 kept');
+    expect(shownText('Press ENTER to go on', keys)).toBe('Press ENTER to go on');
   });
 });

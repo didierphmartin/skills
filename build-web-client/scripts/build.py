@@ -146,12 +146,23 @@ def api_operations(docs):
                         "not written from the approved documents (write it again with design-web-app's openapi.py)")
     known = {f"{r['name']}.{o['name']}": o for r in R["resources"] for o in r["operations"]}
     login = A.get("login")
-    out = {}
+    out, job_routes = {}, {}
     for path, item in api["paths"].items():
         for method, op in item.items():
             if method not in METHODS:
                 continue
             ref = op.get("x-operation")
+            if ref is None and op.get("x-jobs"):
+                # D5: the job routes run no program: the jobs page calls them (the caller's list, one job, an output)
+                held = re.findall(r"\{([^}]+)\}", path)
+                kind = {0: "list", 1: "status", 2: "output"}.get(len(held)) if method == "get" else None
+                if kind is None or kind in job_routes:
+                    problems.append(f"openapi.yaml/paths/{path}/{method}: a job route the jobs page does not know "
+                                    "(GET /jobs, GET /jobs/{id}, GET /jobs/{id}/output/{dd}, once each)")
+                    continue
+                job_routes[kind] = {"path": path, "roles": list(op.get("x-roles") or []),
+                                    "names": sorted(op["x-jobs"]) if isinstance(op["x-jobs"], dict) else []}
+                continue
             if ref not in known:
                 problems.append(f"openapi.yaml/paths/{path}/{method}: operation {ref!r} is not in resources.json")
                 continue
@@ -185,6 +196,13 @@ def api_operations(docs):
             if confirm is not None:
                 # C1 / S30: the dialog shows the program's own words; without them the call would go unconfirmed
                 text = shown_message(confirm.get("text"), None) if isinstance(confirm, dict) else None
+                # D3: a {NAME} whose literal the input typed chooses (x-confirm message_values) is the client's to
+                # fill: passed on with its cases (the dialog's choice of the literal is slice 3 Task 7's)
+                chosen = confirm.get("message_values") if isinstance(confirm, dict) else None
+                if text is None and chosen and isinstance(confirm.get("text"), str):
+                    holes = {h[1:-1] for h in HOLE.findall(confirm["text"])}
+                    if holes <= {v.get("placeholder") for v in chosen}:
+                        text = confirm["text"]
                 if not isinstance(confirm, dict) or not isinstance(confirm.get("text"), str) \
                         or not confirm["text"].strip():
                     problems.append(f"openapi.yaml/paths/{path}/{method}/x-confirm: {ref} confirms with no text: the "
@@ -196,7 +214,8 @@ def api_operations(docs):
                                     "show it")
                     confirm = None
                 else:
-                    confirm = {"message": confirm.get("message"), "text": text}
+                    confirm = {"message": confirm.get("message"), "text": text,
+                               **({"message_values": chosen} if chosen else {})}
             out[ref] = {
                 "operation": ref, "operation_id": op.get("operationId") or ref.replace(".", "_"),
                 "method": method.upper(), "path": path, "kind": op.get("x-kind") or known[ref]["kind"],
@@ -207,13 +226,25 @@ def api_operations(docs):
                 "not_available": [x.get("reason") for x in op.get("x-not-available") or []],
                 # C1: the program's own confirmation message, shown in a dialog before the call (cancel: no call)
                 "confirm": confirm,
+                # D1: the program allocates the new record's key (the add sends none); D4: the job it submits
+                "key_from": op.get("x-key-from"), "job": op.get("x-job"),
             }
     for ref in known:
         if ref not in out:
             problems.append(f"openapi.yaml: no route for {ref} (write it again with design-web-app's openapi.py)")
+    submits = sorted(r for r, o in out.items() if o["job"])
+    if (submits or job_routes) and set(job_routes) != {"list", "status", "output"}:
+        problems.append(f"openapi.yaml: the jobs page needs GET /jobs, GET /jobs/{{id}} and GET /jobs/{{id}}/output/"
+                        f"{{dd}} (x-jobs){' for ' + ', '.join(submits) if submits else ''}; "
+                        f"{', '.join(sorted(job_routes)) or 'none'} given (write it again with design-web-app's "
+                        "openapi.py)")
     if problems:
         raise Refused(problems)
-    return out
+    jobs = None
+    if job_routes:
+        jobs = {k: job_routes[k]["path"] for k in ("list", "status", "output")}
+        jobs.update({"roles": job_routes["list"]["roles"], "names": job_routes["list"]["names"]})
+    return out, jobs
 
 
 # ---------------------------------------------------------------- the client model
@@ -278,6 +309,27 @@ def entry_model(form, entry, op, api_op, screen):
             "message": "message" in api_op["response"], "notes": api_op["not_available"]}
 
 
+def confirm_values(form, screen, api_op, at, problems):
+    """D3: the literal each {NAME} of the operation's confirmation takes, as the form chooses it: each case's
+    condition on the map input named by the form field it is typed in (on the entry's screen). A map input no input
+    field of the form holds is refused (the literal could not be chosen)."""
+    out = []
+    for v in ((api_op.get("confirm") or {}).get("message_values") or []):
+        cases = []
+        for c in v.get("cases") or []:
+            when = c["when"]
+            field = next((f["name"] for f in form["fields"] if f["map_field"] == when["field"] and f["input"]
+                          and f["screen"] == screen), None) or next(
+                (f["name"] for f in form["fields"] if f["map_field"] == when["field"] and f["input"]), None)
+            if field is None:
+                problems.append(f"{at}: the confirmation of {api_op['operation']} chooses {{{v['placeholder']}}} by "
+                                f"{when['field']}, which is no input field of the form {form['name']}")
+                continue
+            cases.append({"when": {**when, "field": field}, "literal": c["literal"]})
+        out.append({"placeholder": v["placeholder"], "cases": cases})
+    return out
+
+
 DEFAULT_MESSAGE = {
     "required": lambda p: "Required",
     "numeric": lambda p: "Digits only",
@@ -327,7 +379,8 @@ def form_rules(form, ops):
              "params": {**r["params"], **({"messages": {k: m for k, t in messages.items()
                                                        if (m := shown_message(t, mv)) is not None}}
                                           if isinstance(messages, dict) else {})}}
-        key = json.dumps([r["field"], r.get("screen"), r["kind"], r["params"], r["message"]], sort_keys=True)
+        key = json.dumps([r["field"], r.get("screen"), r["kind"], r["params"], r["message"], r.get("when")],
+                         sort_keys=True)
         program = r["origin"] == "program"
         operations = [o for o in r.get("operations") or [] if o in ops] if program else None
         if key in seen:
@@ -344,6 +397,8 @@ def form_rules(form, ops):
             "message": r["message"] if r["message"] is not None else DEFAULT_MESSAGE[r["kind"]](r["params"]),
             "origin": r["origin"], "operations": operations, "chain": unit if unit in chains else None,
             "lines": r.get("lines"), "ids": [r["id"]] if r.get("id") else [],
+            # P14: the conditions on other inputs under which the program runs the check (null: always)
+            "when": r.get("when") or None,
         }
         rules.append(seen[key])
     return rules
@@ -357,6 +412,9 @@ def form_model(form, docs, api_ops, at, problems):
         op = rops[e["operation"]]
         screen = entry_screen(form, e, op)
         en = entry_model(form, e, op, api_ops[e["operation"]], screen)
+        values = confirm_values(form, screen, api_ops[e["operation"]], f"{at}/entries/{j}", problems)
+        if values:
+            en["confirm_values"] = values
         for p in en["params"]:
             if p["required"] and p["field"] is None:
                 problems.append(f"{at}/entries/{j}: {e['name']} sends the required {p['in']} input {p['name']} "
@@ -533,7 +591,7 @@ def login_model(docs, api_ops):
 
 
 def client_model(docs):
-    api_ops = api_operations(docs)
+    api_ops, jobs = api_operations(docs)
     S = docs["screens.json"]
     problems = []
     forms = [form_model(f, docs, api_ops, f"screens.json/forms/{i}", problems) for i, f in enumerate(S["forms"])]
@@ -554,6 +612,7 @@ def client_model(docs):
         "landing": (menus or others or [f["name"] for f in forms] or [None])[0],
         "forms": forms,
         "operations": api_ops,
+        "jobs": jobs,
     }
 
 
@@ -565,10 +624,11 @@ def ts(value):
 
 CHECKS = {
     "required": lambda p: "required()",
-    "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))})",
+    "numeric": lambda p: f"numeric({ts(bool(p.get('allow_blank')))}, {ts(p.get('size'))})",
     "length": lambda p: f"length({ts(p['max'])}, {ts(p.get('min', 0))}, {ts(bool(p.get('allow_blank')))})",
     "decimal": lambda p: f"decimal({ts(p['precision'])}, {ts(p['scale'])}, {ts(bool(p.get('allow_blank')))}, "
-                         f"{ts(bool(p.get('signed')))}, {ts(p.get('format'))})",
+                         f"{ts(bool(p.get('signed')))}, {ts(p.get('format'))}, {ts(p.get('currency', '$'))}, "
+                         f"{ts(p.get('decimal_point', '.'))})",
     "date": lambda p: f"date({ts(p['format'])}, {ts(bool(p.get('allow_blank')))}, {ts(p.get('messages') or {})})",
     "in": lambda p: f"oneOf({ts(p['values'])}, {ts(bool(p.get('allow_blank')))})",
     "range": lambda p: f"range({ts(p['min'])}, {ts(p['max'])}, {ts(bool(p.get('allow_blank')))})",
@@ -592,6 +652,8 @@ def render_validation(form, rules):
                      f"origin: {ts(r['origin'])}, operations: {ts(r['operations'])}, chain: {ts(r['chain'])},")
         lines.append(f"    ids: {ts(r['ids'])}, parts: {ts(r['params'].get('parts'))}, "
                      f"params: {ts(r['params'])},")
+        if r.get("when"):
+            lines.append(f"    when: {ts(r['when'])},")
         lines.append(f"    message: {ts(r['message'])}, test: {CHECKS[r['kind']](r['params'])} }},")
     lines += ["];", ""]
     return "\n".join(lines)
@@ -610,9 +672,13 @@ DATE_FAILURES = {"day_31": ("2024", "04", "31"), "february_30": ("2024", "02", "
 
 
 def _decimal_samples(p):
-    """Values a decimal rule accepts and refuses for its sign and its form (numval / numval-c), within its digits."""
+    """Values a decimal rule accepts and refuses for its sign, its form (numval / numval-c) and its notation (P9: the
+    program's currency sign and decimal point; with a comma point the period separates the thousands), within its
+    digits."""
+    point, currency = p.get("decimal_point", "."), p.get("currency", "$")
+    sep = "." if point == "," else ","
     whole = "1" if p["precision"] - p["scale"] >= 1 else ""
-    num = whole + ("." + "5" * p["scale"] if p["scale"] else "")
+    num = whole + (point + "5" * p["scale"] if p["scale"] else "")
     if not num:
         return [], []
     good, bad = [num, f" {num} "], [num + "x"]
@@ -620,12 +686,14 @@ def _decimal_samples(p):
     if p.get("format") in ("numval", "numval-c"):
         (good if p.get("signed") else bad).append(num + "-")
     if p.get("format") == "numval-c":
-        good.append("$" + num)
+        good.append(currency + num)
         (good if p.get("signed") else bad).append(num + "CR")
         if p["precision"] - p["scale"] >= 4:
-            good.append("1,000" + num[len(whole):])
+            good.append("1" + sep + "000" + num[len(whole):])
+            if p["scale"]:
+                bad.append("1" + point + "5" + sep + "5")       # no thousands separator after the point
     else:
-        bad.append("$" + num)
+        bad.append(currency + num)
     bad.append("9" * (p["precision"] - p["scale"] + 1))
     return good, bad
 
@@ -636,7 +704,7 @@ def samples(rule):
     if k == "required":
         return "", "x"
     if k == "numeric":
-        return "x", "1"
+        return "x", "1" * (p.get("size") or 1)
     if k == "length":
         return "x" * (p["max"] + 1), "x" * max(p["max"], p.get("min", 0))
     if k == "decimal":
@@ -657,13 +725,23 @@ def samples(rule):
     return None
 
 
+def _condition_value(c, hold):
+    """A value making the condition (P14 `when`) hold, or fail."""
+    if c["test"] == "filled":
+        return "x" if hold else ""
+    if c["test"] == "blank":
+        return "" if hold else "x"
+    return c["value"] if hold else c["value"] + "#"
+
+
 def render_validation_test(form, rules, screen_ops):
     """src/validation/<form>.test.ts: each rule's validator gives its message on a value it refuses and none on one
     it accepts; a program rule runs before the operations it lists only (R13)."""
     lines = [f"// Generated by build-web-client from design/screens.json (form {form['name']}); do not edit.",
              "import { describe, expect, it } from 'vitest';",
-             "import { " + ", ".join(["checkRule"] + (["rulesFor"] if any(
-                 r["origin"] == "program" and r["operations"] for r in rules) else [])) + " } from '../runtime/rules';",
+             "import { " + ", ".join((["applies"] if any(r.get("when") for r in rules) else []) + ["checkRule"] + (
+                 ["rulesFor"] if any(r["origin"] == "program" and r["operations"] for r in rules) else []))
+             + " } from '../runtime/rules';",
              f"import {{ rules }} from './{form['name']}';", "",
              f"describe({ts('validators of ' + form['name'])}, () => {{"]
     if not rules:
@@ -688,6 +766,12 @@ def render_validation_test(form, rules, screen_ops):
             lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBeNull();" for v in goods]
             lines += [f"    expect(checkRule(rules[{i}], {ts(v)})).toBe({ts(r['message'])});" for v in bads]
             lines.append("  });")
+        if r["kind"] == "numeric" and (r["params"].get("size") or 0) > 1:
+            # the program's class test on the field as typed: a shorter number is no number there
+            lines.append(f"  it({ts(title + ' takes every position as a digit')}, () => {{")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts('1' * (r['params']['size'] - 1))})).toBe({ts(r['message'])});")
+            lines.append(f"    expect(checkRule(rules[{i}], {ts(' ' + '1' * (r['params']['size'] - 1))})).toBe({ts(r['message'])});")
+            lines.append("  });")
         if r["kind"] == "date" and r["params"].get("messages"):
             lines.append(f"  it({ts(title + ' gives the program message of each failure kind')}, () => {{")
             for kind, text in sorted(r["params"]["messages"].items()):
@@ -695,6 +779,16 @@ def render_validation_test(form, rules, screen_ops):
                     lines.append(f"    expect(checkRule(rules[{i}], {ts(_date_sample(r['params']['format'], *DATE_FAILURES[kind]))}))"
                                  f".toBe({ts(text)});")
             lines.append("  });")
+        if r.get("when"):
+            # P14: the rule runs when every condition holds, and not when any one of them fails
+            hold = {c["field"]: _condition_value(c, True) for c in r["when"]}
+            if all(_condition_value(c, True) == hold[c["field"]] for c in r["when"]):
+                lines.append(f"  it({ts(title + ' runs only when its condition holds')}, () => {{")
+                lines.append(f"    expect(applies(rules[{i}], {ts(hold)})).toBe(true);")
+                for c in r["when"]:
+                    lines.append(f"    expect(applies(rules[{i}], {ts({**hold, c['field']: _condition_value(c, False)})}))"
+                                 ".toBe(false);")
+                lines.append("  });")
         if r["origin"] == "program" and r["operations"]:
             here = screen_ops.get(r["screen"], []) if r["screen"] else [o for v in screen_ops.values() for o in v]
             others = sorted(set(here) - set(r["operations"]))

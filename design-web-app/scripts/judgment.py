@@ -44,6 +44,13 @@ COMPARE_AS = {"as_is": None, "upper": "UPPER-CASE", "lower": "LOWER-CASE", "trim
               "trim": "TRIM"}
 
 
+def is_message_values(q):
+    """A D3 question (discover: message_values_<message>): the literal of a {NAME} the input typed does not choose."""
+    t = tokens_of(q["path"])
+    return q["kind"] == "other" and q["document"] == "resources.json" and len(t) == 2 and t[0] == "messages" \
+        and isinstance(q.get("proposal"), dict) and "placeholder" in q["proposal"]
+
+
 class Unreadable(Exception):
     pass
 
@@ -243,6 +250,8 @@ class Design:
             return "kind"
         if kind == "other" and doc == "resources.json" and len(t) == 3 and t[0] == "resources" and t[2] == "key":
             return "key"
+        if is_message_values(q):
+            return "message_values"
         return None
 
     def owner(self, q, role):
@@ -266,7 +275,7 @@ class Design:
         for q in self.D["questions"]:
             role = self.role(q)
             ent = self.owner(q, role) if role else None
-            if role == "messages":
+            if role in ("messages", "message_values"):
                 hit = isinstance(ent, dict) and ent.get("program") == p
             elif role == "merge":
                 hit = p in self.grouping_programs(q)
@@ -350,7 +359,9 @@ class Design:
             "screens": screens,
             "commarea": self.commarea(p),
             "stores": u.get("stores") or [],
+            "typed_confirm": self.program(p).typed_confirm(),
             "drafts": {"resources": resources, "form": form, "messages": self.messages_of(p),
+                       "jobs": [j for j in self.R.get("jobs") or [] if any(o.get("job") == j["name"] for _, o in ops)],
                        "login": login if login and login.get("program") == p else None,
                        "claims": self.A.get("claims") or [],
                        "not_available": [n for n in self.R["not_available"] if n["program"] == p]},
@@ -379,6 +390,8 @@ class Design:
                                   "result": {"fields": [], "message": None, "info_message": None, "next": None,
                                              "state_to": []}},
                  "evidence": []}
+            if o.get("job"):
+                e["job"] = o["job"]
             if o["kind"] == "list":
                 e["paging"] = {"page_size": 0, "order": [], "cursor_keys": [], "next_from": [], "previous_from": []}
                 e["conversation"]["result"]["rows"] = {"list": "<list>", "columns": []}
@@ -450,13 +463,14 @@ def message_moves(design, p, message):
 
 
 def stored_data(design, p, lines, message):
-    """Why a check at `lines` of p (with the message it sends) reads a store or depends on stored data: a list of
-    reasons, empty when it does not. The lines run a file command, or perform a paragraph that runs one, or name a
-    field of a record a file command reads or writes, or a file command's response field; or the check's first line
-    comes after a file command, or every place the program moves the message does ("after": earlier in the same
-    paragraph and not in another branch of an IF or EVALUATE, or in every paragraph that performs it). The reading
-    follows the text order of the paragraphs, not loops: a read later in a loop that comes back to the check is not
-    seen."""
+    """Why a check at `lines` of p reads a store or depends on stored data: a list of reasons, empty when it does
+    not. The lines run a file command, or perform a paragraph that runs one, or name a field of a record a file
+    command reads or writes, or a file command's response field; or they name a field the program fills from a
+    record it read, or sets in a branch that tests such a record, before the check ("before": earlier in the same paragraph and not in another branch of an IF or
+    EVALUATE, through a paragraph performed there, or before every PERFORM of the check's paragraph). Where the
+    check stands does not decide (P18): a check of typed input after a file command is still a data-entry check (the
+    client may then show its failure before a record error the program would have shown first, as S20). The reading
+    follows the text order of the paragraphs, not loops."""
     ex, prog = design.ex, design.program(p)
     u = ex.units[p]
     runs_file, routines = file_routines(design, p)
@@ -470,7 +484,7 @@ def stored_data(design, p, lines, message):
         for k in r.get("calls") or []:
             if a <= (k.get("line") or 0) <= b and runs_file(k.get("target")):
                 reasons.append(f"line {k['line']} performs {k['target'].split('#')[-1]}, which runs a file command")
-    stored = {}
+    stored, read = {}, set()
     for r, c in file_cmds:
         opts = c.get("options") or {}
         for k in ("INTO", "FROM", "SET"):
@@ -479,6 +493,8 @@ def stored_data(design, p, lines, message):
                 for x in {fid} | ex.all_fields(fid) | ex.all_fields(ex.record_of(fid)):
                     if x in ex.fields:
                         stored[ex.fields[x]["name"].upper()] = f"a field of the record {c['command']} reads or writes"
+                        if k != "FROM":
+                            read.add(x)
         for k in ("RESP", "RESP2"):
             fid = (opts.get(k) or {}).get("field") if isinstance(opts.get(k), dict) else None
             if fid and fid in ex.fields:
@@ -489,34 +505,64 @@ def stored_data(design, p, lines, message):
         if kind == "word" and text in stored and text not in named:
             named.add(text)
             reasons.append(f"line {n} names {text}, {stored[text]}")
+    # the names the check reads: its conditions and the sources of its moves (what it only writes, e.g. its error
+    # flag or message, is no input of it)
+    words = {w[1] for arm, x in prog.scan.arms.items() if x.get("conds") and x["conds"][0]
+             and a <= x["conds"][0][0][2] <= b for w in [*(v for c in x["conds"] for v in c), *(x.get("subject") or [])]}
+    for line, src, _ in prog.scan.moves:
+        if a <= line <= b:
+            ids = [src[1]] if src[0] == "id" else list(src[1]) if src[0] == "fn" else \
+                [x[1] for x in src[1] if x[0] in ("id", "fid")] if src[0] == "string" else []
+            words |= {ex.fields[x]["name"].upper() for x in ids if x in ex.fields}
 
-    def after_read(rid, line, seen=()):
+    def tests_stored(line):
+        """The statement at `line` stands in a branch whose condition names a stored field (a comparison with the
+        record read, a response)."""
+        for arm in prog.scan.branches.get(line, ()):
+            x = prog.scan.arms.get(arm) or {}
+            toks = [w for c in x.get("conds") or [] for w in c] + list(x.get("subject") or [])
+            if any(w[1] in stored for w in toks):
+                return True
+        return False
+    # what the program fills from stored data: a read record's field moved into another field, or a field moved or
+    # a condition set in a branch testing stored data ({line: names})
+    fills = []
+    for line, src, targets in prog.scan.moves:
+        if (src[0] == "id" and src[1] in read) or tests_stored(line):
+            fills.append((line, {ex.fields[x]["name"].upper() for x in targets if x in ex.fields}))
+    for line, names in prog.scan.sets:
+        if tests_stored(line):
+            fills.append((line, set(names)))
+
+    def filled(names):
+        return sorted(set(names) & words)
+
+    def filled_before(rid, line, seen=()):
         r = routines.get(rid)
         if not r or rid in seen:
-            return False
+            return []
+        lo, hi = r.get("lines") or (0, 0)
+
         def before(n):
-            return n < line and not prog.scan.exclusive(n, line)
-        if any(c.get("command") in discover.FILE_COMMANDS and str(c.get("target") or "").startswith("file:")
-               and before(c.get("line") or 0) for c in r.get("commands") or []):
-            return True
-        if any(before(k.get("line") or 0) and runs_file(k.get("target")) for k in r.get("calls") or []):
-            return True
+            return lo <= n < line and not prog.scan.exclusive(n, line)
+        names = [x for n, targets in fills if before(n) for x in filled(targets)]
+        for k in r.get("calls") or []:
+            if before(k.get("line") or 0):
+                callee = routines.get(k.get("target")) or {}
+                c0, c1 = callee.get("lines") or (0, 0)
+                names += [x for n, targets in fills if c0 <= n <= c1 for x in filled(targets)]
         sites = [(c["id"], k.get("line") or 0) for c in routines.values() for k in c.get("calls") or []
                  if k.get("target") == rid]
-        return bool(sites) and all(after_read(s, n, seen + (rid,)) for s, n in sites)
+        if sites:
+            found = [set(filled_before(s, n, seen + (rid,))) for s, n in sites]
+            if all(found):
+                names += sorted(set.intersection(*found))
+        return sorted(set(names))
 
     first = prog.routine_at(a)
-    if first and after_read(first["id"], a):
-        reasons.append(f"line {a} comes after a file command (the check runs on stored data)")
-    if message is not None:
-        moves = message_moves(design, p, message)
-        hits = []
-        for line in moves:
-            r = prog.routine_at(line)
-            hits.append(bool(r) and after_read(r["id"], line))
-        if moves and all(hits):
-            reasons.append(f"the program sends \"{message['text'].strip()}\" only after a file command "
-                           f"(moved at line{'s' if len(moves) > 1 else ''} {', '.join(map(str, sorted(moves)))})")
+    for name in (filled_before(first["id"], a) if first else []):
+        reasons.append(f"the check names {name}, which the program fills from a record it read (or by comparing with "
+                       f"it) before the check (the check runs on stored data)")
     return reasons
 
 
@@ -653,7 +699,14 @@ class Placement:
         form = self.check_form(a.get("form"), reviewed, merge)
         msgs = self.check_messages(a.get("messages", []), reviewed)
         kept = {m for m in self.own_msgs if not (msgs and msgs.get(m, {}).get("keep") is False)}
-        rules = self.check_rules(a.get("rules", []), kept)
+        # the first lines of this program's checks, when it shows only its first failure (one chain): the WHENs of
+        # those checks are no condition of the checks after them (Program.guard_conditions)
+        chained = frozenset(r["lines"]["from"] for r in a.get("rules") or []
+                            if isinstance(r, dict) and isinstance(r.get("lines"), dict)
+                            and isinstance(r["lines"].get("from"), int)) \
+            if isinstance(a.get("form"), dict) and a["form"].get("first_failure_only") is True else frozenset()
+        self.filled = self.never_blank(a)
+        rules = self.check_rules(a.get("rules", []), kept, chained)
         actions = self.check_row_actions(a.get("row_actions", []))
         filters = self.check_filters(a.get("filters", []), a.get("rules", []))
         questions = self.check_questions(a.get("questions", []))
@@ -794,10 +847,17 @@ class Placement:
             if "name" in x and self.name(w + "/name", x["name"]):
                 if any(oo is not o and oo["name"] == x["name"] for oo in r["operations"]):
                     self.bad(w + "/name", f"resource {r['name']} has another operation named {x['name']}")
+            if "job" in x and self.name(w + "/job", x["job"]):
+                if not o.get("job"):
+                    self.bad(w + "/job", f"{ref} submits no job")
+                elif x["job"] != o["job"] and any(j["name"] == x["job"] for j in self.d.R.get("jobs") or []):
+                    self.bad(w + "/job", f"another job is named {x['job']}")
             conv = x.get("conversation")
             if not isinstance(conv, dict) or not isinstance(conv.get("exchanges"), list) or not conv["exchanges"] \
                     or not isinstance(conv.get("result"), dict):
                 self.bad(w + "/conversation", f"omits the conversation of {ref} (exchanges and result)")
+            if isinstance(conv, dict) and isinstance(conv.get("exchanges"), list):
+                self.check_typed_confirm(w, ref, kind, conv["exchanges"])
             if kind == "list" and not isinstance(x.get("paging"), dict):
                 self.bad(w + "/paging", f"a list needs its paging ({ref})")
             if kind != "list" and x.get("paging") is not None:
@@ -826,6 +886,38 @@ class Placement:
             if ref not in seen:
                 self.bad("answer/operations", f"omits the conversation of operation {ref}")
         return out
+
+    WRITING_KINDS = ("create", "update", "delete", "action")
+
+    def check_typed_confirm(self, w, ref, kind, exchanges):
+        """D2: a program that reads a map input as a typed confirmation (discover.Program.typed_confirm) runs its
+        writing operations with the confirmation typed: an exchange whose `fields_from` sets that map field to the
+        literal the program tests (`literal:<value>`), after an exchange the user confirms (`confirms`). The field
+        is never typed from the request, and an operation that does not write leaves it as the program finds it."""
+        tc = self.d.program(self.p).typed_confirm()
+        if not tc:
+            return
+        typed = [(i, f.get("from")) for i, e in enumerate(exchanges) if isinstance(e, dict)
+                 for f in e.get("fields_from") or [] if isinstance(f, dict) and f.get("map_field") == tc["map_field"]]
+        want = [f"literal:{v}" for v in tc["values"]]
+        if typed and kind not in self.WRITING_KINDS:
+            self.bad(f"{w}/conversation/exchanges/{typed[0][0]}/fields_from",
+                     f"{ref} does not write ({kind}): it leaves the typed confirmation {tc['map_field']} out (lines "
+                     f"{tc['lines']['from']}-{tc['lines']['to']}), as the program finds it")
+            return
+        for i, src in typed:
+            if src not in want:
+                self.bad(f"{w}/conversation/exchanges/{i}/fields_from",
+                         f"{tc['map_field']} is the program's typed confirmation (lines {tc['lines']['from']}-"
+                         f"{tc['lines']['to']}): it takes {' or '.join(want)}, not {src}")
+            elif not any(isinstance(e, dict) and e.get("confirms") for e in exchanges[:i]):
+                self.bad(f"{w}/conversation/exchanges/{i}",
+                         f"types the confirmation {tc['map_field']} with no earlier exchange the user confirms "
+                         f"(confirms, confirm_message: the program's prompt)")
+        if kind in self.WRITING_KINDS and not any(src in want for _, src in typed):
+            self.bad(f"{w}/conversation", f"{ref} writes only once the confirmation {tc['map_field']} is typed "
+                                          f"(lines {tc['lines']['from']}-{tc['lines']['to']}): its writing exchange "
+                                          f"sets it to literal:{tc['literal']}, after a confirming exchange")
 
     def check_merge(self, m, reviewed):
         if m is None:
@@ -940,11 +1032,27 @@ class Placement:
                 self.bad(mw + "/id", f"message {mid} is answered twice")
                 continue
             out[mid] = m
+            qv = self.asked("message_values", self.own_msgs[mid])
             if m.get("keep") is False:
                 if not isinstance(m.get("why"), str) or not m["why"].strip():
                     self.bad(mw + "/why", "says not why the message is dropped")
                 self.evidence(mw + "/evidence", m.get("evidence"))
+                if qv:
+                    self.settle(qv, reviewed, mw)       # the message goes: its values are asked no more
                 continue
+            if "message_values" in m:
+                if qv is None:
+                    self.bad(mw + "/message_values", f"the values of {mid} are not asked (discovery drafted them)")
+                else:
+                    values, problems = discover.given_message_values(self.d.program(self.p),
+                                                                     self.own_msgs[mid]["text"], m["message_values"])
+                    for where, problem in problems:
+                        self.bad(f"{mw}/message_values{where}", problem)
+                    for c in [c for v in values or [] for c in v["cases"]]:
+                        self.evidence(f"{mw}/message_values/cases", c["evidence"], self.p)
+                    if values is not None:
+                        m["_values"] = values
+                        self.settle(qv, reviewed, mw + "/message_values")
             if m.get("keep") is not True:
                 self.bad(mw + "/keep", "says not whether the message is kept (true or false)")
                 continue
@@ -965,7 +1073,7 @@ class Placement:
                 self.bad(w, f"message {mid} is neither kept nor dropped")
         return out
 
-    def check_rules(self, items, kept):
+    def check_rules(self, items, kept, chained=frozenset()):
         out = []
         if not isinstance(items, list):
             self.bad("answer/rules", "is not a list")
@@ -1000,6 +1108,12 @@ class Placement:
                 for problem in validate.pattern_problems(x["params"].get("regex"), x["params"].get("example"),
                                                          max(sizes) if sizes else None):
                     self.bad(w + "/params", f"form {form.get('name')}, field {x.get('field')}, pattern rule: {problem}")
+            elif x.get("kind") == "decimal":
+                have = self.d.program(self.p).notation()
+                for k in ("currency", "decimal_point", "notation"):
+                    if k in x["params"] and x["params"][k] != have[k]:
+                        self.bad(f"{w}/params/{k}", f"is {x['params'][k]!r}, the program's is {have[k]!r} "
+                                                    f"(place.py writes it from the program's SPECIAL-NAMES)")
             msg = None
             if x.get("message") is not None:
                 if x["message"] not in self.own_msgs:
@@ -1014,6 +1128,41 @@ class Placement:
                     and span[0] <= lines["from"] <= lines["to"] <= span[1]):
                 self.bad(w + "/lines", f"needs the check's lines {{from, to}} inside {self.p} ({span[0]}-{span[1]})")
                 continue
+            when = None
+            if x.get("kind") != "custom":
+                own = {f["map_field"] for f in (self.form or {}).get("fields") or [] if f["name"] == x.get("field")}
+                prog = self.d.program(self.p)
+                # the inputs the branches around the check and the PERFORMs reaching it test (an EVALUATE TRUE's
+                # WHENs before the check's own too, unless they are checks of the same chain)
+                filled = getattr(self, "filled", frozenset())
+                others = sorted((set(prog.guarding_inputs(lines["from"], own))
+                                 | set(prog.guard_inputs(lines["from"], chained, filled))) - own - filled)
+                if others:
+                    # P14: a check that runs only when other inputs hold something is the client's too, with the
+                    # condition the branches it stands in state (`when`), when they can be stated; never an
+                    # unconditioned rule (an empty `when` there is refused too)
+                    when = self.guard_when(lines["from"], chained, filled)
+                    if not when:
+                        self.bad(w + "/kind", f"the check at line {lines['from']} runs only under a branch testing "
+                                              f"{', '.join(others)}: a check across fields whose condition no `when` "
+                                              f"states (only blank, filled or equal to a literal, every one holding), "
+                                              f"which the client cannot run on {x.get('field')} alone; give it as "
+                                              f"custom (it stays the program's)")
+                        continue
+            if "when" in x and x["when"] != when:
+                self.bad(w + "/when", f"is {x['when']!r}; the branches the check stands in give {when!r} (place.py "
+                                      f"writes it from the program: leave it out)")
+                continue
+            x = {**{k: v for k, v in x.items() if k != "when"}, **({"when": when} if when else {})}
+            if x.get("kind") == "numeric" and isinstance(x.get("params"), dict):
+                size = self.numeric_size(lines["from"], x.get("field"))
+                if x["params"].get("size") not in (None, size):
+                    self.bad(w + "/params/size", f"is {x['params']['size']!r}; the program tests "
+                                                 f"{'the field as typed: ' + str(size) if size else 'a value it made'} "
+                                                 f"(place.py writes it from the program: leave it out)")
+                    continue
+                x = {**x, "params": {**{k: v for k, v in x["params"].items() if k != "size"},
+                                     **({"size": size} if size else {})}}
             if msg is not None:
                 moves = message_moves(self.d, self.p, msg)
                 after = next((n for n in self._code_lines() if n > lines["to"]), lines["to"])
@@ -1081,6 +1230,81 @@ class Placement:
                 continue
             out.append((x, msg, ops, texts, values, unresolved))
         return out
+
+    def never_blank(self, a):
+        """The map inputs the program never receives blank through the API (map field names): those an update of the
+        login's user store types from a request field holding the login's password field, which the backend passes
+        as the store's placeholder when the form leaves it empty (documents.md: entities `password_hash`; the user's
+        current password is kept), and no other operation of the answer types from a request field as is."""
+        login = self.d.A.get("login") if isinstance(self.d.A, dict) else None
+        if not login:
+            return frozenset()
+        given, raw = set(), set()
+        for item in a.get("operations") or [] if isinstance(a.get("operations"), list) else []:
+            if not isinstance(item, dict):
+                continue
+            r, o = self.d.op_by_ref(item.get("operation"))
+            if o is None:
+                continue
+            kind = item.get("kind") or o.get("kind")
+            conv = item.get("conversation") or o.get("conversation") or {}
+            secret = {q["name"] for q in o.get("request") or [] if q.get("field") == login.get("password")} \
+                if kind == "update" and r.get("store") == login.get("user_store") else set()
+            for x in conv.get("exchanges") or [] if isinstance(conv, dict) else []:
+                for f in x.get("fields_from") or []:
+                    src = str(f.get("from") or "")
+                    if src.startswith("request."):
+                        (given if src[len("request."):] in secret else raw).add(f.get("map_field"))
+        return frozenset(given - raw)
+
+    def numeric_size(self, line, field):
+        """The positions a numeric check tests when the program's condition at `line` is `<input> [IS] NOT NUMERIC` on
+        the map input of `field`, as typed (no MOVE into it earlier in the check's paragraph): every position of the
+        field must be a digit, so a shorter value (padded with spaces) fails, as the COBOL class test says. None when
+        the program tests another value (e.g. one it made with NUMVAL and moved back)."""
+        prog = self.d.program(self.p)
+        screens = set(self.d.screens_of(self.p))
+        f = next((x for x in (self.form or {}).get("fields") or [] if x["name"] == field and x["screen"] in screens
+                  and x.get("input")), None)
+        fid = (prog.screen_inputs().get(f["map_field"]) or (None, None))[1] if f else None
+        if fid is None:
+            return None
+        arm = next((x for x in prog.scan.arms.values() if x["kind"] in ("if", "when") and x["conds"]
+                    and x["conds"][0] and x["conds"][0][0][2] == line), None)
+        if arm is None:
+            return None
+        cond = arm["conds"][0]
+        found = False
+        for j in range(len(cond)):
+            got, k = prog.scan._ident_in(cond, j)
+            if got != fid or (k < len(cond) and cond[k][1] == "("):
+                continue
+            rest = [w[1] for w in cond[k:k + 3]]
+            if rest[:2] == ["NOT", "NUMERIC"] or rest == ["IS", "NOT", "NUMERIC"]:
+                found = True
+        if not found:
+            return None
+        routine = prog.routine_at(line)
+        lo = (routine or {}).get("lines", [line, line])[0]
+        if any(fid in targets and src[0] in ("id", "fn", "string") and lo <= n < line
+               and not prog.scan.exclusive(n, line)
+               for n, src, targets in prog.scan.moves):
+            return None
+        return f["length"]
+
+    def guard_when(self, line, chained=frozenset(), filled=frozenset()):
+        """P14: the `when` of a check at `line` (discover's Program.guard_conditions), each map input named by the
+        form field it is typed in on the program's screens; None when the branches cannot be stated or a map input
+        they test is no input field of the form."""
+        conds = self.d.program(self.p).guard_conditions(line, chained, filled)
+        if not conds:
+            return conds
+        screens = set(self.d.screens_of(self.p))
+        by_map = {f["map_field"]: f["name"] for f in (self.form or {}).get("fields") or []
+                  if f["screen"] in screens and f.get("input")}
+        if any(c["field"] not in by_map for c in conds):
+            return None
+        return [{**c, "field": by_map[c["field"]]} for c in conds]
 
     DATE_FAILURES = ("day_31", "february_30", "february_29")
 
@@ -1519,6 +1743,11 @@ class Placement:
                 o["kind"] = kind
             if "name" in x:
                 o["name"] = x["name"]
+            if x.get("job") and o.get("job") and x["job"] != o["job"]:
+                for j in self.d.R.get("jobs") or []:
+                    if j["name"] == o["job"]:
+                        j["name"] = x["job"]
+                o["job"] = x["job"]
             o["conversation"] = x["conversation"]
             if kind == "list":
                 o["paging"] = x["paging"]
@@ -1613,6 +1842,8 @@ class Placement:
                 continue
             msg = self.own_msgs[mid]
             msg["condition"] = m["condition"]
+            if m.get("_values"):
+                msg["message_values"] = m.pop("_values")
             msg["operations"] = list(m.get("operations") or [])   # bundle names; renamed below
             msg["forms"] = list(m.get("forms") or [])
             msg["evidence"] = dedupe(msg["evidence"] + m["evidence"])
@@ -1629,12 +1860,16 @@ class Placement:
             params = dict(x["params"])
             if "messages" in params:
                 params["messages"] = {k: texts[k] for k in params["messages"]}
+            if x["kind"] == "decimal":
+                params.update(self.d.program(self.p).notation())
             rule = {"field": x["field"], **({"id": x["id"]} if x.get("id") is not None else {}),
                     "kind": x["kind"], "params": params,
                     "message": texts["message"] if not unresolved else None, "origin": "program",
                     "model_ids": [r["id"]] if r else [self.p], "evidence": dedupe(x["evidence"]),
                     "decided_by": "judgment", "lines": {"unit": self.p, "from": lines["from"], "to": lines["to"]},
                     "operations": list(ops)}   # bundle names; renamed below
+            if x.get("when"):
+                rule["when"] = [dict(c) for c in x["when"]]     # P14: the condition the check runs under
             if values:
                 rule["message_values"] = [{"name": v["name"], "value": v["value"],
                                            "lines": {"unit": self.p, "from": v["line"], "to": v["line"]},

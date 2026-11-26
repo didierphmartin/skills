@@ -14,8 +14,8 @@ serves it.
 | `src/validation/<form>.ts` | the form's data-entry validators; `<form>.test.ts` their tests; `index.ts` the table of all forms |
 | `src/api/operations.ts` | one typed function per operation (`<resource>_<operation>`) and the table the runtime calls them through |
 | `src/api/schema.d.ts` | the API's types, written by `npm run gen:api` (openapi-typescript from `design/openapi.yaml`; every `dev` and `build` runs it first) |
-| `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result), `keys.ts` (shortcuts) |
-| `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, `ConfirmDialog` (the program's confirmation), with their CSS modules |
+| `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result, a program text as shown) |
+| `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, `ConfirmDialog` (the program's confirmation), `JobsPage` (the submitted jobs), `MaintenancePage` (the batch window), with their CSS modules |
 | `src/__tests__/` | generic tests of the rule kinds, an entry's run, the routes and guard of this application |
 
 Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGET`, default
@@ -56,6 +56,17 @@ routes built from the design.
   outside a render (the layout's effect, or the next call).
 - **Without a login form**: no guard and no login page; `/` goes to the first menu, else the first form. Every call
   carries `X-Session-Id`, a random id made once per browser tab (`sessionStorage`).
+- **The submitted jobs** (D5, when `openapi.yaml` has the job routes, `x-jobs`): `/submitted-jobs` (a form name never
+  holds a `-`), linked from the page frame, lists the caller's jobs as `GET /jobs` gives them (all of them without a
+  login form): id, job, when submitted, status (`held`, `running`, `ended`, `jcl_error`), each step's condition code or
+  the JCL error's statement and reason, and a button per output (`step.dd`) that downloads `GET
+  /jobs/{id}/output/{step}.{dd}`; Refresh reads the list again. With a login form it needs a JWT and a role the job
+  routes are offered to (their `x-roles`; none listed: every signed-on user). A submission whose response carries
+  `job_id` links to the page ("Follow the job ..."). build.py refuses a design that submits a job (`x-job`) without
+  the three job routes, and a job route it does not know.
+- **The batch window** (D6): an answer `503 {"error": "maintenance", "message": ...}` to any call puts the client in
+  maintenance: the page frame shows the server's message as returned and a Retry button in place of the page; Retry
+  shows the page again from its start (a list's first show calls the API again; a form starts empty).
 
 ## Forms
 
@@ -103,8 +114,13 @@ routes built from the design.
   that navigates, a row action) the new screen starts empty (fields, list, message, errors, version token), so a
   value typed on another screen of a merged form (a password included) is never carried into it or sent; a row
   action brings only the row's key and its `fill` values.
-- **Keys.** Every key of the screen is a button, with a shortcut: PF1-PF12 = F1-F12, PF13-PF24 = Shift+F1-F12,
-  ENTER = Enter (the form's submit), CLEAR = Escape; PA keys have a button only. `does`: `entry` runs the entry,
+- **Keys.** Every key of the screen is a button labelled with what it does (its design `label`: Save, Back, Next
+  page...); the web form shows no function key (no F-key badge, no F-key shortcut: the F keys are the browser's),
+  and ENTER is the form's submit (Enter in a field runs it). A screen's static texts, its key legend among them
+  (`F3=Back`), are not rendered. A program message or confirmation that names a terminal key ("Press PF5 key to
+  save ...", "Press F5 to save") is shown with that key replaced by the label of the button bound to it on the form,
+  in quotes ("Press 'Save' to save ..."), the screen's keys first; a key no button is bound to stays as written. Only
+  the display changes: the API returns the program's text. `does`: `entry` runs the entry,
   `submit` runs the screen's main entry (on a menu: opens the item whose option is typed), `navigate` opens the
   target form, `back` returns to the calling page, `exit` signs off (without a login: the start), `clear` empties
   the screen, `page_next` / `page_previous` run the list with the response's cursor (disabled at the end / start).
@@ -121,16 +137,25 @@ routes built from the design.
    route key (`/<resource>/{key}`) is refused too ("Required"); build.py refuses an entry whose required input
    (route key, required query parameter or body property) no form field fills.
 2. The confirmation (C1): an operation with `x-confirm` (an update whose program answers "validated, press F5 to
-   save" before its save key) shows that message, the program's own words, in a dialog first; its confirm button
-   carries the label of the key pressed (e.g. Save), Cancel or Escape sends nothing. One call then runs every
-   exchange; no confirmed flag is sent (S25). build.py refuses an `x-confirm` without text, or whose text still
-   holds a `{NAME}` the program fills at run time (S30): the update would otherwise go unconfirmed.
+   save" before its save key, or a typed confirmation, D2: the program writes only once `Y` is typed into its
+   confirmation field, which is no form field) shows that message, the program's own words, in a dialog first; its
+   confirm button carries the label of the key pressed (e.g. Save), Cancel or Escape sends nothing. One call then runs
+   every exchange; no confirmed flag is sent (S25). Once confirmed, the dialog's buttons stay off until the call ends,
+   and a run waits for the one in flight: pressing again (the key, the button, the confirm button) sends nothing
+   more, so a payment confirmed twice is sent once. A `{NAME}` of the text whose literal the inputs choose (D3:
+   `x-confirm` `message_values`, e.g. the name of the report whose selector is typed) takes the literal of the first
+   case whose condition holds on what is typed (each case's map input read as the form field it is typed in); when
+   none holds the call is not made and the form says so (the client never shows a `{NAME}`). build.py refuses an
+   `x-confirm` without text, or whose text still holds a `{NAME}` the program fills at run time and no
+   `message_values` choose (S30), and a case whose map input is no input field of the form: the operation would
+   otherwise go unconfirmed.
 3. The input: each API input (path key, query parameter, body property of `openapi.yaml`, with its
    `x-request-field`) takes the form field typed into the map field the operation's exchanges fill from that request
    field (`fields_from` `request.<f>`); a list adds `cursor`, an update with a version token adds `version` (the
    token its read returned).
 4. The response: `message` and `info_message` (the program's information line, e.g. changes committed: S14)
-   shown as returned, in one status area (an operation whose response has neither shows that it ran); each
+   shown as returned, in one status area (an add whose key the program allocates, D1 `x-key-from: allocated`, sends
+   no key and shows the program's message carrying the new key, as returned: 200, P12) (an operation whose response has neither shows that it ran); each
    response field into the form fields of its map field (`result.fields`); `rows` into the list; the cursors and the
    version token kept; `next` (a conditional transfer) or `x-next` (an unconditional one) opens that form, `null`
    stays (R25).
@@ -139,19 +164,20 @@ routes built from the design.
    (`stale_version`: a version token that is not this record's or this server's) and a 422 (`not_confirmed`: the
    program did not confirm, e.g. a check of its own failed; or a runtime refusal) show their message as returned.
    A record someone else changed between the read and the save is the program's own answer (200, its message and
-   information line), shown as returned.
+   information line), shown as returned. A 503 `maintenance` shows the maintenance page (Routes, the batch window).
 
 ## Validators
 
 `src/validation/<form>.ts` holds one validator per distinct rule (field, screen, kind, params, message) of the
 form's `screens.json` rules, with its original message (a map rule with none gets a short default, e.g. "At most 8
-characters"). Kinds: `required` (non-blank), `numeric` (digits), `length` (`max`, `min`), `decimal`
+characters"). Kinds: `required` (non-blank), `numeric` (digits; with `size`, the program's class test on the field as typed: every one of its positions a digit, so a shorter number fails), `length` (`max`, `min`), `decimal`
 (`precision`, `scale`), `date` (`format` of `CCYY`/`YYYY`, `YY`, `MM`, `DD`), `in` (`values`, compared trimmed),
 `range` (`min`..`max`), `pattern` (the whole value matches `regex`, S29; its `example`, a value it accepts, is checked by the generated tests, and build.py refuses a pattern rule without one), each with `allow_blank`; `custom` runs on the server only.
 `decimal` takes `signed` (a sign may be typed; absent: none) and `format`, the program's test of the text:
-`numval` (spaces around, a leading or trailing sign) or `numval-c` (also a currency sign before the number, comma
-separators in the whole part, a trailing CR / DB); absent: digits with a decimal point, and a leading sign when
-signed. The digits are counted without separators and leading zeros: at most `precision - scale` whole, `scale`
+`numval` (spaces around, a leading or trailing sign) or `numval-c` (also the currency sign before the number,
+thousands separators in the whole part only, a trailing CR / DB); absent: digits with a decimal point, and a leading
+sign when signed. The program's notation (P9: `currency` and `decimal_point`, from its SPECIAL-NAMES; `$` and `.`
+when absent) is honoured: with a comma decimal point the period separates the thousands (`1.234,56`). The digits are counted without separators and leading zeros: at most `precision - scale` whole, `scale`
 decimals. A `date` with `parts` checks the value its parts make, in order (a date typed as year, month and day
 fields; a part of digits shorter than its place counts as its number, as the program's NUMVAL of it does: month
 `1` is `01`), and its message goes beside the rule's field. Its `messages` give the program's own words for the
@@ -163,6 +189,12 @@ literal the design gives it (`message_values`, S12). A message that still holds 
 program computes at run time) is never shown by the client (S13): the rule gets the client's default message, a
 date failure kind with one is left out (the rule's message shows instead), and the program's own message comes
 back from the server if the call is made.
+
+**Conditions** (P14): a rule with `when` (the conditions on the form's other inputs under which the program runs
+the check, e.g. a report's dates checked only when one report type is chosen and no other) runs only
+while every condition holds on what is typed (`filled`: not blank; `blank`; `equals` its `value`, trailing spaces
+aside); otherwise it is not run (and does not stop its first-failure chain). The generated tests check each rule runs
+when its conditions hold and not when one fails.
 
 When they run: as the user types (once a field was left) and before a submit. A map rule and a program rule with
 no `operations` run before every submit of their screen; a program rule with `operations` runs only before the

@@ -35,6 +35,8 @@ SKILL = Path(__file__).resolve().parents[1]
 DOCUMENTS = ["resources.json", "entities.json", "screens.json", "auth.json", "decisions.json"]
 APPROVED = DOCUMENTS[:4]
 EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
+# a terminal key's name: PF1-PF24 or F1-F24, PA1-PA3, and ENTER or CLEAR written as the key's own name
+TERMINAL_KEY = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
 
 
 class ModelError(Exception):
@@ -108,8 +110,11 @@ class Model:
                               for (g, mid), d in docs.items() if g == "screens"}
         self.ids = self.units | self.types | self.screens
         self.ids |= {f"transaction:{t}" for t in (self.root.get("transactions") or {})}
-        self.queues = ((self.root.get("definitions") or {}).get("queue") or {})
+        defs = self.root.get("definitions") or {}
+        self.queues = defs.get("queue") or {}
         self.ids |= {f"queue:{q}" for q in self.queues}
+        self.procs = defs.get("proc") or {}
+        self.ids |= {f"proc:{n}" for n in self.procs} | {f"job:{n}" for n in defs.get("job") or {}}
         self.stores = set()
         self.evidence = set()
         for d in [self.root, order_doc, *docs.values()]:
@@ -448,11 +453,19 @@ class Cross:
         for i, r in enumerate(R["resources"]):
             rp = f"resources.json/resources/{i}"
             self.dup(names, rp + "/name", "resource name", r["name"])
-            self.store(rp + "/store", r["store"])
             self.record(rp + "/record", r["record"])
-            self.record_field(rp + "/key", r["key"], r["record"])
-            if r["store"] not in entity_stores:
-                self.bad(rp + "/store", f"no entity has store {r['store']}")
+            if r["store"].startswith("queue:"):
+                # D4: the jobs a program submits through a TD queue: no table, no key
+                if r["store"].split(":", 1)[1] not in self.m.queues:
+                    self.bad(rp + "/store", f"the model defines no queue {r['store'].split(':', 1)[1]}")
+                if any(o.get("job") is None for o in r["operations"]):
+                    self.bad(rp + "/operations", f"resource {r['name']} is a queue's: its operations submit jobs "
+                                                 f"(each names its job)")
+            else:
+                self.store(rp + "/store", r["store"])
+                self.record_field(rp + "/key", r["key"], r["record"])
+                if r["store"] not in entity_stores:
+                    self.bad(rp + "/store", f"no entity has store {r['store']}")
             opnames = set()
             for j, o in enumerate(r["operations"]):
                 op = f"{rp}/operations/{j}"
@@ -471,6 +484,7 @@ class Cross:
             elif (d.get("attributes") or {}).get("queue_kind") != q["kind"] or d.get("recoverable") != q["recoverable"]:
                 self.bad(qp, f"the model's queue {q['name']} is {(d.get('attributes') or {}).get('queue_kind')} with "
                              f"recoverable {d.get('recoverable')}")
+        self.jobs()
         cseen = set()
         for i, c in enumerate(R.get("commareas") or []):
             cp = f"resources.json/commareas/{i}"
@@ -496,6 +510,45 @@ class Cross:
             if model_tx.get(t["transid"]) != t["program"]:
                 self.bad(tp, f"the model's transaction {t['transid']} starts {model_tx.get(t['transid'])}, not "
                              f"{t['program']}")
+
+    def jobs(self):
+        """D4: each job is submitted by one action of a queue's resource, on the job's queue; its procedures are the
+        model's; a store a data set binds has a table or is a path of one."""
+        R = self.d["resources.json"]
+        tables = {e["store"] for e in self.d["entities.json"]["entities"]}
+        known = tables | {pa["store"] for e in self.d["entities.json"]["entities"] for pa in e.get("paths") or []}
+        by_name = {}
+        for i, j in enumerate(R.get("jobs") or []):
+            jp = f"resources.json/jobs/{i}"
+            self.dup(set(by_name), jp + "/name", "job", j["name"])
+            by_name.setdefault(j["name"], (jp, j))
+            if j["queue"] not in self.m.queues:
+                self.bad(jp + "/queue", f"the model defines no queue {j['queue']}")
+            for k, pr in enumerate(j["procs"]):
+                if pr["name"] not in self.m.procs:
+                    self.bad(f"{jp}/procs/{k}/name", f"the model defines no procedure {pr['name']}")
+            for k, d in enumerate(j["datasets"]):
+                if d["bind"].startswith("store:") and d["bind"][6:] not in known:
+                    self.bad(f"{jp}/datasets/{k}/bind", f"{d['bind'][6:]} has no table and is no path of one")
+        used = {}
+        for i, r in enumerate(R["resources"]):
+            for k, o in enumerate(r["operations"]):
+                if o.get("job") is None:
+                    continue
+                op = f"resources.json/resources/{i}/operations/{k}"
+                hit = by_name.get(o["job"])
+                if hit is None:
+                    self.bad(op + "/job", f"no job named {o['job']}")
+                    continue
+                if r["store"] != f"queue:{hit[1]['queue']}":
+                    self.bad(op + "/job", f"{o['job']} is submitted through {hit[1]['queue']}, not the store of "
+                                          f"resource {r['name']} ({r['store']})")
+                if o["job"] in used:
+                    self.bad(op + "/job", f"{o['job']} is already submitted by {used[o['job']]}")
+                used[o["job"]] = f"{r['name']}.{o['name']}"
+        for name, (jp, _) in by_name.items():
+            if name not in used:
+                self.bad(jp, f"no operation submits the job {name}")
 
     def not_available(self):
         for i, n in enumerate(self.d["resources.json"]["not_available"]):
@@ -559,6 +612,11 @@ class Cross:
             for k, v in enumerate(o.get("version") or []):
                 self.dup(versions, f"{op}/version/{k}/name", "version value", v["name"], where)
                 self.anyid(f"{op}/version/{k}/field", v["field"])
+            if o.get("key_from") == "allocated" and r.get("key"):
+                for k, q in enumerate(o["request"]):
+                    if q.get("field") == r["key"]:
+                        self.bad(f"{op}/request/{k}", f"{ref} allocates its key (key_from allocated): no request "
+                                                      f"field gives the key {r['key']}")
             replayed = None
             if "uses_version" in o:
                 target = self.ops.get(o["uses_version"])
@@ -625,6 +683,11 @@ class Cross:
                     self.bad(xp + "/confirm_message/id", f"{cm['id']} is no message of {program} attached to {ref}")
                 if known:
                     self.map_field(xp + "/confirm_message/map_field", cm["map_field"], fields, owner)
+                if m is not None:
+                    given = {v["placeholder"] for v in m.get("message_values") or []}
+                    for hole in sorted(set(re.findall(r"\{([^{}]+)\}", m["text"])) - given):
+                        self.bad(xp + "/confirm_message/id", f"{cm['id']} holds {{{hole}}} with no message_values "
+                                                             f"entry: the client cannot show the program's words")
                 if m is not None and m.get("map_fields") is not None and cm["map_field"] not in m["map_fields"]:
                     self.bad(xp + "/confirm_message/map_field", f"{cm['map_field']} is not where {cm['id']} is shown "
                                                                 f"(its field reaches {', '.join(m['map_fields']) or 'no map field'})")
@@ -689,6 +752,15 @@ class Cross:
             for k, f in enumerate(msg["forms"]):
                 if f not in self.form_names:
                     self.bad(f"{mp}/forms/{k}", f"no form named {f}")
+            holes = set(re.findall(r"\{([^{}]+)\}", msg["text"]))
+            fields = self.m.program_fields(msg["program"])
+            for k, v in enumerate(msg.get("message_values") or []):
+                if v["placeholder"] not in holes:
+                    self.bad(f"{mp}/message_values/{k}/placeholder", f"no {{{v['placeholder']}}} in the message's text")
+                for n, c in enumerate(v["cases"]):
+                    if msg["program"] in self.m.units and c["when"]["field"] not in fields:
+                        self.bad(f"{mp}/message_values/{k}/cases/{n}/when/field",
+                                 f"{c['when']['field']} is not a field of the screens of {msg['program']}")
 
     # ---- entities.json
     def entities(self):
@@ -816,6 +888,9 @@ class Cross:
                 elif self.ops[e["operation"]][2]["name"] != f["resource"]:
                     self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
             for j, k in enumerate(f["keys"]):
+                if TERMINAL_KEY.search(k["label"]):
+                    self.bad(f"{fp}/keys/{j}/label", f"{k['label']!r} names a terminal key: a key's label says what it "
+                                                     "does (the web form has buttons, no function keys)")
                 if k.get("screen") is not None:
                     self.form_screen(f"{fp}/keys/{j}/screen", k["screen"], f)
                 if k["does"] == "entry" and k["target"] not in entries:
@@ -849,6 +924,15 @@ class Cross:
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")
+                inputs = {x["name"] for x in f["fields"] if x.get("input")
+                          and (r.get("screen") is None or x.get("screen") in (r["screen"], None))}
+                for k, c in enumerate(r.get("when") or []):
+                    if c["field"] not in inputs:
+                        self.bad(f"{fp}/rules/{j}/when/{k}/field",
+                                 f"no input field named {c['field']} in form {f['name']}"
+                                 + (f" on {r['screen']}" if r.get("screen") else ""))
+                if r.get("when") and r["kind"] == "custom":
+                    self.bad(f"{fp}/rules/{j}/when", "a custom rule runs on the server only: it has no `when`")
                 if r["kind"] == "pattern":
                     sizes = [x["length"] for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
                              if x["name"] == r["field"] and (r.get("screen") is None or x.get("screen", r["screen"])
@@ -875,7 +959,8 @@ class Cross:
                                                         f"fills at run time is no client message")
                 if r["kind"] == "custom":
                     pointer = f"/forms/{i}/rules/{j}"
-                    if not any(q["document"] == "screens.json" and q["path"] == pointer
+                    # the question's place in these documents: final_path when approval moved the entry
+                    if not any(q["document"] == "screens.json" and q.get("final_path", q["path"]) == pointer
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
         for i, f in enumerate(S["forms"]):

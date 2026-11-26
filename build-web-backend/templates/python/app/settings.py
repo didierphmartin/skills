@@ -12,14 +12,29 @@ APPLID           the CICS region's application id the programs see (EXEC CICS AS
 SYSID            the CICS region's system id the programs see (EXEC CICS ASSIGN SYSID; default empty)
 SESSION_IDLE_SECONDS  a web session's TS / TD queues are dropped once it is idle this long (default 3600)
 SESSION_LIMIT    at most this many sessions' queues are kept (default 10000; the least recently used go first)
+RUNTIME_CLOCK    the clock the programs run on, `YYYY/MM/DD HH:MM:SS` (local time of the server's TZ): every task
+                 starts at it (EIBDATE / EIBTIME, ASKTIME, FUNCTION CURRENT-DATE, ACCEPT FROM DATE / TIME); unset:
+                 the real clock (production). For tests and replays (e.g. a written case's clock)
+DATA_DIR         where the job runner keeps its jobs, their outputs and the data set catalog (DATA_DIR/datasets),
+                 and the batch window its state (default: var/ in the project folder; every backend process and the
+                 `python -m app.batch` command of one installation share it)
+BATCH_DRAIN_SECONDS  how long the start of a batch window waits for the requests in flight (default 30; past it the
+                 window does not start and the API stays open)
+BATCH_WINDOW_TOKEN   the token POST /admin/batch-window needs (Authorization: Bearer <token>); unset: the endpoint is
+                 off (the operator's command `python -m app.batch window ...` still works)
+BATCH_STEP_SECONDS   how long a job step's program may run, in seconds (default 3600); past it the program is
+                 stopped and the job ends abnormally, naming the step
 """
+import datetime as _dt
 import hashlib
 import hmac
 import os
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 MIN_SECRET_BYTES = 32
+PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_ADAPTER = "adapter:create"
 
 
@@ -33,6 +48,11 @@ class Settings:
     SYSID: str = ""
     SESSION_IDLE_SECONDS: int = 3600
     SESSION_LIMIT: int = 10000
+    RUNTIME_CLOCK: _dt.datetime | None = None
+    DATA_DIR: str = ""
+    BATCH_DRAIN_SECONDS: int = 30
+    BATCH_WINDOW_TOKEN: str = ""
+    BATCH_STEP_SECONDS: int = 3600
 
 
 def load() -> Settings:
@@ -51,7 +71,28 @@ def load() -> Settings:
                     APPLID=os.environ.get("APPLID", "").strip()[:8],
                     SYSID=os.environ.get("SYSID", "").strip()[:4],
                     SESSION_IDLE_SECONDS=_positive("SESSION_IDLE_SECONDS", 3600),
-                    SESSION_LIMIT=_positive("SESSION_LIMIT", 10000))
+                    SESSION_LIMIT=_positive("SESSION_LIMIT", 10000),
+                    RUNTIME_CLOCK=_clock("RUNTIME_CLOCK"),
+                    DATA_DIR=os.environ.get("DATA_DIR", "").strip() or str(PROJECT / "var"),
+                    BATCH_DRAIN_SECONDS=_whole("BATCH_DRAIN_SECONDS", 30),
+                    BATCH_WINDOW_TOKEN=os.environ.get("BATCH_WINDOW_TOKEN", "").strip(),
+                    BATCH_STEP_SECONDS=_positive("BATCH_STEP_SECONDS", 3600))
+
+
+CLOCK_FORMAT = "%Y/%m/%d %H:%M:%S"
+
+
+def _clock(name: str) -> _dt.datetime | None:
+    """A clock setting: `YYYY/MM/DD HH:MM:SS` (the runtime's own RUNTIME_CLOCK format), or None when unset."""
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return None
+    try:
+        if len(text) != 19:
+            raise ValueError
+        return _dt.datetime.strptime(text, CLOCK_FORMAT)
+    except ValueError:
+        raise RuntimeError(f"{name}: {text!r} is not YYYY/MM/DD HH:MM:SS") from None
 
 
 def _positive(name: str, default: int) -> int:
@@ -64,6 +105,20 @@ def _positive(name: str, default: int) -> int:
         raise RuntimeError(f"{name}: {text!r} is not a whole number") from None
     if v <= 0:
         raise RuntimeError(f"{name}: {v} must be positive")
+    return v
+
+
+def _whole(name: str, default: int) -> int:
+    """A setting that is a whole number, zero or more."""
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return default
+    try:
+        v = int(text)
+    except ValueError:
+        raise RuntimeError(f"{name}: {text!r} is not a whole number") from None
+    if v < 0:
+        raise RuntimeError(f"{name}: {v} must not be negative")
     return v
 
 
