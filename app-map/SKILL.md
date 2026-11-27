@@ -69,14 +69,16 @@ allowed-tools: run_skill_script
 11. **Conversion handoff.** When the request (or the workflow node) is to prepare, export or hand over an
    application for conversion into another language, or names an export folder, run the **Conversion handoff**
    procedure below instead of the report (both when both are asked: the handoff first). The export folder (`out`)
-   always comes from the request or the node's settings: an absolute path on the machine where codemap runs, never
-   inside the source folder; never invent one. Unattended without a folder: stop and say that `out` is required.
+   is optional: give it only when the request or the node's settings name one (an absolute path on the machine where
+   codemap runs, never inside the source folder; never invent one). Without it, `export_model` writes to codemap's own
+   storage and returns that folder as `out`.
    The model is written by `export_model` only; never write, edit or summarize model files yourself.
 
 ## Conversion handoff
 
 1. `index(folder)` (as procedure step 1; no confirmation in an unattended run).
-2. `export_model(index_id, out)`, adding `budget_tokens` only when the request gives one (the largest work item
+2. `export_model(index_id)`, adding `out` only when a folder was named, `profile` when a platform is given, and
+   `budget_tokens` only when the request gives one (the largest work item
    the converter's LLM may receive, in estimated tokens; codemap's default is 30000). If it fails, quote its error
    and stop; a folder that is not empty and holds no previous export is refused: ask for another folder (attended)
    or stop and say so (unattended).
@@ -96,7 +98,9 @@ Next: convert-to-<language> with model folder <out>
 
 In a workflow the exported files themselves are the node's output: `export_model` declares them, and SynergyAI
 passes them to the next node (its scripts read them at `/scratch/input/<this node's name>/`) and shows them in the
-Output tab. This note is your reply: it is shown with them but not forwarded, so keep it short and exact.
+Output tab. In a workflow, end with `pass_on(text = this note, data = the settings you were given)`: only what `pass_on`
+passes reaches the next node, and the files are already passed by `export_model` (do not list them again).
+Outside a workflow the note is your reply. Keep it short and exact.
 
 ## Procedure
 
