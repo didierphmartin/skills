@@ -245,3 +245,63 @@ def test_the_dark_band_theme(tmp_path, capsys):
                  "--button-height: 60px;", "--button-padding: 0 44px;", "font-size: 19px;", "font-weight: 600;"):
         assert decl in css, decl
     assert "color-scheme: dark;" in css       # one dark look, whatever the browser's scheme
+
+
+# --------------------------------------------------------------------------- review fixes
+
+COLOURS = ["--bg", "--surface", "--text", "--muted", "--line", "--accent", "--accent-text", "--ok-bg", "--ok-line",
+           "--bad", "--bad-bg"]
+
+
+def test_the_colour_variables_are_the_templates():
+    """The list the builder warns with is every colour the template's dark-scheme block sets."""
+    g = (TEMPLATE / "src" / "styles" / "global.css").read_text()
+    dark = g.split("@media (prefers-color-scheme: dark)", 1)[1].split("}", 1)[0]
+    assert sorted(re.findall(r"(--[a-z-]+):", dark)) == sorted(COLOURS) == sorted(build.THEME_COLOURS)
+
+
+def test_a_theme_setting_some_colours_only_is_warned(tmp_path, capsys):
+    some = make_theme(tmp_path / "some", css=":root { --accent: #27cbb9; --bg: #000; }\n")
+    code, lines = run(["--design", str(DESIGNS["orders-list"]), "--out", str(tmp_path / "a"), "--theme", str(some)],
+                      capsys)
+    assert code == 0 and lines[0].startswith("THEME_WARNING: theme.css sets --bg, --accent but not --surface, ")
+    assert lines[1].startswith("BUILT: ")
+    every = make_theme(tmp_path / "every", css=":root {\n" + "".join(f"  {c}: #000;\n" for c in COLOURS) + "}\n")
+    none = make_theme(tmp_path / "none", css="h1 { font-weight: 600; }\n")
+    for theme, app in ((every, "b"), (none, "c"), (SKILL / "themes" / "dark-band", "d")):
+        code, lines = run(["--design", str(DESIGNS["orders-list"]), "--out", str(tmp_path / app), "--theme",
+                           str(theme)], capsys)
+        assert code == 0 and len(lines) == 1 and lines[0].startswith("BUILT: "), lines
+
+
+def test_the_pill_size_is_the_main_buttons_only():
+    rules = (TEMPLATE / "src" / "components" / "FormPage.module.css").read_text()
+    both = re.search(r"\n\.key, \.primary \{([^}]*)\}", rules).group(1)
+    assert "var(--button-height)" not in both and "var(--button-padding)" not in both
+    assert "padding: 0.45rem 0.9rem;" in both
+    main = re.search(r"\n\.primary \{([^}]*)\}", rules).group(1)
+    assert "height: var(--button-height);" in main and "padding: var(--button-padding);" in main
+    assert re.search(r"\n\.keys \{[^}]*align-items: center;", rules)     # a tall main button does not stretch keys
+
+
+@pytest.mark.parametrize("change, where", [
+    ({"fonts": ["https://fonts.example/x.css\n"]}, "theme.json/fonts/0"),
+    ({"logo": "assets/logo.svg\n"}, "theme.json/logo"),
+])
+def test_a_trailing_newline_is_refused(tmp_path, capsys, change, where):
+    theme = make_theme(tmp_path / "t", change, assets={"logo.svg": b"<svg/>"})
+    code, lines = run(["--design", str(DESIGNS["carddemo"]), "--out", str(tmp_path / "c"), "--theme", str(theme)],
+                      capsys)
+    assert code == 1 and lines[0].startswith(f"THEME_INVALID: {where}: "), lines
+    assert not (tmp_path / "c").exists()
+
+
+def test_a_theme_json_outside_the_theme_is_refused(tmp_path, capsys):
+    real = make_theme(tmp_path / "real")
+    theme = tmp_path / "linked"
+    theme.mkdir()
+    (theme / "theme.json").symlink_to(real / "theme.json")
+    code, lines = run(["--design", str(DESIGNS["carddemo"]), "--out", str(tmp_path / "c"), "--theme", str(theme)],
+                      capsys)
+    assert code == 1 and lines == ["THEME_INVALID: theme.json: outside the theme folder"], lines
+    assert not (tmp_path / "c").exists()

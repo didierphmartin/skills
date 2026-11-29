@@ -45,10 +45,18 @@ of `--band` the page's width), `button` `filled`|`outline`|`pill`, optional `fon
 `index.html`) and `logo` (`assets/<file>`, shown before the application's name)), optional `theme.css` (written as
 `src/styles/theme.css`, loaded after the defaults: it overrides the variables of `src/styles/global.css` — colours,
 `--font`, `--font-heading`, `--radius`, `--field-border`, `--field-border-bottom`, `--field-bg`, `--field-padding`,
-`--form-max`, `--field-gap`, `--band`, `--button-radius`, `--button-height`, `--button-padding` — and may add rules) and
+`--form-max`, `--field-gap`, `--band`, `--button-radius`, `--button-height`, `--button-padding` (the last three: the
+main button only; the other keys stay compact) — and may add rules) and
 optional `assets/` (copied to `public/theme/`). Nothing outside the folder is read. The layout choices go on `<html>`
 in `index.html` (`data-labels`, `data-columns`, `data-form`, `data-button`, `data-logo`). A bad `theme.json` is exit 1,
 `THEME_INVALID: <path>: <message>` lines, nothing written; a missing theme is exit 2 `theme: ...`.
+
+**A theme's colours go together.** `theme.css` wins over the defaults variable by variable, so a colour it leaves
+takes the template's *dark* value in a dark-mode browser. A theme sets all the colour variables: `--bg`, `--surface`,
+`--text`, `--muted`, `--line`, `--accent`, `--accent-text`, `--ok-bg`, `--ok-line`, `--bad`, `--bad-bg`. A dark theme
+adds `color-scheme: dark`; a light one `color-scheme: light` and, for a dark variant, its own
+`@media (prefers-color-scheme: dark)` block. A theme.css that sets some but not all of them builds, with a
+`THEME_WARNING: ...` line before `BUILT` (say it to the person).
 
 ## Procedure
 

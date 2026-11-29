@@ -9,10 +9,10 @@
   border-radius: 4px; white-space: pre-wrap; }
 .error { margin: 0; padding: 0.5rem 0.75rem; background: var(--bad-bg); color: var(--bad);
   border-left: 3px solid var(--bad); border-radius: 4px; }
-.keys { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.key, .primary { border-radius: var(--button-radius); height: var(--button-height); padding: var(--button-padding);
-  cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--text); }
-.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.key, .primary { border-radius: var(--button-radius); padding: 0.45rem 0.9rem; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--text); }
+.primary { height: var(--button-height); padding: var(--button-padding); background: var(--accent);
+  border-color: var(--accent); color: var(--accent-text); }
 .key:disabled, .primary:disabled { opacity: 0.5; cursor: default; }
 /* a theme's layout (index.html <html data-form data-button>); without a theme none is set and the rules above hold */
 :global(html[data-form='full']) .page { margin: 0 auto; border: 0; border-radius: 0; padding: 2rem 0;

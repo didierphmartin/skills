@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "build-web-client theme (theme.json)",
-  "description": "A theme's layout choices and fonts; its colours and other rules are its theme.css (CSS variables of src/styles/global.css), its files assets/.",
+  "description": "A theme's layout choices and fonts; its colours and other rules are its theme.css (CSS variables of src/styles/global.css), its files assets/. theme.css sets all the colour variables together (--bg, --surface, --text, --muted, --line, --accent, --accent-text, --ok-bg, --ok-line, --bad, --bad-bg): one it leaves takes the template's dark value in a dark-mode browser. A light theme adds color-scheme: light and, for a dark variant, its own @media (prefers-color-scheme: dark) block. Patterns end with $(?!\\n): no trailing newline.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "labels", "columns", "form", "button"],
@@ -12,8 +12,8 @@
     "form": {"description": "the form in a card, or full width on a band (--band) the width of the page", "enum": ["card", "full"]},
     "button": {"description": "the main button filled with the accent, outlined in it, or an outlined pill", "enum": ["filled", "outline", "pill"]},
     "fonts": {"description": "stylesheets the page links (web fonts)", "type": "array",
-              "items": {"type": "string", "pattern": "^https://[^\\s\"'<>]+$"}},
+              "items": {"type": "string", "pattern": "^https://[^\\s\"'<>]+$(?!\\n)"}},
     "logo": {"description": "a file of the theme's assets/, shown before the application's name", "type": "string",
-             "pattern": "^assets/[A-Za-z0-9][A-Za-z0-9._-]*$"}
+             "pattern": "^assets/[A-Za-z0-9][A-Za-z0-9._-]*$(?!\\n)"}
   }
 }

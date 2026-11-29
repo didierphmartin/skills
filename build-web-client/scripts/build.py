@@ -46,6 +46,10 @@ MARKER = ".build-web-client.json"
 THEMES = SKILL / "themes"
 THEME_SCHEMA = SKILL / "schemas" / "theme.schema.json"
 THEME_NAME = re.compile(r"^[a-z0-9-]+$")
+# the colours the template's dark-scheme block sets: a theme sets them all, or the ones it leaves take the template's
+# dark values in a dark-mode browser (theme.css wins per variable)
+THEME_COLOURS = ["--bg", "--surface", "--text", "--muted", "--line", "--accent", "--accent-text", "--ok-bg",
+                 "--ok-line", "--bad", "--bad-bg"]
 METHODS = ("get", "post", "put", "delete", "patch")
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 # the order a screen's tab label is chosen in, by the kinds of the entries the screen offers
@@ -879,6 +883,8 @@ def read_theme(arg):
     """The theme `arg` names: {"theme": theme.json, "css": theme.css's text, "assets": [(path, file)]}. Only the
     theme folder is read. Raises Refused (THEME_INVALID lines) for a bad theme, InputError for a missing one."""
     folder = _theme_folder(arg)
+    if not _inside(folder / "theme.json", folder):
+        raise Refused(["THEME_INVALID: theme.json: outside the theme folder"])
     try:
         theme = json.loads((folder / "theme.json").read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
@@ -905,7 +911,15 @@ def read_theme(arg):
         problems.append("THEME_INVALID: theme.css: outside the theme folder")
     if problems:
         raise Refused(problems)
-    return {"theme": theme, "css": css.read_text(encoding="utf-8") if css.is_file() else "", "assets": assets}
+    text = css.read_text(encoding="utf-8") if css.is_file() else ""
+    named = set(re.findall(r"(--[A-Za-z0-9-]+)\s*:", text))
+    have = [c for c in THEME_COLOURS if c in named]
+    warnings = []
+    if have and len(have) < len(THEME_COLOURS):
+        warnings.append(f"THEME_WARNING: theme.css sets {', '.join(have)} but not "
+                        f"{', '.join(c for c in THEME_COLOURS if c not in named)}: in a dark-mode browser those "
+                        "take the default dark values (set every colour variable together)")
+    return {"theme": theme, "css": text, "assets": assets, "warnings": warnings}
 
 
 def themed_index(text, theme):
@@ -1021,6 +1035,8 @@ def main(argv=None):
     except OSError as e:
         print(f"out: {e} (the previous build, if any, is unchanged)")
         return 2
+    for w in theme["warnings"] if theme else []:
+        print(w)
     login = model["login"]
     print(f"BUILT: {out} ({len(model['forms'])} forms, {len(model['operations'])} operations, login "
           f"{login['form'] if login else 'none'})")
