@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The React client of a web application from its approved design documents.
 
-    build.py --design <dir> --out <dir>
+    build.py --design <dir> --out <dir> [--theme <name | folder>]
 
 Reads design-web-app's approved documents (`<design>/{resources,entities,screens,auth}.json`, `decisions.json`,
 `openapi.yaml`), refuses them unless `decisions.json` is approved and every document's hash, openapi.yaml's
@@ -14,13 +14,19 @@ from `design/openapi.yaml` at `npm run build`), and `design/` (the documents it 
 
 The client depends on the design documents and openapi.yaml only, never on a backend.
 
+`--theme`: a theme of this skill (`themes/<name>/`) or a theme folder: `theme.json` (layout choices and fonts,
+schemas/theme.schema.json), `theme.css` (written as `src/styles/theme.css`, loaded after the defaults) and
+`assets/` (copied to `public/theme/`), each but theme.json optional. Without it the client has the default look
+(an empty theme.css).
+
 Exit 0 `BUILT: <out> (<n> forms, <n> operations, login <form or none>)` · 1 the documents are refused (one `path:
-problem` line each, nothing written) · 2 unreadable or missing input (`NEED_SETTINGS: ...`, `design: ...`,
-`out: ...`).
+problem` line each, nothing written; a bad theme: `THEME_INVALID: <path>: <message>`) · 2 unreadable or missing input (`NEED_SETTINGS: ...`, `design: ...`,
+`out: ...`, `theme: ...`).
 
 What the generated project does: references/client.md.
 """
 import argparse
+import html
 import importlib.util
 import json
 import re
@@ -29,6 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import jsonschema
 import yaml
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -36,6 +43,9 @@ TEMPLATE = SKILL / "templates" / "react"
 VALIDATE = SKILL.parent / "design-web-app" / "scripts" / "validate.py"
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
 MARKER = ".build-web-client.json"
+THEMES = SKILL / "themes"
+THEME_SCHEMA = SKILL / "schemas" / "theme.schema.json"
+THEME_NAME = re.compile(r"^[a-z0-9-]+$")
 METHODS = ("get", "post", "put", "delete", "patch")
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 # the order a screen's tab label is chosen in, by the kinds of the entries the screen offers
@@ -839,14 +849,86 @@ def render_operations(api_ops):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- the theme
+
+def _theme_folder(arg):
+    """A bare name: the skill's themes/<name>/; anything with a path separator: that folder."""
+    if "/" in arg or "\\" in arg:
+        folder = Path(arg)
+    elif THEME_NAME.fullmatch(arg):
+        folder = THEMES / arg
+        if not folder.is_dir():
+            have = sorted(p.name for p in THEMES.iterdir() if p.is_dir()) if THEMES.is_dir() else []
+            raise InputError(f"theme: {arg} is not a theme of build-web-client (themes/: {', '.join(have) or 'none'})")
+    else:
+        raise InputError(f"theme: {arg} is neither a theme name ([a-z0-9-]+) nor a folder")
+    if not (folder / "theme.json").is_file():
+        raise InputError(f"theme: {folder} has no theme.json")
+    return folder
+
+
+def _inside(path, folder):
+    try:
+        path.resolve().relative_to(folder.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def read_theme(arg):
+    """The theme `arg` names: {"theme": theme.json, "css": theme.css's text, "assets": [(path, file)]}. Only the
+    theme folder is read. Raises Refused (THEME_INVALID lines) for a bad theme, InputError for a missing one."""
+    folder = _theme_folder(arg)
+    try:
+        theme = json.loads((folder / "theme.json").read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise Refused([f"THEME_INVALID: theme.json: not JSON ({e})"])
+    schema = json.loads(THEME_SCHEMA.read_text(encoding="utf-8"))
+    problems = []
+    for err in sorted(jsonschema.Draft202012Validator(schema).iter_errors(theme), key=lambda e: list(e.path)):
+        where = "/".join(["theme.json", *(str(p) for p in err.path)])
+        problems.append(f"THEME_INVALID: {where}: {err.message}")
+    if not problems and "logo" in theme:
+        logo = folder / theme["logo"]
+        if not logo.is_file() or not _inside(logo, folder):
+            problems.append(f"THEME_INVALID: theme.json/logo: {theme['logo']} is not a file of the theme")
+    assets = []
+    if (folder / "assets").is_dir():
+        for p in sorted((folder / "assets").rglob("*")):
+            rel = p.relative_to(folder).as_posix()
+            if not _inside(p, folder):
+                problems.append(f"THEME_INVALID: {rel}: outside the theme folder")
+            elif p.is_file():
+                assets.append((p.relative_to(folder / "assets"), p))
+    css = folder / "theme.css"
+    if css.is_symlink() and not _inside(css, folder):
+        problems.append("THEME_INVALID: theme.css: outside the theme folder")
+    if problems:
+        raise Refused(problems)
+    return {"theme": theme, "css": css.read_text(encoding="utf-8") if css.is_file() else "", "assets": assets}
+
+
+def themed_index(text, theme):
+    """index.html with the theme's layout choices on <html> (data-labels, data-columns, data-form, data-button,
+    data-logo) and a stylesheet link per font."""
+    attrs = {k: theme[k] for k in ("labels", "columns", "form", "button")}
+    if "logo" in theme:
+        attrs["logo"] = "theme/" + theme["logo"][len("assets/"):]
+    tag = '<html lang="en"'
+    assert text.count(tag) == 1, "the template's index.html has one <html lang=\"en\">"
+    text = text.replace(tag, tag + "".join(f' data-{k}="{html.escape(str(v))}"' for k, v in attrs.items()))
+    links = "".join(f'    <link rel="stylesheet" href="{html.escape(u)}" />\n' for u in theme.get("fonts", []))
+    return text.replace("  </head>", links + "  </head>", 1)
+
+
 # ---------------------------------------------------------------- writing the project
 
 TEMPLATE_FILES = ["src", "index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
                   ".gitignore"]
-GENERATED = TEMPLATE_FILES + ["design", MARKER]
+GENERATED = TEMPLATE_FILES + ["design", MARKER, "public/theme"]
 
 
-def _write(dst, docs, design, model):
+def _write(dst, docs, design, model, theme=None):
     ignore = shutil.ignore_patterns("node_modules", "dist", "schema.d.ts", ".DS_Store")
     for name in TEMPLATE_FILES:
         src = TEMPLATE / ("gitignore" if name == ".gitignore" else name)
@@ -854,6 +936,13 @@ def _write(dst, docs, design, model):
             shutil.copytree(src, dst / name, ignore=ignore)
         else:
             shutil.copy2(src, dst / name)
+    if theme:
+        index = dst / "index.html"
+        index.write_text(themed_index(index.read_text(encoding="utf-8"), theme["theme"]), encoding="utf-8")
+        (dst / "src" / "styles" / "theme.css").write_text(theme["css"], encoding="utf-8")
+        for rel, src in theme["assets"]:
+            (dst / "public" / "theme" / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst / "public" / "theme" / rel)
     gen = dst / "src" / "generated"
     gen.mkdir(parents=True, exist_ok=True)
     (gen / "app.json").write_text(json.dumps(model, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -876,7 +965,7 @@ def _write(dst, docs, design, model):
     (dst / MARKER).write_text(json.dumps({"approved_hash": model["approved_hash"]}, indent=1) + "\n")
 
 
-def write_project(out, docs, design, model):
+def write_project(out, docs, design, model, theme=None):
     """Writes into a temporary folder inside `out`, then swaps it in: a failed build leaves the previous one as it
     was; only what a build writes is replaced (node_modules, dist and other files the person adds stay)."""
     if out.exists() and not (out / MARKER).is_file() and any(out.iterdir()):
@@ -884,16 +973,21 @@ def write_project(out, docs, design, model):
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".build-new-", dir=out))
     try:
-        _write(tmp, docs, design, model)
+        _write(tmp, docs, design, model, theme)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     trash = Path(tempfile.mkdtemp(prefix=".build-old-", dir=out))
     for rel in GENERATED:
         if (out / rel).exists():
+            (trash / rel).parent.mkdir(parents=True, exist_ok=True)
             (out / rel).rename(trash / rel)
     for rel in GENERATED:
-        (tmp / rel).rename(out / rel)
+        if (tmp / rel).exists():
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / rel).rename(out / rel)
+    if (trash / "public").is_dir() and (out / "public").is_dir() and not any((out / "public").iterdir()):
+        (out / "public").rmdir()            # the public/ an earlier theme's assets made, now empty
     shutil.rmtree(trash, ignore_errors=True)
     shutil.rmtree(tmp, ignore_errors=True)
 
@@ -902,6 +996,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--design")
     ap.add_argument("--out")
+    ap.add_argument("--theme", help="a theme of this skill (themes/<name>) or a theme folder")
     a = ap.parse_args(argv)
     for flag in ("design", "out"):
         if not getattr(a, flag):
@@ -913,8 +1008,9 @@ def main(argv=None):
         problems = check_approval(docs)
         if problems:
             raise Refused(problems)
+        theme = read_theme(a.theme) if a.theme else None
         model = client_model(docs)
-        write_project(out, docs, design, model)
+        write_project(out, docs, design, model, theme)
     except Refused as e:
         for p in e.problems:
             print(p)

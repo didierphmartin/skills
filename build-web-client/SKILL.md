@@ -35,11 +35,26 @@ context-references: references/client.md
 |---|---|---|
 | the approved design folder (design-web-app's `design/`) | `--design <dir>` | `NEED_SETTINGS`: ask once (chat) / stop and say so (workflow) |
 | where the client project is written (empty, missing, or an earlier build) | `--out <dir>` | `NEED_SETTINGS` |
+| the look (optional): a theme of this skill by name, or a theme folder | `--theme <name \| folder>` | the default look |
+
+**Themes.** `--theme ifzascale` takes the skill's `themes/ifzascale/`; a path (anything with a `/`, e.g.
+`/outputs/themes/<name>`: the browser's Python reads only the skill folder and `/outputs`) takes that folder. A theme
+folder holds `theme.json` (required; `schemas/theme.schema.json`: `name`, `labels` `above`|`beside`, `columns` `1`|`2`
+(two: a field longer than 30 characters spans both; one column on phones), `form` `card`|`full` (full: no card, a band
+of `--band` the page's width), `button` `filled`|`outline`|`pill`, optional `fonts` (https stylesheet URLs, linked from
+`index.html`) and `logo` (`assets/<file>`, shown before the application's name)), optional `theme.css` (written as
+`src/styles/theme.css`, loaded after the defaults: it overrides the variables of `src/styles/global.css` — colours,
+`--font`, `--font-heading`, `--radius`, `--field-border`, `--field-border-bottom`, `--field-bg`, `--field-padding`,
+`--form-max`, `--field-gap`, `--band`, `--button-radius`, `--button-height`, `--button-padding` — and may add rules) and
+optional `assets/` (copied to `public/theme/`). Nothing outside the folder is read. The layout choices go on `<html>`
+in `index.html` (`data-labels`, `data-columns`, `data-form`, `data-button`, `data-logo`). A bad `theme.json` is exit 1,
+`THEME_INVALID: <path>: <message>` lines, nothing written; a missing theme is exit 2 `theme: ...`.
 
 ## Procedure
 
 1. **Build.** `run_skill_script` with `dir_name: "build-web-client"`,
-   `{"script": "scripts/build.py", "argv": ["--design", "<dir>", "--out", "<dir>"]}`
+   `{"script": "scripts/build.py", "argv": ["--design", "<dir>", "--out", "<dir>"]}` (add `"--theme", "<name or folder>"`
+   when a theme is asked for)
    - Exit 0 `BUILT: <out> (<n> forms, <n> operations, login <form or none>)`: say what was built and how to run it
      (`references/client.md`, "The project": `npm ci`, `npm run dev` with the backend on `API_TARGET` (default
      `http://127.0.0.1:8000`), `npm run build` (`VITE_API_URL` for the deployed API), `npm test`).
@@ -48,8 +63,9 @@ context-references: references/client.md
      decisions.json approved_hash (changed since approval)`: a document was edited after approval; the person
      approves again through design-web-app. `openapi.yaml...`: run design-web-app's `openapi.py` again. Show every
      line.
-   - Exit 2 `NEED_SETTINGS: ...` / `design: ...` / `out: ...`: say which input and stop. A failed build leaves the
-     previous build unchanged; a rebuild replaces `src/`, `design/` and the project files it writes (`package.json`,
+   - Exit 1 `THEME_INVALID: ...`: the theme's `theme.json` (or a file it names) is wrong; show every line.
+   - Exit 2 `NEED_SETTINGS: ...` / `design: ...` / `out: ...` / `theme: ...`: say which input and stop. A failed build leaves the
+     previous build unchanged; a rebuild replaces `src/`, `design/`, `public/theme/` and the project files it writes (`package.json`,
      `package-lock.json`, `index.html`, `tsconfig.json`, `vite.config.ts`, `.gitignore`); only files outside those
      (`node_modules/`, `dist/`, a `.env`, ...) are kept, so nothing added inside `src/` survives a rebuild.
 

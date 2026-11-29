@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "build-web-client theme (theme.json)",
+  "description": "A theme's layout choices and fonts; its colours and other rules are its theme.css (CSS variables of src/styles/global.css), its files assets/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "labels", "columns", "form", "button"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "labels": {"description": "a field's label above its input, or beside it", "enum": ["above", "beside"]},
+    "columns": {"description": "fields in one column, or two (a field longer than 30 characters spans both; one on phones)", "enum": [1, 2]},
+    "form": {"description": "the form in a card, or full width on a band (--band) the width of the page", "enum": ["card", "full"]},
+    "button": {"description": "the main button filled with the accent, outlined in it, or an outlined pill", "enum": ["filled", "outline", "pill"]},
+    "fonts": {"description": "stylesheets the page links (web fonts)", "type": "array",
+              "items": {"type": "string", "pattern": "^https://[^\\s\"'<>]+$"}},
+    "logo": {"description": "a file of the theme's assets/, shown before the application's name", "type": "string",
+             "pattern": "^assets/[A-Za-z0-9][A-Za-z0-9._-]*$"}
+  }
+}

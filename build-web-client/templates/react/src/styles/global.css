@@ -10,7 +10,20 @@
   --ok-line: #8bb68b;
   --bad: #b3261e;
   --bad-bg: #fdeeee;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* what a theme (src/styles/theme.css, loaded after this file) may change besides the colours above */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: var(--font);
+  --radius: 6px;
+  --field-border: 1px solid var(--line);
+  --field-bg: var(--surface);
+  --field-padding: 0.35rem 0.5rem;
+  --form-max: none;
+  --field-gap: 0.6rem 1.5rem;
+  --band: transparent;
+  --button-radius: 6px;
+  --button-height: auto;
+  --button-padding: 0.45rem 0.9rem;
+  font-family: var(--font);
   line-height: 1.4;
   color: var(--text);
   background: var(--bg);
@@ -34,3 +47,4 @@
 body { margin: 0; background: var(--bg); }
 a { color: var(--accent); }
 input, button { font: inherit; }
+h1, h2, h3, legend { font-family: var(--font-heading); }

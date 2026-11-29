@@ -16,6 +16,8 @@ serves it.
 | `src/api/schema.d.ts` | the API's types, written by `npm run gen:api` (openapi-typescript from `design/openapi.yaml`; every `dev` and `build` runs it first) |
 | `src/runtime/` | generic: `model.ts` (types of app.json), `session.ts` (JWT, claims, roles, start form, tab id), `http.ts` (the calls and the error model), `rules.ts` (the rule kinds), `run.ts` (an entry's input and result, a program text as shown) |
 | `src/components/` | generic: `Layout`, `FormRoute` (routes and guard), `FormPage`, `Fields`, `ListTable`, `Navigation`, `ConfirmDialog` (the program's confirmation), `JobsPage` (the submitted jobs), `MaintenancePage` (the batch window), with their CSS modules |
+| `src/styles/` | `global.css` (the default look: colours, fonts, fields, buttons as CSS variables), `theme.css` (the `--theme`'s, empty without one, loaded after it) |
+| `public/theme/` | the theme's `assets/` (with `--theme` only) |
 | `src/__tests__/` | generic tests of the rule kinds, an entry's run, the routes and guard of this application |
 
 Commands: `npm ci`; `npm run dev` (Vite on :5173; `/api/*` proxied to `API_TARGET`, default

@@ -20,6 +20,8 @@ npm run build && API_TARGET=http://127.0.0.1:8000 npm run preview   # the built 
 npm test                                            # the generated Vitest tests (no backend)
 ```
 
+A look: `--theme <name>` (the skill's `themes/<name>/`) or `--theme <folder>` (`theme.json`, `theme.css`, `assets/`; [`SKILL.md`](SKILL.md), "Themes").
+
 The backend is [`build-web-backend`](../build-web-backend/README.md)'s, built from the same documents.
 
 ## Tests

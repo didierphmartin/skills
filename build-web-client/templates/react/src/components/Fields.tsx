@@ -1,5 +1,6 @@
 // A screen's fields as a label / input grid (one column on phones), grouped by section, each field's message
-// beside it.
+// beside it. A theme's layout (index.html <html data-labels data-columns>) places them: with two columns a long
+// field (more than 30 characters) spans both.
 import type { Field, Form } from '../runtime/model';
 import css from './Fields.module.css';
 
@@ -34,7 +35,7 @@ export function Fields({ form, fields, values, errors, locked, onChange, onBlur 
                 const error = errors[f.name];
                 const input = f.input && !locked?.has(f.name);
                 return (
-                  <div key={f.name} className={css.row}>
+                  <div key={f.name} className={f.length > 30 ? `${css.row} ${css.wide}` : css.row}>
                     <label htmlFor={id} className={css.label}>{f.label}</label>
                     <div>
                       <input
