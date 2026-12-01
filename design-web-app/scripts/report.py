@@ -488,7 +488,7 @@ class Report:
                         f'<td>{e(r["origin"])}</td><td>{where}</td><td>{scope}</td>'
                         f'<td>{e(r["decided_by"])}</td></tr>')
         return ('<div class="scroll"><table><tr><th>field</th><th>kind</th><th>params</th><th>message</th>'
-                '<th>origin</th><th>source lines</th><th>runs before</th><th>decided by</th></tr>'
+                f'<th>origin</th><th>{"source" if self.page else "COBOL"} lines</th><th>runs before</th><th>decided by</th></tr>'
                 + "".join(rows) + "</table></div>")
 
     def op_by_ref(self, ref):
@@ -516,7 +516,7 @@ class Report:
                         f'<td>' + (f'<a href="#op-{e(x["operation"])}"><code>{e(x["operation"])}</code></a>'
                                    if x["operation"] else '<span class="muted">not linked yet</span>') + '</td>'
                         f'<td>{e(self.callee(o))}</td></tr>')
-        return ('<table><tr><th>entry</th><th>kind</th><th>operation</th><th>program / service method</th></tr>'
+        return (f'<table><tr><th>entry</th><th>kind</th><th>operation</th><th>{"program / service method" if self.page else "program"}</th></tr>'
                 + "".join(rows) + "</table>")
 
     def navigation(self, f):
