@@ -1,0 +1,70 @@
+{
+ "id": "cls:app.web.Page",
+ "kind": "type",
+ "language": "java",
+ "name": "Page",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "JSF backing bean (JSF)",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.web.Page#save()",
+   "kind": "method",
+   "name": "save",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Store#put(String)",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Store#put(String)"
+     ],
+     "line": 10,
+     "evidence": [
+      "ev:0010"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Store#put(String,int)",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Store#put(String,int)"
+     ],
+     "line": 11,
+     "evidence": [
+      "ev:0011"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Store#put(String)",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Store#put(String)"
+     ],
+     "line": 12,
+     "evidence": [
+      "ev:0012"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

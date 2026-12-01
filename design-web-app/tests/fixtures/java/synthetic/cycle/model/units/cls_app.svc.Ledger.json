@@ -1,0 +1,86 @@
+{
+ "id": "cls:app.svc.Ledger",
+ "kind": "type",
+ "language": "java",
+ "name": "Ledger",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "used by 1 other unit",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.Ledger#run()",
+   "kind": "method",
+   "name": "run",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Ledger#loop()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Ledger#loop()"
+     ],
+     "line": 30,
+     "evidence": [
+      "ev:0030"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Ledger#loop()",
+   "kind": "method",
+   "name": "loop",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Ledger#run()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Ledger#run()"
+     ],
+     "line": 40,
+     "evidence": [
+      "ev:0040"
+     ]
+    }
+   ],
+   "stores": [
+    {
+     "store": "table:LEDGER",
+     "ops": "C",
+     "evidence": [
+      "ev:s"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

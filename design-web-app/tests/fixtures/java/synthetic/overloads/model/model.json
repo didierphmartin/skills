@@ -1,0 +1,13 @@
+{
+ "schema_version": "0.7",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:app.web.Page": "units/cls_app.web.Page.json",
+   "cls:app.svc.Store": "units/cls_app.svc.Store.json",
+   "cls:app.svc.StoreApi": "units/cls_app.svc.StoreApi.json"
+  }
+ }
+}

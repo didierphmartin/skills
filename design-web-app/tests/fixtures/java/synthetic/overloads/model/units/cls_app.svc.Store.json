@@ -1,0 +1,81 @@
+{
+ "id": "cls:app.svc.Store",
+ "kind": "type",
+ "language": "java",
+ "name": "Store",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [
+   "cls:app.svc.StoreApi"
+  ],
+  "annotations": [
+   "@Stateless"
+  ]
+ },
+ "run_as": "used by 1 other unit",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.Store#put(String)",
+   "kind": "method",
+   "name": "put",
+   "signature": {
+    "params": [
+     {
+      "name": "k",
+      "type": {
+       "t": "named",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Store#put(String,int)",
+   "kind": "method",
+   "name": "put",
+   "signature": {
+    "params": [
+     {
+      "name": "k",
+      "type": {
+       "t": "named",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "n",
+      "type": {
+       "t": "named",
+       "source_type": "int"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

@@ -1,0 +1,59 @@
+{
+ "id": "cls:app.web.Front",
+ "kind": "type",
+ "language": "java",
+ "name": "Front",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "servlet (Java EE)",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.web.Front#go()",
+   "kind": "method",
+   "name": "go",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.web.Back#back()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.web.Back#back()"
+     ],
+     "line": 5,
+     "evidence": [
+      "ev:0005"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Ledger#run()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Ledger#run()"
+     ],
+     "line": 6,
+     "evidence": [
+      "ev:0006"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

@@ -1,0 +1,14 @@
+{
+ "schema_version": "0.7",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:app.web.Front": "units/cls_app.web.Front.json",
+   "cls:app.web.Back": "units/cls_app.web.Back.json",
+   "cls:app.svc.Ledger": "units/cls_app.svc.Ledger.json",
+   "cls:app.util.Echo": "units/cls_app.util.Echo.json"
+  }
+ }
+}

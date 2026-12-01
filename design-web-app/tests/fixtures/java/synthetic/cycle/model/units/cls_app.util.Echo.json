@@ -1,0 +1,78 @@
+{
+ "id": "cls:app.util.Echo",
+ "kind": "type",
+ "language": "java",
+ "name": "Echo",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "used by 1 other unit",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.util.Echo#ping()",
+   "kind": "method",
+   "name": "ping",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.util.Echo#pong()",
+     "dispatch": "static",
+     "candidates": [
+      "cls:app.util.Echo#pong()"
+     ],
+     "line": 50,
+     "evidence": [
+      "ev:0050"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  },
+  {
+   "id": "cls:app.util.Echo#pong()",
+   "kind": "method",
+   "name": "pong",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.util.Echo#ping()",
+     "dispatch": "static",
+     "candidates": [
+      "cls:app.util.Echo#ping()"
+     ],
+     "line": 60,
+     "evidence": [
+      "ev:0060"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

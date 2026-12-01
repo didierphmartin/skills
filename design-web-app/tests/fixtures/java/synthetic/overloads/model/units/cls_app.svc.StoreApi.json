@@ -1,0 +1,44 @@
+{
+ "id": "cls:app.svc.StoreApi",
+ "kind": "type",
+ "language": "java",
+ "name": "StoreApi",
+ "type_info": {
+  "category": "interface",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "used by 1 other unit",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.StoreApi#put(String)",
+   "kind": "method",
+   "name": "put",
+   "signature": {
+    "params": [
+     {
+      "name": "k",
+      "type": {
+       "t": "named",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}

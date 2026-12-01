@@ -1,0 +1,70 @@
+{
+ "id": "cls:app.web.Back",
+ "kind": "type",
+ "language": "java",
+ "name": "Back",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "JSF backing bean (JSF)",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.web.Back#back()",
+   "kind": "method",
+   "name": "back",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.web.Front#go()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.web.Front#go()"
+     ],
+     "line": 20,
+     "evidence": [
+      "ev:0020"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Ledger#run()",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.svc.Ledger#run()"
+     ],
+     "line": 21,
+     "evidence": [
+      "ev:0021"
+     ]
+    },
+    {
+     "target": "cls:app.util.Echo#ping()",
+     "dispatch": "static",
+     "candidates": [
+      "cls:app.util.Echo#ping()"
+     ],
+     "line": 22,
+     "evidence": [
+      "ev:0022"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": [],
+   "evidence": [
+    "ev:r"
+   ]
+  }
+ ],
+ "serves": []
+}
