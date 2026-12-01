@@ -1,0 +1,12 @@
+{
+ "schema_version": "0.7",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:app.web.Screen": "units/cls_app.web.Screen.json",
+   "cls:app.data.Dao": "units/cls_app.data.Dao.json"
+  }
+ }
+}

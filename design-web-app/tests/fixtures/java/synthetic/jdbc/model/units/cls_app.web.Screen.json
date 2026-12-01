@@ -1,0 +1,45 @@
+{
+ "id": "cls:app.web.Screen",
+ "kind": "type",
+ "language": "java",
+ "name": "Screen",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "JSF backing bean (JSF)",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.web.Screen#show()",
+   "kind": "method",
+   "name": "show",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.data.Dao#save(Connection,String)",
+     "dispatch": "virtual",
+     "candidates": [
+      "cls:app.data.Dao#save(Connection,String)"
+     ],
+     "line": 7,
+     "evidence": [
+      "ev:0007"
+     ]
+    }
+   ],
+   "stores": [],
+   "reads": [],
+   "writes": []
+  }
+ ],
+ "serves": []
+}

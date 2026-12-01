@@ -143,3 +143,17 @@ def test_servlet_helper_is_web_tier():
     assert reg["routine"] == reg["interface"] == DTP + "TradeServices" + sig
     assert reg["via"][0] == DTP + "web.TradeAppServlet#performTask(HttpServletRequest,HttpServletResponse)"
     assert reg["via"][-1].startswith(DTP + "web.TradeServletAction#doRegister(")
+
+
+def test_service_getter_is_kept():
+    """The bean-convention skip applies to web-class routines only: a non-web getter is judged by the service
+    test (the market summary operation)."""
+    m = _model(DT7)
+    calls = m.service_calls(DTP + "web.jsf.MarketSummaryJSF#getMarketSummary()")
+    assert DTP + "TradeAction#getMarketSummary()" in [c["routine"] for c in calls]
+
+
+def test_persistence_parameter_makes_a_service():
+    """An unannotated class whose routine takes a JDBC Connection reaches persistence: it is a service."""
+    calls = _model(SYN / "jdbc" / "model").service_calls("cls:app.web.Screen#show()")
+    assert [(c["routine"], c["line"]) for c in calls] == [("cls:app.data.Dao#save(Connection,String)", 7)]

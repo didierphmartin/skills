@@ -242,8 +242,10 @@ class JavaModel:
     def _unit_id(self, rid):
         return self.unit_of.get(rid) or rid.split("#", 1)[0]
 
-    def _skipped(self, rid):
-        """Library ids, constructors, getters and setters (Java bean convention) are never service methods."""
+    def _skipped(self, rid, accessors=True):
+        """Library ids and constructors are never followed nor service methods; getters and setters (Java bean
+        convention) are skipped when `accessors` (a web class's routines: a non-web target is judged by the
+        service test alone)."""
         if rid.startswith("library:"):
             return True
         r = self.routines.get(rid)
@@ -251,6 +253,8 @@ class JavaModel:
             return False
         if r.get("kind") in ("constructor", "block"):
             return True
+        if not accessors:
+            return False
         name = r.get("name") or ""
         sig = r.get("signature") or {}
         params = sig.get("params") or []
@@ -267,23 +271,25 @@ class JavaModel:
         u = self.export.units.get(uid) or {}
         return _find((u.get("type_info") or {}).get("annotations") or [], "Entity") is not None
 
+    @staticmethod
+    def _persistence_type(t):
+        return any(ref.startswith(PERSISTENCE_LIBS) for ref in _type_refs(t))
+
     def _persistence_field(self, fid):
-        t = (self.export.fields.get(fid) or {}).get("type") or {}
-        refs = [t.get("ref")] + [(t.get("of") or {}).get("ref") if isinstance(t.get("of"), dict) else None]
-        return any(isinstance(x, str) and x.startswith(PERSISTENCE_LIBS) for x in refs)
+        return self._persistence_type((self.export.fields.get(fid) or {}).get("type"))
 
     def _direct_persistence(self, r):
         if r.get("stores"):
             return True
         if any(self._persistence_field(f) for f in (r.get("reads") or []) + (r.get("writes") or [])):
             return True
+        sig = r.get("signature") or {}
+        if self._persistence_type([p.get("type") for p in sig.get("params") or []] + [sig.get("returns")]):
+            return True
+        # codemap lists no calls on library objects; an entity constructor is a call it does list
         for c in r.get("calls") or []:
             for t in [c.get("target")] + list(c.get("candidates") or []):
-                if not t:
-                    continue
-                if t.startswith(PERSISTENCE_LIBS):
-                    return True
-                tr = self.routines.get(t)
+                tr = self.routines.get(t) if t else None
                 if tr is not None and tr.get("kind") == "constructor" and self._is_entity(self._unit_id(t)):
                     return True
         return False
@@ -339,8 +345,8 @@ class JavaModel:
     def service_calls(self, routine_id):
         """The service methods a web routine reaches (spec §5): calls into web classes are followed, a call into
         a non-web class stops there and is a service call when that class is container-managed or the routine
-        reaches stored data or messages. Getters, setters, constructors and `library:` ids are skipped. Each
-        service routine once per start, in walk order: [{routine, interface, line, evidence, via}]."""
+        reaches stored data or messages. Constructors and `library:` ids are skipped; getters and setters only on
+        web classes (a non-web target is judged by the service test alone). Each service routine once per start, in walk order: [{routine, interface, line, evidence, via}]."""
         out, taken, seen = [], set(), set()
 
         def walk(rid, via):
@@ -353,7 +359,7 @@ class JavaModel:
             via = via + [rid]
             for c in r.get("calls") or []:
                 target = c.get("target")
-                if not target or self._skipped(target):
+                if not target or self._skipped(target, accessors=False):
                     continue
                 if self._is_web(self._unit_id(target)):
                     for t in dict.fromkeys([target] + list(c.get("candidates") or [])):

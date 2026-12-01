@@ -1,0 +1,47 @@
+{
+ "id": "cls:app.data.Dao",
+ "kind": "type",
+ "language": "java",
+ "name": "Dao",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "run_as": "used by 1 other unit",
+ "screens": [],
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.data.Dao#save(Connection,String)",
+   "kind": "method",
+   "name": "save",
+   "signature": {
+    "params": [
+     {
+      "name": "c",
+      "type": {
+       "t": "named",
+       "ref": "library:java.sql.Connection"
+      }
+     },
+     {
+      "name": "s",
+      "type": {
+       "t": "text"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "stores": [],
+   "reads": [],
+   "writes": []
+  }
+ ],
+ "serves": []
+}
