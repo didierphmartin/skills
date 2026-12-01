@@ -80,7 +80,7 @@ conversation with a screen program.
 
 | key | content |
 |---|---|
-| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `session` (optional, `true`: `unit` is session-scoped or stateful, `@SessionScoped` / `@Stateful` in javax or jakarta: it keeps per-user state, which the REST server keeps through its HTTP session); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included, and `server.<routine id>`: the REST layer gets the value itself by calling that routine, never from the client; discovery drafts it for a getter called on the session-scoped instance the operation runs on (`cart.createOrder(…, cart.getItems())`) and for a static value of a non-web class (`Config.getMode()`, or `Config.mode` read through its static getter), only when the routine is in the model; an object of a model class the web class builds from the page's data (`new C(…)`, or a local it fills by constructing C) is `request.<name>`, a request object of that class; when the web class computes the value and states no single literal, a `param_<operation>_<name>` question, the source drafted as `request.<name>` for a plain value (text, number, date, boolean) and null in a draft for an object or a web-API type)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
+| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `session` (optional, `true`: `unit` is session-scoped or stateful, `@SessionScoped` / `@Stateful` in javax or jakarta: it keeps per-user state, which the REST server keeps through its HTTP session); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included, and `server.<routine id>`: the REST layer gets the value itself by calling that routine, never from the client; discovery drafts it for a getter called on the session-scoped instance the operation runs on (`basket.submit(…, basket.getLines())`) and for a static value of a non-web class (`Config.getMode()`, or `Config.mode` read through its static getter), only when the routine is in the model; an object of a model class the web class builds from the page's data (`new C(…)`, or a local it fills by constructing C) is `request.<name>`, a request object of that class; when the web class computes the value and states no single literal, a `param_<operation>_<name>` question, the source drafted as `request.<name>` for a plain value (text, number, date, boolean) and null in a draft for an object or a web-API type)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
 | `endpoint` | optional: `{method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), path (starting with `/`)}`: the REST endpoint the called routine already serves (a JAX-RS resource method); the backend keeps it instead of generating one |
 | `state_to[]` | `{name, from}`: the values the client keeps after the operation (read by later operations as `state.<name>`): `from` is `returns` (the returned value) or the *model id* of a field of the returned type. In v1 the state is client-held and sent with each request (no authentication: the server trusts it; a later version replaces it by a token claim) |
 | `request[]` | as in the map variant: one per parameter whose `from` is `request.<name>`; `field` = the *model id* of the bean property the page binds it to, or null |
@@ -468,7 +468,8 @@ forms, the `left_out[]` page entries, the messages and its questions).
   own that only includes others, is a `menu` when it links to a form, else a `left_out[]` page entry with a
   `left_out_<page>` question. A menu has no fields and no lists: a page that shows values but reaches no operation
   stays a form (no entries, no buttons). A page whose only operations come from its template (or the pages it
-  includes) is left out unless it has fields, lists or forms of its own (Plants by WebSphere's expired-view page).
+  includes) is left out unless it has fields, lists or forms of its own (e.g. a session-expired page that only uses
+  the site template).
 - **Rules** (`origin: page`, one per field, screen, kind and parameters): the page's checks (`required`, `length`
   and `maxlength`: `length`, `longRange` / `doubleRange`: `range`, `regex`: `pattern`; `size` is a display width)
   and Bean Validation on the bound property (`@NotNull` required, `@Size` length, `@Size(min = 1)` required,
@@ -756,10 +757,11 @@ At approval the operations get this shape (`approve.py`, after the answers):
 ### Page variant (Java source)
 
 An operation with `call` keeps its own name and route: `POST /<resource>/<operation>`, except a list
-(`GET /<resource>/<operation>`, or `GET /<resource>` when the operation is named `list`) and a read whose request
-carries the resource's key (`GET /<resource>/{key}/<operation>`, or `GET /<resource>/{key}` when named `read`). An
-operation keeping the application's own REST endpoint (`endpoint`) keeps its method and path as served (e.g.
-`GET /coffees`, `DELETE /coffees/{id}`): each `{name}` of that path is a path parameter, filled by the operation's plain values in
+(`GET /<resource>`, whatever its name) and a read whose request carries the resource's key
+(`GET /<resource>/{key}`). When a resource has several lists (or several keyed reads), each keeps its name as the
+last segment (`GET /<resource>/<operation>`, `GET /<resource>/{key}/<operation>`), so routes stay unique and none is
+chosen over the others. An operation keeping the application's own REST endpoint (`endpoint`) keeps its method and
+path as served (e.g. `GET /items`, `DELETE /items/{id}`): each `{name}` of that path is a path parameter, filled by the operation's plain values in
 order (`x-request-field`). What the client sends comes from the parameters: a `request.<n>` source is the value
 `<n>` (`x-request-field`, `x-field` the bean property the page binds), a `state.<n>` source is the value `<n>` the
 client kept from an earlier response (`x-state`; v1 has no authentication: the server trusts it); a `literal:`

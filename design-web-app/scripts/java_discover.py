@@ -77,7 +77,7 @@ _COMPOSITE_PATH = re.compile(r"(^|/)resources/[^/]+/[^/]+$")
 
 
 def snake(text):
-    """A name from a Java identifier: `getQuotesBySymbols` -> get_quotes_by_symbols, `userID` -> user_id."""
+    """A name from a Java identifier: `getOrdersByStatus` -> get_orders_by_status, `userID` -> user_id."""
     return name_of(re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", text))
 
 
@@ -839,7 +839,7 @@ class JavaDiscovery:
         return [sid for sid, s in self.ex.screens.items() if s.get("layout") == "page"]
 
     def _page_name(self, sid):
-        """A form name from the page's file name: `/docs/tradeFAQ.xhtml` -> trade_faq."""
+        """A form name from the page's file name: `/docs/userFAQ.xhtml` -> user_faq."""
         path = self.ex.screens[sid].get("path") or sid.split(":", 1)[-1]
         return snake(path.rsplit("/", 1)[-1].rsplit(".", 1)[0])
 

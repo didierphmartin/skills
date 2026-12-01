@@ -181,6 +181,10 @@ def test_pbw_cart_and_checkout(judged, tmp_path):
     body = op["requestBody"]["content"]["application/json"]["schema"]
     assert body["properties"]["item"]["$ref"].startswith("#/components/schemas/")
     assert op["x-session"] is True and "501" not in op["responses"]
+    # two lists of one resource keep their names (no arbitrary winner)
+    lists = sorted(path for path, p in api["paths"].items() for m, op in p.items()
+                   if m == "get" and op["x-operation"].startswith("inventories.") and op["x-kind"] == "list")
+    assert lists == ["/inventories/get_items", "/inventories/get_items_by_category"]
     order = next(v for k, v in by_routine.items() if k.startswith("ShoppingCartBean#createOrder("))
     path, m, op = order
     assert (path, m) == ("/orders/create_order", "post")
@@ -197,7 +201,7 @@ def test_dt7_routes_and_server_values(judged, tmp_path):
     api = yaml.safe_load((design / "openapi.yaml").read_text())
     routes = {op["x-operation"]: (path, m) for path, p in api["paths"].items() for m, op in p.items()}
     assert routes["accounts.register"] == ("/accounts/register", "post")
-    assert routes["holdings.get_holdings"][1] == "get"
+    assert routes["holdings.get_holdings"] == ("/holdings", "get"), "a resource's only list: GET /<resource>"
     for name in ("orders.buy", "orders.sell"):
         path, m = routes[name]
         op = api["paths"][path][m]

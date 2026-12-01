@@ -127,7 +127,10 @@ GENERIC_FORBIDDEN = [
     # the test applications of the Java round
     "daytrader", "DayTrader", "TradeAction", "TradeServices", "TradeAppJSF", "TradeServletAction", "plantsby",
     "PlantTemplate", "ShoppingBean", "websphere-cafe", "CafeRepository", "CafeResource", "inputPrice",
+    "Plants by WebSphere", "Coffee", "Inventory", "ShoppingCart", "TradeConfig", "orderProcessingMode", "holdings",
 ]
+# matched in any case
+GENERIC_FORBIDDEN_ANY_CASE = ["coffee"]
 
 
 def test_nothing_application_specific_outside_the_tests():
@@ -136,6 +139,8 @@ def test_nothing_application_specific_outside_the_tests():
         text = f.read_text()
         for word in GENERIC_FORBIDDEN:
             assert word not in text, f"{f.relative_to(SKILL)} names {word}"
+        for word in GENERIC_FORBIDDEN_ANY_CASE:
+            assert word.lower() not in text.lower(), f"{f.relative_to(SKILL)} names {word}"
 
 
 def test_canonical_json_and_hash():

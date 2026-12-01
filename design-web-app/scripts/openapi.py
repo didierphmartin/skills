@@ -479,14 +479,19 @@ class Api:
             return "/session", "post", None
         if o.get("endpoint"):            # page variant: the application's own REST endpoint, as it is served
             return o["endpoint"]["path"], o["endpoint"]["method"].lower(), None
-        if "call" in o:                  # page variant: its own name and route; a list and a keyed read are GETs
-            plain = o["name"] == o["kind"]
+        if "call" in o:
+            # page variant: a list is GET /<resource>, a keyed read GET /<resource>/{key}, whatever their names;
+            # when the resource has several of the kind, each keeps its name as the last segment (no arbitrary
+            # winner); any other operation is POST /<resource>/<operation>
+            calls = [x for x in r["operations"] if "call" in x and not x.get("endpoint")]
             if o["kind"] == "list":
-                return (f"/{r['name']}" if plain else f"/{r['name']}/{o['name']}"), "get", None
+                alone = sum(1 for x in calls if x["kind"] == "list") == 1
+                return (f"/{r['name']}" if alone else f"/{r['name']}/{o['name']}"), "get", None
             key = self.key_field(r, o)
             if o["kind"] == "read" and key is not None:
+                alone = sum(1 for x in calls if x["kind"] == "read" and self.key_field(r, x) is not None) == 1
                 base = f"/{r['name']}/{{key}}"
-                return (base if plain else f"{base}/{o['name']}"), "get", key
+                return (base if alone else f"{base}/{o['name']}"), "get", key
             return f"/{r['name']}/{o['name']}", "post", None
         if o.get("job"):                 # D4 / P2: a submission is POST /<the queue's resource>/<the job's name>
             return f"/{r['name']}/{o['job']}", "post", None
