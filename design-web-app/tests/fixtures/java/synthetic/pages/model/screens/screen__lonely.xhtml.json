@@ -1,0 +1,25 @@
+{
+ "id": "screen:/lonely.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/lonely.xhtml",
+ "includes": [
+  {
+   "path": "/frag.xhtml",
+   "evidence": [
+    "ev:00000000c409"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000c400"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": []
+}

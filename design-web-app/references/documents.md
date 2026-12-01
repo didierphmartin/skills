@@ -190,11 +190,11 @@ A form with `layout: "page"` is a web page of the application:
 |---|---|
 | `layout` | `"page"`; absent (or `"map"`) is the map variant above |
 | `admin` | optional, boolean: the form's operations only change configuration or rebuild data (a later version may restrict it; v1 shows it like any form) |
-| `programs[]` | *units*: the web classes (beans, servlets) the page uses |
+| `programs[]` | *units*: the web classes (beans, servlets) the page uses; empty for a page using none (a static menu) |
 | `screens[]` | *screens*: the page screens merged into this form |
 | `fields[]` | `name`; `screen`; `element` (the page element id); `binding` (*model id* of the bean property the element is bound to, or null); `label`; `type`; `input`; `section`; `length` (optional: only when a check states one); citations. No `map_field`, `row`, `col` |
 | `lists[]` | from page tables: `name`; `screen`; `columns[]` `{name, label, type, input, length?}` (no `map_fields`); no `rows` (the list shows every row its operation returns); `actions[]` (optional, row actions from a column's commands: `{column, label, form, entry, key_from, fill?, lines?, citations, decided_by}`, no `values`); `filters[]` as above; citations |
-| `entries[]` | as above: one per command or form submit, naming its operation |
+| `entries[]` | as above: one per operation the page's commands, form submits and shown values run (a shown value's getter or a used bean's `@PostConstruct` runs when the page is shown); in a draft only, `operation` is null for an entry judgment links (a form posting to a front controller, a call through an HTTP client) |
 | `actions[]` | the page's buttons: `{label, entry (an entry of the form), then (optional: `{does: "navigate", target: <form>}`, the navigation the action gives once its entry succeeds; null or absent: the page stays), model_ids, evidence}` |
 | `keys[]` | absent: a page has no terminal keys |
 | `navigation[]` | from the page's links and the transfers between pages, shaped as above (`option` null) |
@@ -236,7 +236,8 @@ documents hold no NaN or infinity. `validate.py` → `canonical_json` / `documen
 ## Drafts
 
 Discovery writes `design/draft/{resources,entities,screens,auth}.json` and `design/decisions.json`.
-`validate.py --draft --design design/draft` checks them: `conversation` and `paging` may be null (not judged yet),
+`validate.py --draft --design design/draft` checks them: `conversation` and `paging` may be null (not judged yet), a
+page form's entry `operation` may be null (judgment links it),
 a resource's `key` and a table's `primary_key` may be null (not known: there is a question), `decisions.json` is
 read from the folder or its parent, `approved` must be false, and the hashes are not checked; everything else is
 checked as for the final documents.
@@ -436,6 +437,44 @@ form), messages (one `condition` question per program), operations whose rule ho
 - **Converted project.** A screen program missing from `handlers.py` `PROGRAMS` is left out (above); a map field
   missing from `screen_layouts.py` `LAYOUTS`, and a store whose record codec (`RECORDS`) is missing or names
   other fields than the drafted record, are questions.
+
+### Java source: the forms (the form pass)
+
+`java_discover.JavaDiscovery.form_pass(docs)` drafts the forms of the page variant from the model and the drafts'
+operations; judgment runs it again once the front-controller bundles are placed (it replaces what it drafted:
+forms, the `left_out[]` page entries, the messages and its questions).
+
+- **Templates and composite components.** A page other pages include (or use as a template) that no link, command,
+  form target or navigation case reaches, and a JSF composite component (a page under `resources/<library>/`
+  declaring its interface, used by the pages writing its tag), is no form: a `left_out[]` page entry says which
+  pages use it, and its elements are part of each of them.
+- **One form per other page**: fields from its inputs (a hidden input aside) and the bean properties it prints
+  (`input` false), each bound to the property's model id (a dotted path followed); lists from its tables (a
+  column's commands are row actions when their argument names a column, the row's key); entries per operation its
+  commands, form submits and shown values run; buttons (`actions[]`) per command; navigation from its links, a
+  command's literal outcome and the navigation cases. A form submit to a front controller, and a call through an
+  HTTP client, is an entry with a null operation until judgment links it; a form target not served as written is
+  an `endpoint_<page>_<n>` question (proposal: the endpoint without the deployment's context root, else null).
+- **Merge.** Pages running the same operations (their own commands, forms and shown values) are one form named
+  after the page with the most fields, with a `merge_<form>` question (`{pages, operations}`), unless one links to
+  the other (pages navigating to one another are different pages).
+- **Admin.** A form is `admin: true` with an `admin_<form>` question when its operations only rebuild data (they
+  create or delete rows of every entity, as the model's store accesses state) or change data no other form's
+  operation uses, or its commands set the application's configuration (a static routine of a non-web class
+  writing a static field of its class), and none of its operations touches data the other forms use otherwise.
+- **Menus and left-out pages.** A page reaching no operation with no input field, and a page with no bean of its
+  own that only includes others, is a `menu` when it links to a form, else a `left_out[]` page entry with a
+  `left_out_<page>` question.
+- **Rules** (`origin: page`, one per field, screen, kind and parameters): the page's checks (`required`, `length`
+  and `maxlength`: `length`, `longRange` / `doubleRange`: `range`, `regex`: `pattern`; `size` is a display width)
+  and Bean Validation on the bound property (`@NotNull` required, `@Size` length, `@Size(min = 1)` required,
+  `@Min` / `@Max` range, `@Pattern` pattern with its `message`); a pattern gets an example generated from its
+  regex, and is no rule when none can be. The field's `length` is the smallest maximum stated.
+- **Messages**: the texts an action method passes to the setter of a property a page prints (each literal as
+  written, any other part `{name}`), with the operations the action method runs (else its forms), and a
+  `messages_<class>` question (conditions are judged). `FacesMessage` and request attributes are not in the model's
+  calls (library calls are not exported), so judgment adds them.
+- **Names**: a `name_form_<form>` question per form (the page's file name).
 
 ## Judgment (`next.py`, `place.py`): what the answers change
 

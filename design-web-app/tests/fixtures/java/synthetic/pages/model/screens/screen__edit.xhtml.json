@@ -1,0 +1,76 @@
+{
+ "id": "screen:/edit.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/edit.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000c000"
+ ],
+ "beans": [
+  {
+   "name": "editor",
+   "class": "cls:app.web.Editor",
+   "evidence": [
+    "ev:00000000c001"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "name",
+     "name": "f:name",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.name}",
+      "bean": "editor",
+      "property": "name"
+     },
+     "required": true,
+     "checks": [
+      {
+       "validator": "required"
+      }
+     ],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c003"
+     ]
+    }
+   ],
+   "commands": [
+    {
+     "id": "save",
+     "component": "commandButton",
+     "label": "Save",
+     "action": {
+      "text": "#{editor.save}",
+      "bean": "editor",
+      "method": "save",
+      "args": []
+     },
+     "outcome": null,
+     "immediate": false,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c004"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:00000000c002"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": []
+}

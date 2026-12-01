@@ -71,8 +71,8 @@
             "items": {
               "$ref": "common.schema.json#/$defs/modelId"
             },
-            "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "description": "map variant: at least one screen program; page variant: the web classes the page uses (none for a static page)"
           },
           "screens": {
             "type": "array",
@@ -473,7 +473,9 @@
                   ]
                 },
                 "operation": {
-                  "$ref": "common.schema.json#/$defs/opRef"
+                  "$ref": "common.schema.json#/$defs/opRef",
+                  "x-draft-nullable": true,
+                  "description": "null in a draft only: a page entry whose operation judgment names (a form posting to a front controller, a call through an HTTP client)"
                 }
               },
               "additionalProperties": false
@@ -1408,6 +1410,9 @@
                 "keys"
               ],
               "properties": {
+                "programs": {
+                  "minItems": 1
+                },
                 "actions": {
                   "not": {},
                   "x-message": "page variant only (a form with layout page, an operation with call)"

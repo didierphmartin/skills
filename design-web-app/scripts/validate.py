@@ -866,6 +866,8 @@ class Cross:
         self.offering, self.login_forms = {}, []
         for i, f in enumerate(S["forms"]):
             fp = f"screens.json/forms/{i}"
+            # a page form (Java source): the map variant's map field, row and terminal key checks do not apply
+            page = f.get("layout") == "page"
             if f["kind"] == "login":
                 if self.login_forms:
                     self.bad(fp + "/kind", f"a second login form (the first is {self.login_forms[0]})")
@@ -881,7 +883,7 @@ class Cross:
             for j, fl in enumerate(f["fields"]):
                 lp = f"{fp}/fields/{j}"
                 fields.add(fl["name"])
-                if self.form_screen(lp + "/screen", fl["screen"], f):
+                if self.form_screen(lp + "/screen", fl["screen"], f) and not page:
                     self.map_field(lp + "/map_field", fl["map_field"], self.m.screen_fields[fl["screen"]],
                                    fl["screen"])
                 if fl["section"] is not None and fl["section"] not in sections:
@@ -892,6 +894,8 @@ class Cross:
                 for k, col in enumerate(lst["columns"]):
                     cp = f"{lp}/columns/{k}"
                     fields.add(col["name"])
+                    if page:
+                        continue
                     if len(col["map_fields"]) != lst["rows"]:
                         self.bad(cp + "/map_fields", f"{len(col['map_fields'])} map fields for {lst['rows']} rows")
                     if ok:
@@ -901,15 +905,19 @@ class Cross:
             entries = set()
             for j, e in enumerate(f["entries"]):
                 entries.add(e["name"])
+                if e["operation"] is None and self.draft and page:
+                    continue        # a page entry judgment links to its operation (null in a draft only)
                 self.offering.setdefault(e["operation"], []).append(f)
                 ep = f"{fp}/entries/{j}/operation"
                 if e["operation"] not in self.ops:
                     self.bad(ep, f"unknown operation {e['operation']}")
+                elif page:
+                    pass        # a page runs the operations of several resources; Task 7 checks page entries
                 elif f["resource"] is None:
                     self.bad(ep, f"{e['operation']} is an entry of form {f['name']}, which has no resource")
                 elif self.ops[e["operation"]][2]["name"] != f["resource"]:
                     self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
-            for j, k in enumerate(f["keys"]):
+            for j, k in enumerate(f.get("keys") or []):
                 if TERMINAL_KEY.search(k["label"]):
                     self.bad(f"{fp}/keys/{j}/label", f"{k['label']!r} names a terminal key: a key's label says what it "
                                                      "does (the web form has buttons, no function keys)")
@@ -956,11 +964,11 @@ class Cross:
                 if r.get("when") and r["kind"] == "custom":
                     self.bad(f"{fp}/rules/{j}/when", "a custom rule runs on the server only: it has no `when`")
                 if r["kind"] == "pattern":
-                    sizes = [x["length"] for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
+                    sizes = [x.get("length") for x in [*f["fields"], *(c for li in f["lists"] for c in li["columns"])]
                              if x["name"] == r["field"] and (r.get("screen") is None or x.get("screen", r["screen"])
                                                             in (r["screen"], None))]
                     for problem in pattern_problems(r["params"].get("regex"), r["params"].get("example"),
-                                                    max(sizes) if sizes else None):
+                                                    max([n for n in sizes if n is not None], default=None)):
                         self.bad(f"{fp}/rules/{j}/params", f"form {f['name']}, field {r['field']}, pattern rule: "
                                                            f"{problem}")
                 for k, part in enumerate((r["params"].get("parts") or []) if r["kind"] == "date" else []):
@@ -986,7 +994,7 @@ class Cross:
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
         for i, f in enumerate(S["forms"]):
-            for j, lst in enumerate(f["lists"]):
+            for j, lst in enumerate(f["lists"] if f.get("layout") != "page" else []):
                 self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
                 self.filters(f"screens.json/forms/{i}/lists/{j}", lst, f)
             for j, n in enumerate(f["navigation"]):

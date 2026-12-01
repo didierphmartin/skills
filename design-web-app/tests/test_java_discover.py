@@ -4,6 +4,8 @@ import copy
 import json
 import sys
 
+import pytest
+
 from conftest import CAFE, DT7, FIX, JAVA_FIX, PBW, SKILL
 
 sys.path.insert(0, str(SKILL / "scripts"))
@@ -203,3 +205,160 @@ def test_register_cites_both_web_paths(tmp_path):
     reg = next(o for _, o in _ops(_run(DT7, tmp_path)) if o["call"]["routine"].endswith(SIG))
     assert any(m.startswith(DTP + "web.TradeServletAction#doRegister(") for m in reg["model_ids"])
     assert DTP + "web.jsf.TradeAppJSF#register()" in reg["model_ids"]
+
+
+# ------------------------------------------------------------------------------------- forms (Task 5)
+
+def _forms(docs):
+    return docs["screens.json"]["forms"]
+
+
+def _form_with(docs, screen):
+    hits = [f for f in _forms(docs) if screen in f["screens"]]
+    assert len(hits) == 1, f"{screen} is in {len(hits)} forms"
+    return hits[0]
+
+
+def _opref(docs, routine_suffix):
+    return next(f"{r['name']}.{o['name']}" for r, o in _ops(docs)
+                if o["call"]["routine"].endswith(routine_suffix) or o["call"].get("interface", "").endswith(routine_suffix))
+
+
+def test_template_is_no_form(tmp_path):
+    """A page other pages only use as a template is no form: its elements are part of each page using it."""
+    docs = _run(PBW, tmp_path)
+    tpl = "screen:/WEB-INF/PlantTemplate.xhtml"
+    assert not [f for f in _forms(docs) if tpl in f["screens"]]
+    left = [x for x in docs["resources.json"]["left_out"] if x.get("page") == tpl]
+    assert len(left) == 1 and "template" in left[0]["reason"]
+    # the template's banner command (shopping) runs an operation on every page using it
+    cart = _form_with(docs, "screen:/cart.xhtml")
+    ref = _opref(docs, "#getItemsByCategory(int)")
+    assert ref in {e["operation"] for e in cart["entries"]}
+    assert all(f["layout"] == "page" and "keys" not in f for f in _forms(docs))
+
+
+def test_composite_is_no_form(tmp_path):
+    """A JSF composite component (a page under resources/<library>/ declaring its interface) is no form: its
+    elements are part of the page using its tag."""
+    docs = _run(CAFE, tmp_path)
+    comp = "screen:/resources/components/inputPrice.xhtml"
+    assert not [f for f in _forms(docs) if comp in f["screens"]]
+    assert [x for x in docs["resources.json"]["left_out"] if x.get("page") == comp]
+    index = _form_with(docs, "screen:/index.xhtml")
+    assert "getprice" in {x["element"] for x in index["fields"]}
+    # its commands reach the REST API through an HTTP client: their entries wait for judgment (no operation yet)
+    assert index["entries"] and all(e["operation"] is None for e in index["entries"])
+
+
+def test_shared_operations_merge_question(tmp_path):
+    """Two pages whose commands run the same operations are one form, named after the page with the most fields,
+    with a merge_<form> question citing both pages and the shared operations."""
+    docs = _run(SYN / "pages" / "model", tmp_path)
+    form = _form_with(docs, "screen:/edit.xhtml")
+    assert form["screens"] == ["screen:/edit.xhtml", "screen:/edit_full.xhtml"]
+    assert form["name"] == "edit_full"
+    q = _qids(docs)["merge_edit_full"]
+    assert q["kind"] == "grouping" and q["path"] == f"/forms/{_forms(docs).index(form)}"
+    assert q["proposal"] == {"pages": ["screen:/edit.xhtml", "screen:/edit_full.xhtml"],
+                             "operations": [_opref(docs, "Notes#save(String,String)")]}
+    assert {"screen:/edit.xhtml", "screen:/edit_full.xhtml"} <= set(q["model_ids"])
+    assert [a["label"] for a in form["actions"]] == ["Save"]
+    # Bean Validation on the bound property: a length rule with the annotation's message
+    rules = {(r["field"], r["screen"], r["kind"]): r for r in form["rules"]}
+    assert rules[("name", "screen:/edit_full.xhtml", "length")]["params"] == {"max": 20}
+    assert rules[("name", "screen:/edit_full.xhtml", "length")]["message"] == "Too long"
+    assert rules[("name", "screen:/edit.xhtml", "required")]["origin"] == "page"
+
+
+def test_admin_proposal(tmp_path):
+    """The form whose operations rebuild the data (resetTrade deletes rows of every entity) is kept, marked
+    admin with an admin_<form> question; an ordinary form is not."""
+    docs = _run(DT7, tmp_path)
+    ref = _opref(docs, "#resetTrade(boolean)")
+    forms = [f for f in _forms(docs) if ref in {e["operation"] for e in f["entries"]}]
+    assert forms and all(f.get("admin") is True for f in forms)
+    qs = _qids(docs)
+    for f in forms:
+        q = qs[f"admin_{f['name']}"]
+        assert q["proposal"] is True and q["path"] == f"/forms/{_forms(docs).index(f)}/admin"
+    # configuration: a page whose command sets the application's configuration (static setters) is admin too
+    assert _form_with(docs, "screen:/config.xhtml").get("admin") is True
+    assert "admin" not in _form_with(docs, "screen:/register.xhtml")
+
+
+def test_page_rules(tmp_path):
+    """The page's checks are rules of origin page, citing the page element."""
+    docs = _run(DT7, tmp_path)
+    form = _form_with(docs, "screen:/register.xhtml")
+    rules = [r for r in form["rules"] if r["field"] == "fullname" and r["screen"] == "screen:/register.xhtml"]
+    assert {(r["kind"], json.dumps(r["params"], sort_keys=True)) for r in rules} == {
+        ("required", "{}"), ("length", '{"max": 30, "min": 1}')}
+    assert all(r["origin"] == "page" and r["evidence"] == ["ev:a393ba335af2"] and r["message"] is None
+               and "screen:/register.xhtml" in r["model_ids"] for r in rules)
+    field = next(x for x in form["fields"] if x["name"] == "fullname")
+    assert field["binding"] == DTP + "web.jsf.TradeAppJSF#fullname" and field["length"] == 30 and field["input"]
+    # the command's operation is an entry, its button an action
+    ref = _opref(docs, SIG)
+    entry = next(e for e in form["entries"] if e["operation"] == ref)
+    assert {"label": "Register", "entry": entry["name"]} in [{k: a[k] for k in ("label", "entry")}
+                                                             for a in form["actions"]]
+    # a JSP form posting to a front controller waits for judgment: its entry has no operation yet
+    jsp = _form_with(docs, "screen:/register.jsp")
+    assert jsp["entries"] and all(e["operation"] is None for e in jsp["entries"])
+
+
+def test_beanless_page(tmp_path):
+    """Review Focus 5: a page with no bean that only includes other pages is a menu when it links to forms, else
+    left out with a question; never a form with no fields."""
+    docs = _run(SYN / "pages" / "model", tmp_path)
+    shell = _form_with(docs, "screen:/shell.xhtml")
+    assert shell["kind"] == "menu" and shell["entries"] == []
+    assert [(n["label"], n["to"]) for n in shell["navigation"]] == [("Edit", "edit_full")]
+    assert not [f for f in _forms(docs) if "screen:/lonely.xhtml" in f["screens"]]
+    left = {x["page"]: x for x in docs["resources.json"]["left_out"] if "page" in x}
+    assert set(left) == {"screen:/lonely.xhtml", "screen:/frag.xhtml"}
+    q = _qids(docs)["left_out_lonely"]
+    assert q["document"] == "resources.json"
+    assert docs["resources.json"]["left_out"][int(q["path"].rsplit("/", 1)[1])]["page"] == "screen:/lonely.xhtml"
+    assert not [f for f in _forms(docs) if f["kind"] == "form" and not f["fields"] and not f["entries"]]
+
+
+def test_messages_from_action_methods(tmp_path):
+    """The literal texts an action method shows through a property the page prints are messages of the operations
+    it runs."""
+    docs = _run(DT7, tmp_path)
+    msgs = [m for m in docs["resources.json"]["messages"]
+            if m["text"] == "Registration operation failed, your passwords did not match"]
+    assert len(msgs) == 1
+    m = msgs[0]
+    assert m["program"] == DTP + "web.jsf.TradeAppJSF" and m["field"] == DTP + "web.jsf.TradeAppJSF#results"
+    assert _opref(docs, SIG) in m["operations"] and m["condition"] is None
+    assert any(x["text"] == "Registration operation succeeded; Account {account_id} has been created."
+               for x in docs["resources.json"]["messages"])
+    assert "messages_trade_app_jsf" in _qids(docs)
+
+
+def test_form_pass_reruns(tmp_path):
+    """form_pass() runs again on the drafts (Task 6 after the front-controller bundles): the same forms and the
+    same questions, none twice."""
+    d = java_discover.JavaDiscovery(discover.Export(DT7), tmp_path / "design")
+    docs = d.run()
+    before = copy.deepcopy(docs)
+    again = d.form_pass(docs)
+    assert again["screens.json"] == before["screens.json"]
+    assert [q["id"] for q in again["decisions.json"]["questions"]] == [
+        q["id"] for q in before["decisions.json"]["questions"]]
+
+
+@pytest.mark.parametrize("model", [DT7, PBW, CAFE], ids=["dt7", "pbw", "cafe"])
+def test_drafts_valid(model, tmp_path, capsys):
+    code = discover.main(["--model", str(model), "--design", str(tmp_path / "d")])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out[-30:])
+    assert validate.main(["--draft", "--design", str(tmp_path / "d" / "draft"), "--model", str(model)]) == 0
+    screens = json.loads((tmp_path / "d" / "draft" / "screens.json").read_text())
+    res = json.loads((tmp_path / "d" / "draft" / "resources.json").read_text())
+    pages = {sid for sid, s in discover.Export(model).screens.items() if s.get("layout") == "page"}
+    placed = [s for f in screens["forms"] for s in f["screens"]] + [x["page"] for x in res["left_out"] if "page" in x]
+    assert sorted(placed) == sorted(pages), "every page is in exactly one form or left out"

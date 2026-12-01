@@ -1,0 +1,20 @@
+{
+ "schema_version": "0.7",
+ "index_id": "pages-syn",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:app.svc.Notes": "units/cls_app.svc.Notes.json",
+   "cls:app.web.Editor": "units/cls_app.web.Editor.json"
+  },
+  "screens": {
+   "screen:/edit.xhtml": "screens/screen__edit.xhtml.json",
+   "screen:/edit_full.xhtml": "screens/screen__edit_full.xhtml.json",
+   "screen:/frag.xhtml": "screens/screen__frag.xhtml.json",
+   "screen:/shell.xhtml": "screens/screen__shell.xhtml.json",
+   "screen:/lonely.xhtml": "screens/screen__lonely.xhtml.json"
+  }
+ }
+}

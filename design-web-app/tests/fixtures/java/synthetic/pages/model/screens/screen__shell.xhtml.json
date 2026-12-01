@@ -1,0 +1,34 @@
+{
+ "id": "screen:/shell.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/shell.xhtml",
+ "includes": [
+  {
+   "path": "/frag.xhtml",
+   "evidence": [
+    "ev:00000000c309"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000c300"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": [
+  {
+   "label": "Edit",
+   "to": "screen:/edit.xhtml",
+   "params": {},
+   "evidence": [
+    "ev:00000000c308"
+   ]
+  }
+ ]
+}

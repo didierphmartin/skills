@@ -1,0 +1,18 @@
+{
+ "id": "screen:/frag.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/frag.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000c200"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": []
+}

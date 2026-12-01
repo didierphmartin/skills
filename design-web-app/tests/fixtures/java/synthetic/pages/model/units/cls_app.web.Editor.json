@@ -1,0 +1,107 @@
+{
+ "id": "cls:app.web.Editor",
+ "kind": "type",
+ "language": "java",
+ "name": "Editor",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"editor\")",
+   "@RequestScoped"
+  ]
+ },
+ "screens": [
+  {
+   "screen": "screen:/edit.xhtml",
+   "layout": "page"
+  },
+  {
+   "screen": "screen:/edit_full.xhtml",
+   "layout": "page"
+  }
+ ],
+ "fields": [
+  {
+   "id": "cls:app.web.Editor#name",
+   "name": "name",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a001"
+   ],
+   "annotations": [
+    "@Size(max = 20, message = \"Too long\")"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#note",
+   "name": "note",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a002"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#notes",
+   "name": "notes",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Notes"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a003"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Editor#save()",
+   "kind": "method",
+   "name": "save",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Notes#save(String,String)",
+     "candidates": [
+      "cls:app.svc.Notes#save(String,String)"
+     ],
+     "expr": "notes.save(name, note)",
+     "line": 12,
+     "evidence": [
+      "ev:00000000a011"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Editor#name",
+    "cls:app.web.Editor#note",
+    "cls:app.web.Editor#notes"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000a010"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000a000"
+ ]
+}

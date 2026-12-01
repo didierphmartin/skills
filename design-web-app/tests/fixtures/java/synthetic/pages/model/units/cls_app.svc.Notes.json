@@ -1,0 +1,53 @@
+{
+ "id": "cls:app.svc.Notes",
+ "kind": "type",
+ "language": "java",
+ "name": "Notes",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Stateless"
+  ]
+ },
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.Notes#save(String,String)",
+   "kind": "method",
+   "name": "save",
+   "signature": {
+    "params": [
+     {
+      "name": "name",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "note",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000b010"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000b000"
+ ]
+}

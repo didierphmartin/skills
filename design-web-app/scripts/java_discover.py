@@ -25,7 +25,10 @@ What it drafts (everything from the model, nothing from an application's names):
   (`relation_<table>_<column>`).
 - questions for what a page names but the model cannot tie to a routine (`bean_<page>_<name>`) and for web routines
   that reach a REST endpoint through an HTTP client (`endpoint_<class>_<routine>`, settled by judgment).
-Forms, rules and messages are drafted by the form pass (not yet: screens.json holds no form); auth.json is none.
+- forms, rules and messages: the form pass (form_pass, below): templates and composite components fold into the pages
+  using them; one form per other page, merged when their commands and forms run the same operations; admin, menus
+  and left-out pages; rules of origin page (the page's checks, Bean Validation on the bound property); the messages
+  the action methods show. auth.json is none.
 """
 import re
 import sys
@@ -52,6 +55,21 @@ HTTP_KINDS = {"POST": "create", "PUT": "update", "PATCH": "update", "DELETE": "d
 CLASS_SUFFIXES = ("_data_bean", "_bean", "_entity", "_dto")
 JAVA_WORDS = {"new", "this", "null", "true", "false", "super", "instanceof"}
 _LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)+\'|-?\d+(?:\.\d+)?[lLfFdD]?|true|false')
+_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+# a page element that carries no value the user types or sees (a hidden input names the front controller's action)
+HIDDEN = {"input:hidden", "inputHidden"}
+# the model type of a bound property -> the web field type
+FIELD_TYPES = {"int": "numeric", "decimal": "decimal", "float": "decimal", "date": "date", "time": "date",
+               "timestamp": "date"}
+# an operation's kind -> the kind of the entry a form offers it by
+ENTRY_KINDS = {"list": "list", "read": "view", "create": "add", "update": "edit", "delete": "delete",
+               "action": "action"}
+# the questions the form pass asks (it replaces them when it runs again)
+FORM_PASS_PREFIXES = ("name_form_", "merge_", "admin_", "left_out_", "messages_")
+# an element id a page tool generates or a submit's usual name: never an entry's name
+GENERIC_ID = re.compile(r"(?i)(command|submit|button|action|form|input)\d*")
+# a JSF composite component: a page under a resource library folder `resources/<library>/`
+_COMPOSITE_PATH = re.compile(r"(^|/)resources/[^/]+/[^/]+$")
 
 
 def snake(text):
@@ -137,6 +155,155 @@ def arg_source(arg, fields, nested=None):
     return None
 
 
+def local_tag(tag):
+    """`ui:repeat` -> 'repeat' (the tag's name without its namespace prefix)."""
+    return (tag or "").rsplit(":", 1)[-1]
+
+
+def page_checks(field):
+    """The rules a page field's own checks state: [(kind, params)] (required, length from length / maxlength,
+    range from longRange / doubleRange, pattern from regex). `size` is a display width and `validator` a check
+    written in code: neither is a rule here."""
+    out = []
+    if field.get("required"):
+        out.append(("required", {}))
+    for c in field.get("checks") or []:
+        v = c.get("validator")
+        if v == "required":
+            out.append(("required", {}))
+        elif v == "length" and isinstance(c.get("max"), int):
+            out.append(("length", {"max": c["max"], **({"min": c["min"]} if isinstance(c.get("min"), int)
+                                                       and c["min"] > 0 else {})}))
+        elif v == "maxlength" and isinstance(c.get("value"), int):
+            out.append(("length", {"max": c["value"]}))
+        elif v in ("longRange", "doubleRange") and (c.get("min") is not None or c.get("max") is not None):
+            out.append(("range", {k: c[k] for k in ("min", "max") if c.get(k) is not None}))
+        elif v == "regex" and isinstance(c.get("pattern") or c.get("value"), str):
+            out.append(("pattern", {"regex": c.get("pattern") or c.get("value")}))
+    return out
+
+
+def bean_rules(constraints):
+    """Bean Validation constraints (java_model.bean_validation) -> [(kind, params, message, evidence)]: NotNull
+    required, Size length (a minimum alone: required when it is 1), Min / Max range, Pattern pattern; Email and Digits state no
+    check the client runs as written (the service checks them again)."""
+    out = []
+    for c in constraints:
+        a, k = c["params"], c["kind"]
+        msg = a.get("message") if isinstance(a.get("message"), str) and a.get("message") else None
+        if k == "NotNull":
+            out.append(("required", {}, msg, c["evidence"]))
+        elif k == "Size" and isinstance(a.get("max"), int):
+            out.append(("length", {"max": a["max"], **({"min": a["min"]} if isinstance(a.get("min"), int)
+                                                       and a["min"] > 0 else {})}, msg, c["evidence"]))
+        elif k == "Size" and a.get("min") == 1:
+            out.append(("required", {}, msg, c["evidence"]))
+        elif k in ("Min", "Max") and isinstance(a.get("value"), (int, float)):
+            out.append(("range", {k.lower(): a["value"]}, msg, c["evidence"]))
+        elif k == "Pattern" and isinstance(a.get("regexp"), str):
+            out.append(("pattern", {"regex": a["regexp"]}, msg, c["evidence"]))
+    return out
+
+
+def regex_example(regex):
+    """A value the regex matches whole (each repeat at its minimum, a digit 0, a word character a, a class's
+    first character), or None when the regex uses anything else."""
+    try:
+        from re import _parser as sre  # noqa: PLC0415 (Python 3.11+)
+    except ImportError:  # pragma: no cover
+        import sre_parse as sre  # noqa: PLC0415
+    try:
+        tree = sre.parse(regex)
+    except Exception:  # noqa: BLE001 (re.error and the parser's own)
+        return None
+    cats = {"CATEGORY_DIGIT": "0", "CATEGORY_WORD": "a", "CATEGORY_SPACE": " ", "CATEGORY_NOT_DIGIT": "a",
+            "CATEGORY_NOT_SPACE": "a", "CATEGORY_NOT_WORD": "-"}
+
+    def one(items):
+        out = ""
+        for op, av in items:
+            name = str(op)
+            if name == "LITERAL":
+                out += chr(av)
+            elif name == "ANY":
+                out += "a"
+            elif name == "IN":
+                kind, val = av[0]
+                if str(kind) == "LITERAL":
+                    out += chr(val)
+                elif str(kind) == "RANGE":
+                    out += chr(val[0])
+                elif str(kind) == "CATEGORY" and str(val) in cats:
+                    out += cats[str(val)]
+                else:
+                    return None
+            elif name in ("MAX_REPEAT", "MIN_REPEAT"):
+                part = one(av[2])
+                if part is None:
+                    return None
+                out += part * av[0]
+            elif name in ("SUBPATTERN", "BRANCH"):
+                part = one(av[-1] if name == "SUBPATTERN" else av[1][0])
+                if part is None:
+                    return None
+                out += part
+            elif name != "AT":
+                return None
+        return out
+
+    ex = one(tree)
+    return ex if ex is not None and re.fullmatch(regex, ex) else None
+
+
+def split_concat(expr):
+    """The parts of a Java string concatenation (`"a " + x + "b"`), split on the `+` outside strings and
+    brackets."""
+    parts, depth, cur, quote, i = [], 0, "", None, 0
+    while i < len(expr):
+        ch = expr[i]
+        if quote:
+            cur += ch
+            if ch == "\\" and i + 1 < len(expr):
+                cur += expr[i + 1]
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+            cur += ch
+        elif ch in "([{":
+            depth += 1
+            cur += ch
+        elif ch in ")]}":
+            depth -= 1
+            cur += ch
+        elif ch == "+" and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    parts.append(cur.strip())
+    return [p for p in parts if p]
+
+
+def message_text(arg):
+    """The text a message argument writes: its string literals as written, every other part a `{name}` (the last
+    name the part reads, `{account_id}` for `data.getAccountID()`); None when no literal holds a letter."""
+    out, literal = "", False
+    for part in split_concat(arg):
+        if _STRING.fullmatch(part):
+            v = java_model._value(part)
+            out += v
+            literal = literal or bool(re.search(r"[A-Za-z]", v))
+        else:
+            names = [re.sub(r"^(get|is)(?=[A-Z])", "", n) for n in re.findall(r"[A-Za-z_]\w*", part)
+                     if n not in JAVA_WORDS]
+            out += "{" + (snake(names[-1]) if names else "value") + "}"
+    return out.strip() if literal and out.strip() else None
+
+
+
 class JavaDiscovery:
     ask = discover.Discovery.ask
     header = discover.Discovery.header
@@ -152,6 +319,9 @@ class JavaDiscovery:
                 self.order[r["id"]] = (ui, ri)
         self.entity_units = {e["unit"]: e for e in self.jm.entities()}
         self.tables = {e["table"].casefold(): e["unit"] for e in self.entity_units.values()}
+        self.linked = {}        # pending entry -> [operation identities] (judgment: form_pass)
+        self._reached = {}
+        self._candidates_of = None
         self.blockers = {}
         for b in export.order.get("blockers") or []:
             self.blockers.setdefault(b["unit"], []).append(b)
@@ -444,7 +614,7 @@ class JavaDiscovery:
                                          + [t for s in sites for t in self._candidates(s)]),
                   "model_ids": sorted({routine, *([iface] if iface else []), *callers}),
                   "evidence": _ev(evidence), "decided_by": "discovery-proposal",
-                  "_routine_name": r.get("name") or routine, "_asks": asks, "_sites": sites}
+                  "_routine_name": r.get("name") or routine, "_asks": asks, "_sites": sites, "_ident": ident}
             ops.append(op)
         return ops
 
@@ -565,6 +735,706 @@ class JavaDiscovery:
                         "model_ids": [e["unit"]], "evidence": _ev(uev), "decided_by": "discovery"})
         return out, relations
 
+    # ------------------------------------------------------------------------------------- pages and forms
+
+    def _pages(self):
+        return [sid for sid, s in self.ex.screens.items() if s.get("layout") == "page"]
+
+    def _page_name(self, sid):
+        """A form name from the page's file name: `/docs/tradeFAQ.xhtml` -> trade_faq."""
+        path = self.ex.screens[sid].get("path") or sid.split(":", 1)[-1]
+        return snake(path.rsplit("/", 1)[-1].rsplit(".", 1)[0])
+
+    def _screen_at(self, path):
+        """The page screen a web path names: `screen:<path>`, else the one page whose path ends with it."""
+        if not path or "<%" in path:
+            return None
+        sid = "screen:" + (path if path.startswith("/") else "/" + path)
+        if sid in self.ex.screens:
+            return sid
+        tail = "/" + path.lstrip("/")
+        hits = [x for x in self._pages() if (self.ex.screens[x].get("path") or "").endswith(tail)]
+        return hits[0] if len(hits) == 1 else None
+
+    def _cases(self, sid):
+        """The navigation cases (faces-config, model.json `definitions.navigation`) from a page:
+        [{outcome, action, to (screen or None), evidence}]."""
+        nav = (self.ex.root.get("definitions") or {}).get("navigation") or {}
+        path = self.ex.screens[sid].get("path") or ""
+        out = []
+        for key in (f"faces:{path}", "faces:*"):
+            d = nav.get(key) or {}
+            for st in d.get("statements") or []:
+                out.append({"outcome": st.get("outcome"), "action": st.get("action"),
+                            "to": self._screen_at(st.get("to")), "evidence": d.get("evidence")})
+        return out
+
+    def _folded(self):
+        """{page: (what, [pages using it])} for the pages that are no form (spec §5): a page other pages include
+        (or use as a template) that no link, command, form target or navigation case reaches, and a JSF composite
+        component (a page under `resources/<library>/` declaring its interface), used by the pages writing its
+        tag (codemap keeps the tag in the page's `other`)."""
+        reached, used, tags = set(), {}, {}
+        for sid in self._pages():
+            s = self.ex.screens[sid]
+            forms = s.get("forms") or []
+            for x in [*(s.get("links") or []), *forms, *(c for f in forms for c in f.get("commands") or [])]:
+                if (x.get("to") or "").startswith("screen:"):
+                    reached.add(x["to"])
+            reached |= {c["to"] for c in self._cases(sid) if c["to"]}
+            for inc in s.get("includes") or []:
+                t = None if inc.get("static") else self._screen_at(inc.get("path"))
+                if t and t != sid:
+                    used.setdefault(t, []).append(sid)
+            for o in s.get("other") or []:
+                tags.setdefault(local_tag(o.get("tag")), []).append(sid)
+        out = {}
+        for sid in self._pages():
+            s = self.ex.screens[sid]
+            path = (s.get("path") or "").lstrip("/")
+            if _COMPOSITE_PATH.search(path) and any(local_tag(o.get("tag")) == "interface"
+                                                    for o in s.get("other") or []):
+                stem = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+                out[sid] = ("composite", [u for u in tags.get(stem, []) if u != sid])
+            elif sid in used and sid not in reached:
+                out[sid] = ("template", list(dict.fromkeys(used[sid])))
+        return out
+
+    def _parts(self, sid, folded):
+        """The page and the folded pages whose elements are part of it (included or used, transitively)."""
+        out, todo = [], [sid]
+        while todo:
+            cur = todo.pop(0)
+            if cur in out:
+                continue
+            out.append(cur)
+            for inc in self.ex.screens[cur].get("includes") or []:
+                t = None if inc.get("static") else self._screen_at(inc.get("path"))
+                if t in folded:
+                    todo.append(t)
+            todo += [t for t, (what, users) in folded.items() if what == "composite" and cur in users]
+        return out
+
+    def _type_of(self, mid):
+        if mid in self.ex.fields:
+            return self.ex.fields[mid].get("type")
+        return ((self.jm.routines.get(mid) or {}).get("signature") or {}).get("returns")
+
+    def _bind(self, beans, bd):
+        """The model id of the property a binding `{bean, property}` names on a bean of the page (a field, else its
+        getter; a dotted path followed through the property's class), or None."""
+        if not isinstance(bd, dict) or not bd.get("bean") or not bd.get("property"):
+            return None
+        cls = (beans.get(bd["bean"]) or {}).get("class")
+        if cls not in self.ex.units:
+            return None
+        props = bd["property"].split(".")
+        fid = self._fields(cls).get(props[0])
+        if len(props) > 1:
+            return self._nested(fid, props[1:]) if fid else None
+        getter = self._getter(cls, props[0])
+        return fid or (getter["id"] if getter else None)
+
+    def _prop_of(self, t, prop):
+        """The model id of the property `prop` of the class a model type names (an element class for a
+        collection), or None."""
+        if isinstance(t, dict) and t.get("t") in ("collection", "array"):
+            t = t.get("of")
+        cls = t.get("ref") if isinstance(t, dict) and t.get("t") == "named" else None
+        if cls not in self.ex.units:
+            return None
+        getter = self._getter(cls, prop)
+        return self._fields(cls).get(prop) or (getter["id"] if getter else None)
+
+    @staticmethod
+    def _field_type(t):
+        return FIELD_TYPES.get(t.get("t") if isinstance(t, dict) else None, "text")
+
+    def _configures(self, rid):
+        """A configuration routine: a static routine of a non-web class, reaching no stored data, that writes a
+        static field of its class (the application's settings)."""
+        r = self.jm.routines.get(rid)
+        uid = self.jm._unit_id(rid)
+        if r is None or not r.get("static") or self.jm._is_web(uid) or uid in self.entity_units \
+                or self.jm._reaches_persistence(rid):
+            return False
+        return any(f.startswith(uid + "#") and (self.ex.fields.get(f) or {}).get("static")
+                   and not (self.ex.fields.get(f) or {}).get("final") for f in r.get("writes") or [])
+
+    def _reach(self, rid):
+        """What a web routine a page runs reaches: (operation identities in call order, the web routines that
+        call an HTTP client, [(configuration routine, call)], [(web routine, call)] every call of the web
+        routines on the way)."""
+        if rid in self._reached:
+            return self._reached[rid]
+        idents = list(dict.fromkeys(c["interface"] or c["routine"] for c in self.jm.service_calls(rid)))
+        http, config, calls, seen, stack = [], [], [], set(), [rid]
+        while stack:
+            cur = stack.pop(0)
+            if cur in seen:
+                continue
+            seen.add(cur)
+            r = self.jm.routines.get(cur)
+            if r is None or not self.jm._is_web(self.jm._unit_id(cur)):
+                continue
+            if self._uses_http(r):
+                http.append(cur)
+            for c in r.get("calls") or []:
+                calls.append((cur, c))
+                for t in [c.get("target")] + list(c.get("candidates") or []):
+                    if not t or t.startswith("library:") or t in seen:
+                        continue
+                    if self.jm._is_web(self.jm._unit_id(t)):
+                        stack.append(t)
+                    elif self._configures(t) and t not in [x for x, _ in config]:
+                        config.append((t, c))
+        self._reached[rid] = (idents, http, config, calls)
+        return self._reached[rid]
+
+    def _page_draft(self, sid, folded):
+        """One page with the folded pages it uses: its programs, fields, lists, entries (keyed by what they run:
+        ("op", identity), ("http", web routine), ("action", servlet unit, the submit's parameter values)),
+        buttons, links, rules, the action methods it runs and the questions about its form targets."""
+        s = self.ex.screens[sid]
+        d = {"sid": sid, "programs": [], "fields": [], "lists": [], "entries": {}, "actions": [], "links": [],
+             "rules": [], "config": [], "routines": [], "asks": [],
+             "own_beans": bool(s.get("beans")), "own_content": any(s.get(k) for k in ("forms", "outputs", "tables"))}
+        names, n_target = set(), 0
+
+        def entry(key, kind, name, own):
+            e = d["entries"].setdefault(key, {"key": key, "kind": kind, "name": name, "own": False})
+            e["own"] = e["own"] or own
+            return key
+
+        def run(rid, own):
+            """The entries a routine the page runs gives: its operations, else its HTTP calls (judged)."""
+            idents, http, config, _ = self._reach(rid)
+            keys = [entry(("op", i), None, None, own) for i in idents]
+            keys += [entry(("http", h), "action", snake(self.jm.routines[h]["name"]), own) for h in http]
+            if own:
+                d["config"] += config
+            return keys
+
+        def add_field(field, rules):
+            if field["name"] in names:
+                return
+            names.add(field["name"])
+            lengths = [p["max"] for k, p, *_ in rules if k == "length" and isinstance(p.get("max"), int)]
+            if lengths:
+                field["length"] = min(lengths)
+            d["fields"].append(field)
+            for kind, params, msg, ev, mids in rules:
+                if kind == "pattern":
+                    example = regex_example(params["regex"])
+                    if example is None or (lengths and len(example) > min(lengths)):
+                        continue        # no example the check accepts: the service checks it
+                    params = {**params, "example": example}
+                rule = {"field": field["name"], "screen": sid, "kind": kind, "params": params, "message": msg,
+                        "origin": "page", "model_ids": sorted(set(mids)), "evidence": _ev(ev),
+                        "decided_by": "discovery"}
+                if not any({k: v for k, v in r.items() if k not in ("model_ids", "evidence")}
+                           == {k: v for k, v in rule.items() if k not in ("model_ids", "evidence")}
+                           for r in d["rules"]):
+                    d["rules"].append(rule)
+
+        for part in self._parts(sid, folded):
+            ps = self.ex.screens[part]
+            pev = ps.get("evidence")
+            own = part == sid
+            beans = {b["name"]: b for b in ps.get("beans") or [] if b.get("name")}
+            d["programs"] += [b["class"] for b in beans.values() if b.get("class") in self.ex.units]
+            row_cmds = {cid for t in ps.get("tables") or [] for col in t.get("columns") or []
+                        for cid in col.get("commands") or []}
+            commands = {}
+            for f in ps.get("forms") or []:
+                fev = self._first(f.get("evidence"), pev)
+                for x in f.get("fields") or []:
+                    if x.get("component") in HIDDEN:
+                        continue
+                    bid = self._bind(beans, x.get("binding"))
+                    prop = ((x.get("binding") or {}).get("property") or "").rsplit(".", 1)[-1]
+                    xev = self._first(x.get("evidence"), fev)
+                    rules = [(k, p, None, xev, [part]) for k, p in page_checks(x)]
+                    if bid in self.ex.fields:
+                        rules += [(k, p, m, self._first(ev, xev), [part, bid])
+                                  for k, p, m, ev in bean_rules(self.jm.bean_validation(bid))]
+                    add_field({"name": snake(prop or x.get("id") or x.get("name") or "field"), "screen": sid,
+                               "element": x.get("id") or x.get("name"), "binding": bid,
+                               "label": x.get("label") if isinstance(x.get("label"), str) and x["label"]
+                               and "#{" not in x["label"] else None,
+                               "type": self._field_type(self._type_of(bid)) if bid else "text", "input": True,
+                               "section": None, "model_ids": [part] + ([bid] if bid else []), "evidence": _ev(xev)},
+                              rules)
+                to = f.get("to")
+                submits = [c for c in f.get("commands") or [] if not isinstance(c.get("action"), dict)
+                           or not c["action"].get("method")] if to is not None or f.get("method") else []
+                if (to or "").startswith("endpoint:") or ("method" in f and to is None):
+                    n_target += 1
+                    hit = None
+                    if to:
+                        verb, _, path = to[len("endpoint:"):].partition(" ")
+                        m = self.jm._match(path, (f.get("method") or verb or "ANY").upper())
+                        hit = (m[0][2], f"{m[0][0]} {m[0][1]}", m[1]) if m else None
+                    if hit is None or not hit[2]:
+                        d["asks"].append((n_target, hit[1] if hit else None, to, fev))
+                    if hit:
+                        unit = hit[0]
+                        d["programs"].append(unit)
+                        for c in submits or [{"id": f.get("id") or "submit", "label": None, "params": {},
+                                              "evidence": fev}]:
+                            values = tuple(dict.fromkeys(str(v) for v in [*(f.get("params") or {}).values(),
+                                                                          *(c.get("params") or {}).values()]))
+                            # its name: the first plain word among what the submit sends, a generic element id
+                            # (command1, submit, action) aside
+                            words = [*(c.get("params") or {}).values(), c.get("id"), *(f.get("params") or {}).values()]
+                            word = next((str(v) for v in words if isinstance(v, str) and re.fullmatch(
+                                r"[A-Za-z]\w*", v) and not GENERIC_ID.fullmatch(v)), None)
+                            key = entry(("action", unit, values), "action", snake(word or "submit"), own)
+                            if c is not None and (c.get("label") or c.get("id")) and submits:
+                                d["actions"].append({"label": c.get("label") or c["id"], "key": key, "then": None,
+                                                     "model_ids": [part], "evidence": self._first(c.get("evidence"),
+                                                                                                fev)})
+                elif (to or "").startswith("screen:"):
+                    d["links"].append({"label": (submits[0].get("label") if submits else None) or f.get("id"),
+                                       "to": to, "model_ids": [part], "evidence": fev})
+                for c in f.get("commands") or []:
+                    commands.setdefault(c.get("id"), c)
+                    act = c.get("action") if isinstance(c.get("action"), dict) else {}
+                    cev = self._first(c.get("evidence"), fev)
+                    label = c.get("label") if isinstance(c.get("label"), str) and c["label"] \
+                        and "#{" not in c["label"] else None
+                    if act.get("bean") and act.get("method"):
+                        cls = (beans.get(act["bean"]) or {}).get("class")
+                        r = self._routine(cls, act["method"], len(act.get("args") or [])) if cls else None
+                        if r is None:
+                            continue
+                        d["routines"].append(r["id"])
+                        keys = run(r["id"], own)
+                        then = next((x["to"] for x in self._cases(part) if x["to"] and x.get("action")
+                                     and x["action"] == act.get("text")), None)
+                        if keys and c.get("id") not in row_cmds:
+                            d["actions"].append({"label": label or snake(act["method"]).replace("_", " "),
+                                                 "key": keys[0], "then": then, "model_ids": [part, r["id"]],
+                                                 "evidence": cev})
+                        elif not keys and (c.get("to") or "").startswith("screen:"):
+                            d["links"].append({"label": label or c.get("id"), "to": c["to"], "model_ids": [part],
+                                               "evidence": cev})
+                    elif act.get("text") and not (c.get("to") or "").startswith("endpoint:"):
+                        target = c.get("to") if (c.get("to") or "").startswith("screen:") else next(
+                            (x["to"] for x in self._cases(part) if x["to"] and x["outcome"] == act["text"]), None)
+                        if target:
+                            d["links"].append({"label": label or act["text"], "to": target, "model_ids": [part],
+                                               "evidence": cev})
+            # the values the page shows: their getters run when it is shown, as do the beans' @PostConstruct
+            for o in ps.get("outputs") or []:
+                bid = self._bind(beans, o.get("binding"))
+                if bid:
+                    prop = o["binding"]["property"].rsplit(".", 1)[-1]
+                    add_field({"name": snake(prop), "screen": sid, "element": o["binding"].get("text") or prop,
+                               "binding": bid, "label": None, "type": self._field_type(self._type_of(bid)),
+                               "input": False, "section": None, "model_ids": [part, bid],
+                               "evidence": _ev(self._first(o.get("evidence"), pev))}, [])
+            shown = [x.get("binding") for f in ps.get("forms") or [] for x in f.get("fields") or []]
+            shown += [o.get("binding") for o in ps.get("outputs") or []]
+            shown += [t.get("value") for t in ps.get("tables") or []]
+            for bd in shown:
+                b = beans.get((bd or {}).get("bean")) if isinstance(bd, dict) else None
+                if b and b.get("class") and bd.get("property"):
+                    g = self._getter(b["class"], bd["property"].split(".")[0])
+                    if g is not None:
+                        run(g["id"], own)
+            for b in beans.values():
+                for u in self._supers(b.get("class")) if b.get("class") else []:
+                    for r in self._unit(u).get("routines") or []:
+                        if any(java_model.ann_name(a) == "PostConstruct" for a in r.get("annotations") or []):
+                            run(r["id"], own)
+            for t in ps.get("tables") or []:
+                self._list(d, sid, part, ps, t, beans, commands, run)
+            for ln in ps.get("links") or []:
+                if (ln.get("to") or "").startswith("screen:"):
+                    d["links"].append({"label": ln.get("label") or ln["to"].split(":", 1)[1], "to": ln["to"],
+                                       "model_ids": [part], "evidence": self._first(ln.get("evidence"), pev)})
+        d["programs"] = list(dict.fromkeys(d["programs"]))
+        return d
+
+    def _list(self, d, sid, part, ps, t, beans, commands, run):
+        """A page table as a list: a column per bound value of the row variable, one for the commands of a
+        column, whose commands are row actions when their argument names a column (the row's key)."""
+        bid = self._bind(beans, t.get("value"))
+        rtype = self._type_of(bid) if bid else None
+        cols, rows, taken = [], [], set()
+        tev = self._first(t.get("evidence"), ps.get("evidence"))
+        for col in t.get("columns") or []:
+            header = col.get("header") if isinstance(col.get("header"), str) and col["header"] \
+                and "#{" not in col["header"] else None
+            bd = col.get("binding")
+            if isinstance(bd, dict) and bd.get("bean") == t.get("var") and bd.get("property"):
+                prop = bd["property"].rsplit(".", 1)[-1]
+                pid = self._prop_of(rtype, bd["property"].split(".")[0]) if rtype else None
+                cols.append({"name": unique(snake(prop), taken), "label": header,
+                             "type": self._field_type(self._type_of(pid)) if pid else "text", "input": False,
+                             "_prop": bd["property"]})
+            elif col.get("commands"):
+                name = unique(snake(header) if header else "actions", taken)
+                cols.append({"name": name, "label": header, "type": "text", "input": False, "_prop": None})
+                for cid in col["commands"]:
+                    c = commands.get(cid) or {}
+                    act = c.get("action") if isinstance(c.get("action"), dict) else {}
+                    cls = (beans.get(act.get("bean")) or {}).get("class")
+                    r = self._routine(cls, act["method"], len(act.get("args") or [])) if cls and act.get("method") \
+                        else None
+                    if r is None:
+                        continue
+                    keys = run(r["id"], part == sid)
+                    args = [a.split(".", 1)[1] for a in act.get("args") or [] if a.startswith(f"{t.get('var')}.")]
+                    label = c.get("label") if isinstance(c.get("label"), str) and c["label"] \
+                        and "#{" not in c["label"] else snake(act["method"]).replace("_", " ")
+                    if keys and len(args) == 1:
+                        rows.append({"column": name, "label": label, "key": keys[0], "_key_prop": args[0],
+                                     "model_ids": [part, r["id"]],
+                                     "evidence": _ev(self._first(c.get("evidence"), tev)),
+                                     "decided_by": "discovery-proposal"})
+                    elif keys:
+                        d["actions"].append({"label": label, "key": keys[0], "then": None,
+                                             "model_ids": [part, r["id"]],
+                                             "evidence": self._first(c.get("evidence"), tev)})
+        if not cols:
+            return
+        actions = []
+        for ra in rows:
+            key_col = next((c["name"] for c in cols if c["_prop"] == ra["_key_prop"]), None)
+            if key_col:
+                actions.append({**{k: v for k, v in ra.items() if k != "_key_prop"}, "key_from": key_col})
+        d["lists"].append({"name": snake(t.get("id") or ((t.get("value") or {}).get("property") or "list")),
+                           "screen": sid, "columns": [{k: v for k, v in c.items() if k != "_prop"} for c in cols],
+                           "_actions": actions, "model_ids": [part] + ([bid] if bid else []), "evidence": _ev(tev)})
+
+    def _impls(self, rid):
+        """The routines a call of `rid` may run (its dispatch candidates anywhere in the model)."""
+        if self._candidates_of is None:
+            self._candidates_of = {}
+            for r in self.jm.routines.values():
+                for c in r.get("calls") or []:
+                    if c.get("target"):
+                        self._candidates_of.setdefault(c["target"], set()).update(
+                            t for t in c.get("candidates") or [] if t and not t.startswith("library:"))
+        return sorted(self._candidates_of.get(rid, ()))
+
+    def _accesses(self, op):
+        """{entity unit: access letters} the store accesses of an operation's service method and the non-web
+        routines it reaches state (R, C, U, D; entity constructors are not counted here)."""
+        call = op["call"]
+        stack = [call["routine"], *self._impls(call["routine"]),
+                 *(self._impls(call["interface"]) if call.get("interface") else [])]
+        seen, out = set(), {}
+        while stack:
+            rid = stack.pop()
+            if rid in seen:
+                continue
+            seen.add(rid)
+            r = self.jm.routines.get(rid)
+            if r is None:
+                continue
+            for st in r.get("stores") or []:
+                store = st.get("store") or ""
+                unit = self.tables.get(store.split(":", 1)[-1].casefold()) if store.startswith("table:") else None
+                if unit:
+                    out.setdefault(unit, set()).update(x for x in st.get("ops") or "" if x in "RCUD")
+            for c in r.get("calls") or []:
+                stack += [t for t in [c.get("target")] + list(c.get("candidates") or [])
+                          if t and not t.startswith("library:") and t not in seen
+                          and not self.jm._is_web(self.jm._unit_id(t))]
+        return out
+
+    # ------------------------------------------------------------------------------------- the form pass
+
+    def form_pass(self, docs):
+        """The forms of the page variant, drafted again from the model and the drafts' operations: one form per
+        page that is no template or composite component (those are left out, their elements part of the pages
+        using them); pages that run the same operations (their commands, forms and shown values) merged into one
+        form (`merge_*`), unless one links to the other; a
+        form whose operations only rebuild data or change configuration marked admin (`admin_*`); a page reaching
+        no operation, with no input field, a menu when it links to forms, else left out (`left_out_*`); the
+        messages the action methods show. Pending entries (a form posting to a front controller, a call through an
+        HTTP client) run the operations `self.linked` names for them: {("action", servlet unit, value) |
+        ("routine", web routine): [operation identities]} (judgment, Task 6). Run again, it replaces what it
+        drafted (forms, page entries of left_out, messages, its questions) and adds no question twice."""
+        self.questions = docs["decisions.json"]["questions"]
+        self.questions[:] = [q for q in self.questions if not self._form_pass_question(q)]
+        R, S = docs["resources.json"], docs["screens.json"]
+        refs = {}
+        for r in R["resources"]:
+            for o in r["operations"]:
+                if "call" in o:
+                    refs.setdefault(o["call"].get("interface") or o["call"]["routine"], (f"{r['name']}.{o['name']}", o))
+        folded = self._folded()
+        drafts = [self._page_draft(sid, folded) for sid in self._pages() if sid not in folded]
+
+        def resolve(e):
+            kind, *rest = e["key"]
+            if kind == "op":
+                idents = rest[:1]
+            elif kind == "http":
+                idents = self.linked.get(("routine", rest[0])) or []
+            else:
+                idents = [i for v in rest[1] for i in self.linked.get(("action", rest[0], v)) or []]
+            got = [refs[i][0] for i in dict.fromkeys(idents) if i in refs]
+            return got or ([None] if kind != "op" else [])
+
+        for d in drafts:
+            d["resolved"] = {k: resolve(e) for k, e in d["entries"].items()}
+            d["own_ops"] = frozenset(x for k, e in d["entries"].items() if e["own"] for x in d["resolved"][k] if x)
+            d["has_ops"] = any(d["resolved"].values())
+            d["inputs"] = any(f["input"] for f in d["fields"])
+            shell = not d["own_beans"] and not d["own_content"]
+            d["kind"] = "form" if not shell and (d["has_ops"] or d["inputs"]) else None
+        form_pages = {d["sid"] for d in drafts if d["kind"] == "form"}
+        for d in drafts:
+            if d["kind"] is None:
+                d["kind"] = "menu" if any(ln["to"] in form_pages for ln in d["links"]) else "left_out"
+
+        # merge: the pages that run the same operations (their commands, forms and shown values), unless one
+        # links to the other (pages navigating to one another are different pages of the application)
+        links = {d["sid"]: {ln["to"] for ln in d["links"]} for d in drafts}
+        groups = []
+        for d in drafts:
+            if d["kind"] == "left_out":
+                continue
+            key = d["own_ops"] if d["kind"] == "form" and d["own_ops"] else None
+            group = next((g for k, g in groups if key is not None and k == key and not any(
+                d["sid"] in links[x["sid"]] or x["sid"] in links[d["sid"]] for x in g)), None)
+            if group is None:
+                groups.append((key, [d]))
+            else:
+                group.append(d)
+        taken, forms, form_of = set(), [], {}
+        for _, pages in groups:
+            lead = max(pages, key=lambda x: len(x["fields"]))     # max keeps the first of equal ones
+            name = unique(self._page_name(lead["sid"]), taken)
+            forms.append((name, lead, pages))
+            for p in pages:
+                form_of[p["sid"]] = name
+        out, asks = [], []
+        for name, lead, pages in forms:
+            out.append(self._form(name, lead, pages, refs, form_of))
+        others = {}
+        for f in out:
+            for e in f["entries"]:
+                if e["operation"] and f["kind"] == "form":
+                    others.setdefault(e["operation"], set()).add(f["name"])
+        access = {ref: self._accesses(o) for ref, o in refs.values()}
+        for i, (f, (name, lead, pages)) in enumerate(zip(out, forms)):
+            if f["kind"] == "form":
+                why = self._admin(f, pages, access, others)
+                if why:
+                    f["admin"] = True
+                    asks.append((f"admin_{name}", "other", "screens.json", f"/forms/{i}/admin",
+                                 f"Form {name} ({', '.join(f['screens'])}): {why}. It is kept (v1 shows it like any "
+                                 f"form) and marked admin, so a later version can restrict it: is it an "
+                                 f"administration page?", True, f["screens"] + f["programs"], f["evidence"]))
+        S["forms"] = out
+        for i, (f, (name, lead, pages)) in enumerate(zip(out, forms)):
+            self.ask(f"name_form_{name}", "name", "screens.json", f"/forms/{i}",
+                     f"Form {name} ({', '.join(f['screens'])}): its name is the page's file name and its labels the "
+                     f"page's (or none): confirm or correct them.",
+                     {"name": name, "title": f["title"], "labels": {x["name"]: x["label"] for x in f["fields"]}},
+                     f["model_ids"], f["evidence"])
+            if len(pages) > 1:
+                self.ask(f"merge_{name}", "grouping", "screens.json", f"/forms/{i}",
+                         f"The pages {', '.join(f['screens'])} run the same operations: are they one web form "
+                         f"(named after {lead['sid']}, the page with the most fields)?",
+                         {"pages": f["screens"], "operations": sorted(lead["own_ops"])},
+                         f["screens"], [x for p in pages for x in self.ex.screens[p["sid"]]["evidence"]])
+        for a in asks:
+            self.ask(*a)
+        # the pages that are no form
+        R["left_out"] = [x for x in R["left_out"] if "page" not in x]
+        for sid, (what, users) in folded.items():
+            reason = (f"a {'template' if what == 'template' else 'composite component'}: its elements are part of "
+                      f"the pages using it ({', '.join(users)})" if users else
+                      f"a {'template' if what == 'template' else 'composite component'} no page uses")
+            R["left_out"].append({"page": sid, "reason": reason, "model_ids": [sid, *users],
+                                  "evidence": _ev(self.ex.screens[sid].get("evidence"))})
+        for d in drafts:
+            if d["kind"] == "left_out":
+                R["left_out"].append({"page": d["sid"], "reason": "it reaches no operation, has no input field and "
+                                                                  "links to no form",
+                                      "model_ids": [d["sid"]], "evidence": _ev(self.ex.screens[d["sid"]]["evidence"])})
+                self.ask(f"left_out_{self._page_name(d['sid'])}", "other", "resources.json",
+                         f"/left_out/{len(R['left_out']) - 1}",
+                         f"{d['sid']} reaches no operation, has no input field and links to no form: is it left out "
+                         f"of the web application?", True, [d["sid"]], self.ex.screens[d["sid"]]["evidence"])
+        # the form targets that are not served as written
+        for d in drafts:
+            if d["kind"] == "left_out":
+                continue
+            i = next(k for k, f in enumerate(out) if d["sid"] in f["screens"])
+            for n, proposal, to, ev in d["asks"]:
+                self.ask(f"endpoint_{self._page_name(d['sid'])}_{n}", "other", "screens.json", f"/forms/{i}",
+                         f"Form {n} of {d['sid']} posts to {to or 'a target the page does not state'}, which no "
+                         f"endpoint of the application serves as written: which endpoint does it reach?"
+                         + (f" Proposed: {proposal} (its path without the deployment's context root)."
+                            if proposal else ""), proposal, [d["sid"]], ev or self.ex.screens[d["sid"]]["evidence"])
+        self._messages(R, drafts, refs, form_of)
+        return docs
+
+    @staticmethod
+    def _form_pass_question(q):
+        return q["id"].startswith(FORM_PASS_PREFIXES) or (q["id"].startswith("endpoint_")
+                                                          and q["document"] == "screens.json")
+
+    def _form(self, name, lead, pages, refs, form_of):
+        """The page-variant form of one page, or of pages merged into one."""
+        entries, names, by_key = [], set(), {}
+        for p in pages:
+            for key, e in p["entries"].items():
+                for ref in p["resolved"][key]:
+                    k = ("ref", ref) if ref else key
+                    if k in by_key:
+                        by_key.setdefault((p["sid"], key), by_key[k])
+                        continue
+                    if ref:
+                        op = next(o for r_, o in refs.values() if r_ == ref)
+                        ename, kind = unique(ref.split(".", 1)[1], names), ENTRY_KINDS[op["kind"]]
+                    else:
+                        ename, kind = unique(e["name"], names), e["kind"]
+                    entries.append({"name": ename, "kind": kind, "operation": ref})
+                    by_key[k] = ename
+                    by_key.setdefault((p["sid"], key), ename)
+        resources = [e["operation"].split(".", 1)[0] for e in entries if e["operation"]]
+        actions, navigation, lists = [], [], []
+        for p in pages:
+            for a in p["actions"]:
+                ename = by_key.get((p["sid"], a["key"]))
+                if ename is None:
+                    continue
+                act = {"label": a["label"], "entry": ename,
+                       **({"then": {"does": "navigate", "target": form_of[a["then"]]}}
+                          if a["then"] in form_of else {}),
+                       "model_ids": sorted(set(a["model_ids"])), "evidence": _ev(a["evidence"])}
+                # one button per label, entry and navigation (the same command on several pages or places)
+                if (act["label"], act["entry"], act.get("then")) not in [(x["label"], x["entry"], x.get("then"))
+                                                                         for x in actions]:
+                    actions.append(act)
+            for ln in p["links"]:
+                if ln["to"] in form_of:
+                    nav = {"label": ln["label"], "option": None, "to": form_of[ln["to"]],
+                           "model_ids": sorted(set(ln["model_ids"])), "evidence": _ev(ln["evidence"])}
+                    if (nav["label"], nav["to"]) not in [(x["label"], x["to"]) for x in navigation]:
+                        navigation.append(nav)
+            for lst in p["lists"]:
+                rows = [{**{k: v for k, v in ra.items() if k != "key"}, "form": name,
+                         "entry": by_key[(p["sid"], ra["key"])]} for ra in lst["_actions"]
+                        if (p["sid"], ra["key"]) in by_key]
+                lists.append({**{k: v for k, v in lst.items() if k != "_actions"}, **({"actions": rows} if rows else {})})
+        lnames = set()
+        for lst in lists:
+            lst["name"] = unique(lst["name"], lnames)
+        title = self.ex.screens[lead["sid"]].get("title")
+        title = title if isinstance(title, str) and title.strip() and "#{" not in title else \
+            name.replace("_", " ").capitalize()
+        screens = [p["sid"] for p in pages]
+        programs = list(dict.fromkeys(u for p in pages for u in p["programs"]))
+        return {"name": name, "title": title, "kind": lead["kind"], "layout": "page", "programs": programs,
+                "screens": screens,
+                "resource": max(dict.fromkeys(resources), key=resources.count) if resources else None,
+                "sections": [], "fields": [x for p in pages for x in p["fields"]], "lists": lists,
+                "entries": entries, "actions": actions, "navigation": navigation,
+                "rules": [r for p in pages for r in p["rules"]], "model_ids": sorted(set(screens + programs)),
+                "evidence": _ev([x for sid in screens for x in self.ex.screens[sid].get("evidence") or []]),
+                "decided_by": "discovery-proposal"}
+
+    def _admin(self, form, pages, access, others):
+        """Why a form is an administration page (spec §5), or None: its operations only rebuild data (they create
+        or delete rows of every entity of the application) or change data no other form's operation uses, or its
+        commands set the application's configuration (static settings of a non-web class); never when one of its
+        operations touches data the other forms use otherwise."""
+        why, business = [], False
+        entities = set(self.entity_units)
+        touched = set()
+        for ref, names in others.items():
+            if names - {form["name"]}:
+                touched |= set(access.get(ref) or {})
+        for ref in dict.fromkeys(e["operation"] for e in form["entries"] if e["operation"]):
+            acc = access.get(ref) or {}
+            changed = {u for u, letters in acc.items() if letters & set("CUD")}
+            if len(entities) > 1 and {u for u, letters in acc.items() if letters & set("CD")} == entities:
+                why.append(f"{ref} creates or deletes rows of every entity (it rebuilds the data)")
+            elif changed and not changed & touched:
+                why.append(f"{ref} changes only data no other form's operation uses")
+            elif acc:
+                business = True
+        configured = list(dict.fromkeys(t for p in pages for t, _ in p["config"]))
+        if configured:
+            why.append(f"its commands set the application's configuration ({', '.join(configured)})")
+        return "; ".join(why) if why and not business else None
+
+    def _messages(self, R, drafts, refs, form_of):
+        """The literal texts the action methods a page runs show (a setter of a web-class property some page
+        prints, called with a text), each with the operations that action method runs (else the forms running it),
+        and a messages_<class> question (their conditions are judged)."""
+        shown = set()
+        for sid in self._pages():
+            s = self.ex.screens[sid]
+            beans = {b["name"]: b.get("class") for b in s.get("beans") or [] if b.get("name")}
+            for o in s.get("outputs") or []:
+                bd = o.get("binding") or {}
+                if beans.get(bd.get("bean")) and bd.get("property"):
+                    shown.add((beans[bd["bean"]], bd["property"].split(".")[0]))
+        found = {}
+        for d in drafts:
+            if d["kind"] == "left_out":
+                continue
+            for rid in d["routines"]:
+                idents, _, _, calls = self._reach(rid)
+                ops = [refs[i][0] for i in idents if i in refs]
+                for caller, c in calls:
+                    t = self.jm.routines.get(c.get("target") or "")
+                    if t is None or not re.fullmatch(r"set[A-Z]\w*", t.get("name") or "") \
+                            or len((t.get("signature") or {}).get("params") or []) != 1:
+                        continue
+                    cls = self.jm._unit_id(t["id"])
+                    prop = t["name"][3].lower() + t["name"][4:]
+                    # a property some page prints, on the setter's class or a page bean's class extending it
+                    if not any(u == prop and cls in self._supers(c2) for c2, u in shown):
+                        continue
+                    args = call_args(c.get("expr"))
+                    text = message_text(args[0]) if args and len(args) == 1 else None
+                    if text is None:
+                        continue
+                    program = self.jm._unit_id(caller)
+                    m = found.setdefault((program, text), {"field": self._fields(cls).get(prop), "operations": [],
+                                                           "forms": [], "model_ids": [], "evidence": []})
+                    m["operations"] += ops
+                    m["forms"] += [] if ops else [form_of[d["sid"]]]
+                    m["model_ids"].append(caller)
+                    m["evidence"] += c.get("evidence") or []
+        R["messages"] = [m for m in R["messages"] if m.get("decided_by") != "discovery-proposal"]
+        ids = {m["id"] for m in R["messages"]}
+        by_program = {}
+        for (program, text), m in sorted(found.items(), key=lambda kv: (kv[0][0], min(
+                self.order.get(x, (1e9, 0)) for x in kv[1]["model_ids"]), kv[1]["evidence"][:1])):
+            cls = snake(self._unit(program).get("name") or program.rsplit(".", 1)[-1])
+            ops = list(dict.fromkeys(m["operations"]))
+            msg = {"id": unique(f"{cls}_{len(by_program.get(program, [])) + 1}", ids), "text": text,
+                   "program": program, "field": m["field"], "condition": None, "operations": ops,
+                   "forms": [] if ops else list(dict.fromkeys(m["forms"])),
+                   "model_ids": sorted(set(m["model_ids"])), "evidence": _ev(m["evidence"]),
+                   "decided_by": "discovery-proposal"}
+            R["messages"].append(msg)
+            by_program.setdefault(program, []).append(len(R["messages"]) - 1)
+        for program, idx in by_program.items():
+            cls = snake(self._unit(program).get("name") or program.rsplit(".", 1)[-1])
+            mine = [R["messages"][i] for i in idx]
+            self.ask(f"messages_{cls}", "condition", "resources.json", f"/messages/{idx[0]}",
+                     f"The messages of {program} are the texts its action methods pass to a property a page prints, "
+                     f"read without following the control flow, each attached to every operation the action method "
+                     f"runs (or to its forms): keep, prune or re-attach each one, and give its condition.",
+                     {"messages": [m["id"] for m in mine],
+                      "operations": sorted({o for m in mine for o in m["operations"]}),
+                      "forms": sorted({f for m in mine for f in m["forms"]})},
+                     [program], [x for m in mine for x in m["evidence"]])
+
     # ------------------------------------------------------------------------------------- the documents
 
     def _not_available(self, resources):
@@ -629,6 +1499,7 @@ class JavaDiscovery:
             "decisions.json": {**self.header("decisions"), "approved": False, "questions": self.questions,
                                "approved_hash": None},
         }
+        self.form_pass(docs)
         if self.design is not None:
             discover.write_drafts(self.design, docs)
         return docs
