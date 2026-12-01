@@ -110,19 +110,27 @@ def call_args(expr):
     return None
 
 
-def arg_source(arg, fields):
+def arg_source(arg, fields, nested=None):
     """The value source of one argument: ('request', property, field id) when it is a property of the calling class
-    (alone, or the only name inside a conversion such as `new BigDecimal(x)`), ('literal', text) for one literal,
-    else None."""
+    (alone, or the only name inside a conversion such as `new BigDecimal(x)`); ('request', y, field id, y) for a
+    getter chain on such a property (`info.getEmail()`) that `nested(field id, ['email'])` resolves to a property of
+    its class; ('literal', text) for one literal; else None (any other member call included)."""
     a = arg.strip()
     m = re.fullmatch(r"(?:this\.)?([A-Za-z_]\w*)", a)
     if m and m.group(1) in fields:
         return ("request", m.group(1), fields[m.group(1)])
+    m = re.fullmatch(r"(?:this\.)?([A-Za-z_]\w*)((?:\s*\.\s*(?:get|is)[A-Z0-9_]\w*\s*\(\s*\))+)", a)
+    if m:
+        props = [re.sub(r"^(?:get|is)", "", g) for g in re.findall(r"\.\s*(\w+)\s*\(", m.group(2))]
+        props = [p[:1].lower() + p[1:] for p in props]
+        fid = nested(fields[m.group(1)], props) if nested and m.group(1) in fields else None
+        return ("request", props[-1], fid, props[-1]) if fid else None
     if _LITERAL.fullmatch(a):
         v = java_model._value(a) if not a.startswith("'") else a[1:-1]
         return ("literal", str(v).lower() if isinstance(v, bool) else str(v))
     bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', a)
-    names = {n for n in re.findall(r"(?<![\w.])([a-z_]\w*)\b(?!\s*\()", bare) if n not in JAVA_WORDS}
+    # a name followed by `(` is a call, by `.` a member access: neither is the property's own value
+    names = {n for n in re.findall(r"(?<![\w.])([a-z_]\w*)\b(?!\s*[(.])", bare) if n not in JAVA_WORDS}
     if len(names) == 1 and next(iter(names)) in fields:
         n = next(iter(names))
         return ("request", n, fields[n])
@@ -300,7 +308,25 @@ class JavaDiscovery:
         if args is None or len(args) != nparams:
             return [None] * nparams
         fields = self._fields(self.jm._unit_id(caller))
-        return [arg_source(a, fields) for a in args]
+        return [arg_source(a, fields, self._nested) for a in args]
+
+    def _nested(self, fid, props):
+        """The property a getter chain reaches from a property typed by a model class: the field `y` of that class
+        (its id), else the getter (its id), each step typed by the field's or the getter's type; None when a step
+        does not resolve."""
+        t = (self.ex.fields.get(fid) or {}).get("type")
+        hit = None
+        for prop in props:
+            cls = t.get("ref") if isinstance(t, dict) and t.get("t") == "named" else None
+            if cls not in self.ex.units:
+                return None
+            field = self._fields(cls).get(prop)
+            getter = self._getter(cls, prop)
+            if field is None and getter is None:
+                return None
+            hit = field or getter["id"]
+            t = (self.ex.fields.get(field) or {}).get("type") if field else (getter.get("signature") or {}).get("returns")
+        return hit
 
     def _stores(self, starts):
         """stores[]: the entities the routines and the non-web routines they reach (every dispatch candidate)
@@ -401,7 +427,7 @@ class JavaDiscovery:
                 elif src[0] == "literal":
                     params.append({"name": p["name"], "type": ptype, "from": f"literal:{src[1]}"})
                 else:
-                    rname = unique(snake(p["name"]), taken)
+                    rname = unique(snake(src[3] if len(src) > 3 else p["name"]), taken)
                     request.append({"name": rname, "field": src[2]})
                     params.append({"name": p["name"], "type": ptype, "from": f"request.{rname}"})
             rtype, coll = type_ref(sig.get("returns"))

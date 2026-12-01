@@ -174,3 +174,32 @@ def test_double_and_boolean_columns(tmp_path):
     ents = {e["table"]: e for e in _run(PBW, tmp_path / "pbw")["entities.json"]["entities"]}
     inv = {c["name"]: c["type"] for c in ents["inventory"]["columns"]}
     assert inv["price"] == {"sql": "double"} and inv["ispublic"] == {"sql": "boolean"}
+
+
+def test_getter_chain_binds_the_nested_property(tmp_path):
+    """`loginInfo.getEmail()` on a bean property typed by a model class binds the nested property
+    (LoginInfo#email, request.email), never the object property itself."""
+    docs = _run(PBW, tmp_path)
+    res = next(r for r in docs["resources.json"]["resources"] if r["name"] == "customers")
+    ops = {o["name"]: o for o in res["operations"]}
+    w = "cls:com.ibm.websphere.samples.pbw.war."
+    verify = ops["verify_user_and_password"]
+    assert verify["request"] == [{"name": "email", "field": w + "LoginInfo#email"},
+                                 {"name": "password", "field": w + "LoginInfo#password"}]
+    assert [p["from"] for p in verify["call"]["params"]] == ["request.email", "request.password"]
+    assert ops["get_customer"]["request"] == [{"name": "email", "field": w + "LoginInfo#email"}]
+    assert all(q["field"] != w + "AccountBean#loginInfo" for o in ops.values() for q in o["request"])
+
+
+def test_other_member_call_is_unresolved():
+    """Any other member call on a property is unresolved (a param_* question decides it)."""
+    fields = {"loginInfo": "cls:a.B#loginInfo", "name": "cls:a.B#name"}
+    assert java_discover.arg_source("name.trim()", fields) is None
+    assert java_discover.arg_source("loginInfo.check(x)", fields) is None
+    assert java_discover.arg_source("new BigDecimal(name)", fields) == ("request", "name", "cls:a.B#name")
+
+
+def test_register_cites_both_web_paths(tmp_path):
+    reg = next(o for _, o in _ops(_run(DT7, tmp_path)) if o["call"]["routine"].endswith(SIG))
+    assert any(m.startswith(DTP + "web.TradeServletAction#doRegister(") for m in reg["model_ids"])
+    assert DTP + "web.jsf.TradeAppJSF#register()" in reg["model_ids"]
