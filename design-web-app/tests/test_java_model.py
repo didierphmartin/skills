@@ -124,3 +124,22 @@ def test_bean_validation():
     assert sized and all(isinstance(r["params"].get("min"), int) for _, r in sized)
     pat = [r for f in pbw.export.fields for r in pbw.bean_validation(f) if r["kind"] == "Pattern"]
     assert pat and all(isinstance(r["params"]["regexp"], str) for r in pat)
+
+
+def test_servlet_helper_is_web_tier():
+    """A class typed by the servlet / JSF / JAX-RS / WebSocket APIs (a parameter, a return or a field) is web tier:
+    the controller servlet's walk goes through its helper to the service class."""
+    m = _model(DT7)
+    web = m.web_classes()
+    assert DTP + "web.TradeServletAction" in web
+    assert DTP + "TradeAction" not in web and DTP + "direct.TradeDirect" not in web
+    calls = m.service_calls(DTP + "web.TradeAppServlet#performTask(HttpServletRequest,HttpServletResponse)")
+    routines = [c["routine"] for c in calls]
+    assert not any(".web." in r for r in routines)
+    # the helper calls through its TradeServices field (dispatch `interface`, candidates TradeAction, TradeDirect,
+    # the session bean): the routine actually called is the interface's, never replaced by one implementation
+    sig = "#register(String,String,String,String,String,String,BigDecimal)"
+    reg = next(c for c in calls if c["routine"].endswith(sig))
+    assert reg["routine"] == reg["interface"] == DTP + "TradeServices" + sig
+    assert reg["via"][0] == DTP + "web.TradeAppServlet#performTask(HttpServletRequest,HttpServletResponse)"
+    assert reg["via"][-1].startswith(DTP + "web.TradeServletAction#doRegister(")

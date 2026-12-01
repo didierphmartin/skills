@@ -24,6 +24,9 @@ MANAGED = {"Stateless", "Stateful", "Singleton", "MessageDriven", "ApplicationSc
 # library packages whose objects are persistence or messaging (JPA, JDBC, DataSource, JMS)
 PERSISTENCE_LIBS = ("library:javax.persistence.", "library:jakarta.persistence.", "library:java.sql.",
                     "library:javax.sql.", "library:jakarta.sql.", "library:javax.jms.", "library:jakarta.jms.")
+# the web APIs (both namespaces): a class typed by one of them (a parameter, a return, a field) is web tier
+WEB_APIS = tuple(f"library:{ns}.{api}." for ns in ("javax", "jakarta")
+                 for api in ("servlet", "faces", "ws.rs", "websocket"))
 VALIDATION = ("NotNull", "Size", "Min", "Max", "Pattern", "Email", "Digits")
 RELATIONS = ("OneToOne", "OneToMany", "ManyToOne", "ManyToMany")
 
@@ -111,6 +114,28 @@ def ann_args(text):
     return out
 
 
+def _type_refs(t):
+    """Every `ref` a model type states, through collections, references and nested fields."""
+    if isinstance(t, dict):
+        if isinstance(t.get("ref"), str):
+            yield t["ref"]
+        for k, v in t.items():
+            if k != "ref" and isinstance(v, (dict, list)):
+                yield from _type_refs(v)
+    elif isinstance(t, list):
+        for x in t:
+            yield from _type_refs(x)
+
+
+def _web_typed(unit):
+    """Does a routine's parameter or return, or a field, have a type from the web APIs?"""
+    types = [f.get("type") for f in unit.get("fields") or []]
+    for r in unit.get("routines") or []:
+        sig = r.get("signature") or {}
+        types += [p.get("type") for p in sig.get("params") or []] + [sig.get("returns")]
+    return any(ref.startswith(WEB_APIS) for ref in _type_refs(types))
+
+
 def _anns(entity):
     return entity.get("annotations") or []
 
@@ -139,13 +164,15 @@ class JavaModel:
     def web_classes(self):
         """Unit ids of the web tier: classes reading or writing a page screen, classes serving an endpoint
         (servlets, JAX-RS resources, WebSocket endpoints), and classes whose entry reason is web (filters, JSF
-        backing beans)."""
+        backing beans), and classes typed by the servlet, JSF, JAX-RS or WebSocket APIs (a routine's parameter or
+        return, or a field: helpers a servlet delegates to)."""
         if self._web is None:
             entry = {e.get("unit"): e.get("run_as") for e in self.export.root.get("entry_points") or []}
             self._web = sorted(uid for uid, u in self.export.units.items()
                                if any(s.get("layout") == "page" for s in u.get("screens") or [])
                                or u.get("serves")
-                               or u.get("run_as") in WEB_REASONS or entry.get(uid) in WEB_REASONS)
+                               or u.get("run_as") in WEB_REASONS or entry.get(uid) in WEB_REASONS
+                               or _web_typed(u))
         return list(self._web)
 
     def _is_web(self, uid):
