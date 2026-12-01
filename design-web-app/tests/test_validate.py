@@ -124,6 +124,9 @@ GENERIC_FORBIDDEN = [
     "PDSIGN", "PDMENU", "PDLIST", "PDADD", "PDRPT", "PDSET", "PDUSER", "PDPART", "PDCOMM", "parts-depot",
     # the test applications of slice 1
     "COSGN", "COADM", "COUSR", "CSUSR", "CardDemo", "carddemo", "ORDLIST", "ORDMENU", "ORDCALC", "ORDSET",
+    # the test applications of the Java round
+    "daytrader", "DayTrader", "TradeAction", "TradeServices", "TradeAppJSF", "TradeServletAction", "plantsby",
+    "PlantTemplate", "ShoppingBean", "websphere-cafe", "CafeRepository", "CafeResource", "inputPrice",
 ]
 
 

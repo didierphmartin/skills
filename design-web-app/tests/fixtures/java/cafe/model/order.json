@@ -1,0 +1,1 @@
+{"schema_version":"0.7","steps":[{"n":1,"items":["item:cls:cafe.model.entity.Coffee","item:cls:com.azuresql.sample.AzureSqlQueryExecutor"],"cycle":false},{"n":2,"items":["item:cls:cafe.model.CafeRepository","item:cls:cafe.web.view.Cafe"],"cycle":false},{"n":3,"items":["item:cls:cafe.web.rest.CafeResource"],"cycle":false}],"blockers":[]}
