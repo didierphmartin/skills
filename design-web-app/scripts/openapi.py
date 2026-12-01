@@ -86,6 +86,10 @@ def sql_schema(t, model_type=None):
         return {"type": "string", "format": sql}
     if sql == "timestamp":
         return {"type": "string", "format": "date-time"}
+    if sql == "double":         # page variant (Java double / float): a number
+        return {"type": "number"}
+    if sql == "boolean":        # page variant (Java boolean)
+        return {"type": "boolean"}
     return {"type": "string"}
 
 

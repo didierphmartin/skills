@@ -80,7 +80,7 @@ conversation with a screen program.
 
 | key | content |
 |---|---|
-| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included; null in a draft when the value is computed by the web class and states no single literal: a `param_<operation>_<name>` question)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
+| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included; when the web class computes the value and states no single literal, a `param_<operation>_<name>` question, the source drafted as `request.<name>` for a plain value (text, number, date, boolean) and null in a draft for an object or a web-API type)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
 | `endpoint` | optional: `{method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), path (starting with `/`)}`: the REST endpoint the called routine already serves (a JAX-RS resource method); the backend keeps it instead of generating one |
 | `state_to[]` | `{name, from}`: the values the client keeps after the operation (read by later operations as `state.<name>`): `from` is `returns` (the returned value) or the *model id* of a field of the returned type. In v1 the state is client-held and sent with each request (no authentication: the server trusts it; a later version replaces it by a token claim) |
 | `request[]` | as in the map variant: one per parameter whose `from` is `request.<name>`; `field` = the *model id* of the bean property the page binds it to, or null |
@@ -112,6 +112,11 @@ Column types (`type.sql`), with how each backend writes them (only types both da
 | `smallint`, `integer`, `bigint` | | same name | same name |
 | `decimal` | `precision`, `scale` | `DECIMAL(p,s)` | `NUMERIC(p,s)` |
 | `date`, `time`, `timestamp` | | `DATE`, `TIME`, `DATETIME(6)` | `DATE`, `TIME`, `TIMESTAMP` |
+| `double` | | `DOUBLE` | `DOUBLE PRECISION` |
+| `boolean` | | `BOOLEAN` | `BOOLEAN` |
+
+`double` and `boolean` are written by the page variant only (Java `double`/`float`/`Double`/`Float` and
+`boolean`/`Boolean` fields); a COBOL table never has them.
 
 Column `role`:
 - `password_hash`: the column stores the user record's password field (`auth.json` → `login.password`) as an

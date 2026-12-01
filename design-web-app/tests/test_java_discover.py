@@ -4,7 +4,7 @@ import copy
 import json
 import sys
 
-from conftest import CAFE, DT7, FIX, JAVA_FIX, SKILL
+from conftest import CAFE, DT7, FIX, JAVA_FIX, PBW, SKILL
 
 sys.path.insert(0, str(SKILL / "scripts"))
 import discover  # noqa: E402
@@ -119,19 +119,21 @@ def test_unresolved_bean_gives_question(tmp_path, capsys):
 
 
 def test_unresolved_param_is_a_draft_question(tmp_path):
-    """A parameter the web class computes with no single literal is null in the draft (x-draft-nullable), with a
-    param_<operation>_<name> question; the final schema refuses the null. One literal is `literal:<value>`."""
+    """A parameter the web class computes with no single literal gets a param_<operation>_<name> question (a plain
+    value proposed as request.<name>; an object null, x-draft-nullable: the final schema refuses the null). One
+    literal is `literal:<value>`."""
     code = discover.main(["--model", str(SYN / "beans" / "model"), "--design", str(tmp_path / "s")])
     assert code == 0
     res = json.loads((tmp_path / "s" / "draft" / "resources.json").read_text())
     ops = {o["name"]: (j, o) for j, o in enumerate(res["resources"][0]["operations"])}
     j, place = ops["place"]
-    assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": "request.item", "mode": None}
-    assert place["request"] == [{"name": "item", "field": "cls:app.web.Shop#item"}]
+    # ruling: an unresolved plain value (here an int) is proposed as a request field, its question kept
+    assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": "request.item", "mode": "request.mode"}
+    assert place["request"] == [{"name": "item", "field": "cls:app.web.Shop#item"}, {"name": "mode", "field": None}]
     assert ops["cancel"][1]["call"]["params"] == [{"name": "code", "type": "text", "from": "literal:X1"}]
     assert ops["cancel"][1]["request"] == []
     qs = {q["id"]: q for q in json.loads((tmp_path / "s" / "decisions.json").read_text())["questions"]}
-    assert qs["param_place_mode"]["proposal"] is None
+    assert qs["param_place_mode"]["proposal"] == "request.mode"
     assert qs["param_place_mode"]["path"] == f"/resources/0/operations/{j}/call/params/1/from"
     # the schemas: a null source passes as a draft only
     docs = copy.deepcopy(json.loads((JAVA_FIX / "design-min" / "resources.json").read_text()))
@@ -148,3 +150,27 @@ def test_interface_through_extended_interface(tmp_path):
     assert len(ops) == 1
     assert ops[0]["call"]["interface"] == DTP + "TradeServices#getHoldings(String)"
     assert ops[0]["call"]["routine"] == DTP + "TradeAction#getHoldings(String)"
+
+
+def test_plain_value_param_is_a_request_proposal(tmp_path):
+    """Ruling: an unresolved parameter of a plain value type is drafted request.<name> (a proposal, its param_*
+    question kept with that proposal); an object parameter stays null with a null proposal."""
+    docs = _run(DT7, tmp_path)
+    qs = _qids(docs)
+    buy = next(o for _, o in _ops(docs) if o["call"]["routine"] == DTP + "TradeAction#buy(String,String,double,int)")
+    froms = {p["name"]: p["from"] for p in buy["call"]["params"]}
+    assert froms["symbol"] == "request.symbol" and froms["quantity"] == "request.quantity"
+    assert {"name": "symbol", "field": None} in buy["request"]
+    assert qs["param_buy_symbol"]["proposal"] == "request.symbol"
+    upd = next(o for _, o in _ops(docs) if o["call"]["routine"].endswith("#updateAccountProfile(AccountProfileDataBean)"))
+    assert upd["call"]["params"][0]["from"] is None
+    assert qs["param_update_account_profile_account_profile_data"]["proposal"] is None
+
+
+def test_double_and_boolean_columns(tmp_path):
+    """Ruling: Java double/float are `double` columns, boolean is `boolean`."""
+    ents = {e["table"]: e for e in _run(DT7, tmp_path / "dt7")["entities.json"]["entities"]}
+    assert next(c for c in ents["quoteejb"]["columns"] if c["name"] == "volume")["type"] == {"sql": "double"}
+    ents = {e["table"]: e for e in _run(PBW, tmp_path / "pbw")["entities.json"]["entities"]}
+    inv = {c["name"]: c["type"] for c in ents["inventory"]["columns"]}
+    assert inv["price"] == {"sql": "double"} and inv["ispublic"] == {"sql": "boolean"}

@@ -14,7 +14,8 @@ What it drafts (everything from the model, nothing from an application's names):
   pages reaching a class's routine and its interface's run one operation, whose `call.routine` is the routine
   first in model order. Parameters take their source from the call's argument as the web class writes it: a
   property of the calling class -> `request.<name>` (the request field bound to that property), one literal ->
-  `literal:<value>`, anything else null with a `param_<operation>_<name>` question. `kind` is a proposal from the
+  `literal:<value>`; anything else gets a `param_<operation>_<name>` question, its source proposed as
+  `request.<name>` for a plain value (text, number, date, boolean), else null (an object or a web-API type). `kind` is a proposal from the
   HTTP method, the return and the name (`kind_<resource>_<operation>`); `stores[]` lists the entities the routine
   and the non-web routines it reaches (every dispatch candidate) read or write (the model's store accesses, entity
   constructors).
@@ -387,9 +388,16 @@ class JavaDiscovery:
                     why = "is supplied by the web container (a web API type)" if web else None
                 else:
                     why = "is computed by the web class (no property of the page and no single literal)"
-                if src is None:
+                plain = ptype != "void" and ":" not in ptype and not type_ref(p.get("type"))[1]
+                if src is None and plain and ep is None:
+                    # a plain value (text, number, date, boolean): proposed as a request field, still asked
+                    rname = unique(snake(p["name"]), taken)
+                    request.append({"name": rname, "field": None})
+                    params.append({"name": p["name"], "type": ptype, "from": f"request.{rname}"})
+                    asks.append((k, p["name"], why, f"request.{rname}"))
+                elif src is None:
                     params.append({"name": p["name"], "type": ptype, "from": None})
-                    asks.append((k, p["name"], why))
+                    asks.append((k, p["name"], why, None))
                 elif src[0] == "literal":
                     params.append({"name": p["name"], "type": ptype, "from": f"literal:{src[1]}"})
                 else:
@@ -472,12 +480,12 @@ class JavaDiscovery:
             bits = t.get("bits") or 32
             return {"sql": "smallint" if bits <= 16 else "integer" if bits <= 32 else "bigint"}
         if k == "bool":
-            return {"sql": "smallint"}
+            return {"sql": "boolean"}
         if k == "decimal":
             return {"sql": "decimal", "precision": int(col.get("precision") or t.get("precision") or 19),
                     "scale": int(col["scale"] if isinstance(col.get("scale"), int) else t.get("scale") or 2)}
         if k == "float":
-            return {"sql": "decimal", "precision": 31, "scale": 8}
+            return {"sql": "double"}
         if k in ("date", "time", "timestamp"):
             return {"sql": k}
         if k == "array":
@@ -564,12 +572,13 @@ class JavaDiscovery:
                          f"Is {o['call']['routine']} a {o['kind']} of {r['name']}? Proposed from "
                          + ("its endpoint's method" if o.get("endpoint") else "its name and what it returns") + ".",
                          o["kind"], o["model_ids"], o["evidence"])
-                for k, pname, why in o["_asks"]:
+                for k, pname, why, proposal in o["_asks"]:
                     self.ask(f"param_{o['name']}_{snake(pname)}", "other", "resources.json",
                              f"/resources/{i}/operations/{j}/call/params/{k}/from",
                              f"The parameter {pname} of {o['call']['routine']} {why}: where does its value come "
-                             f"from (request.<name>, state.<name> or literal:<value>)?", None, o["model_ids"],
-                             o["evidence"])
+                             f"from (request.<name>, state.<name> or literal:<value>)?"
+                             + (f" Proposed: {proposal} (a plain value the page could send)." if proposal else ""),
+                             proposal, o["model_ids"], o["evidence"])
         for i, j, table, column in relations:
             d = entities[i]["decisions"][j]
             self.ask(f"relation_{table}_{column}", "other", "entities.json", f"/entities/{i}/decisions/{j}",

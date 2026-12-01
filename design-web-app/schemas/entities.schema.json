@@ -87,7 +87,9 @@
                         "time",
                         "timestamp",
                         "bytes",
-                        "text"
+                        "text",
+                        "double",
+                        "boolean"
                       ]
                     },
                     "length": {

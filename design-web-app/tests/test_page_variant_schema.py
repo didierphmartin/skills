@@ -124,3 +124,19 @@ def test_left_out_names_a_page_or_a_program(tmp_path):
     d = _copy(MIN, tmp_path)
     _edit(d, "resources.json", lambda doc: doc["left_out"][0].__setitem__("program", "cls:shop.OrderBean"))
     assert _named(_problems(d), "resources.json/left_out/0")
+
+
+def test_double_and_boolean_column_types(tmp_path):
+    """Column types `double` and `boolean` (Java double/float, boolean) need no length or precision; the OpenAPI
+    schema of a stored value says number / boolean."""
+    import openapi
+    design = _copy(MIN, tmp_path)
+
+    def change(doc):
+        cols = doc["entities"][0]["columns"]
+        cols[1]["type"] = {"sql": "double"}
+        cols[2]["type"] = {"sql": "boolean"}
+    _edit(design, "entities.json", change)
+    assert _problems(design) == []
+    assert openapi.sql_schema({"sql": "double"}) == {"type": "number"}
+    assert openapi.sql_schema({"sql": "boolean"}) == {"type": "boolean"}
