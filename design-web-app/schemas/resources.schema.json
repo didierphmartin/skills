@@ -287,9 +287,15 @@
                             "$ref": "common.schema.json#/$defs/typeRef"
                           },
                           "from": {
-                            "$ref": "common.schema.json#/$defs/pageSource",
-                            "type": "string",
-                            "x-draft-nullable": true
+                            "anyOf": [
+                              {
+                                "$ref": "common.schema.json#/$defs/pageSource"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "null: no source (a draft's param_* question; once approved, only for an operation listed in not_available, or the web container's parameter of an existing endpoint: validate.py's cross-checks)"
                           }
                         },
                         "additionalProperties": false
@@ -845,10 +851,37 @@
               }
             },
             "else": {
-              "properties": {
-                "key": {
-                  "type": "string",
-                  "x-draft-nullable": true
+              "if": {
+                "required": [
+                  "operations"
+                ],
+                "properties": {
+                  "operations": {
+                    "contains": {
+                      "required": [
+                        "call"
+                      ]
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "page variant: null for a service class's resource (no record of its own) or an entity with no single id field"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "x-draft-nullable": true
+                  }
                 }
               }
             }

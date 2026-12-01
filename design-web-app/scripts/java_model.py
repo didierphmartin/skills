@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import discover  # noqa: E402
+import validate  # noqa: E402
 
 # codemap's java plug-in entry reasons (unit `run_as`) that make a class web tier
 WEB_REASONS = {"servlet (Java EE)", "servlet filter (Java EE)", "JSF backing bean (JSF)", "REST resource (JAX-RS)",
@@ -25,8 +26,7 @@ MANAGED = {"Stateless", "Stateful", "Singleton", "MessageDriven", "ApplicationSc
 PERSISTENCE_LIBS = ("library:javax.persistence.", "library:jakarta.persistence.", "library:java.sql.",
                     "library:javax.sql.", "library:jakarta.sql.", "library:javax.jms.", "library:jakarta.jms.")
 # the web APIs (both namespaces): a class typed by one of them (a parameter, a return, a field) is web tier
-WEB_APIS = tuple(f"library:{ns}.{api}." for ns in ("javax", "jakarta")
-                 for api in ("servlet", "faces", "ws.rs", "websocket"))
+WEB_APIS = validate.WEB_API_TYPES       # the web APIs' types (servlet, faces, ws.rs, websocket)
 VALIDATION = ("NotNull", "Size", "Min", "Max", "Pattern", "Email", "Digits")
 RELATIONS = ("OneToOne", "OneToMany", "ManyToOne", "ManyToMany")
 

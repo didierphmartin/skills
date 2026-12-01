@@ -75,6 +75,16 @@ def role(q):
     doc, kind = q["document"], q["kind"]
     if q["id"] == APP_NAME:
         return "application_name"
+    # page variant (Java source): an endpoint_* question is about a form's entry or a web routine, whatever its path
+    if q["id"].startswith("endpoint_"):
+        return "endpoint"
+    if doc == "screens.json" and len(t) == 3 and t[0] == "forms" and t[2] == "admin":
+        return "admin"
+    if doc == "resources.json" and len(t) == 2 and t[0] == "left_out":
+        return "left_out"
+    if doc == "resources.json" and len(t) == 8 and t[0] == "resources" and t[2] == "operations" \
+            and t[4:6] == ["call", "params"] and t[7] == "from":
+        return "param"
     if doc == "auth.json" and t == ["login"]:
         return "login"
     if doc == "auth.json" and t == ["access"]:
@@ -161,7 +171,8 @@ class Approval:
             self.apply(i, q)
         if self.problems:
             return self.problems
-        self.notes = normalize_operations(self.docs)
+        self.drop_unlinked()
+        self.notes += normalize_operations(self.docs)
         for i, q in enumerate(D["questions"]):
             final = self.repoint(q, self.pre[i])
             if final != q["path"]:
@@ -328,6 +339,9 @@ class Approval:
                 or set(value) - {"merge", "name", "title", "why", "evidence"}:
             self.bad(i, q, "the answer is true / false or {merge: true | false, name?, title?}")
             return
+        if "pages" in prop:
+            self.merge_page_forms(i, q, prop, value)
+            return
         programs = prop.get("programs") or [m for m in q["model_ids"] if m in self.model.units]
         named = prop.get("forms") or []
         forms = [f for f in self.S["forms"] if set(f["programs"]) & set(programs) or f["name"] in named]
@@ -391,6 +405,192 @@ class Approval:
             m["forms"] = judgment.dedupe(m["forms"])
         for a in self.A.get("access") or []:
             a["forms"] = judgment.dedupe(a["forms"])
+
+    # -- page variant (Java source)
+    def merge_page_forms(self, i, q, prop, value):
+        """A page grouping: discovery's (`merge_<form>`, {pages, operations}: the pages are one form in the draft
+        already) or the judgment's (`merge_<form>_<form>`, {forms, pages, operations}: the forms named are joined).
+        Forms are looked up by name when the answer is applied, so a merge overlapping one applied before it (a
+        form merged away is renamed everywhere, proposals included) joins what is left: one form per group."""
+        if "forms" not in prop:
+            pages = set(prop["pages"])
+            holding = [f for f in self.S["forms"] if pages & set(f["screens"])]
+            if not value["merge"] and len(holding) == 1 and len(pages & set(holding[0]["screens"])) > 1:
+                self.bad(i, q, f"the pages are one form ({holding[0]['name']}) already: keeping them apart means "
+                               f"judging them again ({RERUN}), not approving")
+            elif value["merge"] and (value.get("name") or value.get("title")) and len(holding) == 1:
+                self.merge_pages(i, q, holding, value)
+            return
+        if not value["merge"]:
+            return
+        named = list(dict.fromkeys(prop["forms"]))
+        forms = [f for n in named for f in self.S["forms"] if f["name"] == n]
+        missing = [n for n in named if not any(f["name"] == n for f in self.S["forms"])]
+        if missing:
+            self.bad(i, q, f"{', '.join(missing)}: no form")
+            return
+        if len(forms) > 1 or value.get("name") or value.get("title"):
+            self.merge_pages(i, q, forms, value)
+
+    def merge_pages(self, i, q, forms, value):
+        """Page forms joined into the first: its place and name (or the answer's), pages, web classes, fields,
+        lists, rules and navigation joined; one entry per operation (an entry of the others running the same
+        operation is the kept one's: the buttons and row actions naming it follow); every reference to the merged
+        forms names the kept one."""
+        keep = forms[0]
+        name = value.get("name") or keep["name"]
+        if not judgment.NAME.match(name) or any(f["name"] == name and f not in forms for f in self.S["forms"]):
+            self.bad(i, q, f"{name!r} is no free form name")
+            return
+        entries, by_op, names, rename = [], {}, set(), {}
+        for f in forms:
+            for e in f["entries"]:
+                if e["operation"] is not None and e["operation"] in by_op:
+                    rename[(f["name"], e["name"])] = by_op[e["operation"]]
+                    continue
+                new = discover.unique(e["name"], names)
+                entries.append({**e, "name": new})
+                rename[(f["name"], e["name"])] = new
+                if e["operation"] is not None:
+                    by_op[e["operation"]] = new
+        actions = []
+        for f in forms:
+            for a in f.get("actions") or []:
+                a = {**a, "entry": rename.get((f["name"], a["entry"]), a["entry"])}
+                if (a["label"], a["entry"], a.get("then")) not in [(x["label"], x["entry"], x.get("then"))
+                                                                    for x in actions]:
+                    actions.append(a)
+        lists, lnames = [], set()
+        for f in forms:
+            for lst in f["lists"]:
+                lists.append({**lst, "name": discover.unique(lst["name"], lnames)})
+        # row actions open an entry of a form (named before the rename below): the merged form's entry now
+        for lst in lists + [x for g in self.S["forms"] if g not in forms for x in g["lists"]]:
+            for ra in lst.get("actions") or []:
+                if (ra["form"], ra["entry"]) in rename:
+                    ra["entry"] = rename[(ra["form"], ra["entry"])]
+        for key in ("programs", "screens", "model_ids", "evidence"):
+            keep[key] = judgment.dedupe([x for f in forms for x in f[key]])
+        for key in ("sections", "fields", "rules", "navigation"):
+            keep[key] = [x for f in forms for x in f[key]]
+        keep["entries"], keep["actions"], keep["lists"] = entries, actions, lists
+        if any(f.get("admin") for f in forms):
+            keep["admin"] = True
+        if any(f["kind"] == "form" for f in forms):
+            keep["kind"] = "form"
+        resources = [e["operation"].split(".", 1)[0] for e in entries if e["operation"]]
+        keep["resource"] = max(dict.fromkeys(resources), key=resources.count) if resources else \
+            next((f["resource"] for f in forms if f["resource"]), None)
+        if value.get("title"):
+            keep["title"] = value["title"]
+        old_names = [f["name"] for f in forms]
+        self.S["forms"] = [f for f in self.S["forms"] if f is keep or f not in forms]
+        for old in old_names:
+            if old != name:
+                rename_form(self.docs, old, name)
+        keep["name"] = name
+        for g in self.S["forms"]:
+            nav, seen = [], set()
+            for n in g["navigation"]:      # one item per label and target; none to the form itself
+                if n["to"] == g["name"] or (n["label"], n["to"]) in seen:
+                    continue
+                seen.add((n["label"], n["to"]))
+                nav.append(n)
+            g["navigation"] = nav
+        for m in self.R["messages"]:
+            m["forms"] = judgment.dedupe(m["forms"])
+        for n in self.R["not_available"]:
+            n["forms"] = judgment.dedupe(n["forms"])
+
+    def apply_admin(self, i, q, value, accepted):
+        """admin_<form>: true keeps the form marked admin (v1 shows it like any form), false unmarks it."""
+        form = self.ancestor("forms")
+        if not isinstance(value, bool) or form is None:
+            self.bad(i, q, "the answer is true (an administration page) or false")
+            return
+        form["admin"] = value
+
+    def apply_left_out(self, i, q, value, accepted):
+        """left_out_<page>: accepting leaves the page out; keeping it needs a form drafted for it (re-run)."""
+        if not accepted:
+            self.cannot(i, q, "a page left out is kept as a form only by drafting it again")
+
+    def operation_at(self):
+        """(resource, operation) on the current question's path."""
+        res = self.ancestor("resources")
+        _, chain = self.pre[self.cur]
+        op = next((obj for depth, obj in chain if depth == 4), None)
+        return res, op
+
+    def apply_param(self, i, q, value, accepted):
+        """param_<operation>_<name>: the parameter's value source. Accepting a proposal keeps it; accepting a null
+        proposal (no rule settled it: flagged) leaves the source null and lists the operation in not_available
+        with the reason (never a value made up); another answer is a source (request.<n>, state.<n>,
+        literal:<value>), a request field added for request.<n>."""
+        res, op = self.operation_at()
+        prm = self.entry()
+        if res is None or op is None or not isinstance(prm, dict) or "from" not in prm:
+            self.cannot(i, q, "the parameter is gone")
+            return
+        if accepted and value is None:
+            if op.get("endpoint") and prm["type"].startswith(validate.WEB_API_TYPES):
+                return      # the web container's (e.g. @Context UriInfo) of an existing endpoint: no request value
+            self.not_available_param(q, res, op, prm)
+            return
+        if not isinstance(value, str) or not re.fullmatch(r"(request|state)\.[a-z][a-z0-9_]*|literal:[\s\S]*",
+                                                          value):
+            self.bad(i, q, "the answer is the value's source: request.<name>, state.<name> or literal:<value>")
+            return
+        prm["from"] = value
+        used = {p["from"].split(".", 1)[1] for p in op["call"]["params"]
+                if isinstance(p["from"], str) and p["from"].startswith("request.")}
+        op["request"] = [x for x in op["request"] if x["name"] in used]
+        for n in sorted(used - {x["name"] for x in op["request"]}):
+            op["request"].append({"name": n, "field": None})
+
+    def not_available_param(self, q, res, op, prm):
+        ref = f"{res['name']}.{op['name']}"
+        why = f"its parameter {prm['name']} has no source the client can send (question {q['id']}, flagged: " \
+              f"the review gives it)"
+        forms = [f["name"] for f in self.S["forms"] if any(e["operation"] == ref for e in f["entries"])]
+        n = next((x for x in self.R["not_available"] if ref in x["operations"]), None)
+        if n is not None:
+            n["reason"] += f"; {why}"
+            return
+        self.R["not_available"].append({
+            "program": op["call"]["unit"], "commands": [op["call"]["routine"]], "reason": why,
+            "operations": [ref], "forms": forms, "model_ids": list(q["model_ids"]),
+            "evidence": list(q["evidence"])})
+
+    def apply_endpoint(self, i, q, value, accepted):
+        """endpoint_*: the endpoint a form posts to or an HTTP client call reaches. Discovery and the judgment
+        placed the proposal; a null one accepted (flagged) leaves the entry without an operation: it is dropped
+        after the answers (a NOTE says so: drop_unlinked)."""
+        if not accepted:
+            self.cannot(i, q, "the endpoint is placed by the judgment")
+
+    def drop_unlinked(self):
+        """Page entries still without an operation once every answer is applied (an endpoint or bean question no
+        rule settled) are dropped with the buttons and row actions running them, and a NOTE names each."""
+        open_qs = [(k, q) for k, q in enumerate(self.D["questions"]) if q.get("proposal") is None
+                   and q["id"].startswith(("endpoint_", "bean_"))]
+        for f in self.S["forms"]:
+            gone = [e["name"] for e in f["entries"] if e["operation"] is None and f.get("layout") == "page"]
+            if not gone:
+                continue
+            f["entries"] = [e for e in f["entries"] if e["operation"] is not None]
+            if "actions" in f:
+                f["actions"] = [a for a in f["actions"] if a["entry"] not in gone]
+            for g in self.S["forms"]:
+                for lst in g["lists"]:
+                    if lst.get("actions"):
+                        lst["actions"] = [a for a in lst["actions"] if not (a["form"] == f["name"]
+                                                                          and a["entry"] in gone)]
+            about = [q["id"] for k, q in open_qs if any(obj is f for _, obj in self.pre[k][1])
+                     or set(q["model_ids"]) & set(f["screens"] + f["programs"])]
+            self.notes.append(f"NOTE: {f['name']}: {', '.join(gone)} dropped: no operation runs "
+                              f"{'it' if len(gone) == 1 else 'them'} (" + (", ".join(about) if about else
+                              "no question links it") + " left open for review)")
 
     # -- blocked commands
     def apply_not_available(self, i, q, value, accepted):
@@ -739,12 +939,29 @@ def normalize_operations(docs):
     each runs its own program, whose messages are its own). Then, per resource and kind (list, create, read, update,
     delete), when no operation is named the kind, the first by program, then name, is renamed to it (its route is
     then the plain one: documents.md, "openapi.yaml"); the others keep their named routes. Returns a note per
-    rename."""
+    rename.
+
+    Page variant (an operation with `call`): reads are never merged (each calls its own service method: one
+    operation per service method); an operation keeping an existing REST endpoint keeps its name (its route is the
+    endpoint's); another is renamed to its kind only where that gives the plain route: a list or a create, or a
+    read, update or delete whose request carries the resource's key. The order is by called routine, then name."""
     R = docs["resources.json"]
     login = docs["auth.json"].get("login")
     notes = []
+
+    def caller(o):
+        return o["program"] if "call" not in o else o["call"]["routine"]
+
+    def renamable(r, o):
+        if "call" not in o:
+            return True
+        if o.get("endpoint"):
+            return False
+        return o["kind"] in ("list", "create") or any(r["key"] and x["field"] == r["key"] for x in o["request"])
+
     for r in R["resources"]:
-        reads = sorted((o for o in r["operations"] if o["kind"] == "read"), key=lambda o: (o["program"], o["name"]))
+        reads = sorted((o for o in r["operations"] if o["kind"] == "read" and "call" not in o),
+                       key=lambda o: (o["program"], o["name"]))
         groups = {}
         for o in reads:
             sig = read_signature(r, o)
@@ -763,15 +980,15 @@ def normalize_operations(docs):
                 r["operations"] = [x for x in r["operations"] if x is not o]
                 redirect_operation(docs, f"{r['name']}.{o['name']}", f"{r['name']}.{keep['name']}")
         for kind in CANONICAL:
-            ops = sorted((o for o in r["operations"] if o["kind"] == kind
+            ops = sorted((o for o in r["operations"] if o["kind"] == kind and renamable(r, o)
                           and not (login and f"{r['name']}.{o['name']}" == login["operation"])),
-                         key=lambda o: (o["program"], o["name"]))
+                         key=lambda o: (caller(o), o["name"]))
             names = {o["name"] for o in r["operations"]}
             if ops and kind not in names:
                 old = ops[0]["name"]
                 ops[0]["name"] = kind
                 redirect_operation(docs, f"{r['name']}.{old}", f"{r['name']}.{kind}")
-                notes.append(f"NOTE: {r['name']}.{old} ({ops[0]['program']}) is renamed {r['name']}.{kind}: the "
+                notes.append(f"NOTE: {r['name']}.{old} ({caller(ops[0])}) is renamed {r['name']}.{kind}: the "
                              f"first {kind} of {r['name']} takes its kind's name and plain route (a name the judgment "
                              f"or the review gave it is replaced; the form entries keep theirs)")
     return notes
@@ -835,11 +1052,14 @@ def rename_form(docs, old, new):
     for f in docs["screens.json"]["forms"]:
         if f["name"] == old:
             f["name"] = new
-        for k in f["keys"]:
+        for k in f.get("keys") or []:
             if k["does"] == "navigate" and k["target"] == old:
                 k["target"] = new
             if (k.get("then") or {}).get("does") == "navigate" and k["then"]["target"] == old:
                 k["then"]["target"] = new
+        for a in f.get("actions") or []:        # a page's buttons (page variant)
+            if (a.get("then") or {}).get("does") == "navigate" and a["then"]["target"] == old:
+                a["then"]["target"] = new
         for n in f["navigation"]:
             if n["to"] == old:
                 n["to"] = new

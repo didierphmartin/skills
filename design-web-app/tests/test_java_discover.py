@@ -141,8 +141,8 @@ def test_unresolved_bean_gives_question(tmp_path, capsys):
 
 def test_unresolved_param_is_a_draft_question(tmp_path):
     """A parameter the web class computes with no single literal gets a param_<operation>_<name> question (a plain
-    value proposed as request.<name>; an object null, x-draft-nullable: the final schema refuses the null). One
-    literal is `literal:<value>`."""
+    value proposed as request.<name>; an object null: once approved, the cross-checks refuse the null unless the
+    operation is listed in not_available, test_page_variant_cross). One literal is `literal:<value>`."""
     code = discover.main(["--model", str(SYN / "beans" / "model"), "--design", str(tmp_path / "s")])
     assert code == 0
     res = json.loads((tmp_path / "s" / "draft" / "resources.json").read_text())
@@ -156,11 +156,11 @@ def test_unresolved_param_is_a_draft_question(tmp_path):
     qs = {q["id"]: q for q in json.loads((tmp_path / "s" / "decisions.json").read_text())["questions"]}
     assert qs["param_place_mode"]["proposal"] == "request.mode"
     assert qs["param_place_mode"]["path"] == f"/resources/0/operations/{j}/call/params/1/from"
-    # the schemas: a null source passes as a draft only
+    # the schemas take a null source (a draft's question; once approved, the cross-checks say when it may stay)
     docs = copy.deepcopy(json.loads((JAVA_FIX / "design-min" / "resources.json").read_text()))
     docs["resources"][0]["operations"][0]["call"]["params"][0]["from"] = None
     assert validate._schema_lines(validate._schemas(True)["resources.json"], "resources.json", docs) == []
-    assert validate._schema_lines(validate._schemas(False)["resources.json"], "resources.json", docs) != []
+    assert validate._schema_lines(validate._schemas(False)["resources.json"], "resources.json", docs) == []
 
 
 def test_interface_through_extended_interface(tmp_path):

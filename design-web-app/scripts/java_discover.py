@@ -1117,7 +1117,7 @@ class JavaDiscovery:
                         rows.append({"column": name, "label": label, "key": keys[0], "_key_prop": args[0],
                                      "model_ids": [part, r["id"]],
                                      "evidence": _ev(self._first(c.get("evidence"), tev)),
-                                     "decided_by": "discovery-proposal"})
+                                     "decided_by": "discovery"})     # read from the page: no question
                     elif keys:
                         d["actions"].append({"label": label, "key": keys[0], "then": None,
                                              "model_ids": [part, r["id"]],

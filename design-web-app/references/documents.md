@@ -88,6 +88,8 @@ conversation with a screen program.
 | `stores[]` | the entities the service method and the routines it calls read or write: `{store (*model id* of the entity class), access, citations}` |
 | `program`, `conversation`, `paging` | absent: an operation with `call` has no program and no conversation (`call` and `conversation` are exclusive), and a list has no `paging` (it returns the whole collection, as the method does; paging is a later version). `endpoint` and `state_to` are page variant only |
 
+A page-variant resource's `key` may stay null once approved: a resource grouped by a service class (no record of its own), or an entity with no single id field (its `key_*` question, flagged when no answer names a field). A parameter's `from` may stay null once approved only for an operation listed in `not_available` (Approval, below) or for the web container's parameter (a web API type, e.g. `@Context UriInfo`) of an operation keeping its `endpoint`.
+
 `left_out[]` also holds the pages that are no form: `{page (*screen*: a page screen), reason, model_ids,
 evidence}`; an entry names a `page` or a `program`, never both. `messages[]` keep their shape: `program` is the web
 class whose action method shows the text.
@@ -620,6 +622,39 @@ applied by what its question is about (its document and path):
 | a job step (`/jobs/i/steps/j/run`) or data set (`/jobs/i/datasets/k/bind`) | `program:<name>`, `utility:repro`, `utility:sort`, `refused:<reason>`; `catalog`, `store:<store>` | the step's `run`, the data set's `bind` (another shape is refused) |
 | any other | only the proposal | the drafts as they are; another answer is refused with what to re-run (discover.py and the judgment, with the decision as input) |
 
+### Page variant (Java source)
+
+The questions of the page variant are applied by their id (the standing rules match ids too):
+
+| question | answer (other than the proposal) | applied |
+|---|---|---|
+| a discovery grouping (`merge_<form>`, `{pages, operations}`) | `{merge: true, name?, title?}`; `false` | the pages are one form in the draft already: accepted, the form stays (renamed or retitled when the answer says so); apart is refused (judge the pages again) |
+| a judgment grouping (`merge_<form>_<form>`, `{forms, pages, operations}`) | `{merge: true, name?, title?}`; `false` | merge: the named forms become one (the first one's place, the answer's name and title): web classes, pages, fields, lists, rules and navigation joined; one entry per operation (an entry of another form running the same operation becomes the kept one's, and the buttons and row actions naming it follow); `admin` when one was; every reference to a merged form follows (navigation, button targets, row actions, messages, `not_available`, the other questions' proposals). Forms are found by name when the answer is applied, so a judgment grouping overlapping a discovery one (a JSF page with a JSP page and its styled twin) gives one form per group, never two. Apart: the forms stay as drafted |
+| `admin_<form>` (`/forms/i/admin`) | `false` | the form's `admin` (v1 shows it either way) |
+| `left_out_<page>` (`/left_out/i`) | — | only the proposal: keeping the page as a form is refused (draft it again) |
+| `param_<operation>_<name>` (`.../call/params/k/from`) | `request.<n>`, `state.<n>`, `literal:<value>` | the parameter's source; the operation's `request[]` follows (one field per `request.<n>` source) |
+| `endpoint_*` | — | only the proposal (discovery and the judgment placed it) |
+| `kind_*`, `name_*`, `key_*`, `relation_*` (a table decision), `rule_*`, `message_*`, `application_name` | as above | as above |
+
+**Flagged questions with no proposal.** `close` accepts the proposal of every question no standing rule settled,
+null included; approval never makes up the value a null proposal leaves open, and does not refuse such a run:
+- `bean_*` (an EL root naming no class): nothing to apply; the page's elements stay without that binding.
+- `param_*` with a null proposal: the source stays null and the operation is listed in `not_available`
+  (`program` the called class, `commands` the called routine, `reason` naming the parameter and the question,
+  `forms` the forms running it): it stays in the API, answering `501` with `x-not-available`, until the review
+  gives the source. The web container's parameter (a web API type) of an operation keeping its own `endpoint` is
+  no request value: its source stays null and the operation runs as the endpoint is served.
+- `endpoint_*` with a null proposal: the entry it would have linked has no operation; once every answer is
+  applied, each page entry still without an operation is dropped (with the buttons and row actions running it),
+  and a `NOTE: <form>: <entries> dropped: ...` line names it and the questions left open for review.
+
+At approval the page operations are shaped as the map variant's step 2 (below), with these differences: reads
+are never merged (one operation per service method); an operation keeping its own `endpoint` keeps its name; any
+other is renamed to its kind only where that gives the plain route: a list or a create, or a read, update or
+delete whose request carries the resource's key (else it would be routed as an action anyway). Page entries and
+row actions are read from the page (`decided_by: discovery`); the forms, resources and operations are decided by
+their `name_*`, `merge_*` and `kind_*` questions.
+
 Every entry an answered question is about (the nearest object on its path that has `decided_by`; for a messages
 question each of its messages, for the access or the login question the login and every role's access) becomes `decided_by: review`.
 Answers are applied to the entries the questions point at in the drafts (resolved before any answer changes them).
@@ -720,6 +755,33 @@ At approval the operations get this shape (`approve.py`, after the answers):
   formatting and checks; `bytes` → string, `contentEncoding: base64`, `x-max-bytes`; dates), `x-field`, the
   `password_hash` column `writeOnly`, `x-primary-key`.
 
+### Page variant (Java source)
+
+An operation with `call` is routed as above, from its resource and kind, except that an operation keeping the
+application's own REST endpoint (`endpoint`) keeps its method and path as served (e.g. `GET /coffees`,
+`DELETE /coffees/{id}`): each `{name}` of that path is a path parameter, filled by the operation's plain values in
+order (`x-request-field`). What the client sends comes from the parameters: a `request.<n>` source is the value
+`<n>` (`x-request-field`, `x-field` the bean property the page binds), a `state.<n>` source is the value `<n>` the
+client kept from an earlier response (`x-state`; v1 has no authentication: the server trusts it); a `literal:`
+source is the server's (`x-server-values`), a null one is not sent. A `get` or `delete` takes them as query
+parameters; another method as a JSON body object of them, except an existing endpoint taking one object, whose
+body is that object's schema. Values are JSON values typed from the model, not texts: `int` → integer,
+`decimal`/`float` → number, `bool` → boolean, `text`/`char` → string, `date`/`time`/`timestamp` → string with
+their format.
+
+- **Response:** from `call.returns`: `void` → `204` without content; a neutral kind → its JSON type; an entity
+  class → `#/components/schemas/<resource>_record` (its columns); another class of the model → a schema named
+  after the class (`x-class`) whose properties are its getters (Java bean convention: `get`/`is`, no parameter,
+  not void; the superclasses' in the model too; `x-getter`), a class referring to itself by its own schema; a
+  collection → an array of the element's schema; a type the model does not describe (a library class) → any
+  value, named by `x-type` (never a `$ref` to nothing).
+- **Records:** the tables describe the existing schema: integers → `integer`, `decimal` and `double` →
+  `number`, `boolean`, `varchar`/`char` → string with `maxLength`, dates with their format.
+- **Metadata:** `x-call` `{unit, routine, interface?}`, `x-endpoint` (an existing endpoint), `x-state-to` (the
+  values the client keeps from the response), `x-forms`, `x-messages`, `x-stores`, `x-not-available` with `501`.
+  No `X-Session-Id` header (the page variant keeps no session on the server) and no `cursor` (a list returns the
+  whole collection). Errors: `400`, `500`, `default` (the error model above).
+
 ## Cross-checks (`validate.py`, after the schemas pass)
 
 1. Every document's `model.index_id` is the model's.
@@ -790,10 +852,11 @@ At approval the operations get this shape (`approve.py`, after the answers):
     of the model; no two operations call the same service method (`call.interface`, else `call.routine`); every
     `params[].type` and `returns.type` is a model type id (or a type the model states as a `ref`), a neutral kind, or
     `void`; every `params[].from` resolves (`request.<f>` in `request[]`, `state.<n>` set by some operation's
-    `state_to`; null in a draft only), and every request field is some parameter's source; `state_to` names are
+    `state_to`; null in a draft, and once approved only for an operation listed in `not_available` or for a web API
+    type's parameter of an operation with `endpoint`), and every request field is some parameter's source; `state_to` names are
     unique in the operation and each `from` is `returns` or a field of the returned type; `stores[]` stores are
-    units. A page resource's `store` and `record` are units and its `key` a field of the record (no table is
-    required: a resource grouped by service class has none). Every page form's `screens[]` are page screens, its
+    units. A page resource's `store` and `record` are units and its `key` a field of the record, or null (no table
+    is required: a resource grouped by service class has none, and no key). Every page form's `screens[]` are page screens, its
     field `binding`s resolve, its `actions[]` name an entry of the form and a `then` target a form; a page list's
     row actions name a column of the list (no input column, values or lines required). Every page screen of the
     model is in exactly one page form or in `left_out[]` as `page`, which must be a page screen. Not checked for the

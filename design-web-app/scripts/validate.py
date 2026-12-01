@@ -40,6 +40,9 @@ EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
 TERMINAL_KEY = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
 # the model's language-neutral type kinds (codemap's typeExpr `t`) a page-variant type ref may name: every kind but
 # `named`, `array` and `collection`, which a type ref resolves (the named type's id; the element type)
+# the web APIs' types (java_model.WEB_APIS): a parameter of one an existing endpoint takes is the web container's
+WEB_API_TYPES = tuple(f"library:{ns}.{api}." for ns in ("javax", "jakarta")
+                      for api in ("servlet", "faces", "ws.rs", "websocket"))
 NEUTRAL_KINDS = {"int", "decimal", "float", "bool", "char", "text", "date", "time", "timestamp", "record", "ref",
                  "function", "param", "unknown"}
 
@@ -727,12 +730,20 @@ class Cross:
             self.bad(cp, f"{ident} is already called by operation {called[ident]}: one operation per service method")
         called.setdefault(ident, ref)
         taken = set()
+        blocked = {x for n in self.d["resources.json"]["not_available"] for x in n["operations"]}
         for k, prm in enumerate(c["params"]):
             pp = f"{cp}/params/{k}"
             self.type_ref(pp + "/type", prm["type"])
             src = prm["from"]
             if src is None:
-                continue        # a draft's unresolved parameter (its param_* question); the schema refuses it after
+                # a draft's unresolved parameter (its param_* question); once approved, only an operation listed in
+                # not_available (approve.py: no rule gave it a source) or the web container's parameter of an
+                # existing endpoint (a web API type, e.g. @Context UriInfo: no request value)
+                if not self.draft and ref not in blocked and not (
+                        o.get("endpoint") and prm["type"].startswith(WEB_API_TYPES)):
+                    self.bad(pp + "/from", f"no source for {prm['name']}: the operation is listed in no "
+                                           f"not_available entry")
+                continue
             kind, _, name = src.partition(".")
             if kind == "state":
                 if name not in states:

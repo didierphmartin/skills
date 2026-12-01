@@ -132,6 +132,59 @@ def test_null_source_in_a_draft_only(tmp_path):
     def change(d):
         _op(d)["call"]["params"][0]["from"] = None
     assert _problems(tmp_path, change, draft=True) == []
+    assert _problems(tmp_path / "final", change) == [
+        f"{OP}/call/params/0/from: no source for user: the operation is listed in no not_available entry"]
+
+
+def test_null_source_of_a_not_available_operation(tmp_path):
+    """approve.py lists an operation whose parameter no answer gave a source in not_available (never made up)."""
+    def change(d):
+        _op(d)["call"]["params"][0]["from"] = None
+        d["not_available"].append({"program": "cls:shop.OrderService", "commands": [_op(d)["call"]["routine"]],
+                                   "reason": "its parameter user has no source", "operations": ["orders.list"],
+                                   "forms": ["orders"], "model_ids": ["cls:shop.OrderService"],
+                                   "evidence": ["ev:000000000002"]})
+    assert _problems(tmp_path, change) == []
+
+
+def test_null_source_of_the_web_container(tmp_path):
+    """An existing endpoint's web API parameter (e.g. @Context UriInfo) is the container's: no source."""
+    model = tmp_path / "model"
+    shutil.copytree(JAVA_FIX / "design-min-model", model)
+    unit = model / "units" / "cls_shop.OrderResource.json"
+    u = json.loads(unit.read_text())
+    u["routines"][0]["signature"]["params"].append({"name": "uriInfo", "type": {
+        "t": "named", "ref": "library:javax.ws.rs.core.UriInfo", "source_type": "UriInfo"}})
+    unit.write_text(json.dumps(u))
+
+    def problems(where, change):
+        design = tmp_path / where
+        shutil.copytree(MIN, design)
+        d = json.loads((design / "resources.json").read_text())
+        change(d)
+        (design / "resources.json").write_text(json.dumps(d))
+        return validate.validate(design, validate.Model(model))
+
+    def change(d):
+        o = _op(d)
+        c = o["call"]
+        c["unit"], c["routine"] = "cls:shop.OrderResource", "cls:shop.OrderResource#all()"
+        del c["interface"]
+        o["endpoint"] = {"method": "GET", "path": "/orders"}
+        c["params"].append({"name": "uriInfo", "type": "library:javax.ws.rs.core.UriInfo", "from": None})
+    assert problems("design", change) == []
+
+    def change_plain(d):
+        change(d)
+        _op(d)["call"]["params"][-1]["type"] = "text"
+    assert problems("plain", change_plain) == [
+        f"{OP}/call/params/2/from: no source for uriInfo: the operation is listed in no not_available entry"]
+
+
+def test_service_class_resource_without_key(tmp_path):
+    def change(d):
+        d["resources"][0]["key"] = None
+    assert _problems(tmp_path, change) == []
 
 
 def test_type_not_of_the_model(tmp_path):

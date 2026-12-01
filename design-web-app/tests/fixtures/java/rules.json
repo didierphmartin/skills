@@ -1,0 +1,29 @@
+{
+ "_why": "Node 3's standing rules for a Java source (design spec §7), the single source wf 9's policy copies. Each rule: the question ids it matches (an id equal to `match` or starting with it), `when` (any: always; proposal: the proposal is not null; null: the proposal is null; field: the proposal names a field), and `do` (accept: answer true; app_name: answer the app_name setting as a JSON text; open: do not answer, close keeps the proposal and flags it). The first rule that matches a question and whose `when` holds answers it; Z matches every id.",
+ "source": "java",
+ "rules": [
+  {"id": "N1", "match": ["application_name"], "when": "any", "do": "app_name",
+   "text": "application_name → the `app_name` setting, exactly as typed, as a JSON text"},
+  {"id": "N2", "match": ["name_resource_", "name_form_"], "when": "any", "do": "accept",
+   "text": "accept, unless the proposed name is a class or page file name (like \"trade_app_jsf\", \"register_jsp\"): then answer a lower-case name of what the records or the page are, from the question's text; letters, digits and _ only"},
+  {"id": "G1", "match": ["merge_"], "when": "any", "do": "accept",
+   "text": "accept (pages calling the same operations are one form)"},
+  {"id": "J1", "match": ["left_out_"], "when": "any", "do": "accept",
+   "text": "accept (pages that reach no operation and no form are left out)"},
+  {"id": "J2", "match": ["kind_"], "when": "any", "do": "accept", "text": "accept"},
+  {"id": "J3", "match": ["param_"], "when": "proposal", "do": "accept",
+   "text": "with a proposal: accept; null: do not answer (it is flagged)"},
+  {"id": "J4", "match": ["relation_"], "when": "any", "do": "accept", "text": "accept"},
+  {"id": "J5", "match": ["admin_"], "when": "any", "do": "accept",
+   "text": "accept (marked admin; shown in v1)"},
+  {"id": "R1", "match": ["rule_"], "when": "any", "do": "accept",
+   "text": "accept: a check the client cannot express stays the server's; its message comes back as returned"},
+  {"id": "R2", "match": ["message_"], "when": "any", "do": "accept", "text": "accept"},
+  {"id": "D3", "match": ["key_"], "when": "field", "do": "accept",
+   "text": "accept when the proposal names a field; when the proposal is null, do not answer (it is flagged)"},
+  {"id": "E1", "match": ["endpoint_"], "when": "proposal", "do": "accept",
+   "text": "with a proposal: accept; null: do not answer (it is flagged)"},
+  {"id": "Z", "match": [""], "when": "any", "do": "open",
+   "text": "anything else (bean_* included), or a proposal that is null → do not answer (it is flagged)"}
+ ]
+}
