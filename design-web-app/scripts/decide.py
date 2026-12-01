@@ -56,7 +56,7 @@ def cmd_answer(a) -> int:
     try:
         value = json.loads(a.answer)
     except ValueError:
-        print(f"ANSWER_REFUSED: {a.id}: --answer is not JSON (a text needs quotes: '\"CardDemo\"')")
+        print(f"ANSWER_REFUSED: {a.id}: --answer is not JSON (a text needs quotes: '\"My application\"')")
         return 1
     q = next((q for q in doc["questions"] if q.get("id") == a.id), None)
     if q is None:
