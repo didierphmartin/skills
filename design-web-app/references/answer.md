@@ -119,16 +119,24 @@ that target inside its lines.
 
 ## The answer for a web class (Java source, page variant)
 
-On a Java model (`next.py` prints `"variant": "page"`) a bundle is one **web class**: its source (`source`) and that
-of the web classes it hands requests to that have no bundle of their own (`delegates`, e.g. a front controller's
-action class), the evidence ids of those units with their lines, its routines with the service routines each reaches
-and the operation running each (`routines`), the page forms using it (`pages`: the draft form, its page screens,
-`owned` and `owner`), the operations it reaches and its messages (`drafts`), the questions its answer must settle
-(`questions`), those it may settle (`optional`), the others about it (`for_review`), and `answer_template`
-(`templates/java_answer.json` filled for the class). A **front controller** (a servlet page forms post to,
+On a Java model (`next.py` prints `"variant": "page"`) a bundle is one **web class**, kept small because node 3
+judges every bundle of an application in one conversation: its source (`source`, the export's parts `{lines, text}`,
+documentation comments blanked line for line) and that of the web classes it hands requests to that have no bundle
+of their own (`delegates`, e.g. a front controller's action class); its routines (`routines`: `{id, lines,
+evidence, calls}`, `calls` the service routines the routine calls itself, each `[routine or interface id, opRef]`);
+the page forms using it (`pages`: every one by reference — `form`, `owner`, `owned`, `screens`, `inputs`,
+`entries` — and the owned ones with their `title`, `fields` `[name, element, label, input]`, `lists`, `actions`
+and the page `elements` as the model states them); the operations it reaches (`operations`: `{operation, kind,
+call, params [[name, from]], returns, state_to?, endpoint?}`) and its messages (`messages`); the questions its answer
+must settle (`questions`), those it may settle (`optional`: `names` `{form}`, `params` `{operation, param,
+proposal}`, `shows` `{page}`), the ids of the others about it (`for_review`), and `answer_template`
+(`templates/java_answer.json`: the keys that apply, empty). A **front controller** (a servlet page forms post to,
 `front_controller: true`) also shows the parameter values the forms posting to it send (`action_values`) and the
-page forms whose target the page does not state (`candidates`: a form with no action posts to the URL its page was
-reached at). Front controllers come first, then the other web classes in model order.
+page forms whose target the page does not state (`candidates`: question, page, its draft form and the page form's
+`element`; a form with no action posts to the URL its page was reached at). A class asked which REST endpoints it
+calls sees the application's (`served_endpoints`: `[method path, opRef]`). Evidence: cite a routine's `evidence`
+(or any ev id of the model naming the lines). Front controllers come first, then the other web classes in model
+order.
 
 **Ownership.** A page form's form-level answers (`names`, `merges`) belong to the web class whose action methods its
 commands and forms call most (ties: the class bound by most of its fields, then the first in model order); every

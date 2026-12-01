@@ -213,6 +213,9 @@ def test_cafe_commands_run_existing_endpoints(tmp_path, capsys):
     ops = {f"{r['name']}.{o['name']}": o for r in d["resources.json"]["resources"] for o in r["operations"]}
     assert ops["coffees.delete_coffee"]["endpoint"] == {"method": "DELETE", "path": "/coffees/{id}"}
     assert f["lists"][0]["actions"][0]["entry"] == "delete_coffee"
+    # one form: "data no other form uses" says nothing, so it is no admin proposal
+    assert not any(g.get("admin") for g in d["screens.json"]["forms"])
+    assert not [q for q in d["decisions.json"]["questions"] if q["id"].startswith("admin_")]
 
 
 def test_placed_answers_survive_the_form_pass(tmp_path, capsys):
@@ -228,3 +231,22 @@ def test_placed_answers_survive_the_form_pass(tmp_path, capsys):
     texts = [m["text"] for m in d["resources.json"]["messages"]]
     assert texts.count("Could not find account") == 1, "placed again, not twice"
     assert "messages_trade_app_jsf" not in {q["id"] for q in d["decisions.json"]["questions"]}
+
+
+BUNDLE_MAX = 60_000     # compact JSON bytes: node 3 judges every bundle of an application in one conversation
+
+
+@pytest.mark.parametrize("key", ["dt7", "pbw", "cafe"])
+def test_bundle_size(key, tmp_path, capsys):
+    model, app = APPS[key]
+    design = discovered(model, tmp_path)
+    sizes = {}
+    while True:
+        b = bundle(model, design, capsys)
+        if b["status"] == "ALL_DONE":
+            break
+        cls = b["program"].rsplit(".", 1)[-1]
+        sizes[cls] = len(json.dumps(b, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+        code, out = place(model, design, answer(app, cls), tmp_path, capsys)
+        assert code == 0, out
+    assert sizes and all(n <= BUNDLE_MAX for n in sizes.values()), sizes

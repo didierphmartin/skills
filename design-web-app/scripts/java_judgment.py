@@ -40,6 +40,11 @@ ANSWER_KEYS = {"_why", "program", "names", "rules", "messages", "state", "params
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
 SOURCE = re.compile(r"^(request|state)\.[a-z][a-z0-9_]*$|^literal:")
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+ACCESSOR = re.compile(r"^(get|set|is)[A-Z]")
+# what a bundle shows of a page screen: its elements, without citations or model internals
+SCREEN_KEYS = ("id", "path", "title", "beans", "name", "class", "forms", "to", "method", "params", "fields",
+               "component", "binding", "text", "label", "required", "checks", "validator", "value", "options",
+               "commands", "action", "outputs", "tables", "var", "columns", "header", "links", "messages")
 _PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "java_answer.json"
 _ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "'": "'", "\\": "\\"}
@@ -300,65 +305,100 @@ class JavaBundles:
 
     # -------------------------------------------------------------------------------- the bundle
     def bundle(self, p):
+        """The bundle of web class p, kept small (node 3 judges every bundle of an application in one
+        conversation): the source of the class and of its delegates, its routines (with their evidence id and the
+        operations their service calls run), its owned pages' elements, the other forms using it by reference, the
+        operations it reaches projected to what an answer names, and its questions."""
         u = self.ex.units[p]
         mine, may, review = self.questions_for(p)
-        calls = []
+        refs = self.op_refs()
+        routines = []
+        for uid in self.units_of(p):
+            for r in self.ex.units[uid].get("routines") or []:
+                sc = self.jm.service_calls(r["id"])
+                if not sc and (r.get("kind") == "constructor" or ACCESSOR.match(r.get("name") or "")):
+                    continue
+                # the service calls the routine makes itself (those of the web routines it calls are theirs)
+                routines.append({"id": r["id"], "lines": r.get("lines"), "evidence": (r.get("evidence") or [None])[0],
+                                 "calls": [[c["interface"] or c["routine"], refs.get(c["interface"])
+                                            or refs.get(c["routine"])] for c in sc if c["via"][-1] == r["id"]]})
+        forms = self.forms_of(p)
+        pages = []
+        for f, owned in forms:
+            page = {"form": f["name"], "owned": owned, "owner": self.owner(f), "screens": f["screens"],
+                    "inputs": [x["name"] for x in f["fields"] if x["input"]],
+                    "entries": {e["name"]: e["operation"] for e in f["entries"]}}
+            if owned:
+                page.update({"title": f["title"], "kind": f["kind"],
+                             "fields": [[x["name"], x["element"], x["label"], x["input"]] for x in f["fields"]],
+                             "lists": [{"name": lst["name"], "columns": [c["name"] for c in lst["columns"]]}
+                                       for lst in f["lists"]],
+                             "actions": [[a["label"], a["entry"]] for a in f["actions"]],
+                             "elements": [lean(dict(self.ex.screens[sid], id=sid), SCREEN_KEYS)
+                                          for sid in f["screens"]]})
+            pages.append(page)
+        candidates = []
+        for q, role in may:
+            if role == "targets":
+                sid, n = self.candidate(q)
+                pf = self.page_form(sid, n) or {}
+                candidates.append({"question": q["id"], "page": sid, "form": n,
+                                   "draft_form": next((f["name"] for f in self.d.S["forms"] if sid in f["screens"]),
+                                                      None),
+                                   "element": lean(pf, ("screen", "id", "method", "params", "fields", "commands",
+                                                        "name", "component", "label"))})
+        delegates = [{"unit": x, "file": self.ex.units[x].get("file"), "lines": self.ex.units[x].get("lines"),
+                      "source": source_parts(self.ex, x)} for x in self.delegates(p)]
+        ops = []
+        for ref, o in self.ops_reached(p):
+            c = o["call"]
+            op = {"operation": ref, "kind": o["kind"], "call": c.get("interface") or c["routine"],
+                  "params": [[x["name"], x["from"]] for x in c["params"]],
+                  "returns": c["returns"]["type"] + ("[]" if c["returns"]["collection"] else "")}
+            for k in ("state_to", "endpoint"):
+                if o.get(k):
+                    op[k] = o[k]
+            ops.append(op)
+        return {
+            "status": "BUNDLE", "variant": "page", "program": p, "file": u.get("file"), "lines": u.get("lines"),
+            "contract": "references/answer.md (The answer for a web class)",
+            "front_controller": self.is_fc(p),
+            "source": source_parts(self.ex, p),
+            "delegates": delegates,
+            "routines": routines,
+            "pages": pages,
+            "candidates": candidates,
+            "action_values": sorted(self.action_values(p)) if self.is_fc(p) else [],
+            "served_endpoints": [[f"{e['method']} {e['path']}", refs.get(e["routine"])] for e in self.jm.endpoints()]
+            if any(role == "endpoints" for _, role in mine) else [],
+            "operations": ops,
+            "messages": [{"id": m["id"], "text": m["text"], "program": m["program"], "operations": m["operations"],
+                          "forms": m["forms"], "decided_by": m["decided_by"]}
+                         for m in self.d.R["messages"] if m["program"] in self.units_of(p)],
+            "questions": [{"id": q["id"], "settles": role, "question": q["question"], "proposal": q["proposal"]}
+                          for q, role in mine],
+            "optional": [self.optional(q, role) for q, role in may if role != "targets"],
+            "for_review": [q["id"] for q in review],
+            "answer_template": self.template(p, mine, may, forms),
+        }
+
+    def op_refs(self):
         refs = {}
         for _, o in self.d.ops():
             if "call" in o:
                 refs.setdefault(o["call"]["routine"], self.d.ref(o))
                 if o["call"].get("interface"):
                     refs.setdefault(o["call"]["interface"], self.d.ref(o))
-        routines = []
-        for uid in self.units_of(p):
-            for r in self.ex.units[uid].get("routines") or []:
-                sc = self.jm.service_calls(r["id"])
-                if r.get("kind") == "constructor" and not sc:
-                    continue
-                routines.append({"id": r["id"], "lines": r.get("lines"), "calls": [
-                    {"routine": c["routine"], "interface": c["interface"], "line": c["line"],
-                     "operation": refs.get(c["interface"]) or refs.get(c["routine"])} for c in sc]})
-        forms = self.forms_of(p)
-        pages = []
-        for f, owned in forms:
-            pages.append({"form": f["name"], "owned": owned, "owner": self.owner(f), "draft": f,
-                          "screens": [{"id": sid, **{k: v for k, v in self.ex.screens[sid].items()
-                                                     if k in ("path", "title", "beans", "forms", "outputs", "tables",
-                                                              "links")}} for sid in f["screens"]]})
-        candidates = []
-        for q, role in may:
-            if role == "targets":
-                sid, n = self.candidate(q)
-                candidates.append({"question": q["id"], "page": sid, "form": n, "page_form": self.page_form(sid, n),
-                                   "draft_form": next((f["name"] for f in self.d.S["forms"] if sid in f["screens"]),
-                                                      None)})
-        delegates = [{"unit": x, "file": self.ex.units[x].get("file"), "lines": self.ex.units[x].get("lines"),
-                      "source": self.ex.source(x)} for x in self.delegates(p)]
-        evidence = {}
-        for x in self.units_of(p):
-            evidence.update(self.d.evidence_of(x))
-        out = {
-            "status": "BUNDLE", "variant": "page", "program": p, "name": u.get("name"), "file": u.get("file"),
-            "lines": u.get("lines"), "contract": "references/answer.md (The answer for a web class)",
-            "front_controller": self.is_fc(p),
-            "source": self.ex.source(p),
-            "delegates": delegates,
-            "evidence": evidence,
-            "routines": routines,
-            "pages": pages,
-            "candidates": candidates,
-            "action_values": sorted(self.action_values(p)) if self.is_fc(p) else [],
-            "served_endpoints": [{"routine": e["routine"], "method": e["method"], "path": e["path"],
-                                  "operation": refs.get(e["routine"])} for e in self.jm.endpoints()]
-            if any(role == "endpoints" for _, role in mine) else [],
-            "drafts": {"operations": [{"operation": ref, **o} for ref, o in self.ops_reached(p)],
-                       "messages": [m for m in self.d.R["messages"] if m["program"] in self.units_of(p)]},
-            "questions": [dict(q, settles=role) for q, role in mine],
-            "optional": [dict(q, settles=role) for q, role in may],
-            "for_review": review,
-            "answer_template": self.template(p, mine, may, forms),
-        }
-        return out
+        return refs
+
+    def optional(self, q, role):
+        """A question the answer may settle, as much of it as the answer names."""
+        if role == "names":
+            return {"id": q["id"], "settles": role, "form": self.d.target(q)["name"]}
+        if role == "params":
+            return {"id": q["id"], "settles": role, "operation": self.d.ref(self.d.target_op(q)),
+                    "param": self.d.target_param(q)["name"], "proposal": q["proposal"]}
+        return {"id": q["id"], "settles": role, "page": q["model_ids"][0]}
 
     def page_form(self, sid, n):
         """The n-th form with a target of a page (its folded parts included, in the discovery's order)."""
@@ -400,30 +440,13 @@ class JavaBundles:
         return out
 
     def template(self, p, mine, may, forms):
-        """templates/java_answer.json filled for p: its owned forms' names, its drafted messages, the parameter
-        questions it may settle, and for a front controller the action values, candidates and pages; the keys that
-        do not apply to p are left out."""
+        """templates/java_answer.json for p: the keys that apply to p, empty (the bundle's `optional`, `candidates`
+        and `messages` list what they may hold), the action values of a front controller and the routines an
+        endpoint question asks about prefilled."""
         a = json.loads(TEMPLATE.read_text(encoding="utf-8"))
         a["program"] = p
-        owned = {f["name"]: f for f, o in forms if o}
-        a["names"] = [{"form": f["name"], "name": f["name"], "title": f["title"],
-                       "labels": {x["name"]: x["label"] for x in f["fields"]}, "evidence": []}
-                      for q, role in may if role == "names" for f in [self.d.target(q)] if f["name"] in owned]
-        a["messages"] = [{"text": m["text"], "lines": {"unit": m["program"], "from": 0, "to": 0},
-                          "condition": "<when the class shows it>", "operations": m["operations"],
-                          "forms": m["forms"], "evidence": m["evidence"]}
-                         for m in self.d.R["messages"] if m["program"] in self.units_of(p)
-                         and m.get("decided_by") == "discovery-proposal"]
-        a["params"] = [{"operation": self.d.ref(self.d.target_op(q)), "param": self.d.target_param(q)["name"],
-                        "from": q.get("proposal"), "evidence": []} for q, role in may if role == "params"]
         if self.is_fc(p):
             a["actions"] = [{"value": v, "calls": [], "evidence": []} for v in sorted(self.action_values(p))]
-            a["targets"] = [{"question": q["id"], "evidence": []} for q, role in may if role == "targets"]
-            pages = {}
-            for q, role in may:
-                if role == "shows":
-                    pages.setdefault(q["model_ids"][0], []).append(q["id"])
-            a["shows"] = [{"page": sid, "calls": [], "questions": ids, "evidence": []} for sid, ids in pages.items()]
         else:
             for k in ("actions", "targets", "shows"):
                 del a[k]
@@ -433,6 +456,31 @@ class JavaBundles:
         else:
             del a["endpoints"]
         return a
+
+
+_DOC_COMMENT = re.compile(r"/\*\*.*?\*/", re.S)
+
+
+def source_parts(ex, unit):
+    """The unit's source as the export's items give it, [{lines: [first, last], text}], its documentation
+    comments (/** ... */) blanked line for line, so every line keeps its number."""
+    return [{"lines": x.get("lines"), "text": _DOC_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"),
+                                                                x.get("text") or "")} for x in ex.source(unit)]
+
+
+def lean(node, keys):
+    """A copy of node keeping only the given keys (at every depth) and dropping empty values."""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if k in keys:
+                v = lean(v, keys)
+                if v not in (None, [], {}, ""):
+                    out[k] = v
+        return out
+    if isinstance(node, list):
+        return [lean(x, keys) for x in node]
+    return node
 
 
 def judgment_tokens(path):

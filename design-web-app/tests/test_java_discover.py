@@ -72,6 +72,25 @@ def test_cafe_existing_endpoints(tmp_path):
     assert http and all(q["proposal"] is None for q in http)
 
 
+def test_single_form_is_no_admin(tmp_path):
+    """An admin proposal needs another form: with one form, "changes data no other form's operation uses" is
+    vacuous (cafe, once its HTTP calls are linked to the endpoints they reach)."""
+    ex = discover.Export(CAFE)
+    jd = java_discover.JavaDiscovery(ex, tmp_path / "design")
+    docs = jd.run()
+    ops = {o["call"]["routine"].rsplit("#", 1)[1]: o["call"]["routine"] for _, o in _ops(docs)}
+    for q in [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("endpoint_cafe_")]:
+        rid = q["model_ids"][0]
+        name = rid.rsplit("#", 1)[1]
+        jd.linked[("routine", rid)] = [ops[x] for x in ops if x.split("(")[0].lower().startswith(
+            {"getAllCoffees()": "getall", "addCoffee()": "create", "removeCoffee(String)": "delete"}.get(name, "-"))]
+    jd.form_pass(docs)
+    forms = docs["screens.json"]["forms"]
+    assert len(forms) == 1 and forms[0]["entries"] and all(e["operation"] for e in forms[0]["entries"])
+    assert not forms[0].get("admin")
+    assert not [q for q in docs["decisions.json"]["questions"] if q["id"].startswith("admin_")]
+
+
 def test_entities_from_jpa(tmp_path):
     docs = _run(DT7, tmp_path)
     ents = {e["table"]: e for e in docs["entities.json"]["entities"]}

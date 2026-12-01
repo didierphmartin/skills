@@ -1256,8 +1256,10 @@ class JavaDiscovery:
                 if e["operation"] and f["kind"] == "form":
                     others.setdefault(e["operation"], set()).add(f["name"])
         access = {ref: self._accesses(o) for ref, o in refs.values()}
+        # an admin proposal compares a form with the others: with no other form it would say nothing
+        several = sum(1 for f in out if f["kind"] == "form") > 1
         for i, (f, (name, lead, pages)) in enumerate(zip(out, forms)):
-            if f["kind"] == "form":
+            if f["kind"] == "form" and several:
                 why = self._admin(f, pages, access, others)
                 if why:
                     f["admin"] = True
