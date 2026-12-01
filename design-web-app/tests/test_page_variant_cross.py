@@ -163,6 +163,42 @@ def test_state_to_field_not_of_the_returned_type(tmp_path):
         f"{OP}/state_to/0/from: cls:shop.OrderBean#status is not a field of the returned type cls:shop.Order"]
 
 
+def test_call_unit_not_a_unit(tmp_path):
+    def change(d):
+        _op(d)["call"]["unit"] = "cls:shop.Gone"
+    assert _problems(tmp_path, change) == [
+        f"{OP}/call/unit: cls:shop.Gone is not a unit of the model",
+        f"{OP}/call/routine: cls:shop.OrderService#findOrders(String,String) is not a routine of cls:shop.Gone"]
+
+
+def test_duplicate_state_to_name(tmp_path):
+    def change(d):
+        _op(d)["state_to"].append({"name": "user", "from": "returns"})
+    assert _problems(tmp_path, change) == [
+        f"{OP}/state_to/1/name: duplicate state value user in operation orders.list"]
+
+
+def test_page_resource_store_not_a_unit(tmp_path):
+    def change(d):
+        d["resources"][0]["store"] = "cls:shop.Gone"
+    assert _problems(tmp_path, change) == ["resources.json/resources/0/store: cls:shop.Gone is not a unit of the model"]
+
+
+def test_page_resource_record_not_a_unit(tmp_path):
+    def change(d):
+        d["resources"][0]["record"] = "cls:shop.Gone"
+    assert _problems(tmp_path, change) == [
+        "resources.json/resources/0/record: cls:shop.Gone is not a unit of the model",
+        "resources.json/resources/0/key: cls:shop.Order#id is not a field of cls:shop.Gone"]
+
+
+def test_page_entity_record_not_a_unit(tmp_path):
+    def change(d):
+        d["entities"][0]["record"] = "cls:shop.Gone"
+    assert _problems(tmp_path, change, doc="entities.json") == [
+        "entities.json/entities/0/record: cls:shop.Gone is not a unit of the model"]
+
+
 def test_page_store_is_a_unit(tmp_path):
     def change(d):
         _op(d)["stores"][0]["store"] = "cls:shop.Gone"
@@ -226,7 +262,9 @@ def test_page_entry_operation_null_in_a_draft_only(tmp_path):
 def test_page_entry_operation_null_refused_when_final(tmp_path):
     def change(d):
         d["forms"][0]["entries"][0]["operation"] = None
-    assert _problems(tmp_path, change, doc="screens.json")      # the schema refuses it before the cross-checks
+    # the final schema refuses it, before the cross-checks (which skip a null page entry)
+    assert _problems(tmp_path, change, doc="screens.json") == [
+        "screens.json/forms/0/entries/0/operation: null is not of type string"]
 
 
 def test_variants_do_not_mix():
@@ -242,10 +280,73 @@ def test_variants_do_not_mix():
 def test_page_action_names_an_entry(tmp_path):
     def change(d):
         d["forms"][0]["actions"][0]["entry"] = "lost"
+    assert _problems(tmp_path, change, doc="screens.json") == [
+        "screens.json/forms/0/actions/0/entry: no entry named lost in form orders"]
+
+
+def test_page_action_then_names_a_form(tmp_path):
+    def change(d):
         d["forms"][0]["actions"][0]["then"] = {"does": "navigate", "target": "nowhere"}
     assert _problems(tmp_path, change, doc="screens.json") == [
-        "screens.json/forms/0/actions/0/entry: no entry named lost in form orders",
         "screens.json/forms/0/actions/0/then/target: no form named nowhere"]
+
+
+def test_page_action_then_to_a_form(tmp_path):
+    def change(d):
+        d["forms"][0]["actions"][0]["then"] = {"does": "navigate", "target": "orders"}
+    assert _problems(tmp_path, change, doc="screens.json") == []
+
+
+def test_page_form_unknown_resource(tmp_path):
+    def change(d):
+        d["forms"][0]["resource"] = "nope"
+    assert _problems(tmp_path, change, doc="screens.json") == ["screens.json/forms/0/resource: no resource named nope"]
+
+
+def test_page_field_binding_unresolved(tmp_path):
+    def change(d):
+        d["forms"][0]["fields"][0]["binding"] = "cls:shop.OrderBean#gone"
+    assert _problems(tmp_path, change, doc="screens.json") == [
+        "screens.json/forms/0/fields/0/binding: unknown model id cls:shop.OrderBean#gone"]
+
+
+# ---- page list row actions: a command in a column of the row
+
+LA = "screens.json/forms/0/lists/0/actions/0"
+
+
+def _row_action(**change):
+    def edit(d):
+        d["forms"][0]["lists"][0]["actions"] = [dict({
+            "column": "status", "label": "Open", "form": "orders", "entry": "list", "key_from": "id",
+            "model_ids": ["screen:/orders.xhtml"], "evidence": ["ev:000000000004"], "decided_by": "discovery"},
+            **change)]
+    return edit
+
+
+def test_page_row_action_valid(tmp_path):
+    assert _problems(tmp_path, _row_action(), doc="screens.json") == []
+
+
+def test_page_row_action_column(tmp_path):
+    assert _problems(tmp_path, _row_action(column="nope"), doc="screens.json") == [
+        f"{LA}/column: nope is no column of the list orders"]
+
+
+def test_page_row_action_key_from(tmp_path):
+    assert _problems(tmp_path, _row_action(key_from="status"), doc="screens.json") == [
+        f"{LA}/key_from: status is no other column of the list orders"]
+
+
+def test_page_row_action_entry(tmp_path):
+    assert _problems(tmp_path, _row_action(entry="nope"), doc="screens.json") == [
+        f"{LA}/entry: no entry named nope in form orders"]
+
+
+def test_page_row_action_fill(tmp_path):
+    assert _problems(tmp_path, _row_action(fill=[{"column": "id", "field": "nope"}]), doc="screens.json") == [
+        f"{LA}/fill/0/column: id is no other column of the list orders",
+        f"{LA}/fill/0/field: nope is no input field of form orders"]
 
 
 # ---- the three applications

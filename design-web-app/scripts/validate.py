@@ -1014,9 +1014,7 @@ class Cross:
                 ep = f"{fp}/entries/{j}/operation"
                 if e["operation"] is None and page:
                     # a page entry judgment links to its operation (a form posting to a front controller, a call
-                    # through an HTTP client): null in a draft only
-                    if not self.draft:
-                        self.bad(ep, f"entry {e['name']} names no operation (null in a draft only)")
+                    # through an HTTP client): null in a draft only, which the final schema enforces
                     continue
                 self.offering.setdefault(e["operation"], []).append(f)
                 if e["operation"] not in self.ops:
