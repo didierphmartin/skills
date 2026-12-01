@@ -250,3 +250,54 @@ def test_bundle_size(key, tmp_path, capsys):
         code, out = place(model, design, answer(app, cls), tmp_path, capsys)
         assert code == 0, out
     assert sizes and all(n <= BUNDLE_MAX for n in sizes.values()), sizes
+
+
+def _cited(a):
+    """(facts, line ranges) a reference answer names: model ids, evidence ids, pages, opRefs, forms, question ids,
+    action values, parameter names, endpoints."""
+    facts = set()
+
+    def walk(node, key=None):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k != "_why":
+                    walk(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, key)
+        elif isinstance(node, str):
+            if node.startswith(("cls:", "ev:", "screen:")):
+                facts.add(node)
+            elif key in ("operation", "operations", "form", "forms", "question", "questions", "value", "param"):
+                facts.add(node)
+    walk(a)
+    for e in a.get("endpoints") or []:
+        if e.get("method"):
+            facts.add(f"{e['method']} {e['path']}")
+    ranges = [x["lines"] for k in ("rules", "messages", "merges") for x in a.get(k) or []]
+    return facts, ranges
+
+
+@pytest.mark.parametrize("key", ["dt7", "pbw", "cafe"])
+def test_answers_derivable_from_bundle(key, tmp_path, capsys):
+    """node 3 answers from the bundle only: every fact a reference answer names is in the bundle next.py printed
+    for that class at that point, every cited line range inside a source part the bundle shows."""
+    model, app = APPS[key]
+    design = discovered(model, tmp_path)
+    missing = []
+    while True:
+        b = bundle(model, design, capsys)
+        if b["status"] == "ALL_DONE":
+            break
+        cls = b["program"].rsplit(".", 1)[-1]
+        a = answer(app, cls)
+        text = json.dumps(b, ensure_ascii=False)
+        facts, ranges = _cited(a)
+        missing += [f"{cls}: {x}" for x in sorted(facts) if json.dumps(x, ensure_ascii=False) not in text]
+        parts = {b["program"]: b["source"], **{d["unit"]: d["source"] for d in b["delegates"]}}
+        for ln in ranges:
+            if not any(p["lines"][0] <= ln["from"] <= ln["to"] <= p["lines"][1] for p in parts.get(ln["unit"], [])):
+                missing.append(f"{cls}: lines {ln}")
+        code, out = place(model, design, a, tmp_path, capsys)
+        assert code == 0, out
+    assert not missing, "\n".join(missing)

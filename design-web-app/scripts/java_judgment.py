@@ -40,6 +40,10 @@ ANSWER_KEYS = {"_why", "program", "names", "rules", "messages", "state", "params
 RULE_KINDS = ["required", "length", "numeric", "decimal", "date", "in", "range", "pattern", "custom"]
 SOURCE = re.compile(r"^(request|state)\.[a-z][a-z0-9_]*$|^literal:")
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+# a call whose text goes to a log, not to a page
+LOGGING = ("library:java.util.logging.", "library:org.slf4j.", "library:org.apache.log4j.",
+           "library:org.apache.logging.", "library:java.io.PrintStream")
+HELPER_LINES = 10
 ACCESSOR = re.compile(r"^(get|set|is)[A-Z]")
 # what a bundle shows of a page screen: its elements, without citations or model internals
 SCREEN_KEYS = ("id", "path", "title", "beans", "name", "class", "forms", "to", "method", "params", "fields",
@@ -312,16 +316,25 @@ class JavaBundles:
         u = self.ex.units[p]
         mine, may, review = self.questions_for(p)
         refs = self.op_refs()
+        asked = {q["model_ids"][0] for q, role in mine if role == "endpoints"}
         routines = []
         for uid in self.units_of(p):
             for r in self.ex.units[uid].get("routines") or []:
                 sc = self.jm.service_calls(r["id"])
-                if not sc and (r.get("kind") == "constructor" or ACCESSOR.match(r.get("name") or "")):
+                # a plain accessor or constructor (it calls nothing) says nothing an answer needs
+                if not r.get("calls") and (r.get("kind") == "constructor" or ACCESSOR.match(r.get("name") or "")) \
+                        and r["id"] not in asked:
                     continue
-                # the service calls the routine makes itself (those of the web routines it calls are theirs)
-                routines.append({"id": r["id"], "lines": r.get("lines"), "evidence": (r.get("evidence") or [None])[0],
-                                 "calls": [[c["interface"] or c["routine"], refs.get(c["interface"])
-                                            or refs.get(c["routine"])] for c in sc if c["via"][-1] == r["id"]]})
+                # the service calls the routine makes itself (those of the web routines it calls are theirs), each
+                # [routine or interface id, opRef, line, ev id]; the calls passing a text: [line, ev id]
+                own = [c for c in sc if c["via"][-1] == r["id"]]
+                routines.append({
+                    "id": r["id"], "lines": r.get("lines"), "evidence": (r.get("evidence") or [None])[0],
+                    "calls": [[c["interface"] or c["routine"], refs.get(c["interface"]) or refs.get(c["routine"]),
+                               c["line"], (c["evidence"] or [None])[0]] for c in own],
+                    "texts": [[c["line"], c["evidence"][0]] for c in r.get("calls") or []
+                              if '"' in (c.get("expr") or "") and c.get("evidence") and isinstance(c.get("line"), int)
+                              and not (c.get("target") or "").startswith(LOGGING)]})
         forms = self.forms_of(p)
         pages = []
         for f, owned in forms:
@@ -345,8 +358,8 @@ class JavaBundles:
                 candidates.append({"question": q["id"], "page": sid, "form": n,
                                    "draft_form": next((f["name"] for f in self.d.S["forms"] if sid in f["screens"]),
                                                       None),
-                                   "element": lean(pf, ("screen", "id", "method", "params", "fields", "commands",
-                                                        "name", "component", "label"))})
+                                   "element": lean(pf, ("screen", "method", "params", "fields", "commands", "id",
+                                                        "label"))})
         delegates = [{"unit": x, "file": self.ex.units[x].get("file"), "lines": self.ex.units[x].get("lines"),
                       "source": source_parts(self.ex, x)} for x in self.delegates(p)]
         ops = []
@@ -363,15 +376,19 @@ class JavaBundles:
             "status": "BUNDLE", "variant": "page", "program": p, "file": u.get("file"), "lines": u.get("lines"),
             "contract": "references/answer.md (The answer for a web class)",
             "front_controller": self.is_fc(p),
+            "evidence": list(u.get("evidence") or []),
             "source": source_parts(self.ex, p),
             "delegates": delegates,
             "routines": routines,
+            "helpers": self.helpers(p),
             "pages": pages,
+            **dict(zip(("related_forms", "related_routines"), self.related_forms(p, forms))),
             "candidates": candidates,
             "action_values": sorted(self.action_values(p)) if self.is_fc(p) else [],
             "served_endpoints": [[f"{e['method']} {e['path']}", refs.get(e["routine"])] for e in self.jm.endpoints()]
             if any(role == "endpoints" for _, role in mine) else [],
             "operations": ops,
+            "returned_fields": self.returned_fields(ops),
             "messages": [{"id": m["id"], "text": m["text"], "program": m["program"], "operations": m["operations"],
                           "forms": m["forms"], "decided_by": m["decided_by"]}
                          for m in self.d.R["messages"] if m["program"] in self.units_of(p)],
@@ -381,6 +398,83 @@ class JavaBundles:
             "for_review": [q["id"] for q in review],
             "answer_template": self.template(p, mine, may, forms),
         }
+
+    def helpers(self, p):
+        """The short utility routines (no service, no web class, at most HELPER_LINES lines) the class and its
+        delegates call that read static fields of their class (a lookup table, e.g. the page a constant names): each
+        with its text and the declarations of those fields, so an answer can read what they return."""
+        out, seen = [], set()
+        for uid in self.units_of(p):
+            for r in self.ex.units[uid].get("routines") or []:
+                for c in r.get("calls") or []:
+                    t = c.get("target") or ""
+                    h = self.jm.routines.get(t)
+                    if h is None or t in seen or self.jm._is_web(self.jm._unit_id(t)) or self.jm._is_service(c):
+                        continue
+                    seen.add(t)
+                    hl = h.get("lines") or [0, 1 << 30]
+                    hu = self.jm._unit_id(t)
+                    statics = [f for f in (self.ex.fields.get(x) for x in h.get("reads") or [])
+                               if f and f.get("static") and isinstance(f.get("lines"), list)
+                               and (f.get("id") or "").startswith(hu + "#")]
+                    if hl[1] - hl[0] + 1 > HELPER_LINES or not statics:
+                        continue
+                    out.append({"routine": t, "lines": hl, "evidence": (h.get("evidence") or [None])[0],
+                                "text": self.lines_text(hu, *hl),
+                                "reads": [{"field": f["id"], "lines": f["lines"],
+                                           "evidence": (f.get("evidence") or [None])[0],
+                                           "text": self.lines_text(hu, *f["lines"])} for f in statics]})
+        return out
+
+    def configures(self, units):
+        """The configuration routines (java_discover: static setters of a non-web class's settings) the units'
+        routines call themselves."""
+        if not hasattr(self, "_jd"):
+            self._jd = java_discover.JavaDiscovery(self.ex)
+        out = set()
+        for uid in units:
+            for r in (self.ex.units.get(uid) or {}).get("routines") or []:
+                out |= {c["target"] for c in r.get("calls") or [] if c.get("target") and self._jd._configures(c["target"])}
+        return out
+
+    def related_forms(self, p, forms):
+        """The other forms running what the class runs (a merge may name them): operations it reaches, or the
+        configuration routines it calls. ([{form, owner, screens, evidence (each page's), shared}], [[routine id,
+        ev id]] the routines of those forms' web classes calling what is shared.)"""
+        mine = {id(f) for f, _ in forms}
+        reached = {ref for ref, _ in self.ops_reached(p)}
+        config = self.configures(self.units_of(p))
+        out, routines = [], {}
+        for f in self.d.S["forms"]:
+            if id(f) in mine or f.get("layout") != "page":
+                continue
+            progs = [u for u in f["programs"] if u in self.ex.units and self.jm._is_web(u)]
+            shared = sorted({e["operation"] for e in f["entries"] if e["operation"] in reached})
+            shared_config = config & self.configures(progs)
+            if not shared and not shared_config:
+                continue
+            out.append({"form": f["name"], "owner": self.owner(f), "screens": f["screens"],
+                        "evidence": [e for sid in f["screens"] for e in (self.ex.screens[sid].get("evidence") or [])[:1]],
+                        "shared": shared + sorted(shared_config)})
+            for u in progs:
+                for r in self.ex.units[u].get("routines") or []:
+                    hit = any(c.get("target") in shared_config for c in r.get("calls") or []) or any(
+                        c["via"][-1] == r["id"] and self.op_refs().get(c["interface"] or c["routine"]) in shared
+                        for c in self.jm.service_calls(r["id"]))
+                    if hit:
+                        routines.setdefault(r["id"], (r.get("evidence") or [None])[0])
+        return out, [[r, ev] for r, ev in routines.items()]
+
+    def returned_fields(self, ops):
+        """{type: [field ids]} of the one object (not a collection) each operation returns: a `state` value is
+        kept from one of them."""
+        out = {}
+        for o in ops:
+            t = o["returns"]
+            if t in out or t.endswith("[]") or t not in self.ex.units:
+                continue
+            out[t] = [f["id"] for f in self.ex.units[t].get("fields") or [] if not f.get("static")]
+        return out
 
     def op_refs(self):
         refs = {}

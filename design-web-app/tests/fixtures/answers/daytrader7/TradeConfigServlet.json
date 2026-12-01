@@ -2,30 +2,98 @@
  "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/TradeConfigServlet.java service 272-347 reads the request parameter `action` (280): updateConfig -> doConfigUpdate 86-270, which only sets TradeConfig's static settings from the request (e.g. setRunTimeMode 98) and calls no service, then shows \"<B><BR>DayTrader Configuration Updated</BR></B>\" (286) on the configuration page (doConfigDisplay 52-64, status attribute 62); resetTrade (a link, not a form) -> doResetTrade 66-84: new TradeAction().resetTrade(false) 70, status \"Trade Reset completed successfully\" 74 and the STATS_PAGE runStats.jsp (82), which prints the reset's RunStatsDataBean and the status. config.jsp and config.xhtml (TradeConfigJSF.updateConfig 60-177) edit the same run-time settings: one function.",
  "program": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet",
  "actions": [
-  {"value": "updateConfig", "calls": [], "evidence": ["ev:d0edd217f51d", "ev:41324756e046"]}
+  {
+   "value": "updateConfig",
+   "calls": [],
+   "evidence": [
+    "ev:d0edd217f51d",
+    "ev:41324756e046"
+   ]
+  }
  ],
  "targets": [],
  "shows": [
-  {"page": "screen:/runStats.jsp", "calls": ["cls:com.ibm.websphere.samples.daytrader.TradeAction#resetTrade(boolean)"], "questions": [],
-   "evidence": ["ev:f49bdeb118be"]}
+  {
+   "page": "screen:/runStats.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#resetTrade(boolean)"
+   ],
+   "questions": [],
+   "evidence": [
+    "ev:f49bdeb118be"
+   ]
+  }
  ],
  "state": [],
  "params": [],
  "rules": [],
  "messages": [
-  {"text": "DayTrader Configuration Updated", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet", "from": 286, "to": 286},
-   "condition": "the configuration form was submitted and its settings applied", "operations": [], "forms": ["config"],
-   "evidence": ["ev:d0edd217f51d"]},
-  {"text": "Trade Reset completed successfully", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet", "from": 74, "to": 74},
-   "condition": "the reset of the trade data succeeded", "operations": ["trade_action.reset_trade"], "forms": [],
-   "evidence": ["ev:f49bdeb118be"]},
-  {"text": "Trade Reset Error  - see log for details", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet", "from": 78, "to": 78},
-   "condition": "the reset of the trade data failed", "operations": ["trade_action.reset_trade"], "forms": [],
-   "evidence": ["ev:f49bdeb118be"]}
+  {
+   "text": "DayTrader Configuration Updated",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet",
+    "from": 286,
+    "to": 286
+   },
+   "condition": "the configuration form was submitted and its settings applied",
+   "operations": [],
+   "forms": [
+    "config"
+   ],
+   "evidence": [
+    "ev:d0edd217f51d"
+   ]
+  },
+  {
+   "text": "Trade Reset completed successfully",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet",
+    "from": 74,
+    "to": 74
+   },
+   "condition": "the reset of the trade data succeeded",
+   "operations": [
+    "trade_action.reset_trade"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f49bdeb118be"
+   ]
+  },
+  {
+   "text": "Trade Reset Error  - see log for details",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet",
+    "from": 78,
+    "to": 78
+   },
+   "condition": "the reset of the trade data failed",
+   "operations": [
+    "trade_action.reset_trade"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f49bdeb118be"
+   ]
+  }
  ],
  "merges": [
-  {"forms": ["config", "config_2"], "why": "config.jsp and config.xhtml both edit the run-time configuration (TradeConfig's settings) and show it again",
-   "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet", "from": 86, "to": 270}, "evidence": ["ev:41324756e046", "ev:46151d024b68"]}
+  {
+   "forms": [
+    "config",
+    "config_2"
+   ],
+   "why": "config.jsp and config.xhtml both edit the run-time configuration (TradeConfig's settings) and show it again",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeConfigServlet",
+    "from": 86,
+    "to": 270
+   },
+   "evidence": [
+    "ev:41324756e046",
+    "ev:46151d024b68"
+   ]
+  }
  ],
  "review": []
 }

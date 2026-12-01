@@ -122,12 +122,18 @@ that target inside its lines.
 On a Java model (`next.py` prints `"variant": "page"`) a bundle is one **web class**, kept small because node 3
 judges every bundle of an application in one conversation: its source (`source`, the export's parts `{lines, text}`,
 documentation comments blanked line for line) and that of the web classes it hands requests to that have no bundle
-of their own (`delegates`, e.g. a front controller's action class); its routines (`routines`: `{id, lines,
-evidence, calls}`, `calls` the service routines the routine calls itself, each `[routine or interface id, opRef]`);
+of their own (`delegates`, e.g. a front controller's action class); the class's own ev ids (`evidence`); its routines (`routines`:
+`{id, lines, evidence, calls, texts}`, `calls` the service routines the routine calls itself, each `[routine or
+interface id, opRef, line, ev id]`, `texts` the calls passing a text `[line, ev id]`; a plain accessor calling
+nothing is left out); the short utility routines it calls that read static fields of their class, with their text
+and those fields' declarations (`helpers`, e.g. a table of the pages a constant names);
 the page forms using it (`pages`: every one by reference — `form`, `owner`, `owned`, `screens`, `inputs`,
 `entries` — and the owned ones with their `title`, `fields` `[name, element, label, input]`, `lists`, `actions`
-and the page `elements` as the model states them); the operations it reaches (`operations`: `{operation, kind,
-call, params [[name, from]], returns, state_to?, endpoint?}`) and its messages (`messages`); the questions its answer
+and the page `elements` as the model states them); the other forms running what the class runs — operations it reaches or configuration routines it calls — by
+name (`related_forms`: `{form, owner, screens, evidence, shared}`, and `related_routines` `[routine id, ev id]` of
+their classes calling what is shared: a merge names them); the operations it reaches (`operations`: `{operation,
+kind, call, params [[name, from]], returns, state_to?, endpoint?}`) with the field ids of each single object they
+return (`returned_fields`, what a `state` is kept from) and its messages (`messages`); the questions its answer
 must settle (`questions`), those it may settle (`optional`: `names` `{form}`, `params` `{operation, param,
 proposal}`, `shows` `{page}`), the ids of the others about it (`for_review`), and `answer_template`
 (`templates/java_answer.json`: the keys that apply, empty). A **front controller** (a servlet page forms post to,
