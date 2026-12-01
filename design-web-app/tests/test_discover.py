@@ -93,7 +93,7 @@ def question(docs, qid):
 def test_drafts_validate(app, tmp_path, capsys):
     code, out, docs = run(app, tmp_path, capsys)
     assert code == 0, "\n".join(out)
-    assert out[0].startswith("DISCOVERED: ") and out[-1] == "VALID: 5 documents (draft)"
+    assert out[0] == "SOURCE: cobol" and out[1].startswith("DISCOVERED: ") and out[-1] == "VALID: 5 documents (draft)"
     assert validate.validate(tmp_path / "design" / "draft", validate.Model(app / "model"), draft=True) == []
     assert docs["decisions.json"]["approved"] is False
     assert all(q["answer"] is None and q["evidence"] for q in docs["decisions.json"]["questions"])
@@ -631,7 +631,7 @@ def test_malformed_evidence_is_an_error(tmp_path, capsys):
     d["fields"][1]["evidence"] = ["ev:nothex"]
     s.write_text(json.dumps(d))
     code, out, _ = run(ORDERS, tmp_path, capsys, model=model)
-    assert code == 1 and out == ["evidence: malformed evidence id 'ev:nothex' in the model export"]
+    assert code == 1 and out == ["SOURCE: cobol", "evidence: malformed evidence id 'ev:nothex' in the model export"]
 
 
 def test_order_list_variant_proposes_a_list_with_a_record_type(tmp_path, capsys):

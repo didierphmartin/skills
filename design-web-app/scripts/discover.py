@@ -2,6 +2,10 @@
 """Discovery: draft the design documents of a web application from its codemap model and its converted project.
 
     discover.py --model <export dir> --project <converted package dir> --design <dir> [--batch-project <dir>]
+    discover.py --model <export dir> --design <dir>          (a Java model: java_discover.py, no --project)
+
+The source is read from the model (java_model.source_of): the first line printed is `SOURCE: java` or
+`SOURCE: cobol` (a model with both exits 2 with `model: mixed sources (cobol and java) are not supported`).
 
 Writes <dir>/draft/{resources,entities,screens,auth}.json and <dir>/decisions.json (questions with proposals,
 `approved: false`), then checks them with validate.py --draft. Exit 0 prints `DISCOVERED: ...` and the validator's
@@ -2930,17 +2934,27 @@ def _ev(ids):
     return out
 
 
+def write_drafts(design, docs):
+    """<design>/draft/{resources,entities,screens,auth}.json and <design>/decisions.json."""
+    design = Path(design)
+    (design / "draft").mkdir(parents=True, exist_ok=True)
+    for name, doc in docs.items():
+        path = design / name if name == "decisions.json" else design / "draft" / name
+        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", help="the codemap model export folder")
-    ap.add_argument("--project", help="the converted project's package folder (handlers.py, screen_layouts.py)")
+    ap.add_argument("--project", help="the converted project's package folder (handlers.py, screen_layouts.py); "
+                    "COBOL source only")
     ap.add_argument("--design", help="the design folder; drafts go to <design>/draft")
     ap.add_argument("--batch-project", help="the converted batch project's package folder (batch.py and its "
                     "PROGRAMS: the programs a submitted job's steps may run); without it every program step is "
                     "refused, with a question")
     args = ap.parse_args(argv)
     missing = [f"--{k}" for k in ("model", "project", "design") if not getattr(args, k)]
-    if missing:
+    if not args.model or not args.design:
         print(f"NEED_SETTINGS: {', '.join(missing)}")
         return 2
     design = Path(args.design)
@@ -2960,29 +2974,46 @@ def main(argv=None):
         print(f"judgment: {len(placed)} judgment answers are placed in {design / 'judgment'}; discovery would "
               f"overwrite the drafts they changed: move the folder (and decisions.json) away first")
         return 1
+    import java_model  # noqa: E402 (it imports this module)
     try:
         ex = Export(args.model)
-        pr = Project(args.project)
-        batch = BatchProject(args.batch_project) if args.batch_project else None
+        source = java_model.source_of(ex)
+        if source == "cobol":
+            if not args.project:
+                print(f"NEED_SETTINGS: {', '.join(missing)}")
+                return 2
+            pr = Project(args.project)
+            batch = BatchProject(args.batch_project) if args.batch_project else None
     except InputError as e:
         print(f"{e.what}: {e}")
         return 2
-    d = Discovery(ex, pr, batch=batch)
-    try:
-        d.run()
-        docs = d.documents()
-    except EvidenceError as e:
-        print(f"evidence: {e}")
-        return 1
-    (design / "draft").mkdir(parents=True, exist_ok=True)
-    for name, doc in docs.items():
-        path = design / name if name == "decisions.json" else design / "draft" / name
-        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    ops = sum(len(r["operations"]) for r in docs["resources.json"]["resources"])
-    login = docs["auth.json"]["login"]
-    print(f"DISCOVERED: {len(docs['resources.json']['resources'])} resources, {ops} operations, "
-          f"{len(docs['screens.json']['forms'])} forms, login {login['program'] if login else 'none'}, "
-          f"{len(docs['decisions.json']['questions'])} questions")
+    # the source is read from the model: the rule set node 3 applies follows this line
+    print(f"SOURCE: {source}")
+    if source == "java":
+        import java_discover  # noqa: E402
+        try:
+            docs = java_discover.JavaDiscovery(ex, design).run()
+        except EvidenceError as e:
+            print(f"evidence: {e}")
+            return 1
+        ops = sum(len(r["operations"]) for r in docs["resources.json"]["resources"])
+        print(f"DISCOVERED: {len(docs['resources.json']['resources'])} resources, {ops} operations, "
+              f"{len(docs['entities.json']['entities'])} entities, {len(docs['screens.json']['forms'])} forms, "
+              f"{len(docs['decisions.json']['questions'])} questions")
+    else:
+        d = Discovery(ex, pr, batch=batch)
+        try:
+            d.run()
+            docs = d.documents()
+        except EvidenceError as e:
+            print(f"evidence: {e}")
+            return 1
+        write_drafts(design, docs)
+        ops = sum(len(r["operations"]) for r in docs["resources.json"]["resources"])
+        login = docs["auth.json"]["login"]
+        print(f"DISCOVERED: {len(docs['resources.json']['resources'])} resources, {ops} operations, "
+              f"{len(docs['screens.json']['forms'])} forms, login {login['program'] if login else 'none'}, "
+              f"{len(docs['decisions.json']['questions'])} questions")
     problems = validate.validate(design / "draft", validate.Model(args.model), draft=True)
     for line in problems:
         print(line)

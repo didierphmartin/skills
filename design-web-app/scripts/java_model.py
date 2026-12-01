@@ -328,18 +328,25 @@ class JavaModel:
         u = self.export.units.get(uid) or {}
         if (u.get("type_info") or {}).get("category") == "interface":
             return rid
-        seen, todo = set(), [uid]
+        # breadth first over the supertypes, nearest first: an interface a superclass implements, or one an
+        # implemented interface extends, counts as well
+        seen, todo = {uid}, []
+
+        def supers(x):
+            ti = (self.export.units.get(x) or {}).get("type_info") or {}
+            return [t for t in (ti.get("implements") or []) + (ti.get("extends") or []) if t in self.export.units]
+
+        todo = supers(uid)
         while todo:
             cur = todo.pop(0)
             if cur in seen:
                 continue
             seen.add(cur)
-            ti = (self.export.units.get(cur) or {}).get("type_info") or {}
-            for i in ti.get("implements") or []:
-                iu = self.export.units.get(i)
-                if iu is not None and f"{i}#{sig}" in {r["id"] for r in iu.get("routines") or []}:
-                    return f"{i}#{sig}"
-            todo += [x for x in (ti.get("implements") or []) + (ti.get("extends") or []) if x in self.export.units]
+            cu = self.export.units[cur]
+            if (cu.get("type_info") or {}).get("category") == "interface" \
+                    and f"{cur}#{sig}" in {r["id"] for r in cu.get("routines") or []}:
+                return f"{cur}#{sig}"
+            todo += supers(cur)
         return None
 
     def service_calls(self, routine_id):

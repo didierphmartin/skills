@@ -106,6 +106,7 @@ class Model:
         self.units = {mid for g, mid in docs if g == "units"}
         self.types = {mid for g, mid in docs if g == "types"}
         self.screens = {mid for g, mid in docs if g == "screens"}
+        self.page_screens = {mid for (g, mid), d in docs.items() if g == "screens" and d.get("layout") == "page"}
         self.screen_fields = {mid: {f["name"] for f in d.get("fields", []) if f.get("name")}
                               for (g, mid), d in docs.items() if g == "screens"}
         self.ids = self.units | self.types | self.screens
@@ -209,6 +210,9 @@ def _draftable(node):
     if isinstance(node, dict):
         node = {k: _draftable(v) for k, v in node.items()}
         if node.get("x-draft-nullable"):
+            if "$ref" in node:
+                # the referenced schema states its own type, which a null would still fail
+                return {"anyOf": [{"type": "null"}, {k: v for k, v in node.items() if k != "x-draft-nullable"}]}
             node["type"] = [node["type"], "null"]
         return node
     if isinstance(node, list):
@@ -400,6 +404,16 @@ class Cross:
             self.bad(path, f"duplicate {what} {name}{where}")
         seen.add(name)
 
+    # Page variant (Java source): until its own cross-checks exist (Task 7), the map variant's checks below skip
+    # page-variant entries: an operation with `call`, a resource whose operations have one, an entity whose store is
+    # a unit of the model (a JPA entity class; a COBOL store is never a unit).
+    @staticmethod
+    def _page_resource(r):
+        return any("call" in o for o in r["operations"])
+
+    def _page_entity(self, e):
+        return e["store"] in self.m.units
+
     def run(self):
         for name, doc in self.d.items():
             if name not in DOCUMENTS:
@@ -453,8 +467,12 @@ class Cross:
         for i, r in enumerate(R["resources"]):
             rp = f"resources.json/resources/{i}"
             self.dup(names, rp + "/name", "resource name", r["name"])
-            self.record(rp + "/record", r["record"])
-            if r["store"].startswith("queue:"):
+            page = self._page_resource(r)
+            if not page:
+                self.record(rp + "/record", r["record"])
+            if page:
+                pass        # the page variant's own resource checks come with Task 7
+            elif r["store"].startswith("queue:"):
                 # D4: the jobs a program submits through a TD queue: no table, no key
                 if r["store"].split(":", 1)[1] not in self.m.queues:
                     self.bad(rp + "/store", f"the model defines no queue {r['store'].split(':', 1)[1]}")
@@ -471,9 +489,11 @@ class Cross:
                 op = f"{rp}/operations/{j}"
                 self.dup(opnames, op + "/name", "operation name", o["name"], f" in resource {r['name']}")
                 self.ops.setdefault(f"{r['name']}.{o['name']}", (op, o, r))
-                self.unit(op + "/program", o["program"])
+                if "call" not in o:
+                    self.unit(op + "/program", o["program"])
         for i, left in enumerate(R["left_out"]):
-            self.unit(f"resources.json/left_out/{i}/program", left["program"])
+            if "program" in left:
+                self.unit(f"resources.json/left_out/{i}/program", left["program"])
         qseen = set()
         for i, q in enumerate(R.get("queues") or []):
             qp = f"resources.json/queues/{i}"
@@ -580,7 +600,8 @@ class Cross:
             accessed = set()
             for k, st in enumerate(o.get("stores") or []):
                 sp = f"{op}/stores/{k}"
-                self.store(sp + "/store", st["store"])
+                if "call" not in o:
+                    self.store(sp + "/store", st["store"])
                 self.dup(accessed, sp, "store access", f"{st['store']} {st['access']}", where)
                 if st["store"] not in known:
                     self.bad(sp + "/store", f"{st['store']} has no table and is no path of one: the backend could "
@@ -626,7 +647,7 @@ class Cross:
                              f"{o['uses_version']} is not a read operation of resource {r['name']} with a version")
                 else:
                     replayed = {v["name"] for v in target[1]["version"]}
-            if o["conversation"] is not None:
+            if o.get("conversation") is not None:
                 self.conversation(op + "/conversation", ref, o, request, cursor, replayed, paging)
             for side in ("next_exchange", "previous_exchange"):
                 if paging and paging.get(side):
@@ -768,8 +789,9 @@ class Cross:
         for i, e in enumerate(self.d["entities.json"]["entities"]):
             ep = f"entities.json/entities/{i}"
             self.dup(tables, ep + "/table", "table name", e["table"])
-            self.store(ep + "/store", e["store"])
-            self.record(ep + "/record", e["record"])
+            if not self._page_entity(e):
+                self.store(ep + "/store", e["store"])
+                self.record(ep + "/record", e["record"])
             cols = set()
             for j, c in enumerate(e["columns"]):
                 self.dup(cols, f"{ep}/columns/{j}/name", "column name", c["name"], f" in table {e['table']}")
@@ -972,8 +994,8 @@ class Cross:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
                 elif n.get("entry") is not None and n["entry"] not in {e["name"] for e in self.form_names[n["to"]]["entries"]}:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/entry", f"no entry named {n['entry']} in form {n['to']}")
-        for ref, (op, _, _) in self.ops.items():
-            if ref not in self.offering:
+        for ref, (op, o, _) in self.ops.items():
+            if ref not in self.offering and "call" not in o:
                 self.bad(op, f"operation {ref} is used by no form entry")
 
     def row_actions(self, lp, lst, form):
@@ -1057,10 +1079,12 @@ class Cross:
 
     def accounted(self):
         R = self.d["resources.json"]
-        programs = {o["program"] for r in R["resources"] for o in r["operations"]}
+        programs = {o["program"] for r in R["resources"] for o in r["operations"] if "program" in o}
         programs |= {p for f in self.d["screens.json"]["forms"] for p in f["programs"]}
-        programs |= {left["program"] for left in R["left_out"]}
+        programs |= {left["program"] for left in R["left_out"] if "program" in left}
         for p in self.m.screen_programs:
+            if self.m.unit_screens[p] <= self.m.page_screens:
+                continue        # a web class of the page variant: its pages are checked by Task 7's checks
             if p not in programs:
                 self.bad("resources.json/left_out",
                          f"screen program {p} is accounted for nowhere (no operation, form or left_out entry)")

@@ -1,0 +1,120 @@
+{
+ "id": "cls:app.web.Shop",
+ "kind": "type",
+ "language": "java",
+ "name": "Shop",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"shop\")",
+   "@RequestScoped"
+  ]
+ },
+ "screens": [
+  {
+   "screen": "screen:/orders.xhtml",
+   "layout": "page"
+  }
+ ],
+ "fields": [
+  {
+   "id": "cls:app.web.Shop#item",
+   "name": "item",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a001"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shop#orders",
+   "name": "orders",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Orders"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a002"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Shop#order()",
+   "kind": "method",
+   "name": "order",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Orders#place(String,int)",
+     "candidates": [
+      "cls:app.svc.Orders#place(String,int)"
+     ],
+     "expr": "orders.place(item, Config.mode)",
+     "line": 12,
+     "evidence": [
+      "ev:00000000a011"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Shop#item",
+    "cls:app.web.Shop#orders"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000a010"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shop#reorder()",
+   "kind": "method",
+   "name": "reorder",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Orders#cancel(String)",
+     "candidates": [
+      "cls:app.svc.Orders#cancel(String)"
+     ],
+     "expr": "orders.cancel(\"X1\")",
+     "line": 16,
+     "evidence": [
+      "ev:00000000a021"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Shop#orders"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000a020"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000a000"
+ ]
+}

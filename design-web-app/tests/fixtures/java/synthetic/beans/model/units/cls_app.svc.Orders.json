@@ -1,0 +1,82 @@
+{
+ "id": "cls:app.svc.Orders",
+ "kind": "type",
+ "language": "java",
+ "name": "Orders",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Stateless"
+  ]
+ },
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.Orders#place(String,int)",
+   "kind": "method",
+   "name": "place",
+   "signature": {
+    "params": [
+     {
+      "name": "item",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "mode",
+      "type": {
+       "t": "int",
+       "bits": 32,
+       "signed": true,
+       "nullable": false,
+       "source_type": "int"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000b010"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Orders#cancel(String)",
+   "kind": "method",
+   "name": "cancel",
+   "signature": {
+    "params": [
+     {
+      "name": "code",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000b020"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000b000"
+ ]
+}

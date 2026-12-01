@@ -1,0 +1,150 @@
+"""java_discover.py: the Java discovery (design spec §5): resources, operations and entities of the page variant,
+the `SOURCE:` line of discover.py, and the questions discovery cannot settle."""
+import copy
+import json
+import sys
+
+from conftest import CAFE, DT7, FIX, JAVA_FIX, SKILL
+
+sys.path.insert(0, str(SKILL / "scripts"))
+import discover  # noqa: E402
+import java_discover  # noqa: E402
+import validate  # noqa: E402
+
+DTP = "cls:com.ibm.websphere.samples.daytrader."
+SIG = "#register(String,String,String,String,String,String,BigDecimal)"
+SYN = JAVA_FIX / "synthetic"
+
+
+def _run(model, tmp_path):
+    return java_discover.JavaDiscovery(discover.Export(model), tmp_path / "design").run()
+
+
+def _ops(docs):
+    return [(r, o) for r in docs["resources.json"]["resources"] for o in r["operations"]]
+
+
+def _qids(docs):
+    return {q["id"]: q for q in docs["decisions.json"]["questions"]}
+
+
+def test_dt7_register_operation(tmp_path):
+    docs = _run(DT7, tmp_path)
+    reg = [(r, o) for r, o in _ops(docs) if o["call"]["routine"].endswith(SIG) or o["call"].get("interface", "").endswith(SIG)]
+    assert len(reg) == 1, "the JSF and the JSP paths run one operation"
+    r, o = reg[0]
+    call = o["call"]
+    assert call["routine"] == DTP + "TradeAction" + SIG
+    assert call["interface"] == DTP + "TradeServices" + SIG
+    assert call["unit"] == DTP + "TradeAction"
+    assert len(o["request"]) == 7
+    names = [q["name"] for q in o["request"]]
+    assert [p["from"] for p in call["params"]] == [f"request.{n}" for n in names]
+    fields = {q["field"] for q in o["request"]}
+    assert DTP + "web.jsf.TradeAppJSF#money" in fields and DTP + "web.jsf.TradeAppJSF#userID" in fields
+    assert call["returns"] == {"type": DTP + "entities.AccountDataBean", "collection": False}
+    assert "program" not in o and "conversation" not in o and "paging" not in o
+    # the entity it returns groups it; the stores its implementations touch are listed
+    assert r["store"] == DTP + "entities.AccountDataBean"
+    assert {(s["store"], s["access"]) for s in o["stores"]} >= {(DTP + "entities.AccountDataBean", "write"),
+                                                                 (DTP + "entities.AccountProfileDataBean", "write")}
+    q = _qids(docs)[f"kind_{r['name']}_{o['name']}"]
+    assert q["proposal"] == o["kind"] and o["decided_by"] == "discovery-proposal"
+    # the draft is written where COBOL discovery writes it
+    assert json.loads((tmp_path / "design" / "draft" / "resources.json").read_text()) == docs["resources.json"]
+    assert (tmp_path / "design" / "decisions.json").exists()
+
+
+def test_cafe_existing_endpoints(tmp_path):
+    docs = _run(CAFE, tmp_path)
+    eps = [o for _, o in _ops(docs) if o.get("endpoint")]
+    assert len(eps) == 4
+    assert {(o["endpoint"]["method"], o["endpoint"]["path"]) for o in eps} == {
+        ("GET", "/coffees"), ("POST", "/coffees"), ("GET", "/coffees/{id}"), ("DELETE", "/coffees/{id}")}
+    assert all(o["call"]["routine"].startswith("cls:cafe.web.rest.CafeResource#") for o in eps)
+    kinds = {(o["endpoint"]["method"], o["endpoint"]["path"]): o["kind"] for o in eps}
+    assert kinds[("GET", "/coffees")] == "list" and kinds[("DELETE", "/coffees/{id}")] == "delete"
+    # the page's bean reaches them through an HTTP client: no operation until judged, a question per routine
+    qs = _qids(docs)
+    http = [q for q in qs.values() if q["id"].startswith("endpoint_cafe_")]
+    assert http and all(q["proposal"] is None for q in http)
+
+
+def test_entities_from_jpa(tmp_path):
+    docs = _run(DT7, tmp_path)
+    ents = {e["table"]: e for e in docs["entities.json"]["entities"]}
+    assert {t: e["primary_key"] for t, e in ents.items()} == {
+        "accountejb": ["accountid"], "accountprofileejb": ["userid"], "holdingejb": ["holdingid"],
+        "orderejb": ["orderid"], "quoteejb": ["symbol"]}
+    assert ents["quoteejb"]["store"] == ents["quoteejb"]["record"] == DTP + "entities.QuoteDataBean"
+    holding = ents["holdingejb"]
+    # a many-to-one keeps its join column, and is a relation decision with a question
+    assert "account_accountid" in {c["name"] for c in holding["columns"]}
+    assert any(d["kind"] == "relation" for d in holding["decisions"])
+    assert "relation_holdingejb_account_accountid" in _qids(docs)
+
+
+def test_source_line_first(tmp_path, capsys):
+    code = discover.main(["--model", str(DT7), "--design", str(tmp_path / "d")])
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "SOURCE: java"
+    assert code == 0, "\n".join(out)
+    assert out[-1] == "VALID: 5 documents (draft)"
+
+
+def test_cobol_source_line(tmp_path, capsys):
+    app = FIX / "carddemo"
+    code = discover.main(["--model", str(app / "model"), "--project", str(app / "project"),
+                          "--design", str(tmp_path / "d")])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0 and out[0] == "SOURCE: cobol" and out[1].startswith("DISCOVERED: ")
+
+
+def test_unresolved_bean_gives_question(tmp_path, capsys):
+    # DT7: a JSP page names request attributes the model ties to no class
+    qs = _qids(_run(DT7, tmp_path))
+    assert qs["bean_account_jsp_results"]["proposal"] is None
+    # synthetic: an EL root naming no bean, a bean class with no such routine; nothing crashes, the drafts validate
+    code = discover.main(["--model", str(SYN / "beans" / "model"), "--design", str(tmp_path / "s")])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out)
+    docs = json.loads((tmp_path / "s" / "decisions.json").read_text())
+    qs = {q["id"]: q for q in docs["questions"]}
+    assert qs["bean_orders_xhtml_ghost"]["proposal"] is None
+    assert qs["bean_orders_xhtml_shop"]["proposal"] is None
+    assert "shop.missing" in qs["bean_orders_xhtml_shop"]["question"]
+    res = json.loads((tmp_path / "s" / "draft" / "resources.json").read_text())
+    assert sorted(o["call"]["routine"] for r in res["resources"] for o in r["operations"]) == [
+        "cls:app.svc.Orders#cancel(String)", "cls:app.svc.Orders#place(String,int)"]
+
+
+def test_unresolved_param_is_a_draft_question(tmp_path):
+    """A parameter the web class computes with no single literal is null in the draft (x-draft-nullable), with a
+    param_<operation>_<name> question; the final schema refuses the null. One literal is `literal:<value>`."""
+    code = discover.main(["--model", str(SYN / "beans" / "model"), "--design", str(tmp_path / "s")])
+    assert code == 0
+    res = json.loads((tmp_path / "s" / "draft" / "resources.json").read_text())
+    ops = {o["name"]: (j, o) for j, o in enumerate(res["resources"][0]["operations"])}
+    j, place = ops["place"]
+    assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": "request.item", "mode": None}
+    assert place["request"] == [{"name": "item", "field": "cls:app.web.Shop#item"}]
+    assert ops["cancel"][1]["call"]["params"] == [{"name": "code", "type": "text", "from": "literal:X1"}]
+    assert ops["cancel"][1]["request"] == []
+    qs = {q["id"]: q for q in json.loads((tmp_path / "s" / "decisions.json").read_text())["questions"]}
+    assert qs["param_place_mode"]["proposal"] is None
+    assert qs["param_place_mode"]["path"] == f"/resources/0/operations/{j}/call/params/1/from"
+    # the schemas: a null source passes as a draft only
+    docs = copy.deepcopy(json.loads((JAVA_FIX / "design-min" / "resources.json").read_text()))
+    docs["resources"][0]["operations"][0]["call"]["params"][0]["from"] = None
+    assert validate._schema_lines(validate._schemas(True)["resources.json"], "resources.json", docs) == []
+    assert validate._schema_lines(validate._schemas(False)["resources.json"], "resources.json", docs) != []
+
+
+def test_interface_through_extended_interface(tmp_path):
+    """A class reached directly whose interface extends the contract interface runs the same operation as the
+    facade implementing that contract (one identity: call.interface)."""
+    ops = [o for _, o in _ops(_run(DT7, tmp_path))
+           if any(o["call"].get(k, "").endswith("#getHoldings(String)") for k in ("routine", "interface"))]
+    assert len(ops) == 1
+    assert ops[0]["call"]["interface"] == DTP + "TradeServices#getHoldings(String)"
+    assert ops[0]["call"]["routine"] == DTP + "TradeAction#getHoldings(String)"

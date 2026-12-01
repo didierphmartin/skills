@@ -1,0 +1,16 @@
+{
+ "schema_version": "0.7",
+ "index_id": "beans-syn",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:app.web.Shop": "units/cls_app.web.Shop.json",
+   "cls:app.svc.Orders": "units/cls_app.svc.Orders.json"
+  },
+  "screens": {
+   "screen:/orders.xhtml": "screens/screen__orders.xhtml.json"
+  }
+ }
+}

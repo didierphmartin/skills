@@ -1,0 +1,80 @@
+{
+ "id": "screen:/orders.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/orders.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000c000"
+ ],
+ "beans": [
+  {
+   "name": "shop",
+   "class": "cls:app.web.Shop",
+   "evidence": [
+    "ev:00000000c001"
+   ]
+  },
+  {
+   "name": "ghost",
+   "class": null,
+   "evidence": [
+    "ev:00000000c002"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [],
+   "evidence": [
+    "ev:00000000c003"
+   ],
+   "commands": [
+    {
+     "id": "go",
+     "label": "Order",
+     "action": {
+      "text": "#{shop.order}",
+      "bean": "shop",
+      "method": "order",
+      "args": []
+     },
+     "evidence": [
+      "ev:00000000c004"
+     ]
+    },
+    {
+     "id": "again",
+     "label": "Cancel",
+     "action": {
+      "text": "#{shop.reorder}",
+      "bean": "shop",
+      "method": "reorder",
+      "args": []
+     },
+     "evidence": [
+      "ev:00000000c005"
+     ]
+    },
+    {
+     "id": "nope",
+     "label": "Nope",
+     "action": {
+      "text": "#{shop.missing}",
+      "bean": "shop",
+      "method": "missing",
+      "args": []
+     },
+     "evidence": [
+      "ev:00000000c006"
+     ]
+    }
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": []
+}
