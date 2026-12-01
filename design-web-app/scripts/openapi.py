@@ -598,18 +598,23 @@ class Api:
         values = self.page_values(o)
         params = []
         if o.get("endpoint"):
-            # each {name} of the served path, filled in order by the values of plain (non-object) types
+            # each {name} of the served path, filled in order by the values of plain (non-object) types when they
+            # are as many as the path's variables; otherwise none is paired by position (a value could fill the
+            # wrong variable): each variable is a string, unbound, and says so
             plain = [v for v in values if "$ref" not in v[1] and v[1].get("type") != "array"]
             names = re.findall(r"{([^}/]+)}", o["endpoint"]["path"])
             for k, name in enumerate(names):
-                if len(plain) == len(names) or k < len(plain) and len(names) == 1:
+                if len(plain) == len(names):
                     v = plain[k]
                     values.remove(v)
                     s = {x: y for x, y in v[1].items() if x not in ("x-request-field", "x-state", "description")}
                     params.append({"name": name, "in": "path", "required": True, "schema": s,
                                    **{x: y for x, y in v[1].items() if x in ("x-request-field", "x-state")}})
                 else:
-                    params.append({"name": name, "in": "path", "required": True, "schema": {"type": "string"}})
+                    params.append({"name": name, "in": "path", "required": True, "schema": {"type": "string"},
+                                   "x-unbound": f"the endpoint's {len(names)} path variable(s) and the operation's "
+                                                f"{len(plain)} plain value(s) do not pair by position: which value "
+                                                f"fills it is the endpoint's annotation (review)"})
         elif keyed is not None:
             v = next(v for v in values if v[0] == keyed["name"])
             values.remove(v)

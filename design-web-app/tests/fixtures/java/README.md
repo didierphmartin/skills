@@ -9,4 +9,4 @@ WebSphere applications. Regenerate with `./make.sh` (env: `CODEMAP_DIR`, `DAYTRA
 | `pbw/model` | Plants by WebSphere (`~/Documents/sample.plantsbywebsphere`) | bf5f18b |
 | `cafe/model` | websphere-cafe (`~/Documents/websphere-cafe`) | 5171b4d |
 
-Exported with codemap (`codemap-java`) at dfe0722 (`feat/export-serves`; the unit documents carry `serves`).
+Exported with codemap at c46823a (`feat/export-serves`, java plug-in 0.6.1: the unit documents carry `serves`, each call its full `args`), run from `htdocs/codemap-forms` through a temporary `CODEMAP_DIR` of symlinks (codemap-forms files plus codemap-java's `.venv`, made outside the repo).

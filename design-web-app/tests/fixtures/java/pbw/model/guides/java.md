@@ -121,7 +121,8 @@ are `collection`s, `Predicate`/`Function`/`Supplier`/... are `function` types. R
 class (candidates: the method and every override in the folder); `interface` when the receiver's type is an
 interface (candidates: every implementation in the folder; none for a Spring Data repository, whose
 implementation Spring generates). Calls to a method a type inherits from a library type name that library type
-(`library:...`) with no candidates. Calls on library objects are not listed; what they mean shows as `behavior`
+(`library:...`) with no candidates. Each call's `args` lists the full text of every argument, in order (`[]` for none),
+while `expr` is the call text cut at 160 characters. Calls on library objects are not listed; what they mean shows as `behavior`
 (BigDecimal rounding, `Math.*Exact`), `raises`, `resources`, `transactions` or `concurrency`.
 
 `behavior.overflow`: `wrap` when the routine does `+`, `-`, `*` (or `+=`, ...) on `int`/`long` values: Java

@@ -128,6 +128,7 @@ GENERIC_FORBIDDEN = [
     "daytrader", "DayTrader", "TradeAction", "TradeServices", "TradeAppJSF", "TradeServletAction", "plantsby",
     "PlantTemplate", "ShoppingBean", "websphere-cafe", "CafeRepository", "CafeResource", "inputPrice",
     "Plants by WebSphere", "Coffee", "Inventory", "ShoppingCart", "TradeConfig", "orderProcessingMode", "holdings",
+    "trade_app",
 ]
 # matched in any case
 GENERIC_FORBIDDEN_ANY_CASE = ["coffee"]
@@ -135,7 +136,8 @@ GENERIC_FORBIDDEN_ANY_CASE = ["coffee"]
 
 def test_nothing_application_specific_outside_the_tests():
     for f in [SKILL / "SKILL.md", *(SKILL / "scripts").rglob("*.py"), *(SKILL / "schemas").glob("*.json"),
-              *(SKILL / "references").glob("*.md"), *(SKILL / "templates").glob("*")]:
+              *(SKILL / "references").glob("*.md"), *(SKILL / "templates").glob("*"),
+              SKILL / "tests" / "fixtures" / "java" / "rules.json"]:     # wf 9's Java policy is copied from it
         text = f.read_text()
         for word in GENERIC_FORBIDDEN:
             assert word not in text, f"{f.relative_to(SKILL)} names {word}"

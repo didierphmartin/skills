@@ -413,3 +413,29 @@ def test_endpoint_null_drops_entry(min_model):
     assert [e["name"] for e in a.S["forms"][0]["entries"]] == ["list"]
     assert [x["label"] for x in a.S["forms"][0]["actions"]] == ["Search"]
     assert any("endpoint_orders_1" in n for n in a.notes)
+
+
+def test_rule_for_messages_question():
+    """java_discover asks messages_<class> (the COBOL id too): R2 settles it."""
+    assert rule_for({"id": "messages_trade", "proposal": {"messages": []}})["id"] == "R2"
+    assert rule_for({"id": "message_form_field", "proposal": {"keep": True}})["id"] == "R2"
+
+
+def test_endpoint_path_parameter_unbound_when_counts_differ(min_model):
+    """f(String q, long id) serving /orders/{id}: two plain values, one path variable: none is paired by position
+    (q must not fill {id}); the variable stays unbound (a string), noted, and both values are query parameters."""
+    docs = min_docs()
+    o = docs["resources.json"]["resources"][0]["operations"][0]
+    o["endpoint"] = {"method": "GET", "path": "/orders/{id}"}
+    o["kind"] = "read"
+    o["call"]["params"] = [{"name": "q", "type": "text", "from": "request.q"},
+                           {"name": "id", "type": "int", "from": "request.order_id"}]
+    o["request"] = [{"name": "q", "field": None}, {"name": "order_id", "field": None}]
+    o.pop("state_to", None)
+    api = openapi.generate(docs, discover.Export(min_model))
+    validate_openapi(api)
+    op = api["paths"]["/orders/{id}"]["get"]
+    path = [p for p in op["parameters"] if p["in"] == "path"]
+    assert path == [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"},
+                     "x-unbound": path[0]["x-unbound"]}]
+    assert {p["name"] for p in op["parameters"] if p["in"] == "query"} == {"q", "order_id"}

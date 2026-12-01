@@ -132,6 +132,16 @@ def call_args(expr):
     return None
 
 
+def args_of(call):
+    """The argument texts of a model call: its `args` (codemap's java plug-in >= 0.6.1: the full text of each, in
+    order), else read from `expr` (older exports, whose `expr` may be cut short: then None)."""
+    if not call:
+        return None
+    if isinstance(call.get("args"), list):
+        return [str(a).strip() for a in call["args"]]
+    return call_args(call.get("expr"))
+
+
 def arg_source(arg, fields, nested=None):
     """The value source of one argument: ('request', property, field id) when it is a property of the calling class
     (alone, or the only name inside a conversion such as `new BigDecimal(x)`); ('request', y, field id, y) for a
@@ -482,43 +492,26 @@ class JavaDiscovery:
     # ------------------------------------------------------------------------------------- operations
 
     def _sources(self, site, nparams):
-        """The value source of each parameter at one call site, from the argument the caller writes: arg_source's,
-        else ('server', routine id) for a value the REST layer gets itself (a getter of the session-scoped service
-        instance the call runs on, a static value of a non-web class), else ('object', name) for an object of a
-        model class the web class builds from the page's data. When the model gives the call's text cut short, a
-        parameter typed as one getter of that session instance returns (the getter called on the same instance
-        after the call's first line) still gets it."""
+        """The value source of each parameter at one call site, from the argument the caller writes (the call's
+        `args`): ('server', routine id) for a value the REST layer gets itself (a getter of the session-scoped
+        service instance the call runs on, a static value of a non-web class), else arg_source's, else ('object',
+        name) for an object of a model class the web class builds from the page's data."""
         caller = site["via"][-1] if site.get("via") else None
         r = self.jm.routines.get(caller) or {}
         call = next((c for c in r.get("calls") or [] if c.get("target") == site["routine"]
                      and c.get("line") == site.get("line")), None)
-        expr = (call or {}).get("expr") or ""
         target = self.jm.routines.get(site["routine"]) or {}
         ptypes = [type_ref(p.get("type")) for p in (target.get("signature") or {}).get("params") or []]
-        unit = self.jm._unit_id(site["routine"])
-        m = re.match(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.", expr)
-        recv = m.group(1) if m and self.jm.session_scoped(unit) else None
-        args = call_args(expr)
+        args = args_of(call)
         if args is None or len(args) != nparams or len(ptypes) != nparams:
-            if recv is None or len(ptypes) != nparams:
-                return [None] * nparams
-            return [self._session_getter(r, call, recv, unit, t) if ptypes.count(t) == 1 else None for t in ptypes]
+            return [None] * nparams
+        unit = self.jm._unit_id(site["routine"])
+        # the instance the call runs on (the receiver written before the method name)
+        m = re.match(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.", (call or {}).get("expr") or "")
+        recv = m.group(1) if m and self.jm.session_scoped(unit) else None
         fields = self._fields(self.jm._unit_id(caller))
         return [self._server_source(a, recv, unit, r) or arg_source(a, fields, self._nested)
                 or self._built(a, t[0], r, fields) for a, t in zip(args, ptypes)]
-
-    def _session_getter(self, r, call, recv, unit, ptype):
-        """('server', getter) when the caller calls exactly one getter of the session instance `recv` (of `unit`)
-        returning `ptype` on or after the call's line, else None."""
-        hits = set()
-        for c in r.get("calls") or []:
-            g = self.jm.routines.get(c.get("target") or "")
-            m = re.fullmatch(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.\s*\w+\s*\(\s*\)\s*", c.get("expr") or "")
-            if g and m and m.group(1) == recv and self.jm._unit_id(g["id"]) == unit and self._is_getter(g) \
-                    and (c.get("line") or 0) >= (call.get("line") or 0) \
-                    and type_ref((g.get("signature") or {}).get("returns")) == ptype:
-                hits.add(g["id"])
-        return ("server", hits.pop()) if len(hits) == 1 else None
 
     @staticmethod
     def _is_getter(g):
@@ -1537,7 +1530,7 @@ class JavaDiscovery:
                     # a property some page prints, on the setter's class or a page bean's class extending it
                     if not any(u == prop and cls in self._supers(c2) for c2, u in shown):
                         continue
-                    args = call_args(c.get("expr"))
+                    args = args_of(c)
                     text = message_text(args[0]) if args and len(args) == 1 else None
                     if text is None:
                         continue

@@ -484,3 +484,22 @@ def test_server_source_of_static_configuration(tmp_path):
         assert mode["from"] == f"server.{DTP}util.TradeConfig#getOrderProcessingMode()", name
         assert "order_processing_mode" not in [x["name"] for x in o["request"]]
     assert not [q for q in _qids(docs) if q.endswith("_order_processing_mode")]
+
+
+def test_arguments_read_from_args():
+    """A call's arguments are its `args` (codemap's full text of each, in order); `expr` (cut at 160 characters) is
+    read only for an export without them."""
+    cut = {"expr": "cart.submit(a, b, c...", "args": ["a", "b", "cart.getLines()"]}
+    assert java_discover.args_of(cut) == ["a", "b", "cart.getLines()"]
+    assert java_discover.args_of({"expr": "x.f(\"a, b\", g(1, 2))"}) == ['"a, b"', "g(1, 2)"]
+    assert java_discover.args_of({"expr": "cart.submit(a, b, c..."}) is None
+    assert java_discover.args_of({"expr": "x.f(wrong)", "args": []}) == []
+
+
+def test_fixtures_carry_call_args():
+    units = json.loads((PBW / "model.json").read_text())["files"]["units"]
+    u = json.loads((PBW / units[PBWP + "war.AccountBean"]).read_text())
+    call = next(c for r in u["routines"] for c in r.get("calls") or []
+                if c["target"].startswith(PBWP + "bean.ShoppingCartBean#createOrder("))
+    assert len(call["args"]) == 22 and call["args"][-1].replace(" ", "").replace("\n", "").replace("\t", "") \
+        == "shoppingCart.getItems()"
