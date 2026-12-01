@@ -74,6 +74,16 @@
       "pattern": "^((request|cursor|version|claim)\\.[a-z][a-z0-9_]*|session\\.id|literal:[\\s\\S]*)$",
       "description": "where a value comes from: request.<field>, cursor.<key>, version.<value>, claim.<name>, session.id, literal:<text>"
     },
+    "pageSource": {
+      "type": "string",
+      "pattern": "^((request|cursor|version|claim|state)\\.[a-z][a-z0-9_]*|session\\.id|literal:[\\s\\S]*)$",
+      "description": "a value source of the page variant (a call parameter): the sources of `source`, and state.<name>: a value the client keeps between operations, set by an operation's state_to"
+    },
+    "typeRef": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a type as the model states it: the model id of a named type (e.g. cls:<class>), else the model's language-neutral type kind (text, int, decimal, bool, date, ...); void: no value"
+    },
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"

@@ -1,0 +1,97 @@
+{
+ "schema_version": "0.1",
+ "document": "resources",
+ "model": {
+  "index_id": "shop-min"
+ },
+ "resources": [
+  {
+   "name": "orders",
+   "store": "cls:shop.Order",
+   "record": "cls:shop.Order",
+   "key": "cls:shop.Order#id",
+   "operations": [
+    {
+     "name": "list",
+     "kind": "list",
+     "request": [
+      {
+       "name": "status",
+       "field": "cls:shop.OrderBean#status"
+      }
+     ],
+     "call": {
+      "unit": "cls:shop.OrderService",
+      "routine": "cls:shop.OrderService#findOrders(String,String)",
+      "interface": "cls:shop.Orders#findOrders(String,String)",
+      "params": [
+       {
+        "name": "user",
+        "type": "text",
+        "from": "state.user"
+       },
+       {
+        "name": "status",
+        "type": "text",
+        "from": "request.status"
+       }
+      ],
+      "returns": {
+       "type": "cls:shop.Order",
+       "collection": true
+      }
+     },
+     "state_to": [
+      {
+       "name": "last_status",
+       "from": "cls:shop.Order#status"
+      }
+     ],
+     "stores": [
+      {
+       "store": "cls:shop.Order",
+       "access": "read",
+       "model_ids": [
+        "cls:shop.OrderService#findOrders(String,String)"
+       ],
+       "evidence": [
+        "ev:000000000002"
+       ]
+      }
+     ],
+     "model_ids": [
+      "cls:shop.OrderService#findOrders(String,String)",
+      "cls:shop.OrderBean#search()"
+     ],
+     "evidence": [
+      "ev:000000000002"
+     ],
+     "decided_by": "discovery"
+    }
+   ],
+   "model_ids": [
+    "cls:shop.Order"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ],
+   "decided_by": "discovery"
+  }
+ ],
+ "messages": [],
+ "left_out": [
+  {
+   "page": "screen:/footer.xhtml",
+   "reason": "included by other pages only",
+   "model_ids": [
+    "screen:/footer.xhtml"
+   ],
+   "evidence": [
+    "ev:000000000009"
+   ]
+  }
+ ],
+ "not_available": [],
+ "transactions": [],
+ "queues": []
+}

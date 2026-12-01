@@ -34,7 +34,6 @@
           "fields",
           "lists",
           "entries",
-          "keys",
           "navigation",
           "rules",
           "model_ids",
@@ -55,6 +54,17 @@
               "menu",
               "login"
             ]
+          },
+          "layout": {
+            "enum": [
+              "map",
+              "page"
+            ],
+            "description": "page: the page variant (a web page source); absent or map: a terminal map"
+          },
+          "admin": {
+            "type": "boolean",
+            "description": "page variant, optional: the form's operations only change configuration or rebuild data"
           },
           "programs": {
             "type": "array",
@@ -111,13 +121,9 @@
               "required": [
                 "name",
                 "screen",
-                "map_field",
                 "label",
-                "length",
                 "type",
                 "input",
-                "row",
-                "col",
                 "section",
                 "model_ids",
                 "evidence"
@@ -131,6 +137,19 @@
                 },
                 "map_field": {
                   "$ref": "common.schema.json#/$defs/mapField"
+                },
+                "element": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "page variant: the page element id"
+                },
+                "binding": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
+                  "description": "page variant: the model id of the bean property the element is bound to, or null"
                 },
                 "label": {
                   "type": [
@@ -187,7 +206,6 @@
               "required": [
                 "name",
                 "screen",
-                "rows",
                 "columns",
                 "model_ids",
                 "evidence"
@@ -210,10 +228,8 @@
                     "required": [
                       "name",
                       "label",
-                      "length",
                       "type",
-                      "input",
-                      "map_fields"
+                      "input"
                     ],
                     "properties": {
                       "name": {
@@ -334,12 +350,10 @@
                     "type": "object",
                     "required": [
                       "column",
-                      "values",
                       "label",
                       "form",
                       "entry",
                       "key_from",
-                      "lines",
                       "model_ids",
                       "evidence",
                       "decided_by"
@@ -596,6 +610,60 @@
               ]
             }
           },
+          "actions": {
+            "description": "page variant: the page's buttons, each running an entry of the form",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "entry",
+                "model_ids",
+                "evidence"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "entry": {
+                  "$ref": "common.schema.json#/$defs/name",
+                  "description": "an entry of the form"
+                },
+                "then": {
+                  "description": "after the entry succeeds: the navigation the action gives; null or absent: the page stays",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "does",
+                        "target"
+                      ],
+                      "properties": {
+                        "does": {
+                          "const": "navigate"
+                        },
+                        "target": {
+                          "$ref": "common.schema.json#/$defs/name"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "model_ids": {
+                  "$ref": "common.schema.json#/$defs/modelIds"
+                },
+                "evidence": {
+                  "$ref": "common.schema.json#/$defs/evidence"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "navigation": {
             "type": "array",
             "items": {
@@ -691,6 +759,7 @@
                 "origin": {
                   "enum": [
                     "map",
+                    "page",
                     "program"
                   ]
                 },
@@ -1249,7 +1318,165 @@
             "uniqueItems": true
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "layout"
+              ],
+              "properties": {
+                "layout": {
+                  "const": "page"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "keys": {
+                  "not": {},
+                  "x-message": "map variant only (a form without layout page, an operation without call)"
+                },
+                "fields": {
+                  "items": {
+                    "required": [
+                      "element",
+                      "binding"
+                    ],
+                    "properties": {
+                      "map_field": {
+                        "not": {},
+                        "x-message": "map variant only (a form without layout page, an operation without call)"
+                      },
+                      "row": {
+                        "not": {},
+                        "x-message": "map variant only (a form without layout page, an operation without call)"
+                      },
+                      "col": {
+                        "not": {},
+                        "x-message": "map variant only (a form without layout page, an operation without call)"
+                      }
+                    }
+                  }
+                },
+                "lists": {
+                  "items": {
+                    "properties": {
+                      "rows": {
+                        "not": {},
+                        "x-message": "a page list shows every row its operation returns"
+                      },
+                      "columns": {
+                        "items": {
+                          "properties": {
+                            "map_fields": {
+                              "not": {},
+                              "x-message": "map variant only (a form without layout page, an operation without call)"
+                            }
+                          }
+                        }
+                      },
+                      "actions": {
+                        "items": {
+                          "properties": {
+                            "values": {
+                              "not": {},
+                              "x-message": "map variant only (a form without layout page, an operation without call)"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "rules": {
+                  "items": {
+                    "properties": {
+                      "origin": {
+                        "enum": [
+                          "page",
+                          "program"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "actions": {
+                  "not": {},
+                  "x-message": "page variant only (a form with layout page, an operation with call)"
+                },
+                "admin": {
+                  "not": {},
+                  "x-message": "page variant only (a form with layout page, an operation with call)"
+                },
+                "fields": {
+                  "items": {
+                    "required": [
+                      "map_field",
+                      "length",
+                      "row",
+                      "col"
+                    ],
+                    "properties": {
+                      "element": {
+                        "not": {},
+                        "x-message": "page variant only (a form with layout page, an operation with call)"
+                      },
+                      "binding": {
+                        "not": {},
+                        "x-message": "page variant only (a form with layout page, an operation with call)"
+                      }
+                    }
+                  }
+                },
+                "lists": {
+                  "items": {
+                    "required": [
+                      "rows"
+                    ],
+                    "properties": {
+                      "columns": {
+                        "items": {
+                          "required": [
+                            "length",
+                            "map_fields"
+                          ]
+                        }
+                      },
+                      "actions": {
+                        "items": {
+                          "required": [
+                            "values",
+                            "lines"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "rules": {
+                  "items": {
+                    "properties": {
+                      "origin": {
+                        "enum": [
+                          "map",
+                          "program"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },

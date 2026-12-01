@@ -63,9 +63,7 @@
               "required": [
                 "name",
                 "kind",
-                "program",
                 "request",
-                "conversation",
                 "model_ids",
                 "evidence",
                 "decided_by"
@@ -247,6 +245,123 @@
                   },
                   "additionalProperties": false,
                   "x-draft-nullable": true
+                },
+                "call": {
+                  "description": "page variant: the service method the operation calls (replaces conversation)",
+                  "type": "object",
+                  "required": [
+                    "unit",
+                    "routine",
+                    "params",
+                    "returns"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "$ref": "common.schema.json#/$defs/modelId",
+                      "description": "the service class (or interface) whose routine is called"
+                    },
+                    "routine": {
+                      "$ref": "common.schema.json#/$defs/modelId",
+                      "description": "the routine called, as the web tier calls it"
+                    },
+                    "interface": {
+                      "$ref": "common.schema.json#/$defs/modelId",
+                      "description": "optional: the same routine declared by an interface the unit implements"
+                    },
+                    "params": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "type",
+                          "from"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "the routine's parameter name"
+                          },
+                          "type": {
+                            "$ref": "common.schema.json#/$defs/typeRef"
+                          },
+                          "from": {
+                            "$ref": "common.schema.json#/$defs/pageSource",
+                            "type": "string",
+                            "x-draft-nullable": true
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "returns": {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "collection"
+                      ],
+                      "properties": {
+                        "type": {
+                          "$ref": "common.schema.json#/$defs/typeRef"
+                        },
+                        "collection": {
+                          "type": "boolean",
+                          "description": "true: a collection of `type`"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "endpoint": {
+                  "description": "page variant, optional: the REST endpoint the called routine already serves",
+                  "type": "object",
+                  "required": [
+                    "method",
+                    "path"
+                  ],
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "PATCH",
+                        "DELETE",
+                        "HEAD",
+                        "OPTIONS"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "state_to": {
+                  "description": "page variant: the client-held values (state.<name>) the operation's response sets",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "from"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "common.schema.json#/$defs/name"
+                      },
+                      "from": {
+                        "type": "string",
+                        "pattern": "^(returns|[A-Za-z][A-Za-z0-9_-]*:[^\\s]+)$",
+                        "description": "returns (the returned value) or the model id of a field of the returned type"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 },
                 "paging": {
                   "type": "object",
@@ -543,6 +658,11 @@
                       "kind": {
                         "const": "list"
                       }
+                    },
+                    "not": {
+                      "required": [
+                        "call"
+                      ]
                     }
                   },
                   "then": {
@@ -646,6 +766,45 @@
                       "job": {
                         "not": {},
                         "description": "only an action submits a job"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "call"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "program": {
+                        "not": {},
+                        "x-message": "an operation with call names its routine in call, no program"
+                      },
+                      "conversation": {
+                        "not": {},
+                        "x-message": "call and conversation are exclusive"
+                      },
+                      "paging": {
+                        "not": {},
+                        "x-message": "an operation with call has no paging: it returns the whole collection"
+                      }
+                    }
+                  },
+                  "else": {
+                    "required": [
+                      "program",
+                      "conversation"
+                    ],
+                    "properties": {
+                      "endpoint": {
+                        "not": {},
+                        "x-message": "page variant only (a form with layout page, an operation with call)"
+                      },
+                      "state_to": {
+                        "not": {},
+                        "x-message": "page variant only (a form with layout page, an operation with call)"
                       }
                     }
                   }
@@ -874,7 +1033,6 @@
       "items": {
         "type": "object",
         "required": [
-          "program",
           "reason",
           "model_ids",
           "evidence"
@@ -882,6 +1040,10 @@
         "properties": {
           "program": {
             "$ref": "common.schema.json#/$defs/modelId"
+          },
+          "page": {
+            "$ref": "common.schema.json#/$defs/modelId",
+            "description": "page variant: a page screen that is no form"
           },
           "reason": {
             "type": "string",
@@ -894,7 +1056,29 @@
             "$ref": "common.schema.json#/$defs/evidence"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "page"
+              ]
+            },
+            "then": {
+              "properties": {
+                "program": {
+                  "not": {},
+                  "x-message": "a left-out entry names a page or a program, not both"
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "program"
+              ]
+            }
+          }
+        ]
       }
     },
     "not_available": {

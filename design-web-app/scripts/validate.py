@@ -233,8 +233,8 @@ def _short(value):
 
 def _say(err):
     v, value, inst = err.validator, err.validator_value, err.instance
-    if v == "not" and value == {}:  # the operation schema forbids keys by kind
-        return "not allowed for this operation's kind"
+    if v == "not" and value == {}:  # a key the schema forbids here (by kind, or by variant: x-message)
+        return err.schema.get("x-message", "not allowed for this operation's kind")
     if v == "required":
         return "missing " + err.message.split(" is a required property")[0]
     if v == "additionalProperties":

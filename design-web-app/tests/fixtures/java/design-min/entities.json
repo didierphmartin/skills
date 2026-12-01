@@ -1,0 +1,87 @@
+{
+ "schema_version": "0.1",
+ "document": "entities",
+ "model": {
+  "index_id": "shop-min"
+ },
+ "entities": [
+  {
+   "table": "orders",
+   "store": "cls:shop.Order",
+   "record": "cls:shop.Order",
+   "recoverable": null,
+   "columns": [
+    {
+     "name": "id",
+     "type": {
+      "sql": "integer"
+     },
+     "nullable": false,
+     "field": "cls:shop.Order#id",
+     "model_ids": [
+      "cls:shop.Order#id"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    },
+    {
+     "name": "status",
+     "type": {
+      "sql": "varchar",
+      "length": 255
+     },
+     "nullable": true,
+     "field": "cls:shop.Order#status",
+     "model_ids": [
+      "cls:shop.Order#status"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    },
+    {
+     "name": "customer_id",
+     "type": {
+      "sql": "varchar",
+      "length": 255
+     },
+     "nullable": true,
+     "field": "cls:shop.Order#customer",
+     "model_ids": [
+      "cls:shop.Order#customer"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ]
+    }
+   ],
+   "primary_key": [
+    "id"
+   ],
+   "indexes": [],
+   "decisions": [
+    {
+     "field": "cls:shop.Order#customer",
+     "kind": "relation",
+     "choice": "many orders to one customer (customer_id)",
+     "why": "@ManyToOne on the field",
+     "model_ids": [
+      "cls:shop.Order#customer"
+     ],
+     "evidence": [
+      "ev:000000000001"
+     ],
+     "decided_by": "discovery"
+    }
+   ],
+   "model_ids": [
+    "cls:shop.Order"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ],
+   "decided_by": "discovery"
+  }
+ ]
+}

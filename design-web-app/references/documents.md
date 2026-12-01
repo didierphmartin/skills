@@ -40,6 +40,16 @@ commit; every document refuses keys outside its schema.
   | `claim.<n>` | the JWT claim `<n>` (`auth.json` → `claims`) |
   | `session.id` | the web session id, standing for the terminal id (see `auth.json` → `session`) |
   | `literal:<text>` | the text after `literal:`, as written (spaces kept) |
+  | `state.<n>` | page variant only (a `call` parameter): the value `<n>` the client keeps between operations, set from an operation's response (`state_to`); a COBOL operation's source never takes it |
+
+- **Variants.** The documents describe either a terminal application (COBOL source: the **map variant**, everything
+  below) or a web page application (Java EE source: the **page variant**, the "Page variant (Java source)" part of
+  each document). A form with `layout: "page"` and an operation with `call` are of the page variant; a form with no
+  `layout` (or `layout: "map"`) and an operation with no `call` are of the map variant. The schemas branch on these
+  two keys and refuse an entry that mixes them. COBOL documents carry no `layout` and no `call`, and are unchanged.
+- **Type** (*type ref*, page variant): a type as the model states it: the model id of a named type (e.g.
+  `cls:<class>`), else the model's language-neutral type kind (`text`, `int`, `decimal`, `bool`, `date`, ...);
+  `void` for a routine returning nothing.
 
 ## `resources.json` — what the application does to its stores
 
@@ -62,6 +72,25 @@ commit; every document refuses keys outside its schema.
 | `queues[]` | the TS and TD queues the region defines (model.json `definitions.queue`: TXSeries TSD / TDD, ...): `name`; `kind` `ts` or `td`; `dest_type` (a TD queue's destination type, e.g. `intrapartition`, `extrapartition`; null for TS); `recoverable` as the model states it (TSD `RecoverFlag`, TDD `RecoveryType`; null: not stated); citations (`model_ids`: `queue:<name>`). The backend rolls a queue back with an abended task only when it is recoverable: an unstated TS queue is not (IBM's default), an unstated TD queue follows its TDD default (not recoverable) |
 | `jobs[]` | optional, D4: the jobs the screen programs submit (WRITEQ TD to a queue the model defines as extrapartition to the internal reader): `name` (the route `POST /<queue resource>/<name>`); `queue` (the TD queue); `template` `{model_ids, evidence}` (the program's storage holding the job's lines, its VALUE clauses, cited: the records the program writes at run time are the job, the backend hands them to the job runner); `procs[]` `{name, statements, evidence}` (the cataloged procedures the template's EXEC PROC= calls, nested ones too, in the order they are first called: their statements as the model's `definitions.proc` exports them, cited); `steps[]` `{name, run}` (each program step of the job, its procedures expanded, named by the job's step names joined by `.`: `run` is `program:<name>` (a program of the converted batch project's `PROGRAMS`), `utility:repro` (IDCAMS REPRO), `utility:sort` (DFSORT), or `refused:<reason>` (the job runner ends the job with a JCL error naming it)); `datasets[]` `{dsn, bind, evidence}` (the data sets the steps' DDs name, once each, symbols substituted, a relative generation bound by its base: `bind` `store:<store>` when the name is the `dataset` of that store's file definition and the store has a table or is a path of one (the job reads and writes that table), else `catalog` (the backend's data set catalog; one no step creates is loaded by the data loader before the job reads it, D8)); citations (`model_ids`: the program, `queue:<name>`, `proc:<name>` of each procedure) |
 | `not_available[]` | the commands the translation cannot run in a program the documents use (an `order.json` blocker of an operation's program or of a unit it reaches, or of a form's program): `program` (*unit*); `commands[]`; `reason` (the blocker's); `operations[]` (opRefs that reach it) and `forms[]`; `options[]` (a menu's options that transfer to programs outside the model, drafted by discovery: `{option, label, program, evidence}`; the client shows them disabled with their label; `program` is developer metadata, never shown to users); citations. The command stands in the translation as a refusal at its place: a request that reaches it fails with that refusal's error. |
+
+### Page variant (Java source)
+
+An operation with `call` is of the page variant: it records the **service method** the web tier calls instead of a
+conversation with a screen program.
+
+| key | content |
+|---|---|
+| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included; null in a draft when the value is computed by the web class and states no single literal: a `param_<operation>_<name>` question)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
+| `endpoint` | optional: `{method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), path (starting with `/`)}`: the REST endpoint the called routine already serves (a JAX-RS resource method); the backend keeps it instead of generating one |
+| `state_to[]` | `{name, from}`: the values the client keeps after the operation (read by later operations as `state.<name>`): `from` is `returns` (the returned value) or the *model id* of a field of the returned type. In v1 the state is client-held and sent with each request (no authentication: the server trusts it; a later version replaces it by a token claim) |
+| `request[]` | as in the map variant: one per parameter whose `from` is `request.<name>`; `field` = the *model id* of the bean property the page binds it to, or null |
+| `kind` | as in the map variant: `list` (returns a collection), `read` (one value), `create`, `update`, `delete`, `action` |
+| `stores[]` | the entities the service method and the routines it calls read or write: `{store (*model id* of the entity class), access, citations}` |
+| `program`, `conversation`, `paging` | absent: an operation with `call` has no program and no conversation (`call` and `conversation` are exclusive), and a list has no `paging` (it returns the whole collection, as the method does; paging is a later version). `endpoint` and `state_to` are page variant only |
+
+`left_out[]` also holds the pages that are no form: `{page (*screen*: a page screen), reason, model_ids,
+evidence}`; an entry names a `page` or a `program`, never both. `messages[]` keep their shape: `program` is the web
+class whose action method shows the text.
 
 ## `entities.json` — the tables
 
@@ -94,6 +123,14 @@ Column `role`:
 - `sort_key`: a derived column holding the bytes of the key field (`field`) in the platform profile's collation,
   so that `ORDER BY` gives the browse order the original files had (used by the data layer; the column is not a
   record field of its own).
+
+### Page variant (Java source)
+
+The tables are the same: one per entity class, `store` and `record` the *model id* of the entity class, `columns[]`
+from its persistent fields (`field` the field's *model id*), `primary_key` from its id. For a Java source the table
+**describes** the existing schema (the database is not recreated from it). `decisions[]` gains the kind `relation`
+(page variant only): a relation between entities (`@ManyToOne`, ...), `field` the relation field, `choice` the
+column(s) and target it maps to, `why` the annotation.
 
 ## `screens.json` — the web forms
 
@@ -140,6 +177,27 @@ A `custom` rule is always a question in `decisions.json` (its `path` is the rule
 cannot express (a cross-field check, today's date) stays the program's, which runs unchanged and returns its own
 message; the client does not run it. A check that reads a store or depends on stored data is never a rule (it stays on the server).
 
+### Page variant (Java source)
+
+A form with `layout: "page"` is a web page of the application:
+
+| key | content |
+|---|---|
+| `layout` | `"page"`; absent (or `"map"`) is the map variant above |
+| `admin` | optional, boolean: the form's operations only change configuration or rebuild data (a later version may restrict it; v1 shows it like any form) |
+| `programs[]` | *units*: the web classes (beans, servlets) the page uses |
+| `screens[]` | *screens*: the page screens merged into this form |
+| `fields[]` | `name`; `screen`; `element` (the page element id); `binding` (*model id* of the bean property the element is bound to, or null); `label`; `type`; `input`; `section`; `length` (optional: only when a check states one); citations. No `map_field`, `row`, `col` |
+| `lists[]` | from page tables: `name`; `screen`; `columns[]` `{name, label, type, input, length?}` (no `map_fields`); no `rows` (the list shows every row its operation returns); `actions[]` (optional, row actions from a column's commands: `{column, label, form, entry, key_from, fill?, lines?, citations, decided_by}`, no `values`); `filters[]` as above; citations |
+| `entries[]` | as above: one per command or form submit, naming its operation |
+| `actions[]` | the page's buttons: `{label, entry (an entry of the form), then (optional: `{does: "navigate", target: <form>}`, the navigation the action gives once its entry succeeds; null or absent: the page stays), model_ids, evidence}` |
+| `keys[]` | absent: a page has no terminal keys |
+| `navigation[]` | from the page's links and the transfers between pages, shaped as above (`option` null) |
+| `rules[]` | as above; `origin` is `page` (deterministic: the page's checks and Bean Validation on the bound property) or `program` (judged: a check in a bean's action method before it calls the service, with `lines`) — never `map` |
+
+A form without `layout: "page"` refuses `element`, `binding`, `actions`, `admin` and rules of origin `page`; a page
+form refuses `map_field`, `row`, `col`, `keys`, `rows`, `map_fields` and rules of origin `map`.
+
 ## `auth.json` — the login form, or none
 
 | key | content |
@@ -150,6 +208,11 @@ message; the client does not run it. A check that reads a store or depends on st
 | `session` | the web session id that stands for the CICS terminal id (per-terminal TS queues, `EIBTRMID`): `{scope, claim}`. With a login: `scope: "login"`, `claim` = the JWT claim holding a random id issued at sign-on (not one of `claims[]`). Without: `scope: "browser_tab"`, `claim: null`: the client makes a random id per browser tab and sends it with every call. The backend reads it as `session.id`. |
 
 A form of kind `login` means `login` is set: every other page and API call needs the JWT it issues.
+
+### Page variant (Java source)
+
+`login` is `null` in v1 (no authentication: no login form is proposed; a page calling the application's own login
+operation is an ordinary form); `session` is `{scope: "browser_tab", claim: null}`.
 
 ## `decisions.json` — questions and the approval
 

@@ -255,7 +255,8 @@
                 "kind": {
                   "enum": [
                     "redefines",
-                    "occurs"
+                    "occurs",
+                    "relation"
                   ]
                 },
                 "choice": {

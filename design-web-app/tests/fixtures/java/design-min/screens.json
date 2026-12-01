@@ -1,0 +1,116 @@
+{
+ "schema_version": "0.1",
+ "document": "screens",
+ "model": {
+  "index_id": "shop-min"
+ },
+ "forms": [
+  {
+   "name": "orders",
+   "title": "Orders",
+   "kind": "form",
+   "layout": "page",
+   "admin": false,
+   "programs": [
+    "cls:shop.OrderBean"
+   ],
+   "screens": [
+    "screen:/orders.xhtml"
+   ],
+   "resource": "orders",
+   "sections": [],
+   "fields": [
+    {
+     "name": "status",
+     "screen": "screen:/orders.xhtml",
+     "element": "status",
+     "binding": "cls:shop.OrderBean#status",
+     "label": "Status",
+     "type": "text",
+     "input": true,
+     "section": null,
+     "model_ids": [
+      "screen:/orders.xhtml",
+      "cls:shop.OrderBean#status"
+     ],
+     "evidence": [
+      "ev:000000000003"
+     ]
+    }
+   ],
+   "lists": [
+    {
+     "name": "orders",
+     "screen": "screen:/orders.xhtml",
+     "columns": [
+      {
+       "name": "id",
+       "label": "Order",
+       "type": "numeric",
+       "input": false
+      },
+      {
+       "name": "status",
+       "label": "Status",
+       "type": "text",
+       "input": false
+      }
+     ],
+     "model_ids": [
+      "screen:/orders.xhtml"
+     ],
+     "evidence": [
+      "ev:000000000004"
+     ]
+    }
+   ],
+   "entries": [
+    {
+     "name": "list",
+     "kind": "list",
+     "operation": "orders.list"
+    }
+   ],
+   "actions": [
+    {
+     "label": "Search",
+     "entry": "list",
+     "then": null,
+     "model_ids": [
+      "screen:/orders.xhtml"
+     ],
+     "evidence": [
+      "ev:000000000005"
+     ]
+    }
+   ],
+   "navigation": [],
+   "rules": [
+    {
+     "field": "status",
+     "kind": "length",
+     "params": {
+      "max": 10
+     },
+     "message": null,
+     "origin": "page",
+     "model_ids": [
+      "screen:/orders.xhtml"
+     ],
+     "evidence": [
+      "ev:000000000003"
+     ],
+     "decided_by": "discovery"
+    }
+   ],
+   "model_ids": [
+    "screen:/orders.xhtml",
+    "cls:shop.OrderBean"
+   ],
+   "evidence": [
+    "ev:000000000003"
+   ],
+   "decided_by": "discovery"
+  }
+ ]
+}
