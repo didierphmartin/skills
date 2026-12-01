@@ -10,6 +10,10 @@ messages it shows, and every question about it. Then per resource its operations
 and table, the login and access, and every other question. Questions are grouped per kind; each shows its
 proposal, its answer (or that it is open), its evidence (the COBOL lines) and where it lands in the documents.
 
+A Java design (the page variant: forms with `layout: "page"`, operations with `call`) shows each form's page
+elements as a list instead of the 3270 grid, each operation with its service method (or the existing endpoint it
+keeps) and its session / server-source markers, and the rules with their page lines; `--project` is not needed.
+
 It reads the final documents once approved (decisions.json `approved: true` and <design>/resources.json present),
 else the drafts (<design>/draft). Writes <design>/report.html unless -o is given; prints `REPORT: <file> (<n>
 forms, <n> questions, <n> open)`. Exit 0 · 2 unreadable input (`model: ...` / `project: ...` / `design: ...` /
@@ -243,6 +247,7 @@ class Report:
     def __init__(self, ex, layouts, docs, decisions, final):
         self.ex, self.layouts, self.docs, self.D, self.final = ex, layouts, docs, decisions, final
         self.R, self.E, self.S, self.A = (docs[n] for n in DOCS)
+        self.page = is_page(docs)
         self.ev = Evidence(ex)
         self.placed = {}
         self.form_of = {}
@@ -427,6 +432,38 @@ class Report:
         parts.append(f'<div class="keys">{keys}</div></div>')
         return "".join(parts)
 
+    def page_elements(self, f):
+        """A page form: its elements as a list (no 3270 grid), its lists and its buttons."""
+        parts = ["<h3>The page elements</h3>"]
+        if f["fields"]:
+            parts.append('<div class="scroll"><table class="elements"><tr><th>element</th><th>label</th>'
+                         '<th>bound to</th><th>type</th><th>input</th></tr>' + "".join(
+                             f'<tr><td><code>{e(x.get("element"))}</code></td><td>{e(x.get("label") or x["name"])}</td>'
+                             f'<td><code>{e(x.get("binding") or "")}</code></td><td>{e(x["type"])}'
+                             f'{" " + e(x["length"]) if x.get("length") else ""}</td>'
+                             f'<td>{"yes" if x["input"] else "shown only"}</td></tr>' for x in f["fields"])
+                         + "</table></div>")
+        else:
+            parts.append('<p class="muted">No field element.</p>')
+        for lst in f["lists"]:
+            parts.append(f'<h4>List {e(lst["name"])}</h4><ul>' + "".join(
+                f'<li><code>{e(c["name"])}</code> {e(c.get("label") or "")} · {e(c["type"])}'
+                f'{"" if c["input"] else " (shown)"}</li>' for c in lst["columns"]) + "</ul>")
+            if lst.get("actions"):
+                parts.append("<p>Row actions: " + "; ".join(
+                    f"{e(a['column'])} → <b>{e(a['label'])}</b> (opens {e(a['form'])} / {e(a['entry'])} "
+                    f"with the row's {e(a['key_from'])})" for a in lst["actions"]) + "</p>")
+            if lst.get("filters"):
+                parts.append("<p>Filters: " + "; ".join(
+                    f"{e(x['field'])} → query <code>{e(x['query'])}</code>" for x in lst["filters"]) + "</p>")
+        if f.get("actions"):
+            parts.append("<h4>Buttons</h4><ul>" + "".join(
+                f"<li><b>{e(a['label'])}</b> runs entry <code>{e(a['entry'])}</code>"
+                + (f", then {e(a['then'].get('does'))} <a href=\"#form-{e(a['then'].get('target'))}\">"
+                   f"{e(a['then'].get('target'))}</a>" if a.get("then") else ", the page stays") + "</li>"
+                for a in f["actions"]) + "</ul>")
+        return "".join(parts)
+
     def rules(self, f):
         if not f["rules"]:
             return '<p class="muted">No validation rule.</p>'
@@ -441,7 +478,8 @@ class Report:
                 scope = ", ".join(f"<code>{e(x)}</code>" for x in r["operations"]) or \
                     '<span class="muted">every submit of the screen</span>'
             else:
-                where = '<span class="muted">the map</span>'
+                where = '<span class="muted">the page</span>' if r["origin"] == "page" else \
+                    '<span class="muted">the map</span>'
                 scope = '<span class="muted">every submit</span>'
             rows.append(f'<tr class="rule"><td><code>{e(r["field"])}</code>'
                         f'{"<br><span class=muted>" + e(r["screen"]) + "</span>" if r.get("screen") else ""}</td>'
@@ -450,7 +488,7 @@ class Report:
                         f'<td>{e(r["origin"])}</td><td>{where}</td><td>{scope}</td>'
                         f'<td>{e(r["decided_by"])}</td></tr>')
         return ('<div class="scroll"><table><tr><th>field</th><th>kind</th><th>params</th><th>message</th>'
-                '<th>origin</th><th>COBOL lines</th><th>runs before</th><th>decided by</th></tr>'
+                '<th>origin</th><th>source lines</th><th>runs before</th><th>decided by</th></tr>'
                 + "".join(rows) + "</table></div>")
 
     def op_by_ref(self, ref):
@@ -460,6 +498,14 @@ class Report:
                     return r, o
         return None, None
 
+    @staticmethod
+    def callee(o):
+        if not o:
+            return ""
+        if o.get("call"):
+            return o["call"]["routine"]
+        return o.get("program") or ""
+
     def entries(self, f):
         if not f["entries"]:
             return '<p class="muted">No entry (navigation only).</p>'
@@ -467,9 +513,10 @@ class Report:
         for x in f["entries"]:
             _, o = self.op_by_ref(x["operation"])
             rows.append(f'<tr><td><code>{e(x["name"])}</code></td><td>{e(x["kind"])}</td>'
-                        f'<td><a href="#op-{e(x["operation"])}"><code>{e(x["operation"])}</code></a></td>'
-                        f'<td>{e(o["program"]) if o else ""}</td></tr>')
-        return ('<table><tr><th>entry</th><th>kind</th><th>operation</th><th>program</th></tr>'
+                        f'<td>' + (f'<a href="#op-{e(x["operation"])}"><code>{e(x["operation"])}</code></a>'
+                                   if x["operation"] else '<span class="muted">not linked yet</span>') + '</td>'
+                        f'<td>{e(self.callee(o))}</td></tr>')
+        return ('<table><tr><th>entry</th><th>kind</th><th>operation</th><th>program / service method</th></tr>'
                 + "".join(rows) + "</table>")
 
     def navigation(self, f):
@@ -501,11 +548,16 @@ class Report:
                  f'{("<a href=#res-" + e(f["resource"]) + ">" + e(f["resource"]) + "</a>") if f["resource"] else "none"}'
                  + (f'; first failure only: {", ".join(e(u) for u in f["first_failure_only"])}'
                     if f.get("first_failure_only") else "") + "</p>"]
-        parts.append("<h3>The 3270 screens</h3>" if f["screens"] else
-                     '<p class="muted">No screen: a page offering the operations of a program without a map.</p>')
-        for sid in f["screens"]:
-            parts.append(f"<h4>{e(sid)}</h4>{self.screen3270(sid)}")
-        parts.append("<h3>The proposed web form</h3>" + self.webform(f))
+        if f.get("layout") == "page":
+            parts.append("<h3>The page</h3><p>" + (", ".join(f"<code>{e(x)}</code>" for x in f["screens"])
+                                                    or '<span class="muted">no page screen</span>') + "</p>")
+            parts.append(self.page_elements(f))
+        else:
+            parts.append("<h3>The 3270 screens</h3>" if f["screens"] else
+                         '<p class="muted">No screen: a page offering the operations of a program without a map.</p>')
+            for sid in f["screens"]:
+                parts.append(f"<h4>{e(sid)}</h4>{self.screen3270(sid)}")
+            parts.append("<h3>The proposed web form</h3>" + self.webform(f))
         parts.append("<h3>Entries</h3>" + self.entries(f))
         parts.append(self.navigation(f))
         parts.append(f"<h3>Validation rules ({len(f['rules'])})</h3>" + self.rules(f))
@@ -520,7 +572,58 @@ class Report:
         return (f"<li><strong>{e(x['aid'])}</strong>: {typed}" + (f"; COMMAREA {state}" if state else "")
                 + f"<br><span class=muted>ends when {e(x['ends_when'])}</span></li>")
 
+    def call_operation(self, r, o):
+        """An operation of the page variant: the service method it calls (or the endpoint it keeps), no conversation."""
+        ref = f"{r['name']}.{o['name']}"
+        c = o["call"]
+        marks = ""
+        if c.get("session"):
+            marks += '<span class="pill">session</span>'
+        if o.get("endpoint"):
+            marks += '<span class="pill">existing endpoint</span>'
+        parts = [f'<div class="card" id="op-{e(ref)}"><strong><code>{e(ref)}</code></strong> '
+                 f'<span class="pill">{e(o["kind"])}</span><span class="pill">{e(o["decided_by"])}</span>{marks}',
+                 f'<p>Calls <code>{e(c["routine"])}</code> of <code>{e(c["unit"])}</code>'
+                 + (f' (through the interface <code>{e(c["interface"])}</code>)' if c.get("interface") else "")
+                 + (": the service keeps per-user state, the client sends back the server's session cookie"
+                    if c.get("session") else "") + "</p>"]
+        if o.get("endpoint"):
+            ep = o["endpoint"]
+            parts.append(f'<p>Keeps the endpoint <code>{e(ep["method"])} {e(ep["path"])}</code></p>')
+        if c.get("params"):
+            rows = []
+            for p in c["params"]:
+                src = p.get("from")
+                mark = ""
+                if isinstance(src, str) and src.startswith("server."):
+                    mark = ' <span class="pill">server source</span>'
+                elif isinstance(src, str) and src.startswith("state."):
+                    mark = ' <span class="pill">client state</span>'
+                rows.append(f'<tr><td><code>{e(p["name"])}</code></td><td>{e(p["type"])}</td>'
+                            f'<td>{"<code>" + e(src) + "</code>" if src else "<span class=muted>not sent</span>"}'
+                            f'{mark}</td></tr>')
+            parts.append('<h4>Parameters</h4><table><tr><th>name</th><th>type</th><th>from</th></tr>'
+                         + "".join(rows) + "</table>")
+        ret = c.get("returns")
+        if ret:
+            parts.append(f'<p>Returns {"a collection of " if ret.get("collection") else ""}'
+                         f'<code>{e(ret.get("type"))}</code></p>')
+        if o.get("state_to"):
+            parts.append("<p>The client keeps: " + ", ".join(f"{e(x['name'])} = <code>{e(x['from'])}</code>"
+                                                            for x in o["state_to"]) + "</p>")
+        if o.get("stores"):
+            parts.append("<p>Stores: " + ", ".join(f"<code>{e(x['store'])}</code> ({e(x['access'])})"
+                                                  for x in o["stores"]) + "</p>")
+        ms = [m for m in self.R["messages"] if ref in m["operations"]]
+        if ms:
+            parts.append("<h4>Messages</h4>" + self.message_table(ms))
+        parts.append(f"<details><summary>Evidence ({len(o['evidence'])})</summary>{self.ev.render(o['evidence'])}"
+                     f"</details></div>")
+        return "".join(parts)
+
     def operation(self, r, o):
+        if o.get("call"):
+            return self.call_operation(r, o)
         ref = f"{r['name']}.{o['name']}"
         c = o.get("conversation")
         parts = [f'<div class="card" id="op-{e(ref)}"><strong><code>{e(ref)}</code></strong> '
@@ -644,7 +747,8 @@ class Report:
         parts = ['<section id="other"><h2>Programs left out, commands not available, other questions</h2>']
         if R["left_out"]:
             parts.append("<h3>Left out</h3><ul>" + "".join(
-                f"<li><code>{e(x['program'])}</code>: {e(x['reason'])}</li>" for x in R["left_out"]) + "</ul>")
+                f"<li><code>{e(x.get('program') or x.get('page'))}</code>: {e(x['reason'])}</li>"
+                for x in R["left_out"]) + "</ul>")
         if R["not_available"]:
             parts.append("<h3>Not available</h3><ul>" + "".join(
                 f"<li><code>{e(x['program'])}</code> {e(', '.join(x['commands']))}: {e(x['reason'])}; operations "
@@ -693,6 +797,12 @@ class Report:
             .replace("{{body}}", "\n".join(body))
 
 
+def is_page(docs):
+    """True for a design of the page variant (Java source): a form with `layout: page` or an operation with `call`."""
+    return any(f.get("layout") == "page" for f in docs["screens.json"]["forms"]) or \
+        any(o.get("call") for r in docs["resources.json"]["resources"] for o in r["operations"])
+
+
 def load(design):
     design = Path(design)
     try:
@@ -710,11 +820,11 @@ def load(design):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", help="the codemap model export folder")
-    ap.add_argument("--project", help="the converted project's package folder (screen_layouts.py)")
+    ap.add_argument("--project", help="the converted project's package folder (screen_layouts.py); not for a Java design")
     ap.add_argument("--design", help="the design folder")
     ap.add_argument("-o", "--out", help="the HTML file (default <design>/report.html)")
     a = ap.parse_args(argv)
-    missing = [f"--{k}" for k in ("model", "project", "design") if not getattr(a, k)]
+    missing = [f"--{k}" for k in ("model", "design") if not getattr(a, k)]
     if missing:
         print(f"NEED_SETTINGS: {', '.join(missing)}")
         return 2
@@ -724,8 +834,14 @@ def main(argv=None):
         print(f"model: {err}")
         return 2
     try:
-        layouts = read_layouts(Path(a.project) / "screen_layouts.py")
         docs, decisions, final = load(a.design)
+        if is_page(docs):
+            layouts = {}          # a page has no map: no screen_layouts.py is read
+        elif not a.project:
+            print("NEED_SETTINGS: --project")
+            return 2
+        else:
+            layouts = read_layouts(Path(a.project) / "screen_layouts.py")
     except Unreadable as err:
         print(str(err))
         return 2
