@@ -1,0 +1,60 @@
+{
+ "id": "cls:shop.Order",
+ "kind": "type",
+ "language": "java",
+ "name": "Order",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Entity"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:shop.Order#id",
+   "name": "id",
+   "type": {
+    "t": "int",
+    "source_type": "int"
+   },
+   "annotations": [
+    "@Id"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  },
+  {
+   "id": "cls:shop.Order#status",
+   "name": "status",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "annotations": [],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  },
+  {
+   "id": "cls:shop.Order#customer",
+   "name": "customer",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "annotations": [
+    "@ManyToOne"
+   ],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  }
+ ],
+ "routines": [],
+ "evidence": [
+  "ev:000000000001"
+ ]
+}

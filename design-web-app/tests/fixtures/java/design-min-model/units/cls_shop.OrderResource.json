@@ -1,0 +1,54 @@
+{
+ "id": "cls:shop.OrderResource",
+ "kind": "type",
+ "language": "java",
+ "name": "OrderResource",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Path(\"/orders\")"
+  ]
+ },
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:shop.OrderResource#all()",
+   "kind": "method",
+   "name": "all",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "collection",
+     "of": {
+      "t": "named",
+      "ref": "cls:shop.Order",
+      "source_type": "Order"
+     },
+     "source_type": "List<Order>"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000007"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000007"
+ ],
+ "run_as": "REST resource (JAX-RS)",
+ "serves": [
+  {
+   "endpoint": "GET /orders",
+   "routine": "cls:shop.OrderResource#all()",
+   "evidence": [
+    "ev:000000000007"
+   ]
+  }
+ ]
+}

@@ -783,3 +783,22 @@ At approval the operations get this shape (`approve.py`, after the answers):
     `approved_hash` matches every document and openapi.yaml, which must be there (not for drafts; a draft cannot
     be approved). Final documents hold no
     `decided_by: discovery-proposal`.
+14. Page variant (Java source): the page and map variants do not mix in one design (every operation and form is
+    of the variant of the first operation). An operation with `call`: `call.unit` is a unit; `call.routine` is a
+    routine of the model and of `call.unit`, of no web class (the web tier as discovery tells it) unless the operation
+    has `endpoint`, which must be an endpoint that routine serves (the model's `serves`); `call.interface` is a routine
+    of the model; no two operations call the same service method (`call.interface`, else `call.routine`); every
+    `params[].type` and `returns.type` is a model type id (or a type the model states as a `ref`), a neutral kind, or
+    `void`; every `params[].from` resolves (`request.<f>` in `request[]`, `state.<n>` set by some operation's
+    `state_to`; null in a draft only), and every request field is some parameter's source; `state_to` names are
+    unique in the operation and each `from` is `returns` or a field of the returned type; `stores[]` stores are
+    units. A page resource's `store` and `record` are units and its `key` a field of the record (no table is
+    required: a resource grouped by service class has none). Every page form's `screens[]` are page screens, its
+    field `binding`s resolve, its `actions[]` name an entry of the form and a `then` target a form; a page list's
+    row actions name a column of the list (no input column, values or lines required). Every page screen of the
+    model is in exactly one page form or in `left_out[]` as `page`, which must be a page screen. Not checked for the
+    page variant: map fields, conversations, the form's resource holding its entries' operations (a page runs the
+    operations of several resources), a program rule's operations being run by its lines' unit (a page operation
+    runs no program), a page list's filters (no `rows` mapping tells which list an operation fills; discovery drafts
+    none), and an operation being used by a form entry (discovery drafts one per service method the web
+    tier reaches, from servlets and pages that are no form too, and an existing REST endpoint whatever page uses it).

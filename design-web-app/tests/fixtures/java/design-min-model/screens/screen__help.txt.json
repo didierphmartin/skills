@@ -1,0 +1,15 @@
+{
+ "id": "screen:/help.txt",
+ "kind": "screen",
+ "layout": "text",
+ "path": "/help.txt",
+ "includes": [],
+ "evidence": [
+  "ev:000000000008"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "links": []
+}

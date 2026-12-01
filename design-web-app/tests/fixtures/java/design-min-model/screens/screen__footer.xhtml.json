@@ -1,0 +1,15 @@
+{
+ "id": "screen:/footer.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "path": "/footer.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000009"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "links": []
+}

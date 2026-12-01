@@ -1,0 +1,16 @@
+{
+ "id": "screen:/orders.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "path": "/orders.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000004",
+  "ev:000000000005"
+ ],
+ "beans": [],
+ "forms": [],
+ "outputs": [],
+ "tables": [],
+ "links": []
+}

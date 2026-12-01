@@ -1,0 +1,67 @@
+{
+ "id": "cls:shop.OrderBean",
+ "kind": "type",
+ "language": "java",
+ "name": "OrderBean",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named",
+   "@RequestScoped"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:shop.OrderBean#status",
+   "name": "status",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "annotations": [],
+   "evidence": [
+    "ev:000000000003"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:shop.OrderBean#search()",
+   "kind": "method",
+   "name": "search",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "to": "cls:shop.OrderService#findOrders(String,String)",
+     "evidence": [
+      "ev:000000000003"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000003"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000003"
+ ],
+ "run_as": "JSF backing bean (JSF)",
+ "screens": [
+  {
+   "screen": "screen:/orders.xhtml",
+   "ops": "RW",
+   "layout": "page"
+  }
+ ]
+}

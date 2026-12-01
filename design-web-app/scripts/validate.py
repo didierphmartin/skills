@@ -25,6 +25,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import yaml
 
@@ -37,6 +38,10 @@ APPROVED = DOCUMENTS[:4]
 EVIDENCE = re.compile(r"^ev:[0-9a-f]{12}$")
 # a terminal key's name: PF1-PF24 or F1-F24, PA1-PA3, and ENTER or CLEAR written as the key's own name
 TERMINAL_KEY = re.compile(r"\b(?:P?F\d{1,2}|PA[1-3])\b|^(?:ENTER|CLEAR)$")
+# the model's language-neutral type kinds (codemap's typeExpr `t`) a page-variant type ref may name: every kind but
+# `named`, `array` and `collection`, which a type ref resolves (the named type's id; the element type)
+NEUTRAL_KINDS = {"int", "decimal", "float", "bool", "char", "text", "date", "time", "timestamp", "record", "ref",
+                 "function", "param", "unknown"}
 
 
 class ModelError(Exception):
@@ -89,7 +94,8 @@ def _type_ids(t, lazy, seen):
 
 
 class Model:
-    """What the cross-checks need from a codemap export: ids, evidence ids, screens, record and COMMAREA fields."""
+    """What the cross-checks need from a codemap export: ids, evidence ids, screens, record and COMMAREA fields;
+    for a Java export (the page variant) routines, class fields, served endpoints, type refs and web classes."""
 
     def __init__(self, folder):
         folder = Path(folder)
@@ -118,6 +124,7 @@ class Model:
         self.ids |= {f"proc:{n}" for n in self.procs} | {f"job:{n}" for n in defs.get("job") or {}}
         self.stores = set()
         self.evidence = set()
+        self.type_refs = set()  # every `ref` a model type states (a class id, a library id): a type ref's id
         for d in [self.root, order_doc, *docs.values()]:
             self._walk(d)
         self.ids |= self.stores
@@ -151,6 +158,26 @@ class Model:
             self.unit_screens[mid] = used
             self.commarea_fields |= self._commarea(d, lazy)
         self.screen_programs = sorted(u for u, used in self.unit_screens.items() if used)
+
+        # the page variant: routine -> its unit, a unit's own field ids, (endpoint, routine) the units serve
+        self.unit_docs = {mid: d for (g, mid), d in docs.items() if g == "units"}
+        self.routine_unit, self.unit_fields, self.served = {}, {}, set()
+        for mid, d in self.unit_docs.items():
+            for r in d.get("routines") or []:
+                if r.get("id"):
+                    self.routine_unit[r["id"]] = mid
+            self.unit_fields[mid] = {f["id"] for f in d.get("fields") or [] if f.get("id")}
+            for sv in d.get("serves") or []:
+                self.served.add((sv.get("endpoint"), sv.get("routine")))
+        self._web = None
+
+    @property
+    def web_classes(self):
+        """The web tier's unit ids, as discovery tells them (java_model.JavaModel.web_classes)."""
+        if self._web is None:
+            import java_model  # here, not at the top: java_model imports discover, which imports this module
+            self._web = set(java_model.JavaModel(SimpleNamespace(root=self.root, units=self.unit_docs)).web_classes())
+        return self._web
 
     @staticmethod
     def _commarea(unit, lazy):
@@ -189,6 +216,8 @@ class Model:
                     self.ids.add(v)
                 elif k == "store" and isinstance(v, str):
                     self.stores.add(v)
+                elif k == "ref" and isinstance(v, str):
+                    self.type_refs.add(v)
                 self._walk(v)
         elif isinstance(node, list):
             for v in node:
@@ -404,15 +433,21 @@ class Cross:
             self.bad(path, f"duplicate {what} {name}{where}")
         seen.add(name)
 
-    # Page variant (Java source): until its own cross-checks exist (Task 7), the map variant's checks below skip
-    # page-variant entries: an operation with `call`, a resource whose operations have one, an entity whose store is
-    # a unit of the model (a JPA entity class; a COBOL store is never a unit).
+    # Page variant (Java source): an operation with `call`, a resource whose operations have one, a form with
+    # `layout: page`, an entity whose store is a unit of the model (a JPA entity class; a COBOL store is never a unit).
+    # The map variant's checks name programs, map fields, conversations and COBOL stores, which the page variant
+    # has none of: they skip page entries, and the page checks (call, page, pages, variants) check them instead.
     @staticmethod
     def _page_resource(r):
         return any("call" in o for o in r["operations"])
 
     def _page_entity(self, e):
         return e["store"] in self.m.units
+
+    def type_ref(self, path, v):
+        if v != "void" and v not in NEUTRAL_KINDS and v not in self.m.ids and v not in self.m.type_refs:
+            self.bad(path, f"{v} is no type of the model (a model type id, a neutral kind such as text or int, or "
+                           f"void)")
 
     def run(self):
         for name, doc in self.d.items():
@@ -423,6 +458,7 @@ class Cross:
                 self.bad(f"{name}/model/index_id", f"{got} is not the model's index_id {self.m.index_id}")
             self.citations(doc, name)
         self.claims = {c["name"] for c in self.d["auth.json"]["claims"]}
+        self.variants()
         self.resources()
         self.entities()
         self.forms()
@@ -430,6 +466,7 @@ class Cross:
         self.messages()
         self.not_available()
         self.accounted()
+        self.pages()
         self.auth()
         self.passwords()
         self.decisions()
@@ -471,7 +508,12 @@ class Cross:
             if not page:
                 self.record(rp + "/record", r["record"])
             if page:
-                pass        # the page variant's own resource checks come with Task 7
+                # the entity class its operations return or take, else their service class (spec §5): a unit; no
+                # table is required (a service class's resource has none), the key is a field of the record
+                self.unit(rp + "/store", r["store"])
+                self.unit(rp + "/record", r["record"])
+                if r["key"] is not None and r["key"] not in self.m.unit_fields.get(r["record"], ()):
+                    self.bad(rp + "/key", f"{r['key']} is not a field of {r['record']}")
             elif r["store"].startswith("queue:"):
                 # D4: the jobs a program submits through a TD queue: no table, no key
                 if r["store"].split(":", 1)[1] not in self.m.queues:
@@ -489,7 +531,7 @@ class Cross:
                 op = f"{rp}/operations/{j}"
                 self.dup(opnames, op + "/name", "operation name", o["name"], f" in resource {r['name']}")
                 self.ops.setdefault(f"{r['name']}.{o['name']}", (op, o, r))
-                if "call" not in o:
+                if "call" not in o:     # a page operation names no program: call() checks its routine
                     self.unit(op + "/program", o["program"])
         for i, left in enumerate(R["left_out"]):
             if "program" in left:
@@ -590,6 +632,8 @@ class Cross:
         """Per operation: request, paging, version, conversation (after the forms: rows read their lists)."""
         tables = {e["store"]: e for e in self.d["entities.json"]["entities"]}
         known = set(tables) | {pa["store"] for e in tables.values() for pa in e.get("paths") or []}
+        states = {s["name"] for _, o, _ in self.ops.values() for s in o.get("state_to") or []}
+        called = {}
         for ref, (op, o, r) in self.ops.items():
             where = f" in operation {ref}"
             mine = {r["store"]} | {pa["store"] for pa in (tables.get(r["store"]) or {}).get("paths") or []}
@@ -600,7 +644,9 @@ class Cross:
             accessed = set()
             for k, st in enumerate(o.get("stores") or []):
                 sp = f"{op}/stores/{k}"
-                if "call" not in o:
+                if "call" in o:
+                    self.unit(sp + "/store", st["store"])     # an entity class
+                else:
                     self.store(sp + "/store", st["store"])
                 self.dup(accessed, sp, "store access", f"{st['store']} {st['access']}", where)
                 if st["store"] not in known:
@@ -647,11 +693,64 @@ class Cross:
                              f"{o['uses_version']} is not a read operation of resource {r['name']} with a version")
                 else:
                     replayed = {v["name"] for v in target[1]["version"]}
+            if "call" in o:
+                self.call(op, ref, o, request, states, called)
             if o.get("conversation") is not None:
                 self.conversation(op + "/conversation", ref, o, request, cursor, replayed, paging)
             for side in ("next_exchange", "previous_exchange"):
                 if paging and paging.get(side):
                     self.exchange(f"{op}/paging/{side}", paging[side], ref, o, request, cursor, replayed)
+
+    def call(self, op, ref, o, request, states, called):
+        """A page operation's service method (spec §8): a routine of the model and of `call.unit`, of no web class
+        unless the operation keeps the REST endpoint it serves; one operation per service method (identified by
+        `call.interface`, else `call.routine`); every parameter source resolves; types are the model's."""
+        c, cp = o["call"], op + "/call"
+        self.unit(cp + "/unit", c["unit"])
+        owner = self.m.routine_unit.get(c["routine"])
+        if owner is None:
+            self.bad(cp + "/routine", f"{c['routine']} is not a routine of the model")
+        else:
+            if owner != c["unit"]:
+                self.bad(cp + "/routine", f"{c['routine']} is not a routine of {c['unit']}")
+            if owner in self.m.web_classes and o.get("endpoint") is None:
+                self.bad(cp + "/routine", f"{c['routine']} is a routine of the web class {owner}: an operation calls "
+                                          "a service method (a web class's routine only with `endpoint`, a REST "
+                                          "endpoint the routine serves)")
+        if c.get("interface") is not None and c["interface"] not in self.m.routine_unit:
+            self.bad(cp + "/interface", f"{c['interface']} is not a routine of the model")
+        ep = o.get("endpoint")
+        if ep is not None and (f"{ep['method']} {ep['path']}", c["routine"]) not in self.m.served:
+            self.bad(op + "/endpoint", f"{ep['method']} {ep['path']} is not an endpoint {c['routine']} serves")
+        ident = c.get("interface") or c["routine"]
+        if ident in called:
+            self.bad(cp, f"{ident} is already called by operation {called[ident]}: one operation per service method")
+        called.setdefault(ident, ref)
+        taken = set()
+        for k, prm in enumerate(c["params"]):
+            pp = f"{cp}/params/{k}"
+            self.type_ref(pp + "/type", prm["type"])
+            src = prm["from"]
+            if src is None:
+                continue        # a draft's unresolved parameter (its param_* question); the schema refuses it after
+            kind, _, name = src.partition(".")
+            if kind == "state":
+                if name not in states:
+                    self.bad(pp + "/from", f"{src} is set by no operation's state_to")
+            else:
+                self.source(pp + "/from", src, ref, o, request, set(), None)
+                if kind == "request":
+                    taken.add(name)
+        for k, q in enumerate(o["request"]):
+            if q["name"] not in taken:
+                self.bad(f"{op}/request/{k}/name", f"request field {q['name']} is the source of no parameter of {ref}")
+        self.type_ref(cp + "/returns/type", c["returns"]["type"])
+        names = set()
+        for k, st in enumerate(o.get("state_to") or []):
+            sp = f"{op}/state_to/{k}"
+            self.dup(names, sp + "/name", "state value", st["name"], f" in operation {ref}")
+            if st["from"] != "returns" and st["from"] not in self.m.unit_fields.get(c["returns"]["type"], ()):
+                self.bad(sp + "/from", f"{st['from']} is not a field of the returned type {c['returns']['type']}")
 
     def source(self, path, src, ref, o, request, cursor, replayed):
         kind, _, name = src.partition(".")
@@ -789,7 +888,9 @@ class Cross:
         for i, e in enumerate(self.d["entities.json"]["entities"]):
             ep = f"entities.json/entities/{i}"
             self.dup(tables, ep + "/table", "table name", e["table"])
-            if not self._page_entity(e):
+            if self._page_entity(e):
+                self.unit(ep + "/record", e["record"])        # the entity class (its store is a unit)
+            else:
                 self.store(ep + "/store", e["store"])
                 self.record(ep + "/record", e["record"])
             cols = set()
@@ -876,6 +977,8 @@ class Cross:
                 self.unit(f"{fp}/programs/{j}", p)
             for j, s in enumerate(f["screens"]):
                 self.screen(f"{fp}/screens/{j}", s)
+                if page and s in self.m.screens and s not in self.m.page_screens:
+                    self.bad(f"{fp}/screens/{j}", f"{s} is not a page screen of the model")
             if f["resource"] is not None and f["resource"] not in resources:
                 self.bad(fp + "/resource", f"no resource named {f['resource']}")
             sections = {s["name"] for s in f["sections"]}
@@ -883,9 +986,12 @@ class Cross:
             for j, fl in enumerate(f["fields"]):
                 lp = f"{fp}/fields/{j}"
                 fields.add(fl["name"])
+                # a page field has no map field: its element is the page's, its binding a model id
                 if self.form_screen(lp + "/screen", fl["screen"], f) and not page:
                     self.map_field(lp + "/map_field", fl["map_field"], self.m.screen_fields[fl["screen"]],
                                    fl["screen"])
+                if page:
+                    self.anyid(lp + "/binding", fl["binding"])
                 if fl["section"] is not None and fl["section"] not in sections:
                     self.bad(lp + "/section", f"no section named {fl['section']} in form {f['name']}")
             for j, lst in enumerate(f["lists"]):
@@ -895,7 +1001,7 @@ class Cross:
                     cp = f"{lp}/columns/{k}"
                     fields.add(col["name"])
                     if page:
-                        continue
+                        continue        # a page list has no rows and its columns no map fields
                     if len(col["map_fields"]) != lst["rows"]:
                         self.bad(cp + "/map_fields", f"{len(col['map_fields'])} map fields for {lst['rows']} rows")
                     if ok:
@@ -905,18 +1011,28 @@ class Cross:
             entries = set()
             for j, e in enumerate(f["entries"]):
                 entries.add(e["name"])
-                if e["operation"] is None and self.draft and page:
-                    continue        # a page entry judgment links to its operation (null in a draft only)
-                self.offering.setdefault(e["operation"], []).append(f)
                 ep = f"{fp}/entries/{j}/operation"
+                if e["operation"] is None and page:
+                    # a page entry judgment links to its operation (a form posting to a front controller, a call
+                    # through an HTTP client): null in a draft only
+                    if not self.draft:
+                        self.bad(ep, f"entry {e['name']} names no operation (null in a draft only)")
+                    continue
+                self.offering.setdefault(e["operation"], []).append(f)
                 if e["operation"] not in self.ops:
                     self.bad(ep, f"unknown operation {e['operation']}")
                 elif page:
-                    pass        # a page runs the operations of several resources; Task 7 checks page entries
+                    pass        # a page runs the operations of several resources: its own resource is not theirs
                 elif f["resource"] is None:
                     self.bad(ep, f"{e['operation']} is an entry of form {f['name']}, which has no resource")
                 elif self.ops[e["operation"]][2]["name"] != f["resource"]:
                     self.bad(ep, f"{e['operation']} is not an operation of the form's resource {f['resource']}")
+            for j, a in enumerate(f.get("actions") or []):
+                if a["entry"] not in entries:
+                    self.bad(f"{fp}/actions/{j}/entry", f"no entry named {a['entry']} in form {f['name']}")
+                then = a.get("then")
+                if then is not None and then["target"] not in self.form_names:
+                    self.bad(f"{fp}/actions/{j}/then/target", f"no form named {then['target']}")
             for j, k in enumerate(f.get("keys") or []):
                 if TERMINAL_KEY.search(k["label"]):
                     self.bad(f"{fp}/keys/{j}/label", f"{k['label']!r} names a terminal key: a key's label says what it "
@@ -950,6 +1066,8 @@ class Cross:
                     rp = f"{fp}/rules/{j}/operations/{k}"
                     if ref not in self.ops:
                         self.bad(rp, f"unknown operation {ref}")
+                    # a page operation runs no program: a program rule's lines are in a web class of the form
+                    # (rule_lines above), which calls the service method
                     elif r.get("lines") and "call" not in self.ops[ref][1] and r["lines"]["unit"] not in [
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
@@ -994,15 +1112,21 @@ class Cross:
                                for q in self.d["decisions.json"]["questions"]):
                         self.bad(f"{fp}/rules/{j}", f"a custom rule needs a decisions.json question at {pointer}")
         for i, f in enumerate(S["forms"]):
-            for j, lst in enumerate(f["lists"] if f.get("layout") != "page" else []):
+            for j, lst in enumerate(f["lists"]):
                 self.row_actions(f"screens.json/forms/{i}/lists/{j}", lst, f)
-                self.filters(f"screens.json/forms/{i}/lists/{j}", lst, f)
+                if f.get("layout") != "page":
+                    # a page list's operation returns its rows with no `rows` mapping to tell which list it fills;
+                    # discovery drafts no page filter
+                    self.filters(f"screens.json/forms/{i}/lists/{j}", lst, f)
             for j, n in enumerate(f["navigation"]):
                 if n["to"] not in self.form_names:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/to", f"no form named {n['to']}")
                 elif n.get("entry") is not None and n["entry"] not in {e["name"] for e in self.form_names[n["to"]]["entries"]}:
                     self.bad(f"screens.json/forms/{i}/navigation/{j}/entry", f"no entry named {n['entry']} in form {n['to']}")
         for ref, (op, o, _) in self.ops.items():
+            # a page operation may be offered by no form: discovery drafts one per service method the web tier
+            # reaches, from servlets and pages that are no form too, and an existing REST endpoint is one whatever
+            # page uses it (spec §5)
             if ref not in self.offering and "call" not in o:
                 self.bad(op, f"operation {ref} is used by no form entry")
 
@@ -1011,15 +1135,22 @@ class Cross:
         list program's lines, and an entry of an existing form."""
         cols = {c["name"]: c for c in lst["columns"]}
         seen = set()
+        page = form.get("layout") == "page"
         for k, a in enumerate(lst.get("actions") or []):
             ap = f"{lp}/actions/{k}"
-            if a["column"] not in cols or not cols[a["column"]]["input"]:
+            if page:
+                # a page row action is a command in a column of the row: no selection value is typed, no lines
+                # needed
+                if a["column"] not in cols:
+                    self.bad(ap + "/column", f"{a['column']} is no column of the list {lst['name']}")
+            elif a["column"] not in cols or not cols[a["column"]]["input"]:
                 self.bad(ap + "/column", f"{a['column']} is no input column of the list {lst['name']}")
             if a["key_from"] not in cols or a["key_from"] == a["column"]:
                 self.bad(ap + "/key_from", f"{a['key_from']} is no other column of the list {lst['name']}")
-            for v in a["values"]:
+            for v in a.get("values") or []:
                 self.dup(seen, ap + "/values", "selection value", f"{a['column']}={v}", f" in list {lst['name']}")
-            self.rule_lines(ap + "/lines", a["lines"], form)
+            if a.get("lines") is not None:
+                self.rule_lines(ap + "/lines", a["lines"], form)
             target = self.form_names.get(a["form"])
             if target is None:
                 self.bad(ap + "/form", f"no form named {a['form']}")
@@ -1092,10 +1223,45 @@ class Cross:
         programs |= {left["program"] for left in R["left_out"] if "program" in left}
         for p in self.m.screen_programs:
             if self.m.unit_screens[p] <= self.m.page_screens:
-                continue        # a web class of the page variant: its pages are checked by Task 7's checks
+                continue        # a web class (page variant) is accounted for by its pages: pages() checks them
             if p not in programs:
                 self.bad("resources.json/left_out",
                          f"screen program {p} is accounted for nowhere (no operation, form or left_out entry)")
+
+    def pages(self):
+        """Every page screen of the model is in exactly one page form or in resources.json left_out (as `page`);
+        a left-out page is a page screen."""
+        where = {}
+        for i, f in enumerate(self.d["screens.json"]["forms"]):
+            if f.get("layout") == "page":
+                for j, s in enumerate(f["screens"]):
+                    where.setdefault(s, []).append((f"screens.json/forms/{i}/screens/{j}", f"form {f['name']}"))
+        for i, left in enumerate(self.d["resources.json"]["left_out"]):
+            if "page" in left:
+                lp = f"resources.json/left_out/{i}/page"
+                if left["page"] not in self.m.page_screens:
+                    self.bad(lp, f"{left['page']} is not a page screen of the model")
+                where.setdefault(left["page"], []).append((lp, "left_out"))
+        for s in sorted(self.m.page_screens):
+            places = where.get(s, [])
+            if not places:
+                self.bad("screens.json/forms", f"page {s} is in no form and not in resources.json left_out")
+            for path, _ in places[1:]:
+                self.bad(path, f"page {s} is already in {places[0][1]}")
+
+    def variants(self):
+        """The page and map variants do not mix in one design: every operation and form is of the variant of the
+        design's first operation (else its first form)."""
+        items = [(f"resources.json/resources/{i}/operations/{j}", "an operation", "page" if "call" in o else "map")
+                 for i, r in enumerate(self.d["resources.json"]["resources"]) for j, o in enumerate(r["operations"])]
+        items += [(f"screens.json/forms/{i}", "a form", "page" if f.get("layout") == "page" else "map")
+                  for i, f in enumerate(self.d["screens.json"]["forms"])]
+        if items:
+            first = items[0][2]
+            for path, what, variant in items:
+                if variant != first:
+                    self.bad(path, f"{what} of the {variant} variant in a design of the {first} variant (the page "
+                                   f"and map variants do not mix)")
 
     # ---- auth.json
     def password_map_field(self):

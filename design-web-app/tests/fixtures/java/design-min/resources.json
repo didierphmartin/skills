@@ -43,8 +43,8 @@
      },
      "state_to": [
       {
-       "name": "last_status",
-       "from": "cls:shop.Order#status"
+       "name": "user",
+       "from": "cls:shop.Order#customer"
       }
      ],
      "stores": [

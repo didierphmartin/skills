@@ -1,0 +1,57 @@
+{
+ "id": "cls:shop.Orders",
+ "kind": "type",
+ "language": "java",
+ "name": "Orders",
+ "type_info": {
+  "category": "interface",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:shop.Orders#findOrders(String,String)",
+   "kind": "method",
+   "name": "findOrders",
+   "signature": {
+    "params": [
+     {
+      "name": "user",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "status",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "collection",
+     "of": {
+      "t": "named",
+      "ref": "cls:shop.Order",
+      "source_type": "Order"
+     },
+     "source_type": "List<Order>"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000006"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000006"
+ ]
+}

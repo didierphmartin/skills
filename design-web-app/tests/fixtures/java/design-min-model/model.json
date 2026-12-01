@@ -1,0 +1,21 @@
+{
+ "schema_version": "0.7",
+ "index_id": "shop-min",
+ "languages": [
+  "java"
+ ],
+ "files": {
+  "units": {
+   "cls:shop.Order": "units/cls_shop.Order.json",
+   "cls:shop.Orders": "units/cls_shop.Orders.json",
+   "cls:shop.OrderService": "units/cls_shop.OrderService.json",
+   "cls:shop.OrderBean": "units/cls_shop.OrderBean.json",
+   "cls:shop.OrderResource": "units/cls_shop.OrderResource.json"
+  },
+  "screens": {
+   "screen:/orders.xhtml": "screens/screen__orders.xhtml.json",
+   "screen:/footer.xhtml": "screens/screen__footer.xhtml.json",
+   "screen:/help.txt": "screens/screen__help.txt.json"
+  }
+ }
+}
