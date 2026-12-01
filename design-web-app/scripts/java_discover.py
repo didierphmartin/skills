@@ -14,7 +14,10 @@ What it drafts (everything from the model, nothing from an application's names):
   pages reaching a class's routine and its interface's run one operation, whose `call.routine` is the routine
   first in model order. Parameters take their source from the call's argument as the web class writes it: a
   property of the calling class -> `request.<name>` (the request field bound to that property), one literal ->
-  `literal:<value>`; anything else gets a `param_<operation>_<name>` question, its source proposed as
+  `literal:<value>`, a getter of the session-scoped instance the call runs on or a static value of a non-web class
+  -> `server.<routine id>` (the REST layer calls it), an object of a model class built from the page's data ->
+  `request.<name>` (a request object of that class); `call.session` marks a session-scoped or stateful service
+  class; anything else gets a `param_<operation>_<name>` question, its source proposed as
   `request.<name>` for a plain value (text, number, date, boolean), else null (an object or a web-API type). `kind` is a proposal from the
   HTTP method, the return and the name (`kind_<resource>_<operation>`); `stores[]` lists the entities the routine
   and the non-web routines it reaches (every dispatch candidate) read or write (the model's store accesses, entity
@@ -479,16 +482,94 @@ class JavaDiscovery:
     # ------------------------------------------------------------------------------------- operations
 
     def _sources(self, site, nparams):
-        """The value source of each parameter at one call site, from the argument the caller writes."""
+        """The value source of each parameter at one call site, from the argument the caller writes: arg_source's,
+        else ('server', routine id) for a value the REST layer gets itself (a getter of the session-scoped service
+        instance the call runs on, a static value of a non-web class), else ('object', name) for an object of a
+        model class the web class builds from the page's data. When the model gives the call's text cut short, a
+        parameter typed as one getter of that session instance returns (the getter called on the same instance
+        after the call's first line) still gets it."""
         caller = site["via"][-1] if site.get("via") else None
         r = self.jm.routines.get(caller) or {}
         call = next((c for c in r.get("calls") or [] if c.get("target") == site["routine"]
                      and c.get("line") == site.get("line")), None)
-        args = call_args((call or {}).get("expr"))
-        if args is None or len(args) != nparams:
-            return [None] * nparams
+        expr = (call or {}).get("expr") or ""
+        target = self.jm.routines.get(site["routine"]) or {}
+        ptypes = [type_ref(p.get("type")) for p in (target.get("signature") or {}).get("params") or []]
+        unit = self.jm._unit_id(site["routine"])
+        m = re.match(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.", expr)
+        recv = m.group(1) if m and self.jm.session_scoped(unit) else None
+        args = call_args(expr)
+        if args is None or len(args) != nparams or len(ptypes) != nparams:
+            if recv is None or len(ptypes) != nparams:
+                return [None] * nparams
+            return [self._session_getter(r, call, recv, unit, t) if ptypes.count(t) == 1 else None for t in ptypes]
         fields = self._fields(self.jm._unit_id(caller))
-        return [arg_source(a, fields, self._nested) for a in args]
+        return [self._server_source(a, recv, unit, r) or arg_source(a, fields, self._nested)
+                or self._built(a, t[0], r, fields) for a, t in zip(args, ptypes)]
+
+    def _session_getter(self, r, call, recv, unit, ptype):
+        """('server', getter) when the caller calls exactly one getter of the session instance `recv` (of `unit`)
+        returning `ptype` on or after the call's line, else None."""
+        hits = set()
+        for c in r.get("calls") or []:
+            g = self.jm.routines.get(c.get("target") or "")
+            m = re.fullmatch(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.\s*\w+\s*\(\s*\)\s*", c.get("expr") or "")
+            if g and m and m.group(1) == recv and self.jm._unit_id(g["id"]) == unit and self._is_getter(g) \
+                    and (c.get("line") or 0) >= (call.get("line") or 0) \
+                    and type_ref((g.get("signature") or {}).get("returns")) == ptype:
+                hits.add(g["id"])
+        return ("server", hits.pop()) if len(hits) == 1 else None
+
+    @staticmethod
+    def _is_getter(g):
+        sig = g.get("signature") or {}
+        return not sig.get("params") and (sig.get("returns") or {}).get("t") not in (None, "void") \
+            and re.match(r"(get|is)[A-Z0-9_]", g.get("name") or "") is not None
+
+    def _class_named(self, name, near):
+        """The model class a simple name in `near`'s source names: the one its unit uses, else the only one."""
+        found = [u for u, x in self.ex.units.items() if (x.get("name") or "").rsplit(".", 1)[-1] == name]
+        used = [u for u in found if u in ((self._unit(near).get("uses_types") or []) if near else [])]
+        return (used or found)[0] if len(used or found) == 1 else None
+
+    def _server_source(self, arg, recv, unit, r):
+        """('server', routine id) for `recv.getX()` on the session-scoped instance the operation calls, or a static
+        value of a non-web class: `Cls.getX()` (a static routine with no argument) or `Cls.x` (a static field, read
+        through its class's static getter); None otherwise (or when the routine is not in the model)."""
+        a = arg.strip()
+        m = re.fullmatch(r"(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.\s*(\w+)\s*\(\s*\)", a)
+        if m and recv is not None and m.group(1) == recv:
+            g = self._routine(unit, m.group(2), 0)
+            return ("server", g["id"]) if g and self._is_getter(g) else None
+        m = re.fullmatch(r"([A-Z]\w*)\s*\.\s*(\w+)\s*(\(\s*\))?", a)
+        if not m:
+            return None
+        cls = self._class_named(m.group(1), self.jm._unit_id(r.get("id") or ""))
+        if cls is None or self.jm._is_web(cls):
+            return None
+        if m.group(3):
+            g = self.jm.routines.get(f"{cls}#{m.group(2)}()")
+        else:
+            f = next((f for f in self._unit(cls).get("fields") or [] if f.get("name") == m.group(2)), None)
+            g = self._getter(cls, m.group(2)) if f and f.get("static") else None
+        return ("server", g["id"]) if g and g.get("static") and not (g.get("signature") or {}).get("params") \
+            and (g.get("signature") or {}).get("returns", {}).get("t") not in (None, "void") else None
+
+    def _built(self, arg, ptype, r, fields):
+        """('object', name) for an object of a (non-web) model class the caller builds from the page's data: `new
+        C(...)`, or a local the routine fills by constructing C (not a property of the class)."""
+        if ptype not in self.ex.units or self.jm._is_web(ptype):
+            return None
+        simple = (self._unit(ptype).get("name") or ptype).rsplit(".", 1)[-1]
+        a = arg.strip()
+        if re.match(rf"new\s+(?:[\w.]+\.)?{re.escape(simple)}\s*\(", a):
+            return ("object", simple)
+        m = re.fullmatch(r"([a-z_]\w*)", a)
+        if not m or m.group(1) in fields:
+            return None
+        built = any((self.jm.routines.get(c.get("target") or "") or {}).get("kind") == "constructor"
+                    and self.jm._unit_id(c["target"]) == ptype for c in r.get("calls") or [])
+        return ("object", m.group(1)) if built else None
 
     def _nested(self, fid, props):
         """The property a getter chain reaches from a property typed by a model class: the field `y` of that class
@@ -606,6 +687,12 @@ class JavaDiscovery:
                     asks.append((k, p["name"], why, None))
                 elif src[0] == "literal":
                     params.append({"name": p["name"], "type": ptype, "from": f"literal:{src[1]}"})
+                elif src[0] == "server":
+                    params.append({"name": p["name"], "type": ptype, "from": f"server.{src[1]}"})
+                elif src[0] == "object":
+                    rname = unique(snake(src[1]), taken)
+                    request.append({"name": rname, "field": None})
+                    params.append({"name": p["name"], "type": ptype, "from": f"request.{rname}"})
                 else:
                     rname = unique(snake(src[3] if len(src) > 3 else p["name"]), taken)
                     request.append({"name": rname, "field": src[2]})
@@ -613,6 +700,7 @@ class JavaDiscovery:
             rtype, coll = type_ref(sig.get("returns"))
             call = {"unit": self.jm._unit_id(routine), "routine": routine,
                     **({"interface": iface} if iface and iface != routine else {}),
+                    **({"session": True} if self.jm.session_scoped(self.jm._unit_id(routine)) else {}),
                     "params": params, "returns": {"type": rtype, "collection": coll}}
             callers = [s["via"][-1] for s in sites if s.get("via")]
             evidence = [x for s in sites for x in s.get("evidence") or []] + list(r.get("evidence") or [])
@@ -1523,7 +1611,7 @@ class JavaDiscovery:
                     self.ask(f"param_{o['name']}_{snake(pname)}", "other", "resources.json",
                              f"/resources/{i}/operations/{j}/call/params/{k}/from",
                              f"The parameter {pname} of {o['call']['routine']} {why}: where does its value come "
-                             f"from (request.<name>, state.<name> or literal:<value>)?"
+                             f"from (request.<name>, state.<name>, server.<routine id> or literal:<value>)?"
                              + (f" Proposed: {proposal} (a plain value the page could send)." if proposal else ""),
                              proposal, o["model_ids"], o["evidence"])
         for i, j, table, column in relations:

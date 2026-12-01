@@ -136,7 +136,7 @@ def test_approve_java(key, judged, tmp_path):
     # only the questions no rule settles are flagged
     flagged = sorted(x.split(": ", 1)[1] for x in closed.splitlines() if x.startswith("FLAGGED: "))
     expect = {"dt7": ["bean_marketsummary_jsp_results", "bean_pingservlet2jsp_jsp_ab", "bean_sample_jsp_now"],
-              "pbw": ["param_add_item_new_item", "param_create_order_items"],
+              "pbw": [],
               "cafe": ["param_create_coffee_uri_info"]}[key]
     assert flagged == expect
 
@@ -166,21 +166,58 @@ def test_dt7_twins_one_form(judged, tmp_path):
         assert all(n["to"] in {g["name"] for g in S["forms"]} for n in f["navigation"])
 
 
-def test_pbw_param_without_source_not_available(judged, tmp_path):
-    """A parameter no rule gives a source to (param_* null, flagged) is never invented: its operation is listed in
-    not_available with the reason, and answers 501."""
+def test_pbw_cart_and_checkout(judged, tmp_path):
+    """Every PBW operation runs: add-to-cart takes the item the page builds (a request object of its class),
+    checkout's items come from the session's cart on the server; nothing is not_available."""
     design, _, code, out = approved(judged, "pbw", tmp_path)
     assert code == 0, out
     R = load(design, "resources.json")
-    blocked = {ref: n for n in R["not_available"] for ref in n["operations"]}
-    ops = ops_of(design)
-    add = next(ref for ref, o in ops.items() if o["call"]["routine"].endswith("#addItem(Inventory)"))
-    assert add in blocked and "new_item" in blocked[add]["reason"]
-    assert next(p for p in ops[add]["call"]["params"] if p["name"] == "new_item")["from"] is None
+    assert R["not_available"] == []
     api = yaml.safe_load((design / "openapi.yaml").read_text())
-    op = next(op for p in api["paths"].values() for op in p.values() if op["x-operation"] == add)
+    by_routine = {op["x-call"]["routine"].split(".")[-1]: (path, m, op) for path, p in api["paths"].items()
+                  for m, op in p.items()}
+    path, m, op = by_routine["ShoppingCartBean#addItem(Inventory)"]
+    assert (path, m) == ("/inventories/add_item", "post")
+    body = op["requestBody"]["content"]["application/json"]["schema"]
+    assert body["properties"]["item"]["$ref"].startswith("#/components/schemas/")
+    assert op["x-session"] is True and "501" not in op["responses"]
+    order = next(v for k, v in by_routine.items() if k.startswith("ShoppingCartBean#createOrder("))
+    path, m, op = order
+    assert (path, m) == ("/orders/create_order", "post")
+    props = op["requestBody"]["content"]["application/json"]["schema"]["properties"]
+    assert "items" not in props
+    assert {"param": "items", "from": "server.cls:com.ibm.websphere.samples.pbw.bean.ShoppingCartBean#getItems()"} \
+        in op["x-server-values"]
+
+
+def test_dt7_routes_and_server_values(judged, tmp_path):
+    design, _, code, out = approved(judged, "dt7", tmp_path)
+    assert code == 0, out
+    assert "NOTE:" not in out, "call operations keep their names"
+    api = yaml.safe_load((design / "openapi.yaml").read_text())
+    routes = {op["x-operation"]: (path, m) for path, p in api["paths"].items() for m, op in p.items()}
+    assert routes["accounts.register"] == ("/accounts/register", "post")
+    assert routes["holdings.get_holdings"][1] == "get"
+    for name in ("orders.buy", "orders.sell"):
+        path, m = routes[name]
+        op = api["paths"][path][m]
+        assert "order_processing_mode" not in json.dumps(op.get("requestBody") or {}), name
+        assert any(x["param"] == "orderProcessingMode" and x["from"].startswith("server.")
+                   for x in op["x-server-values"])
+
+
+def test_param_null_not_available(min_model):
+    """A parameter no rule gives a source to (param_* null, flagged) is never invented: its operation is listed in
+    not_available with the reason, and answers 501."""
+    docs = min_docs()
+    docs["resources.json"]["resources"][0]["operations"][0]["call"]["params"][0]["from"] = None
+    path = "/resources/0/operations/0/call/params/0/from"
+    a, problems = approve_docs(docs, min_model, [q("param_list_user", path, None, True, "resources.json")])
+    assert problems == []
+    n = a.R["not_available"]
+    assert len(n) == 1 and n[0]["operations"] == ["orders.list"] and "user" in n[0]["reason"]
+    op = next(iter(a.api["paths"].values()))["get"]
     assert "501" in op["responses"] and op["x-not-available"]
-    assert "new_item" not in json.dumps(op.get("requestBody") or {})
 
 
 def test_cafe_keeps_paths(judged, tmp_path):

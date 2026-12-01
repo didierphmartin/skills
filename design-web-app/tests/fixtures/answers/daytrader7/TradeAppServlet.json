@@ -826,14 +826,5 @@
    ]
   }
  ],
- "review": [
-  {
-   "question": "param_buy_order_processing_mode",
-   "why": "the order processing mode is the server's configuration (TradeConfig.orderProcessingMode, set on the configuration page), not a value the user types: neither a request field nor one literal"
-  },
-  {
-   "question": "param_sell_order_processing_mode",
-   "why": "the order processing mode is the server's configuration (TradeConfig.orderProcessingMode, set on the configuration page), not a value the user types: neither a request field nor one literal"
-  }
- ]
+ "review": []
 }

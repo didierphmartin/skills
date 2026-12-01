@@ -9,7 +9,5 @@
  "rules": [],
  "messages": [],
  "merges": [],
- "review": [
-  {"question": "param_add_item_new_item", "why": "the item added is a copy of the inventory item the product page shows (kept by this session bean from getItemInventory) with the quantity typed (lines 64-66): no single request field, state value or literal"}
- ]
+ "review": []
 }

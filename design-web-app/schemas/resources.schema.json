@@ -268,6 +268,10 @@
                       "$ref": "common.schema.json#/$defs/modelId",
                       "description": "optional: the same routine declared by an interface the unit implements"
                     },
+                    "session": {
+                      "type": "boolean",
+                      "description": "optional, true: the service class is session-scoped or stateful (@SessionScoped, @Stateful): it keeps per-user state through the HTTP session of the REST server"
+                    },
                     "params": {
                       "type": "array",
                       "items": {

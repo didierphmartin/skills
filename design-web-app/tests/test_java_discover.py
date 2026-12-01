@@ -175,7 +175,9 @@ def test_interface_through_extended_interface(tmp_path):
 
 def test_plain_value_param_is_a_request_proposal(tmp_path):
     """Ruling: an unresolved parameter of a plain value type is drafted request.<name> (a proposal, its param_*
-    question kept with that proposal); an object parameter stays null with a null proposal."""
+    question kept with that proposal). An object the web class builds from the page's data (`new
+    AccountProfileDataBean(...)`) is a request object of its class, with no question (controller ruling 3); an
+    object with no such source stays null with a null proposal (test_unresolved_param_is_a_draft_question)."""
     docs = _run(DT7, tmp_path)
     qs = _qids(docs)
     buy = next(o for _, o in _ops(docs) if o["call"]["routine"] == DTP + "TradeAction#buy(String,String,double,int)")
@@ -184,8 +186,9 @@ def test_plain_value_param_is_a_request_proposal(tmp_path):
     assert {"name": "symbol", "field": None} in buy["request"]
     assert qs["param_buy_symbol"]["proposal"] == "request.symbol"
     upd = next(o for _, o in _ops(docs) if o["call"]["routine"].endswith("#updateAccountProfile(AccountProfileDataBean)"))
-    assert upd["call"]["params"][0]["from"] is None
-    assert qs["param_update_account_profile_account_profile_data"]["proposal"] is None
+    assert upd["call"]["params"][0]["from"] == "request.account_profile_data"
+    assert upd["request"] == [{"name": "account_profile_data", "field": None}]
+    assert "param_update_account_profile_account_profile_data" not in qs
 
 
 def test_double_and_boolean_columns(tmp_path):
@@ -437,3 +440,47 @@ def test_menu_has_no_fields(tmp_path, capsys):
     show = _form_with(docs, "screen:/show.xhtml")
     assert show["kind"] == "form" and show["entries"] == [] and show["actions"] == [] and show["fields"]
     assert all(not f["fields"] and not f["lists"] for f in docs["screens.json"]["forms"] if f["kind"] == "menu")
+
+
+PBWP = "cls:com.ibm.websphere.samples.pbw."
+
+
+def test_session_scoped_service(tmp_path):
+    """A session-scoped or stateful service class keeps per-user state in the HTTP session: call.session."""
+    ops = [o for _, o in _ops(_run(PBW, tmp_path))]
+    cart = [o for o in ops if o["call"]["unit"] == PBWP + "bean.ShoppingCartBean"]
+    assert cart and all(o["call"].get("session") is True for o in cart)
+    assert all("session" not in o["call"] for o in ops if o["call"]["unit"] != PBWP + "bean.ShoppingCartBean")
+
+
+def test_server_source_of_session_getter(tmp_path):
+    """createOrder(..., shoppingCart.getItems()): the cart the operation calls gives its items on the server."""
+    docs = _run(PBW, tmp_path)
+    o = next(o for _, o in _ops(docs) if o["call"]["routine"].endswith("#createOrder(String,String,String,String,"
+                                                                       "String,String,String,String,String,String,"
+                                                                       "String,String,String,String,String,String,"
+                                                                       "String,String,String,String,int,Collection)"))
+    items = o["call"]["params"][-1]
+    assert items["from"] == f"server.{PBWP}bean.ShoppingCartBean#getItems()"
+    assert not [q for q in _qids(docs) if q.startswith("param_") and q.endswith("_items")]
+
+
+def test_built_object_is_a_request_object(tmp_path):
+    """addItem(item), item = new Inventory(...) built from the page's data: a request object of that class."""
+    docs = _run(PBW, tmp_path)
+    o = next(o for _, o in _ops(docs) if o["call"]["routine"] == PBWP + "bean.ShoppingCartBean#addItem(Inventory)")
+    prm = o["call"]["params"][0]
+    assert prm["type"] == PBWP + "jpa.Inventory" and prm["from"] == "request.item"
+    assert o["request"] == [{"name": "item", "field": None}]
+    assert not [q for q in _qids(docs) if q.startswith("param_add_item")]
+
+
+def test_server_source_of_static_configuration(tmp_path):
+    """TradeConfig.orderProcessingMode: a static value of a non-web class, read through its static getter."""
+    docs = _run(DT7, tmp_path)
+    for name in ("buy", "sell"):
+        o = next(o for _, o in _ops(docs) if o["call"].get("interface", "").startswith(DTP + f"TradeServices#{name}("))
+        mode = o["call"]["params"][-1]
+        assert mode["from"] == f"server.{DTP}util.TradeConfig#getOrderProcessingMode()", name
+        assert "order_processing_mode" not in [x["name"] for x in o["request"]]
+    assert not [q for q in _qids(docs) if q.endswith("_order_processing_mode")]

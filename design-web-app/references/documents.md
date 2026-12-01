@@ -80,7 +80,7 @@ conversation with a screen program.
 
 | key | content |
 |---|---|
-| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included; when the web class computes the value and states no single literal, a `param_<operation>_<name>` question, the source drafted as `request.<name>` for a plain value (text, number, date, boolean) and null in a draft for an object or a web-API type)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
+| `call` | required, replaces `conversation`: `unit` (*unit*: the service class, or interface, whose routine is called); `routine` (*model id*: the routine actually called, as the web tier calls it); `interface` (optional, *model id*: the same routine declared by an interface `unit` implements, so the backend can type the injection by the contract; discovery never replaces one by the other); `session` (optional, `true`: `unit` is session-scoped or stateful, `@SessionScoped` / `@Stateful` in javax or jakarta: it keeps per-user state, which the REST server keeps through its HTTP session); `params[]` `{name (the routine's parameter name, as the model gives it), type (*type ref*), from (a value source, `state.<n>` included, and `server.<routine id>`: the REST layer gets the value itself by calling that routine, never from the client; discovery drafts it for a getter called on the session-scoped instance the operation runs on (`cart.createOrder(…, cart.getItems())`) and for a static value of a non-web class (`Config.getMode()`, or `Config.mode` read through its static getter), only when the routine is in the model; an object of a model class the web class builds from the page's data (`new C(…)`, or a local it fills by constructing C) is `request.<name>`, a request object of that class; when the web class computes the value and states no single literal, a `param_<operation>_<name>` question, the source drafted as `request.<name>` for a plain value (text, number, date, boolean) and null in a draft for an object or a web-API type)}` in the routine's order; `returns` `{type (*type ref*; for a collection, the element type), collection (true: the routine returns a collection of `type`)}` |
 | `endpoint` | optional: `{method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), path (starting with `/`)}`: the REST endpoint the called routine already serves (a JAX-RS resource method); the backend keeps it instead of generating one |
 | `state_to[]` | `{name, from}`: the values the client keeps after the operation (read by later operations as `state.<name>`): `from` is `returns` (the returned value) or the *model id* of a field of the returned type. In v1 the state is client-held and sent with each request (no authentication: the server trusts it; a later version replaces it by a token claim) |
 | `request[]` | as in the map variant: one per parameter whose `from` is `request.<name>`; `field` = the *model id* of the bean property the page binds it to, or null |
@@ -648,10 +648,8 @@ null included; approval never makes up the value a null proposal leaves open, an
   applied, each page entry still without an operation is dropped (with the buttons and row actions running it),
   and a `NOTE: <form>: <entries> dropped: ...` line names it and the questions left open for review.
 
-At approval the page operations are shaped as the map variant's step 2 (below), with these differences: reads
-are never merged (one operation per service method); an operation keeping its own `endpoint` keeps its name; any
-other is renamed to its kind only where that gives the plain route: a list or a create, or a read, update or
-delete whose request carries the resource's key (else it would be routed as an action anyway). Page entries and
+At approval the page operations are neither merged nor renamed (one operation per service method, each keeping
+its name and route: openapi.yaml, below). Page entries and
 row actions are read from the page (`decided_by: discovery`); the forms, resources and operations are decided by
 their `name_*`, `merge_*` and `kind_*` questions.
 
@@ -757,13 +755,16 @@ At approval the operations get this shape (`approve.py`, after the answers):
 
 ### Page variant (Java source)
 
-An operation with `call` is routed as above, from its resource and kind, except that an operation keeping the
-application's own REST endpoint (`endpoint`) keeps its method and path as served (e.g. `GET /coffees`,
-`DELETE /coffees/{id}`): each `{name}` of that path is a path parameter, filled by the operation's plain values in
+An operation with `call` keeps its own name and route: `POST /<resource>/<operation>`, except a list
+(`GET /<resource>/<operation>`, or `GET /<resource>` when the operation is named `list`) and a read whose request
+carries the resource's key (`GET /<resource>/{key}/<operation>`, or `GET /<resource>/{key}` when named `read`). An
+operation keeping the application's own REST endpoint (`endpoint`) keeps its method and path as served (e.g.
+`GET /coffees`, `DELETE /coffees/{id}`): each `{name}` of that path is a path parameter, filled by the operation's plain values in
 order (`x-request-field`). What the client sends comes from the parameters: a `request.<n>` source is the value
 `<n>` (`x-request-field`, `x-field` the bean property the page binds), a `state.<n>` source is the value `<n>` the
 client kept from an earlier response (`x-state`; v1 has no authentication: the server trusts it); a `literal:`
-source is the server's (`x-server-values`), a null one is not sent. A `get` or `delete` takes them as query
+or `server.<routine id>` source is the server's (`x-server-values` `[{param, from}]`), a null one is not sent; a
+`request.<n>` of a model class is a JSON object of that class's schema. A `get` or `delete` takes them as query
 parameters; another method as a JSON body object of them, except an existing endpoint taking one object, whose
 body is that object's schema. Values are JSON values typed from the model, not texts: `int` → integer,
 `decimal`/`float` → number, `bool` → boolean, `text`/`char` → string, `date`/`time`/`timestamp` → string with
@@ -777,7 +778,8 @@ their format.
   value, named by `x-type` (never a `$ref` to nothing).
 - **Records:** the tables describe the existing schema: integers → `integer`, `decimal` and `double` →
   `number`, `boolean`, `varchar`/`char` → string with `maxLength`, dates with their format.
-- **Metadata:** `x-call` `{unit, routine, interface?}`, `x-endpoint` (an existing endpoint), `x-state-to` (the
+- **Metadata:** `x-call` `{unit, routine, interface?}`, `x-session: true` (a session-scoped or stateful service:
+  the client keeps the REST server's session cookie), `x-endpoint` (an existing endpoint), `x-state-to` (the
   values the client keeps from the response), `x-forms`, `x-messages`, `x-stores`, `x-not-available` with `501`.
   No `X-Session-Id` header (the page variant keeps no session on the server) and no `cursor` (a list returns the
   whole collection). Errors: `400`, `500`, `default` (the error model above).
@@ -852,7 +854,7 @@ their format.
     of the model; no two operations call the same service method (`call.interface`, else `call.routine`); every
     `params[].type` and `returns.type` is a model type id (or a type the model states as a `ref`), a neutral kind, or
     `void`; every `params[].from` resolves (`request.<f>` in `request[]`, `state.<n>` set by some operation's
-    `state_to`; null in a draft, and once approved only for an operation listed in `not_available` or for a web API
+    `state_to`; `server.<routine id>` a routine of the model of no web class; null in a draft, and once approved only for an operation listed in `not_available` or for a web API
     type's parameter of an operation with `endpoint`), and every request field is some parameter's source; `state_to` names are
     unique in the operation and each `from` is `returns` or a field of the returned type; `stores[]` stores are
     units. A page resource's `store` and `record` are units and its `key` a field of the record, or null (no table

@@ -152,3 +152,25 @@ def test_range_states_at_least_one_bound(tmp_path):
             doc["forms"][0]["rules"][0].update({"kind": "range", "params": params})
         _edit(d, "screens.json", change)
         assert (_named(_problems(d), "screens.json") == []) is ok, (params, _problems(d))
+
+
+def test_server_source_and_session(tmp_path):
+    """server.<routine id>: the REST layer gets the value itself by calling that routine (never the client);
+    call.session: the service class keeps per-user state in the HTTP session."""
+    d = _copy(MIN, tmp_path)
+
+    def change(doc):
+        c = doc["resources"][0]["operations"][0]["call"]
+        c["params"][0]["from"] = "server.cls:shop.OrderService#findOrders(String,String)"
+        c["session"] = True
+    _edit(d, "resources.json", change)
+    assert _named(_problems(d), "resources.json") == []
+    _edit(d, "resources.json", lambda doc: doc["resources"][0]["operations"][0]["call"].__setitem__("session", "yes"))
+    assert _named(_problems(d), "resources.json/resources/0/operations/0/call/session: ")
+
+
+def test_server_source_only_in_page_variant(tmp_path):
+    d = _copy(COBOL, tmp_path)
+    _edit(d, "resources.json", lambda doc: doc["resources"][1]["operations"][2]["conversation"]["exchanges"][0]
+          ["fields_from"][0].__setitem__("from", "server.cls:x#y()"))
+    assert _named(_problems(d), "resources.json/resources/1/operations/2/conversation/exchanges/0/fields_from/0/from: ")

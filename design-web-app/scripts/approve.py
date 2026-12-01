@@ -526,7 +526,7 @@ class Approval:
         """param_<operation>_<name>: the parameter's value source. Accepting a proposal keeps it; accepting a null
         proposal (no rule settled it: flagged) leaves the source null and lists the operation in not_available
         with the reason (never a value made up); another answer is a source (request.<n>, state.<n>,
-        literal:<value>), a request field added for request.<n>."""
+        server.<routine id>, literal:<value>), a request field added for request.<n>."""
         res, op = self.operation_at()
         prm = self.entry()
         if res is None or op is None or not isinstance(prm, dict) or "from" not in prm:
@@ -537,9 +537,10 @@ class Approval:
                 return      # the web container's (e.g. @Context UriInfo) of an existing endpoint: no request value
             self.not_available_param(q, res, op, prm)
             return
-        if not isinstance(value, str) or not re.fullmatch(r"(request|state)\.[a-z][a-z0-9_]*|literal:[\s\S]*",
-                                                          value):
-            self.bad(i, q, "the answer is the value's source: request.<name>, state.<name> or literal:<value>")
+        if not isinstance(value, str) or not re.fullmatch(
+                r"(request|state)\.[a-z][a-z0-9_]*|server\.[A-Za-z][A-Za-z0-9_-]*:\S+|literal:[\s\S]*", value):
+            self.bad(i, q, "the answer is the value's source: request.<name>, state.<name>, server.<routine id> or "
+                           "literal:<value>")
             return
         prm["from"] = value
         used = {p["from"].split(".", 1)[1] for p in op["call"]["params"]
@@ -941,23 +942,11 @@ def normalize_operations(docs):
     then the plain one: documents.md, "openapi.yaml"); the others keep their named routes. Returns a note per
     rename.
 
-    Page variant (an operation with `call`): reads are never merged (each calls its own service method: one
-    operation per service method); an operation keeping an existing REST endpoint keeps its name (its route is the
-    endpoint's); another is renamed to its kind only where that gives the plain route: a list or a create, or a
-    read, update or delete whose request carries the resource's key. The order is by called routine, then name."""
+    Page variant (an operation with `call`): neither merged nor renamed: each calls its own service method and keeps
+    its name and route (documents.md, "openapi.yaml")."""
     R = docs["resources.json"]
     login = docs["auth.json"].get("login")
     notes = []
-
-    def caller(o):
-        return o["program"] if "call" not in o else o["call"]["routine"]
-
-    def renamable(r, o):
-        if "call" not in o:
-            return True
-        if o.get("endpoint"):
-            return False
-        return o["kind"] in ("list", "create") or any(r["key"] and x["field"] == r["key"] for x in o["request"])
 
     for r in R["resources"]:
         reads = sorted((o for o in r["operations"] if o["kind"] == "read" and "call" not in o),
@@ -980,15 +969,15 @@ def normalize_operations(docs):
                 r["operations"] = [x for x in r["operations"] if x is not o]
                 redirect_operation(docs, f"{r['name']}.{o['name']}", f"{r['name']}.{keep['name']}")
         for kind in CANONICAL:
-            ops = sorted((o for o in r["operations"] if o["kind"] == kind and renamable(r, o)
+            ops = sorted((o for o in r["operations"] if o["kind"] == kind and "call" not in o
                           and not (login and f"{r['name']}.{o['name']}" == login["operation"])),
-                         key=lambda o: (caller(o), o["name"]))
+                         key=lambda o: (o["program"], o["name"]))
             names = {o["name"] for o in r["operations"]}
             if ops and kind not in names:
                 old = ops[0]["name"]
                 ops[0]["name"] = kind
                 redirect_operation(docs, f"{r['name']}.{old}", f"{r['name']}.{kind}")
-                notes.append(f"NOTE: {r['name']}.{old} ({caller(ops[0])}) is renamed {r['name']}.{kind}: the "
+                notes.append(f"NOTE: {r['name']}.{old} ({ops[0]['program']}) is renamed {r['name']}.{kind}: the "
                              f"first {kind} of {r['name']} takes its kind's name and plain route (a name the judgment "
                              f"or the review gave it is replaced; the form entries keep theirs)")
     return notes

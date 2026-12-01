@@ -22,6 +22,8 @@ WEB_REASONS = {"servlet (Java EE)", "servlet filter (Java EE)", "JSF backing bea
 # a non-web class carrying one of these is container-managed (EJB or CDI): its routines are service methods
 MANAGED = {"Stateless", "Stateful", "Singleton", "MessageDriven", "ApplicationScoped", "RequestScoped",
            "SessionScoped", "Dependent", "Named"}
+# the annotations of a class keeping per-user state through the HTTP session (their simple names: javax or jakarta)
+SESSION = {"SessionScoped", "Stateful"}
 # library packages whose objects are persistence or messaging (JPA, JDBC, DataSource, JMS)
 PERSISTENCE_LIBS = ("library:javax.persistence.", "library:jakarta.persistence.", "library:java.sql.",
                     "library:javax.sql.", "library:jakarta.sql.", "library:javax.jms.", "library:jakarta.jms.")
@@ -266,6 +268,11 @@ class JavaModel:
     def _managed(self, uid):
         u = self.export.units.get(uid) or {}
         return any(ann_name(a) in MANAGED for a in (u.get("type_info") or {}).get("annotations") or [])
+
+    def session_scoped(self, uid):
+        """Does the class keep per-user state (CDI @SessionScoped, EJB @Stateful; javax or jakarta)?"""
+        u = self.export.units.get(uid) or {}
+        return any(ann_name(a) in SESSION for a in (u.get("type_info") or {}).get("annotations") or [])
 
     def _is_entity(self, uid):
         u = self.export.units.get(uid) or {}

@@ -433,3 +433,21 @@ def test_java_drafts_cross_valid(key, tmp_path, capsys):
                            capsys)
         assert code == 0, out
     assert validate.validate(design / "draft", m, draft=True) == []
+
+
+def test_server_source_routine(tmp_path):
+    """server.<routine id>: a routine of the model, of no web class."""
+    def change(d):
+        _op(d)["call"]["params"][0]["from"] = "server.cls:shop.OrderService#findOrders(String,String)"
+    assert _problems(tmp_path, change) == []
+
+    def unknown(d):
+        _op(d)["call"]["params"][0]["from"] = "server.cls:shop.OrderService#gone()"
+    assert _problems(tmp_path / "u", unknown) == [
+        f"{OP}/call/params/0/from: cls:shop.OrderService#gone() is not a routine of the model"]
+
+    def web(d):
+        _op(d)["call"]["params"][0]["from"] = "server.cls:shop.OrderBean#search()"
+    assert _problems(tmp_path / "w", web) == [
+        f"{OP}/call/params/0/from: cls:shop.OrderBean#search() is a routine of the web class cls:shop.OrderBean: "
+        "the server calls a service or utility routine for the value"]

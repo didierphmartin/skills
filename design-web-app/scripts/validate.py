@@ -745,7 +745,15 @@ class Cross:
                                            f"not_available entry")
                 continue
             kind, _, name = src.partition(".")
-            if kind == "state":
+            if kind == "server":
+                # the REST layer calls that routine for the value: a service or utility routine of the model
+                owner = self.m.routine_unit.get(name)
+                if owner is None:
+                    self.bad(pp + "/from", f"{name} is not a routine of the model")
+                elif owner in self.m.web_classes:
+                    self.bad(pp + "/from", f"{name} is a routine of the web class {owner}: the server calls a "
+                                           f"service or utility routine for the value")
+            elif kind == "state":
                 if name not in states:
                     self.bad(pp + "/from", f"{src} is set by no operation's state_to")
             else:

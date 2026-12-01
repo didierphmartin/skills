@@ -23,7 +23,5 @@
    "evidence": ["ev:724f19d45a7b"]}
  ],
  "merges": [],
- "review": [
-  {"question": "param_create_order_items", "why": "the order's items are the server-side cart's (shoppingCart.getItems(), a stateful session bean, line 128): neither a request field, a state value the client keeps, nor a literal"}
- ]
+ "review": []
 }

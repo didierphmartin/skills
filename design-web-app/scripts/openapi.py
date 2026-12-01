@@ -479,6 +479,15 @@ class Api:
             return "/session", "post", None
         if o.get("endpoint"):            # page variant: the application's own REST endpoint, as it is served
             return o["endpoint"]["path"], o["endpoint"]["method"].lower(), None
+        if "call" in o:                  # page variant: its own name and route; a list and a keyed read are GETs
+            plain = o["name"] == o["kind"]
+            if o["kind"] == "list":
+                return (f"/{r['name']}" if plain else f"/{r['name']}/{o['name']}"), "get", None
+            key = self.key_field(r, o)
+            if o["kind"] == "read" and key is not None:
+                base = f"/{r['name']}/{{key}}"
+                return (base if plain else f"{base}/{o['name']}"), "get", key
+            return f"/{r['name']}/{o['name']}", "post", None
         if o.get("job"):                 # D4 / P2: a submission is POST /<the queue's resource>/<the job's name>
             return f"/{r['name']}/{o['job']}", "post", None
         # an operation's route depends on itself only: named as its kind, the plain route; else its name added
@@ -551,7 +560,8 @@ class Api:
     def page_values(self, o):
         """[(name, schema, how)] of what the client sends: a request.<n> parameter (how `request`) and a
         state.<n> one (how `state`, a value the client keeps from an earlier response; v1 trusts it: no
-        authentication), one per name. Literals are the server's; a parameter with no source is not sent."""
+        authentication), one per name. Literals and server.<routine> values are the server's (x-server-values); a
+        parameter with no source is not sent."""
         out, names = [], set()
         fields = {x["name"]: x["field"] for x in o["request"]}
         for prm in o["call"]["params"]:
@@ -578,6 +588,8 @@ class Api:
               "x-call": {k: c[k] for k in ("unit", "routine", "interface") if c.get(k)}, "x-forms": forms}
         if o.get("endpoint"):
             op["x-endpoint"] = dict(o["endpoint"])      # the application's own: kept as it is served
+        if c.get("session"):
+            op["x-session"] = True      # the service keeps per-user state in the REST server's HTTP session
         values = self.page_values(o)
         params = []
         if o.get("endpoint"):
@@ -632,7 +644,7 @@ class Api:
         responses["default"] = dict(err)
         op["responses"] = responses
         literals = [{"param": p["name"], "from": p["from"]} for p in c["params"]
-                    if (p["from"] or "").startswith("literal:")]
+                    if (p["from"] or "").startswith(("literal:", "server."))]
         if literals:
             op["x-server-values"] = literals
         if o.get("state_to"):
