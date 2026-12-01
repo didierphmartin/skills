@@ -1372,7 +1372,10 @@ class JavaDiscovery:
     def _messages(self, R, drafts, refs, form_of):
         """The literal texts the action methods a page runs show (a setter of a web-class property some page
         prints, called with a text), each with the operations that action method runs (else the forms running it),
-        and a messages_<class> question (their conditions are judged)."""
+        and a messages_<class> question (their conditions are judged). The model exports no library call sites
+        (`new FacesMessage(..)`, `request.setAttribute(..)`) and no values assigned to fields or locals, so the
+        messages it cannot show come from the judgment answers (Task 6, the answer's `messages` key), not from
+        here."""
         shown = set()
         for sid in self._pages():
             s = self.ex.screens[sid]
