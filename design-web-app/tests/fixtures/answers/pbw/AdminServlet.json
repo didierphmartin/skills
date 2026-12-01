@@ -1,0 +1,99 @@
+{
+ "_why": "src/main/java/com/ibm/websphere/samples/pbw/war/AdminServlet.java performTask 113-127 dispatches on the request parameter admintype (115): backorder -> performBackOrder 223-297, supplierconfig -> performSupplierConfig 165-200. performBackOrder reads the parameter action (226): getbackorders -> getBackOrders 305-346 (backOrderStock.findBackOrders 309, catalog.getItemInventory 323) and backorderadmin.jsp (233); updatestock -> for each selected back order getBackOrderInventoryID 242, getBackOrderQuantity 244, catalog.setItemQuantity 245, backOrderStock.updateStock 248, then getBackOrders; cancel -> backOrderStock.deleteBackOrder 265 for each selected one, then getBackOrders; any other action (orderstock, orderstatus) redirects to admin.html (296) and calls no service. backorderadmin.jsp: the Refresh button sends action getbackorders (143-146); the Order Stock and Cancel buttons of the form `order` set action to orderstock and cancel (256, 260); the Order Status button of the form `ordered` sends its first action input, orderstatus (364), its Cancel button the hidden action cancel (372); Update Stock and Cancel of the form `received` set updatestock and cancel (481, 485). performSupplierConfig: getsupplier -> suppliers.getSupplier 177; updatesupplier (Util.ACTION_UPDATESUPPLIER, Util.java 78, what supplierconfig.jsp sends) -> updateSupplierInfo 141-157 (suppliers.updateSupplier 152); both forward to supplierconfig.jsp (200).",
+ "program": "cls:com.ibm.websphere.samples.pbw.war.AdminServlet",
+ "actions": [
+  {
+   "value": "Refresh",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#findBackOrders()",
+    "cls:com.ibm.websphere.samples.pbw.bean.CatalogMgr#getItemInventory(String)"
+   ],
+   "evidence": [
+    "ev:5ff905143d14",
+    "ev:c42d687c7cc9"
+   ]
+  },
+  {
+   "value": "Update Stock",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#getBackOrderInventoryID(String)",
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#getBackOrderQuantity(String)",
+    "cls:com.ibm.websphere.samples.pbw.bean.CatalogMgr#setItemQuantity(String,int)",
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#updateStock(String,int)",
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#findBackOrders()",
+    "cls:com.ibm.websphere.samples.pbw.bean.CatalogMgr#getItemInventory(String)"
+   ],
+   "evidence": [
+    "ev:5ff905143d14",
+    "ev:c42d687c7cc9"
+   ]
+  },
+  {
+   "value": "Cancel",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#deleteBackOrder(String)",
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#findBackOrders()",
+    "cls:com.ibm.websphere.samples.pbw.bean.CatalogMgr#getItemInventory(String)"
+   ],
+   "evidence": [
+    "ev:5ff905143d14",
+    "ev:c42d687c7cc9"
+   ]
+  },
+  {
+   "value": "Order Stock",
+   "calls": [],
+   "evidence": [
+    "ev:5ff905143d14"
+   ]
+  },
+  {
+   "value": "Order Status",
+   "calls": [],
+   "evidence": [
+    "ev:5ff905143d14"
+   ]
+  },
+  {
+   "value": "<%=Util.ACTION_UPDATESUPPLIER%>",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.SuppliersBean#updateSupplier(String,String,String,String,String,String,String,String)"
+   ],
+   "evidence": [
+    "ev:61a8bd20e970",
+    "ev:ca178b2bfc05"
+   ]
+  }
+ ],
+ "targets": [],
+ "shows": [
+  {
+   "page": "screen:/backorderadmin.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.BackOrderMgr#findBackOrders()",
+    "cls:com.ibm.websphere.samples.pbw.bean.CatalogMgr#getItemInventory(String)"
+   ],
+   "questions": [],
+   "evidence": [
+    "ev:5ff905143d14",
+    "ev:c42d687c7cc9"
+   ]
+  },
+  {
+   "page": "screen:/supplierconfig.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.pbw.bean.SuppliersBean#getSupplier()"
+   ],
+   "questions": [],
+   "evidence": [
+    "ev:61a8bd20e970"
+   ]
+  }
+ ],
+ "state": [],
+ "params": [],
+ "rules": [],
+ "messages": [],
+ "merges": [],
+ "review": []
+}

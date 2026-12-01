@@ -1,0 +1,10 @@
+{
+ "_why": "src/main/java/com/ibm/websphere/samples/pbw/war/HelpBean.java performHelp() 44-46 only navigates; performDBReset() 48-51 calls rdb.resetDB() 49 and goes back home. No message, no input check, no session value.",
+ "program": "cls:com.ibm.websphere.samples.pbw.war.HelpBean",
+ "state": [],
+ "params": [],
+ "rules": [],
+ "messages": [],
+ "merges": [],
+ "review": []
+}

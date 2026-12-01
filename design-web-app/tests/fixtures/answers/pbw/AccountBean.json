@@ -1,0 +1,29 @@
+{
+ "_why": "src/main/java/com/ibm/websphere/samples/pbw/war/AccountBean.java (a session-scoped bean): performLoginComplete() 171-199 verifies the email and password typed (login.verifyUserAndPassword 176, its returned text shown on the login page 181), then keeps the signed-in customer, login.getCustomer(email) 188, for the rest of the session; performAccountUpdate() 84-100 creates the customer from what the register page typed, its id being the email (login.createCustomer(loginInfo.getEmail(), loginInfo.getPassword(), ...) 86), or updates the signed-in customer (login.updateUser(customer.getCustomerID(), ...) 94); performCompleteCheckout() 112-158 creates the order for the signed-in customer (shoppingCart.createOrder(customer.getCustomerID(), ..., shoppingCart.getItems()) 118-129, the items of the server-side cart), mails the customer with the new order's id (mailer.createAndSendMail(customer, oi.getID()) 143) and empties the cart (155); performAccount() 67-82 and performOrderInfo() 201-222 show \"You must log in first.\" on the login page (74, 208) when no customer is signed in.",
+ "program": "cls:com.ibm.websphere.samples.pbw.war.AccountBean",
+ "state": [
+  {"name": "customer_id", "operation": "customers.get_customer", "from": "cls:com.ibm.websphere.samples.pbw.jpa.Customer#customerID",
+   "evidence": ["ev:989e728e15ea"]},
+  {"name": "order_id", "operation": "orders.create_order", "from": "cls:com.ibm.websphere.samples.pbw.jpa.Order#orderID",
+   "evidence": ["ev:1242325bdeb8"]}
+ ],
+ "params": [
+  {"operation": "customers.update_user", "param": "customerID", "from": "state.customer_id", "evidence": ["ev:41fb3fc11197"]},
+  {"operation": "orders.create_order", "param": "customerID", "from": "state.customer_id", "evidence": ["ev:1242325bdeb8"]},
+  {"operation": "customers.create_customer", "param": "customerID", "from": "request.email", "evidence": ["ev:41fb3fc11197"]},
+  {"operation": "customers.create_and_send_mail", "param": "orderKey", "from": "state.order_id", "evidence": ["ev:1242325bdeb8"]}
+ ],
+ "rules": [],
+ "messages": [
+  {"text": "You must log in first.", "lines": {"unit": "cls:com.ibm.websphere.samples.pbw.war.AccountBean", "from": 74, "to": 74},
+   "condition": "the account page is asked for while no customer is signed in", "operations": [], "forms": ["login"],
+   "evidence": ["ev:b66a1ef7be0f"]},
+  {"text": "You must log in first.", "lines": {"unit": "cls:com.ibm.websphere.samples.pbw.war.AccountBean", "from": 208, "to": 208},
+   "condition": "the checkout is started while no customer is signed in", "operations": [], "forms": ["login"],
+   "evidence": ["ev:724f19d45a7b"]}
+ ],
+ "merges": [],
+ "review": [
+  {"question": "param_create_order_items", "why": "the order's items are the server-side cart's (shoppingCart.getItems(), a stateful session bean, line 128): neither a request field, a state value the client keeps, nor a literal"}
+ ]
+}

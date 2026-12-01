@@ -1,0 +1,23 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/TradeConfigJSF.java updateConfig() 60-177 only sets TradeConfig's settings, then result \"DayTrader Configuration Updated\" (176), shown on config.xhtml; resetTrade() 179-199: tradeAction.resetTrade(false) 187, result \"Trade Reset completed successfully\" 190 or \"Trade Reset Error  - see log for details\" 193; buildDatabaseTables() 216-267: tradeDirect.checkDBProductName() 224, result \"TradeBuildDB: **** Unable to check DB Product name, please check Database/AppServer configuration and retry ****<br/>\" 229 when it gives no name, \"TradeBuildDB: **** Database Product detected: \" + name 236, \"TradeBuildDB: **** DayTrader Database Created, Check System.Out for any errors. ****<br/>\" 259; populateDatabase() 201-214 calls no service (TradeBuildDB).",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF",
+ "state": [],
+ "params": [],
+ "rules": [],
+ "messages": [
+  {"text": "DayTrader Configuration Updated", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 176, "to": 176},
+   "condition": "the configuration form was submitted and its settings applied", "operations": [], "forms": ["config_2"], "evidence": ["ev:46151d024b68"]},
+  {"text": "Trade Reset completed successfully", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 190, "to": 190},
+   "condition": "the reset of the trade data succeeded", "operations": ["trade_action.reset_trade"], "forms": [], "evidence": ["ev:7863f5167f32"]},
+  {"text": "Trade Reset Error  - see log for details", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 193, "to": 193},
+   "condition": "the reset of the trade data failed", "operations": ["trade_action.reset_trade"], "forms": [], "evidence": ["ev:7863f5167f32"]},
+  {"text": "TradeBuildDB: **** Unable to check DB Product name, please check Database/AppServer configuration and retry ****<br/>", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 229, "to": 229},
+   "condition": "the database product name could not be read", "operations": ["trade_direct.check_db_product_name"], "forms": [], "evidence": ["ev:a37b04bf7e62"]},
+  {"text": "TradeBuildDB: **** Database Product detected: {db_product_name} ****<br/>", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 236, "to": 236},
+   "condition": "the database product was read", "operations": ["trade_direct.check_db_product_name"], "forms": [], "evidence": ["ev:a37b04bf7e62"]},
+  {"text": "TradeBuildDB: **** DayTrader Database Created, Check System.Out for any errors. ****<br/>", "lines": {"unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeConfigJSF", "from": 259, "to": 259},
+   "condition": "the tables were created from the product's DDL file", "operations": ["trade_direct.check_db_product_name"], "forms": [], "evidence": ["ev:a37b04bf7e62"]}
+ ],
+ "merges": [],
+ "review": []
+}

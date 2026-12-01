@@ -1,0 +1,15 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/QuoteJSF.java getQuotesBySymbols() 52-84 splits the symbols typed (or kept in the session, 55-63) and calls getQuote(symbol) for each (74); buy() 86-103 buys the quantity typed (93, quantity) of the selected row's symbol (quoteData.getSymbol()) for the session's user (uidBean, 88). No message, no input check.",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.QuoteJSF",
+ "params": [
+  {"operation": "quotes.get_quote", "param": "symbol", "from": "request.symbol", "evidence": ["ev:acdf34623953"]},
+  {"operation": "orders.buy", "param": "userID", "from": "state.user_id", "evidence": ["ev:0d92e0b39833"]},
+  {"operation": "orders.buy", "param": "symbol", "from": "request.symbol", "evidence": ["ev:0d92e0b39833"]},
+  {"operation": "orders.buy", "param": "quantity", "from": "request.quantity", "evidence": ["ev:0d92e0b39833"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "state": [],
+ "merges": [],
+ "review": []
+}

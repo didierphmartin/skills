@@ -25,6 +25,8 @@ from pathlib import Path
 
 import cobol_scan
 import discover
+import java_judgment
+import java_model
 import validate
 
 DOCS = ["resources.json", "entities.json", "screens.json", "auth.json"]
@@ -134,6 +136,9 @@ class Design:
         except (discover.InputError, validate.ModelError) as e:
             raise Unreadable(f"model: {e}")
         self._progs = {}
+        # a Java model: the bundles are web classes (java_judgment, the page variant)
+        self.java = java_model.source_of(self.ex) == "java"
+        self.jw = java_judgment.JavaBundles(self) if self.java else None
 
     @staticmethod
     def _read(path):
@@ -213,8 +218,22 @@ class Design:
     def messages_of(self, p):
         return [m for m in self.R["messages"] if m["program"] == p]
 
+    def target_op(self, q):
+        """The operation a question's path points into (/resources/<i>/operations/<j>/...), or None."""
+        t = tokens_of(q["path"])
+        return resolve(self.R, f"/resources/{t[1]}/operations/{t[3]}") \
+            if len(t) > 3 and t[0] == "resources" and t[2] == "operations" else None
+
+    def target_param(self, q):
+        """The call parameter a param_* question's path points at (.../call/params/<k>/from), or None."""
+        t = tokens_of(q["path"])
+        return resolve(self.R, "/" + "/".join(t[:7])) if len(t) > 6 and t[4:6] == ["call", "params"] else None
+
     def programs(self):
-        """The programs the judgment is asked about, in the order of the forms, then of the operations."""
+        """The programs the judgment is asked about, in the order of the forms, then of the operations (Java: the
+        web classes, front controllers first)."""
+        if self.java:
+            return self.jw.programs()
         out = []
         for f in self.S["forms"]:
             out += [p for p in f["programs"] if p not in out]
@@ -332,6 +351,8 @@ class Design:
 
     # -- the bundle
     def bundle(self, p):
+        if self.java:
+            return self.jw.bundle(p)
         u = self.ex.units[p]
         mine, review = self.questions_for(p)
         form = self.form_of(p)
@@ -2064,6 +2085,8 @@ class Placement:
 
 def place(design, answer):
     """(problems, record): the problems of the answer, or none and what to record in design/judgment/."""
+    if design.java:
+        return java_judgment.place(design, answer)
     work = copy.deepcopy(design.docs)
     pl = Placement(design, answer)
     problems = pl.run()

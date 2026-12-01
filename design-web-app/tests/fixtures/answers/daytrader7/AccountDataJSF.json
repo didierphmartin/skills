@@ -1,0 +1,15 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/AccountDataJSF.java home() 72-130 (@PostConstruct) reads the signed-in user from the session (uidBean, 79) and calls getAccountData 80, getHoldings 81, getClosedOrders 85 (when order alerts are shown) and getOrders 105 with it. The class shows no message and checks no input; its pages belong to the classes whose commands they run.",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.AccountDataJSF",
+ "params": [
+  {"operation": "accounts.get_account_data", "param": "userID", "from": "state.user_id", "evidence": ["ev:fb793bfe538f"]},
+  {"operation": "holdings.get_holdings", "param": "userID", "from": "state.user_id", "evidence": ["ev:fb793bfe538f"]},
+  {"operation": "orders.get_closed_orders", "param": "userID", "from": "state.user_id", "evidence": ["ev:fb793bfe538f"]},
+  {"operation": "trade_action.get_orders", "param": "userID", "from": "state.user_id", "evidence": ["ev:fb793bfe538f"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "state": [],
+ "merges": [],
+ "review": []
+}

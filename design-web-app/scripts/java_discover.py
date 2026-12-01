@@ -327,7 +327,9 @@ class JavaDiscovery:
                 self.order[r["id"]] = (ui, ri)
         self.entity_units = {e["unit"]: e for e in self.jm.entities()}
         self.tables = {e["table"].casefold(): e["unit"] for e in self.entity_units.values()}
-        self.linked = {}        # pending entry -> [operation identities] (judgment: form_pass)
+        self.linked = {}        # pending entry -> [operation identities] (judgment: form_pass); [] = judged: none
+        self.targets = {}       # (page, n) -> the front controller its n-th form posts to (judgment: form_pass)
+        self.shows = {}         # page -> [operation identities] the branch forwarding to it ran (judgment: form_pass)
         self._reached = {}
         self._candidates_of = None
         self.blockers = {}
@@ -956,6 +958,9 @@ class JavaDiscovery:
             pev = ps.get("evidence")
             own = part == sid
             beans = {b["name"]: b for b in ps.get("beans") or [] if b.get("name")}
+            # judged: what the front controller's branch forwarding to this page read for it to show
+            for ident in self.shows.get(part, []):
+                entry(("op", ident), None, None, own)
             d["programs"] += [b["class"] for b in beans.values() if b.get("class") in self.ex.units]
             row_cmds = {cid for t in ps.get("tables") or [] for col in t.get("columns") or []
                         for cid in col.get("commands") or []}
@@ -989,6 +994,11 @@ class JavaDiscovery:
                         verb, _, path = to[len("endpoint:"):].partition(" ")
                         m = self.jm._match(path, (f.get("method") or verb or "ANY").upper())
                         hit = (m[0][2], f"{m[0][0]} {m[0][1]}", m[1]) if m else None
+                    elif (sid, n_target) in self.targets:
+                        # judged: the form posts to the URL its page was reached at, that front controller's
+                        unit = self.targets[(sid, n_target)]
+                        served = next((f"{v} {pth}" for v, pth, u, _ in self.jm._served_list() if u == unit), unit)
+                        hit = (unit, served, True)
                     if hit is None or not hit[2]:
                         d["asks"].append((n_target, hit[1] if hit else None, to, fev))
                     if hit:
@@ -1171,7 +1181,10 @@ class JavaDiscovery:
         no operation, with no input field, a menu when it links to forms, else left out (`left_out_*`); the
         messages the action methods show. Pending entries (a form posting to a front controller, a call through an
         HTTP client) run the operations `self.linked` names for them: {("action", servlet unit, value) |
-        ("routine", web routine): [operation identities]} (judgment, Task 6). Run again, it replaces what it
+        ("routine", web routine): [operation identities]} (judgment; an empty list: the routine reaches none, its
+        entry is dropped); a form whose target the page does not state posts to the front controller
+        `self.targets` {(page, n): unit} names for it (judgment); a page a front controller forwards to shows what
+        that branch ran, `self.shows` {page: [operation identities]} (judgment). Run again, it replaces what it
         drafted (forms, page entries of left_out, messages, its questions) and adds no question twice."""
         self.questions = docs["decisions.json"]["questions"]
         self.questions[:] = [q for q in self.questions if not self._form_pass_question(q)]
@@ -1189,9 +1202,13 @@ class JavaDiscovery:
             if kind == "op":
                 idents = rest[:1]
             elif kind == "http":
+                if self.linked.get(("routine", rest[0]), None) == []:
+                    return []       # judged: the routine reaches no endpoint, the entry is no entry
                 idents = self.linked.get(("routine", rest[0])) or []
             else:
                 idents = [i for v in rest[1] for i in self.linked.get(("action", rest[0], v)) or []]
+                if not idents and any(("action", rest[0], v) in self.linked for v in rest[1]):
+                    return []       # judged: that branch calls no service, the entry is no entry
             got = [refs[i][0] for i in dict.fromkeys(idents) if i in refs]
             return got or ([None] if kind != "op" else [])
 

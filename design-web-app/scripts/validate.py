@@ -950,7 +950,7 @@ class Cross:
                     rp = f"{fp}/rules/{j}/operations/{k}"
                     if ref not in self.ops:
                         self.bad(rp, f"unknown operation {ref}")
-                    elif r.get("lines") and r["lines"]["unit"] not in [
+                    elif r.get("lines") and "call" not in self.ops[ref][1] and r["lines"]["unit"] not in [
                             self.ops[ref][1]["program"], *(m["program"] for m in self.ops[ref][1].get("merged") or [])]:
                         self.bad(rp, f"{ref} runs {self.ops[ref][1]['program']}, not {r['lines']['unit']} "
                                      f"(the rule's lines)")

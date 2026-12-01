@@ -1,0 +1,223 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/TradeAppJSF.java login() 55-86: tradeAction.login(userID, password) 57, on success the session keeps uidBean = userID 63 and results \"Ready to Trade\" 65, else \"Could not find account\" 83; register() 88-126 checks password.equals(cpassword) && password.length() >= 1 (92) before tAction.register 93, results \"Registration operation failed;\" 96, \"Registration operation succeeded;  Account ... has been created.\" 102 (after login() 101), \"Registration operation failed, your passwords did not match\" 109; updateProfile() 128-158 checks password.equals(cpassword) (133, results 134) before updateAccountProfile 142, \"Account profile update successful\" 143, \"invalid argument, check userID is correct, and the database is populated\" + userID 149; logout() 160-194: \"illegal argument:\" + message 168.",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+ "state": [
+  {
+   "name": "user_id",
+   "operation": "accounts.login",
+   "from": "cls:com.ibm.websphere.samples.daytrader.entities.AccountDataBean#profileID",
+   "evidence": [
+    "ev:062e410bb141"
+   ]
+  }
+ ],
+ "params": [],
+ "rules": [
+  {
+   "form": "register_2",
+   "field": "password",
+   "kind": "required",
+   "params": {},
+   "message": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 92,
+    "to": 92
+   },
+   "operations": [
+    "accounts.register"
+   ],
+   "evidence": [
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "form": "register_2",
+   "field": "cpassword",
+   "kind": "custom",
+   "params": {
+    "description": "the password and its confirmation are equal"
+   },
+   "message": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 92,
+    "to": 92
+   },
+   "operations": [
+    "accounts.register"
+   ],
+   "evidence": [
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "form": "account_2",
+   "field": "cpassword",
+   "kind": "custom",
+   "params": {
+    "description": "the password and its confirmation are equal"
+   },
+   "message": "Update profile error: passwords do not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 133,
+    "to": 136
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:e2e211be8cc9"
+   ]
+  }
+ ],
+ "messages": [
+  {
+   "text": "Ready to Trade",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 65,
+    "to": 65
+   },
+   "condition": "the login found the account",
+   "operations": [
+    "accounts.login"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:062e410bb141"
+   ]
+  },
+  {
+   "text": "Could not find account",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 83,
+    "to": 83
+   },
+   "condition": "the login found no account for the user id and password (or failed)",
+   "operations": [
+    "accounts.login"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:062e410bb141"
+   ]
+  },
+  {
+   "text": "Registration operation failed;",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 96,
+    "to": 96
+   },
+   "condition": "the registration returned no account",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "text": "Registration operation succeeded;  Account {account_id} has been created.",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 102,
+    "to": 102
+   },
+   "condition": "the account was registered (the user is then signed in)",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "text": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 109,
+    "to": 109
+   },
+   "condition": "the password is empty or differs from its confirmation",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "text": "Update profile error: passwords do not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 134,
+    "to": 134
+   },
+   "condition": "the new password differs from its confirmation (the profile is not updated)",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:e2e211be8cc9"
+   ]
+  },
+  {
+   "text": "Account profile update successful",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 143,
+    "to": 143
+   },
+   "condition": "the profile was updated",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:e2e211be8cc9"
+   ]
+  },
+  {
+   "text": "invalid argument, check userID is correct, and the database is populated{user_id}",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 149,
+    "to": 149
+   },
+   "condition": "the update was refused as an invalid argument (no such user)",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:e2e211be8cc9"
+   ]
+  },
+  {
+   "text": "illegal argument:{message}",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.jsf.TradeAppJSF",
+    "from": 168,
+    "to": 168
+   },
+   "condition": "the logout was refused as an illegal argument",
+   "operations": [
+    "account_profiles.logout"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:03d33058d5ef"
+   ]
+  }
+ ],
+ "merges": [],
+ "review": []
+}

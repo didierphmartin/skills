@@ -1,0 +1,839 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/TradeAppServlet.java performTask 101-189 reads the request parameter `action` (120) and hands each value to TradeServletAction.java (the action class): login -> doLogin 286-349 (tAction.login 316; on success session uidBean = userID 320 and doHome 324: getAccountData 244, getHoldings 245); register -> doRegister 505-569 (passwd.equals(cpasswd) && passwd.length() >= 1 at 543, tAction.register 545, then doLogin 552); quotes -> doQuotes 474-503 forwards to the quote page, whose displayQuote.jsp 24 calls tAction.getQuote(symbol) for each symbol; buy -> doBuy 172-218 (tAction.buy(userID, symbol, quantity, TradeConfig.orderProcessingMode) 201); update_profile -> doAccountUpdate 107-170 (password.equals(cpassword) 145, every profile field filled 148, tAction.updateAccountProfile(new AccountProfileDataBean(...)) 155, then doAccount 169: getAccountData 83, getAccountProfileData 84, getOrders 85). Every action but login and register reads the user id from the session (uidBean, 147-148). The JSP pages without a form action (account, order, portfolio, quote, tradehome and their Img twins, displayQuote and marketSummary included) are shown by requestDispatch (620-624) after a request to /app, so their forms post to /app. The messages are the `results` request attribute texts (146, 149, 156, 323, 327, 454, 547, 553, 559) and the welcome status (TradeAppServlet 152). Each JSP page has a JSF twin running the same service calls (register.xhtml: TradeAppJSF.register 88-126; welcome.xhtml: TradeAppJSF.login 55-86; account.xhtml: TradeAppJSF.updateProfile 128-158 and AccountDataJSF; tradehome, portfolio, quote, order .xhtml: AccountDataJSF, PortfolioJSF, QuoteJSF, OrderDataJSF). What each JSP page shows comes from the branch forwarding to it, the page chosen by TradeConfig.getPage over webUI (TradeConfig.java 182-187, 223-225: one row of .jsp pages, one of Img pages): doAccount 83-91 (accountData, accountProfileData, orderDataBeans, results -> ACCOUNT_PAGE), doHome 244-258 (accountData, holdingDataBeans, results -> HOME_PAGE), doPortfolio 441-459 (holdingDataBeans, quoteDataBeans, results -> PORTFOLIO_PAGE), doBuy 201-217 and doSell 597-611 (orderData, results -> ORDER_PAGE), doQuotes 502 (QUOTE_PAGE, whose displayQuote.jsp reads the quotes).",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.TradeAppServlet",
+ "actions": [
+  {
+   "value": "login",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#login(String,String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:8e07c630d23d",
+    "ev:dc114ec8e4d7"
+   ]
+  },
+  {
+   "value": "register",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#register(String,String,String,String,String,String,BigDecimal)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#login(String,String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "value": "quotes",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getQuote(String)"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:8478c96eeb32"
+   ]
+  },
+  {
+   "value": "buy",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#buy(String,String,double,int)"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:41e6245fd799"
+   ]
+  },
+  {
+   "value": "update_profile",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#updateAccountProfile(AccountProfileDataBean)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountProfileData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getOrders(String)"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:3ea29d60b8a2",
+    "ev:dddee99219c7"
+   ]
+  }
+ ],
+ "targets": [
+  {
+   "question": "endpoint_account_1",
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_account_2",
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_account_img_1",
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_account_img_2",
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_order_1",
+   "evidence": [
+    "ev:41e6245fd799",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_order_img_1",
+   "evidence": [
+    "ev:41e6245fd799",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_portfolio_1",
+   "evidence": [
+    "ev:904f8d74f7ec",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_portfolio_img_1",
+   "evidence": [
+    "ev:904f8d74f7ec",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_quote_1",
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_quote_img_1",
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_quote_img_2",
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_tradehome_1",
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_tradehome_img_1",
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:2d534a3073ce"
+   ]
+  },
+  {
+   "question": "endpoint_tradehome_img_2",
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:2d534a3073ce"
+   ]
+  }
+ ],
+ "shows": [
+  {
+   "page": "screen:/account.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountProfileData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getOrders(String)"
+   ],
+   "questions": [
+    "bean_account_jsp_results",
+    "bean_account_jsp_accountdata",
+    "bean_account_jsp_accountprofiledata",
+    "bean_account_jsp_orderdatabeans"
+   ],
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/tradehome.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)"
+   ],
+   "questions": [
+    "bean_tradehome_jsp_results",
+    "bean_tradehome_jsp_accountdata",
+    "bean_tradehome_jsp_holdingdatabeans"
+   ],
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/portfolio.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getQuote(String)"
+   ],
+   "questions": [
+    "bean_portfolio_jsp_results",
+    "bean_portfolio_jsp_holdingdatabeans",
+    "bean_portfolio_jsp_quotedatabeans"
+   ],
+   "evidence": [
+    "ev:904f8d74f7ec",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/order.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#buy(String,String,double,int)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#sell(String,Integer,int)"
+   ],
+   "questions": [
+    "bean_order_jsp_results"
+   ],
+   "evidence": [
+    "ev:41e6245fd799",
+    "ev:f93335fe6868",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/quote.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getQuote(String)"
+   ],
+   "questions": [],
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/accountImg.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountProfileData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getOrders(String)"
+   ],
+   "questions": [
+    "bean_accountimg_jsp_results",
+    "bean_accountimg_jsp_accountdata",
+    "bean_accountimg_jsp_accountprofiledata",
+    "bean_accountimg_jsp_orderdatabeans"
+   ],
+   "evidence": [
+    "ev:dddee99219c7",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/tradehomeImg.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getAccountData(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)"
+   ],
+   "questions": [
+    "bean_tradehomeimg_jsp_results",
+    "bean_tradehomeimg_jsp_accountdata",
+    "bean_tradehomeimg_jsp_holdingdatabeans"
+   ],
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/portfolioImg.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getHoldings(String)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getQuote(String)"
+   ],
+   "questions": [
+    "bean_portfolioimg_jsp_results",
+    "bean_portfolioimg_jsp_holdingdatabeans",
+    "bean_portfolioimg_jsp_quotedatabeans"
+   ],
+   "evidence": [
+    "ev:904f8d74f7ec",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/orderImg.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#buy(String,String,double,int)",
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#sell(String,Integer,int)"
+   ],
+   "questions": [
+    "bean_orderimg_jsp_results"
+   ],
+   "evidence": [
+    "ev:41e6245fd799",
+    "ev:f93335fe6868",
+    "ev:7de869188e5c"
+   ]
+  },
+  {
+   "page": "screen:/quoteImg.jsp",
+   "calls": [
+    "cls:com.ibm.websphere.samples.daytrader.TradeServices#getQuote(String)"
+   ],
+   "questions": [],
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:7de869188e5c"
+   ]
+  }
+ ],
+ "state": [
+  {
+   "name": "user_id",
+   "operation": "accounts.login",
+   "from": "cls:com.ibm.websphere.samples.daytrader.entities.AccountDataBean#profileID",
+   "evidence": [
+    "ev:8e07c630d23d"
+   ]
+  }
+ ],
+ "params": [
+  {
+   "operation": "accounts.get_account_data",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:dc114ec8e4d7"
+   ]
+  },
+  {
+   "operation": "holdings.get_holdings",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:dc114ec8e4d7"
+   ]
+  },
+  {
+   "operation": "orders.buy",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:41e6245fd799"
+   ]
+  },
+  {
+   "operation": "orders.sell",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:f93335fe6868"
+   ]
+  },
+  {
+   "operation": "trade_action.get_orders",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:dddee99219c7"
+   ]
+  },
+  {
+   "operation": "account_profiles.logout",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:e140111007ed"
+   ]
+  },
+  {
+   "operation": "account_profiles.get_account_profile_data",
+   "param": "userID",
+   "from": "state.user_id",
+   "evidence": [
+    "ev:543e0bf471c2",
+    "ev:dddee99219c7"
+   ]
+  },
+  {
+   "operation": "account_profiles.update_account_profile",
+   "param": "accountProfileData",
+   "from": "request.account_profile_data",
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "form": "register",
+   "field": "passwd",
+   "kind": "required",
+   "params": {},
+   "message": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 543,
+    "to": 543
+   },
+   "operations": [
+    "accounts.register"
+   ],
+   "evidence": [
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "form": "register",
+   "field": "confirm_passwd",
+   "kind": "custom",
+   "params": {
+    "description": "the password and its confirmation are equal"
+   },
+   "message": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 543,
+    "to": 543
+   },
+   "operations": [
+    "accounts.register"
+   ],
+   "evidence": [
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "cpassword",
+   "kind": "custom",
+   "params": {
+    "description": "the password and its confirmation are equal"
+   },
+   "message": "Update profile error: passwords do not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 145,
+    "to": 147
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "password",
+   "kind": "required",
+   "params": {},
+   "message": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 148,
+    "to": 150
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "fullname",
+   "kind": "required",
+   "params": {},
+   "message": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 148,
+    "to": 150
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "address",
+   "kind": "required",
+   "params": {},
+   "message": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 148,
+    "to": 150
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "creditcard",
+   "kind": "required",
+   "params": {},
+   "message": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 148,
+    "to": 150
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "form": "account",
+   "field": "email",
+   "kind": "required",
+   "params": {},
+   "message": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 148,
+    "to": 150
+   },
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  }
+ ],
+ "messages": [
+  {
+   "text": "User Not Logged in",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeAppServlet",
+    "from": 152,
+    "to": 152
+   },
+   "condition": "an action other than login or register is sent while no user is signed in",
+   "operations": [],
+   "forms": [
+    "welcome"
+   ],
+   "evidence": [
+    "ev:543e0bf471c2"
+   ]
+  },
+  {
+   "text": "Ready to Trade",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 323,
+    "to": 323
+   },
+   "condition": "the login found the account",
+   "operations": [
+    "accounts.login"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:8e07c630d23d"
+   ]
+  },
+  {
+   "text": "Could not find account for + {user_id}",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 327,
+    "to": 327
+   },
+   "condition": "the login returned no account for the user id and password",
+   "operations": [
+    "accounts.login"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:8e07c630d23d"
+   ]
+  },
+  {
+   "text": "Registration operation failed;",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 547,
+    "to": 547
+   },
+   "condition": "the registration returned no account",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "text": "Registration operation succeeded;  Account {account_id} has been created.",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 553,
+    "to": 553
+   },
+   "condition": "the account was registered (the user is then signed in)",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "text": "Registration operation failed, your passwords did not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 559,
+    "to": 559
+   },
+   "condition": "the password is empty or differs from its confirmation",
+   "operations": [
+    "accounts.register"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:ded675825c05"
+   ]
+  },
+  {
+   "text": "Update profile error: passwords do not match",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 146,
+    "to": 146
+   },
+   "condition": "the new password differs from its confirmation (the profile is not updated)",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "text": "Update profile error: please fill in all profile information fields",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 149,
+    "to": 149
+   },
+   "condition": "a profile field (password, full name, address, credit card, email) is empty (the profile is not updated)",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "text": "Account profile update successful",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 156,
+    "to": 156
+   },
+   "condition": "the profile was updated",
+   "operations": [
+    "account_profiles.update_account_profile"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:3ea29d60b8a2"
+   ]
+  },
+  {
+   "text": ".  Your portfolio is empty.",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 454,
+    "to": 454
+   },
+   "condition": "the user holds no stock",
+   "operations": [
+    "holdings.get_holdings"
+   ],
+   "forms": [],
+   "evidence": [
+    "ev:904f8d74f7ec"
+   ]
+  }
+ ],
+ "merges": [
+  {
+   "forms": [
+    "register",
+    "register_2"
+   ],
+   "why": "register.jsp and register.xhtml take the same inputs and both run TradeServices.register after checking that the password equals its confirmation, then sign the user in",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 537,
+    "to": 569
+   },
+   "evidence": [
+    "ev:ded675825c05",
+    "ev:f01aab46a494"
+   ]
+  },
+  {
+   "forms": [
+    "welcome",
+    "welcome_2"
+   ],
+   "why": "welcome.jsp and welcome.xhtml both sign the user in with TradeServices.login from a user id and a password",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 309,
+    "to": 349
+   },
+   "evidence": [
+    "ev:8e07c630d23d",
+    "ev:062e410bb141"
+   ]
+  },
+  {
+   "forms": [
+    "account",
+    "account_2"
+   ],
+   "why": "account.jsp and account.xhtml both show the account and its profile and update the profile with TradeServices.updateAccountProfile after the same password check",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 139,
+    "to": 170
+   },
+   "evidence": [
+    "ev:3ea29d60b8a2",
+    "ev:e2e211be8cc9"
+   ]
+  },
+  {
+   "forms": [
+    "tradehome",
+    "tradehome_2"
+   ],
+   "why": "tradehome.jsp and tradehome.xhtml are the home page: both show the account data and holdings of the signed-in user (getAccountData, getHoldings)",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 240,
+    "to": 284
+   },
+   "evidence": [
+    "ev:dc114ec8e4d7",
+    "ev:fb793bfe538f"
+   ]
+  },
+  {
+   "forms": [
+    "portfolio",
+    "portfolio_2"
+   ],
+   "why": "portfolio.jsp and portfolio.xhtml both list the user's holdings with each holding's quote (getHoldings, getQuote)",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 435,
+    "to": 472
+   },
+   "evidence": [
+    "ev:904f8d74f7ec",
+    "ev:f6e624a2c2b8"
+   ]
+  },
+  {
+   "forms": [
+    "quote",
+    "quote_2"
+   ],
+   "why": "quote.jsp and quote.xhtml both show the quotes of the symbols typed (getQuote per symbol) and buy one (TradeServices.buy)",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 474,
+    "to": 503
+   },
+   "evidence": [
+    "ev:8478c96eeb32",
+    "ev:acdf34623953"
+   ]
+  },
+  {
+   "forms": [
+    "order",
+    "order_2"
+   ],
+   "why": "order.jsp and order.xhtml both show the order a buy or a sell placed",
+   "lines": {
+    "unit": "cls:com.ibm.websphere.samples.daytrader.web.TradeServletAction",
+    "from": 195,
+    "to": 218
+   },
+   "evidence": [
+    "ev:41e6245fd799",
+    "ev:46e03ba931c3"
+   ]
+  }
+ ],
+ "review": [
+  {
+   "question": "param_buy_order_processing_mode",
+   "why": "the order processing mode is the server's configuration (TradeConfig.orderProcessingMode, set on the configuration page), not a value the user types: neither a request field nor one literal"
+  },
+  {
+   "question": "param_sell_order_processing_mode",
+   "why": "the order processing mode is the server's configuration (TradeConfig.orderProcessingMode, set on the configuration page), not a value the user types: neither a request field nor one literal"
+  }
+ ]
+}

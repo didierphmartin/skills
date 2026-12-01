@@ -1,0 +1,12 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/OrderDataJSF.java getAllOrder() 45-70 reads the signed-in user from the session (uidBean, 48) and calls getOrders 50 with it; getOrder() 72-80 shows the order a buy or sell kept in the session. No message, no input check.",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.OrderDataJSF",
+ "params": [
+  {"operation": "trade_action.get_orders", "param": "userID", "from": "state.user_id", "evidence": ["ev:e79c6a34f91c"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "state": [],
+ "merges": [],
+ "review": []
+}

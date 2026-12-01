@@ -1,0 +1,14 @@
+{
+ "_why": "daytrader-ee7-web/src/main/java/com/ibm/websphere/samples/daytrader/web/jsf/PortfolioJSF.java getPortfolio() 59-106 reads the signed-in user from the session (uidBean, 64), calls getHoldings 65 and getQuote(holding's quote id) 77; sell() 108-128 sells the holding of the selected row (holdingData.getHoldingID(), 117) for the session's user (111). No message, no input check.",
+ "program": "cls:com.ibm.websphere.samples.daytrader.web.jsf.PortfolioJSF",
+ "params": [
+  {"operation": "holdings.get_holdings", "param": "userID", "from": "state.user_id", "evidence": ["ev:f6e624a2c2b8"]},
+  {"operation": "orders.sell", "param": "userID", "from": "state.user_id", "evidence": ["ev:e404157435a9"]},
+  {"operation": "orders.sell", "param": "holdingID", "from": "request.holding_id", "evidence": ["ev:e404157435a9"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "state": [],
+ "merges": [],
+ "review": []
+}

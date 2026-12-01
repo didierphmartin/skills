@@ -1,0 +1,15 @@
+{
+ "_why": "src/main/java/com/ibm/websphere/samples/pbw/war/ShoppingBean.java performShopping() 98-132 reads the request parameter category (106) and calls catalog.getItemsByCategory(category) 117; performProductDetail() 79-87 reads the request parameter itemID (84) and calls catalog.getItemInventory(itemID); performAddToCart() 63-71 adds to the cart a copy of the product shown (new Inventory(this.product.getInventory()) with the quantity typed, 64-68); performCart() 73-77 and performRecalculate() 89-96 read the cart (getItems, removeZeroQuantityItems). No message of its own, no input check.",
+ "program": "cls:com.ibm.websphere.samples.pbw.war.ShoppingBean",
+ "state": [],
+ "params": [
+  {"operation": "inventories.get_items_by_category", "param": "category", "from": "request.category", "evidence": ["ev:1f6a810e8f57"]},
+  {"operation": "inventories.get_item_inventory", "param": "inventoryID", "from": "request.item_id", "evidence": ["ev:1df2c8375055"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "merges": [],
+ "review": [
+  {"question": "param_add_item_new_item", "why": "the item added is a copy of the inventory item the product page shows (kept by this session bean from getItemInventory) with the quantity typed (lines 64-66): no single request field, state value or literal"}
+ ]
+}

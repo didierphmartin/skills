@@ -116,3 +116,50 @@ that target inside its lines.
 ```
 
 (`addpart_2` is no rule: the program knows it only after its WRITE.)
+
+## The answer for a web class (Java source, page variant)
+
+On a Java model (`next.py` prints `"variant": "page"`) a bundle is one **web class**: its source (`source`) and that
+of the web classes it hands requests to that have no bundle of their own (`delegates`, e.g. a front controller's
+action class), the evidence ids of those units with their lines, its routines with the service routines each reaches
+and the operation running each (`routines`), the page forms using it (`pages`: the draft form, its page screens,
+`owned` and `owner`), the operations it reaches and its messages (`drafts`), the questions its answer must settle
+(`questions`), those it may settle (`optional`), the others about it (`for_review`), and `answer_template`
+(`templates/java_answer.json` filled for the class). A **front controller** (a servlet page forms post to,
+`front_controller: true`) also shows the parameter values the forms posting to it send (`action_values`) and the
+page forms whose target the page does not state (`candidates`: a form with no action posts to the URL its page was
+reached at). Front controllers come first, then the other web classes in model order.
+
+**Ownership.** A page form's form-level answers (`names`, `merges`) belong to the web class whose action methods its
+commands and forms call most (ties: the class bound by most of its fields, then the first in model order); every
+other bundle sees the form read-only and answers only its own rules, messages, state and parameter sources there.
+
+Write one JSON object from the template, starting with `_why` (the lines read, one clause per decision), and give it
+to `place.py -i`. Every decision cites `evidence` (ev ids of the model). References use the names the bundle shows.
+
+| key | when | content |
+|---|---|---|
+| `_why` | always | text: the source lines the answer reads |
+| `program` | always | the bundle's web class |
+| `actions[]` | front controller | `{value, calls[], evidence}`: for each value a form posting to it sends (`action_values`, as the page writes it, e.g. the hidden `action` input or the submit button's value), the service routines that branch calls (routine or interface ids among the bundle's `routines` calls, the routines it hands on to included, e.g. a login branch that then shows the home page); `[]` when the branch calls no service (its entry is then dropped) |
+| `targets[]` | front controller | `{question, evidence}`: a candidate (`endpoint_<page>_<n>`) that posts to this controller (its page is shown after a request to it, e.g. by a forward) |
+| `shows[]` | front controller | `{page, calls[], questions[], evidence}`: what the branch forwarding to a page read for it to show (request attributes the page prints): the page then runs those operations when shown; `questions` the `bean_<page>_<name>` questions this settles (a name the page reads that is such an attribute) |
+| `endpoints[]` | an `endpoint_<class>_<routine>` question | `{routine, method, path, evidence}`: the endpoint each routine calling the application's REST API through an HTTP client reaches, as the application serves it (one item per endpoint a routine reaches); `{routine, method: null, path: null, why, evidence}` when it reaches none |
+| `state[]` | optional | `{name, operation, from, evidence}`: a value the web tier keeps between requests (the HTTP session, a session-scoped bean), kept by the client from `operation`'s response: `from` is `returns` or the model id of a field of the type it returns; it becomes the operation's `state_to` |
+| `params[]` | optional | `{operation, param, from, evidence}`: where a parameter of an operation the class reaches takes its value: `request.<name>`, `state.<name>` (a `state` of this or an earlier answer) or `literal:<value>`; settles its `param_*` question; `request[]` follows |
+| `rules[]` | optional | `{form, field, kind, params, message, lines {unit, from, to}, operations, evidence}`: a check an action method makes before it calls the service (origin `program`): `form` a form using the class, `field` an input field of it, `kind` and `params` as `documents.md` says (`custom {description}` for a check across fields, which becomes a `rule_<form>_<field>` question), `message` the text the method shows when the check fails (it must occur in the method holding the lines) or null, `lines` the check (the class or one of its `delegates`), `operations` the entries it runs before |
+| `messages[]` | a `messages_<class>` question; optional otherwise | `{text, lines {unit, from, to}, condition, operations[], forms[], evidence}`: every text the class's action methods show (a property a page prints, a FacesMessage, a request attribute), each once per place it is set: `text` as the source writes it, a value the method adds at run time written `{name}` (each literal part must occur in `lines`); `condition` when; `operations` / `forms` it comes back from (at least one). The list replaces the drafted messages of the class (and settles their question) |
+| `names[]` | optional, owned forms | `{form, name, title, labels?, evidence}`: settles `name_form_<form>` |
+| `merges[]` | optional | `{forms[], why, lines {unit, from, to}, evidence}`: forms of the same function the discovery could not see as one (e.g. two user interfaces running the same service calls); at least one of them owned; placed as a `merge_<form>_<form>…` question (proposal `{forms, pages, operations}`) |
+| `review[]` | optional | `{question, why, proposal?}` as above |
+
+**Placing.** place.py refuses, every problem at once: a key outside this table; an action value no form posting to
+the controller sends; a call that is not a service routine of the model, that no operation runs, or that the class's
+routines do not reach; a candidate, page or bean question that is not the bundle's; an endpoint the application does
+not serve, or one no operation calls; a form-level key (`names`, a `merges` naming no form of its own) on a form
+another class owns; a rule whose lines call a service (it reads stored data: it stays on the server), a message text
+or rule message that does not occur in the cited lines; a `state.<name>` no operation keeps; anything that leaves the
+drafts invalid. An answer giving links (`actions`, `targets`, `shows`, `endpoints`) runs the discovery's form pass
+again with every link placed so far (forms merge, entries get their operations, the `merge_*`, `admin_*` and
+`left_out_*` questions are asked again), then places again the names, rules, messages, merges and reviews of the
+answers placed before it, each form found again by its pages.

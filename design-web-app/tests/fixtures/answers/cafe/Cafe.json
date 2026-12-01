@@ -1,0 +1,24 @@
+{
+ "_why": "websphere-cafe-web/src/main/java/cafe/web/view/Cafe.java: init() 71-83 only builds the JAX-RS client on baseUri <context>/rest/coffees (81-82) and sends nothing; getAllCoffees() 85-89 GETs baseUri path '/' (the resource CafeResource @Path(\"coffees\") @GET getAllCoffees, CafeResource.java 29-39); addCoffee() 91-102 POSTs Entity.xml(new Coffee(name, price)) to baseUri (93; CafeResource @POST createCoffee, 43-45); removeCoffee(coffeeId) 104-107 DELETEs baseUri path(coffeeId) (105; CafeResource @DELETE @Path(\"{id}\") deleteCoffee, 63-65). index.xhtml 10: <title>Java EE Cafe</title>; the page lists the coffees (28-54), adds one (55-71) and deletes one per row (51-52): the cafe's coffee menu.",
+ "program": "cls:cafe.web.view.Cafe",
+ "names": [
+  {"form": "index", "name": "coffee_menu", "title": "Java EE Cafe", "evidence": ["ev:bbca6dd86506"]}
+ ],
+ "rules": [],
+ "messages": [],
+ "state": [],
+ "params": [],
+ "endpoints": [
+  {"routine": "cls:cafe.web.view.Cafe#init()", "method": null, "path": null,
+   "why": "init() builds the client and its base URI (lines 81-82) but sends no request",
+   "evidence": ["ev:3c337db35baf"]},
+  {"routine": "cls:cafe.web.view.Cafe#getAllCoffees()", "method": "GET", "path": "/coffees",
+   "evidence": ["ev:a4a2b3894035"]},
+  {"routine": "cls:cafe.web.view.Cafe#addCoffee()", "method": "POST", "path": "/coffees",
+   "evidence": ["ev:8bc9fa88f819"]},
+  {"routine": "cls:cafe.web.view.Cafe#removeCoffee(String)", "method": "DELETE", "path": "/coffees/{id}",
+   "evidence": ["ev:3b9b42128d25"]}
+ ],
+ "merges": [],
+ "review": []
+}
