@@ -1,0 +1,47 @@
+{
+ "id": "screen:/show.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/show.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000c600"
+ ],
+ "beans": [
+  {
+   "name": "editor",
+   "class": "cls:app.web.Editor",
+   "evidence": [
+    "ev:00000000c601"
+   ]
+  }
+ ],
+ "forms": [],
+ "outputs": [
+  {
+   "binding": {
+    "text": "#{editor.note}",
+    "bean": "editor",
+    "property": "note"
+   },
+   "rendered": null,
+   "evidence": [
+    "ev:00000000c602"
+   ]
+  }
+ ],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": [
+  {
+   "label": "Edit",
+   "to": "screen:/edit.xhtml",
+   "params": {},
+   "evidence": [
+    "ev:00000000c608"
+   ]
+  }
+ ]
+}

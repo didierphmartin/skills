@@ -140,3 +140,15 @@ def test_double_and_boolean_column_types(tmp_path):
     assert _problems(design) == []
     assert openapi.sql_schema({"sql": "double"}) == {"type": "number"}
     assert openapi.sql_schema({"sql": "boolean"}) == {"type": "boolean"}
+
+
+def test_range_states_at_least_one_bound(tmp_path):
+    """A range rule states its minimum, its maximum or both (Bean Validation's @Min / @Max alone); never neither."""
+    cases = (({"min": 0}, True), ({"max": 9}, True), ({"min": 1, "max": 9}, True), ({}, False))
+    for n, (params, ok) in enumerate(cases):
+        d = _copy(MIN, tmp_path / str(n))
+
+        def change(doc, params=params):
+            doc["forms"][0]["rules"][0].update({"kind": "range", "params": params})
+        _edit(d, "screens.json", change)
+        assert (_named(_problems(d), "screens.json") == []) is ok, (params, _problems(d))

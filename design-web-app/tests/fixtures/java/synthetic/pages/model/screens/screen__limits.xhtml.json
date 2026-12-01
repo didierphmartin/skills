@@ -1,0 +1,126 @@
+{
+ "id": "screen:/limits.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/limits.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000c500"
+ ],
+ "beans": [
+  {
+   "name": "editor",
+   "class": "cls:app.web.Editor",
+   "evidence": [
+    "ev:00000000c501"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "qty",
+     "name": "f:qty",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.qty}",
+      "bean": "editor",
+      "property": "qty"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c510"
+     ]
+    },
+    {
+     "id": "size",
+     "name": "f:size",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.size}",
+      "bean": "editor",
+      "property": "size"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c511"
+     ]
+    },
+    {
+     "id": "code",
+     "name": "f:code",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.code}",
+      "bean": "editor",
+      "property": "code"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c512"
+     ]
+    },
+    {
+     "id": "area",
+     "name": "f:area",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.area}",
+      "bean": "editor",
+      "property": "area"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c513"
+     ]
+    },
+    {
+     "id": "ref",
+     "name": "f:ref",
+     "component": "inputText",
+     "binding": {
+      "text": "#{editor.ref}",
+      "bean": "editor",
+      "property": "ref"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000c514"
+     ]
+    }
+   ],
+   "commands": [],
+   "evidence": [
+    "ev:00000000c502"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "messages": [],
+ "other": [],
+ "links": []
+}

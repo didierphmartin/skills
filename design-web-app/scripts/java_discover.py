@@ -37,6 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import discover  # noqa: E402
 import java_model  # noqa: E402
+import validate  # noqa: E402
 from discover import KIND_ORDER, _ev, name_of, unique  # noqa: E402
 
 # the HTTP client APIs a web class may reach a REST endpoint through
@@ -65,7 +66,7 @@ FIELD_TYPES = {"int": "numeric", "decimal": "decimal", "float": "decimal", "date
 ENTRY_KINDS = {"list": "list", "read": "view", "create": "add", "update": "edit", "delete": "delete",
                "action": "action"}
 # the questions the form pass asks (it replaces them when it runs again)
-FORM_PASS_PREFIXES = ("name_form_", "merge_", "admin_", "left_out_", "messages_")
+FORM_PASS_PREFIXES = ("name_form_", "merge_", "admin_", "left_out_", "messages_", "message_")
 # an element id a page tool generates or a submit's usual name: never an entry's name
 GENERIC_ID = re.compile(r"(?i)(command|submit|button|action|form|input)\d*")
 # a JSF composite component: a page under a resource library folder `resources/<library>/`
@@ -199,7 +200,14 @@ def bean_rules(constraints):
         elif k == "Size" and a.get("min") == 1:
             out.append(("required", {}, msg, c["evidence"]))
         elif k in ("Min", "Max") and isinstance(a.get("value"), (int, float)):
-            out.append(("range", {k.lower(): a["value"]}, msg, c["evidence"]))
+            # @Min and @Max on one property are one range (each alone states its one bound)
+            same = next((x for x in out if x[0] == "range" and k.lower() not in x[1]), None)
+            if same is None:
+                out.append(("range", {k.lower(): a["value"]}, msg, c["evidence"]))
+            else:
+                out[out.index(same)] = ("range", dict(sorted({**same[1], k.lower(): a["value"]}.items(),
+                                                             key=lambda kv: kv[0] != "min")),
+                                        same[2] or msg, same[3] + [x for x in c["evidence"] if x not in same[3]])
         elif k == "Pattern" and isinstance(a.get("regexp"), str):
             out.append(("pattern", {"regex": a["regexp"]}, msg, c["evidence"]))
     return out
@@ -897,7 +905,7 @@ class JavaDiscovery:
         buttons, links, rules, the action methods it runs and the questions about its form targets."""
         s = self.ex.screens[sid]
         d = {"sid": sid, "programs": [], "fields": [], "lists": [], "entries": {}, "actions": [], "links": [],
-             "rules": [], "config": [], "routines": [], "asks": [],
+             "rules": [], "config": [], "routines": [], "asks": [], "keyed": [],
              "own_beans": bool(s.get("beans")), "own_content": any(s.get(k) for k in ("forms", "outputs", "tables"))}
         names, n_target = set(), 0
 
@@ -926,9 +934,13 @@ class JavaDiscovery:
             for kind, params, msg, ev, mids in rules:
                 if kind == "pattern":
                     example = regex_example(params["regex"])
-                    if example is None or (lengths and len(example) > min(lengths)):
-                        continue        # no example the check accepts: the service checks it
+                    if example is None or validate.pattern_problems(params["regex"], example,
+                                                                    min(lengths) if lengths else None):
+                        continue        # no example, or syntax JavaScript reads otherwise: the service checks it
                     params = {**params, "example": example}
+                keyed = isinstance(msg, str) and re.search(r"\{[^{}]+\}", msg)
+                if keyed:
+                    msg = None          # a resource bundle key (or a value filled at run time): no client text
                 rule = {"field": field["name"], "screen": sid, "kind": kind, "params": params, "message": msg,
                         "origin": "page", "model_ids": sorted(set(mids)), "evidence": _ev(ev),
                         "decided_by": "discovery"}
@@ -936,6 +948,8 @@ class JavaDiscovery:
                            == {k: v for k, v in rule.items() if k not in ("model_ids", "evidence")}
                            for r in d["rules"]):
                     d["rules"].append(rule)
+                    if keyed:
+                        d["keyed"].append((rule, keyed.group(0)))
 
         for part in self._parts(sid, folded):
             ps = self.ex.screens[part]
@@ -1191,7 +1205,9 @@ class JavaDiscovery:
         form_pages = {d["sid"] for d in drafts if d["kind"] == "form"}
         for d in drafts:
             if d["kind"] is None:
-                d["kind"] = "menu" if any(ln["to"] in form_pages for ln in d["links"]) else "left_out"
+                # a menu has no fields and no lists: a page showing values stays a form (no entries, no buttons)
+                d["kind"] = ("form" if d["fields"] or d["lists"] else "menu") \
+                    if any(ln["to"] in form_pages for ln in d["links"]) else "left_out"
 
         # merge: the pages that run the same operations (their commands, forms and shown values), unless one
         # links to the other (pages navigating to one another are different pages of the application)
@@ -1247,6 +1263,17 @@ class JavaDiscovery:
                          f["screens"], [x for p in pages for x in self.ex.screens[p["sid"]]["evidence"]])
         for a in asks:
             self.ask(*a)
+        for i, (f, (name, lead, pages)) in enumerate(zip(out, forms)):
+            for p in pages:
+                for rule, key in p["keyed"]:
+                    j = next(k for k, r in enumerate(f["rules"]) if r is rule)
+                    self.ask(f"message_{name}_{rule['field']}", "rule", "screens.json", f"/forms/{i}/rules/{j}",
+                             f"The {rule['kind']} check of {rule['field']} on {rule['screen']} names its message by "
+                             f"the key {key} (a resource bundle text, or a value filled at run time): it is no client "
+                             f"text. Proposed: the client shows no text of its own for this check; the message comes "
+                             f"back as the application returns it.",
+                             {"keep": True, "message": None, "shown": "server only, message shown as returned"},
+                             rule["model_ids"], rule["evidence"])
         # the pages that are no form
         R["left_out"] = [x for x in R["left_out"] if "page" not in x]
         for sid, (what, users) in folded.items():
@@ -1335,10 +1362,12 @@ class JavaDiscovery:
             name.replace("_", " ").capitalize()
         screens = [p["sid"] for p in pages]
         programs = list(dict.fromkeys(u for p in pages for u in p["programs"]))
-        return {"name": name, "title": title, "kind": lead["kind"], "layout": "page", "programs": programs,
+        fields = [x for p in pages for x in p["fields"]]
+        kind = "form" if lead["kind"] == "menu" and (fields or lists) else lead["kind"]   # a menu has neither
+        return {"name": name, "title": title, "kind": kind, "layout": "page", "programs": programs,
                 "screens": screens,
                 "resource": max(dict.fromkeys(resources), key=resources.count) if resources else None,
-                "sections": [], "fields": [x for p in pages for x in p["fields"]], "lists": lists,
+                "sections": [], "fields": fields, "lists": lists,
                 "entries": entries, "actions": actions, "navigation": navigation,
                 "rules": [r for p in pages for r in p["rules"]], "model_ids": sorted(set(screens + programs)),
                 "evidence": _ev([x for sid in screens for x in self.ex.screens[sid].get("evidence") or []]),

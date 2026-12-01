@@ -1194,9 +1194,18 @@
                     "properties": {
                       "params": {
                         "type": "object",
-                        "required": [
-                          "min",
-                          "max"
+                        "description": "at least one bound: a check stating only a minimum or only a maximum (Bean Validation @Min / @Max) states that one",
+                        "anyOf": [
+                          {
+                            "required": [
+                              "min"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "max"
+                            ]
+                          }
                         ],
                         "properties": {
                           "min": {

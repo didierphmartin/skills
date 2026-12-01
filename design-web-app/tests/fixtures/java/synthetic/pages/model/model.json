@@ -14,7 +14,9 @@
    "screen:/edit_full.xhtml": "screens/screen__edit_full.xhtml.json",
    "screen:/frag.xhtml": "screens/screen__frag.xhtml.json",
    "screen:/shell.xhtml": "screens/screen__shell.xhtml.json",
-   "screen:/lonely.xhtml": "screens/screen__lonely.xhtml.json"
+   "screen:/lonely.xhtml": "screens/screen__lonely.xhtml.json",
+   "screen:/limits.xhtml": "screens/screen__limits.xhtml.json",
+   "screen:/show.xhtml": "screens/screen__show.xhtml.json"
   }
  }
 }

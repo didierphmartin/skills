@@ -362,3 +362,59 @@ def test_drafts_valid(model, tmp_path, capsys):
     pages = {sid for sid, s in discover.Export(model).screens.items() if s.get("layout") == "page"}
     placed = [s for f in screens["forms"] for s in f["screens"]] + [x["page"] for x in res["left_out"] if "page" in x]
     assert sorted(placed) == sorted(pages), "every page is in exactly one form or left out"
+
+
+# ------------------------------------------------------------------------------------- fix round 1
+
+def _syn_drafts(tmp_path, capsys):
+    code = discover.main(["--model", str(SYN / "pages" / "model"), "--design", str(tmp_path / "d")])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out[-20:])
+    return {n: json.loads((tmp_path / "d" / ("decisions.json" if n == "decisions.json" else f"draft/{n}")).read_text())
+            for n in ("screens.json", "resources.json", "decisions.json")}
+
+
+def _rules(docs, screen, field):
+    form = _form_with(docs, screen)
+    return [r for r in form["rules"] if r["field"] == field and r["screen"] == screen]
+
+
+def test_one_sided_range(tmp_path, capsys):
+    """@Min alone is a range with only its minimum; @Min with @Max on one property is one range rule. The drafts
+    stay valid."""
+    docs = _syn_drafts(tmp_path, capsys)
+    qty = [r for r in _rules(docs, "screen:/limits.xhtml", "qty") if r["kind"] == "range"]
+    assert [r["params"] for r in qty] == [{"min": 0}]
+    size = [r for r in _rules(docs, "screen:/limits.xhtml", "size") if r["kind"] == "range"]
+    assert [r["params"] for r in size] == [{"min": 1, "max": 9}]
+    assert size[0]["message"] == "1 to 9"
+
+
+def test_bundle_key_message_is_asked(tmp_path, capsys):
+    """A Bean Validation message that is a resource bundle key (`{x.y}`) is no client text: the rule has no message
+    and a message_<form>_<field> question proposes the program's message as returned."""
+    docs = _syn_drafts(tmp_path, capsys)
+    rule = next(r for r in _rules(docs, "screen:/limits.xhtml", "ref") if r["kind"] == "required")
+    assert rule["message"] is None
+    form = _form_with(docs, "screen:/limits.xhtml")
+    q = {x["id"]: x for x in docs["decisions.json"]["questions"]}[f"message_{form['name']}_ref"]
+    assert q["kind"] == "rule" and q["proposal"]["message"] is None and q["proposal"]["keep"] is True
+    i = docs["screens.json"]["forms"].index(form)
+    assert q["path"] == f"/forms/{i}/rules/{form['rules'].index(rule)}"
+
+
+def test_pattern_javascript_cannot_read(tmp_path, capsys):
+    """A @Pattern JavaScript does not read the same way (a lookbehind, a Python named group) gives no client rule:
+    the check stays on the server."""
+    docs = _syn_drafts(tmp_path, capsys)
+    for field in ("code", "area"):
+        assert not [r for r in _rules(docs, "screen:/limits.xhtml", field) if r["kind"] == "pattern"], field
+
+
+def test_menu_has_no_fields(tmp_path, capsys):
+    """A page showing a value but reaching no operation stays a form (no entries, no actions); a menu has no fields
+    and no lists."""
+    docs = _syn_drafts(tmp_path, capsys)
+    show = _form_with(docs, "screen:/show.xhtml")
+    assert show["kind"] == "form" and show["entries"] == [] and show["actions"] == [] and show["fields"]
+    assert all(not f["fields"] and not f["lists"] for f in docs["screens.json"]["forms"] if f["kind"] == "menu")

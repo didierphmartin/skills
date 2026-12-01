@@ -21,6 +21,14 @@
   {
    "screen": "screen:/edit_full.xhtml",
    "layout": "page"
+  },
+  {
+   "screen": "screen:/limits.xhtml",
+   "layout": "page"
+  },
+  {
+   "screen": "screen:/show.xhtml",
+   "layout": "page"
   }
  ],
  "fields": [
@@ -61,6 +69,88 @@
    "static": false,
    "evidence": [
     "ev:00000000a003"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#qty",
+   "name": "qty",
+   "type": {
+    "t": "int",
+    "bits": 32,
+    "signed": true,
+    "nullable": false,
+    "source_type": "int"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a004"
+   ],
+   "annotations": [
+    "@Min(0)"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#size",
+   "name": "size",
+   "type": {
+    "t": "int",
+    "bits": 32,
+    "signed": true,
+    "nullable": false,
+    "source_type": "int"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a005"
+   ],
+   "annotations": [
+    "@Min(1)",
+    "@Max(value = 9, message = \"1 to 9\")"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#code",
+   "name": "code",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a006"
+   ],
+   "annotations": [
+    "@Pattern(regexp = \"(?<=a)b\")"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#area",
+   "name": "area",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a007"
+   ],
+   "annotations": [
+    "@Pattern(regexp = \"(?P<d>\\\\d{3})\")"
+   ]
+  },
+  {
+   "id": "cls:app.web.Editor#ref",
+   "name": "ref",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000a008"
+   ],
+   "annotations": [
+    "@NotNull(message = \"{ref.required}\")"
    ]
   }
  ],

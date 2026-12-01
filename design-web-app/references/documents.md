@@ -161,7 +161,7 @@ the language's default, `$` and `.` (IBM Enterprise COBOL Language Reference, SP
 `{from: special_names | default, why, evidence}` says where they come from, e.g. `{from: default, why: "no
 SPECIAL-NAMES clause"}`: written by place.py from the program, never left implicit);
 `date` `{format, parts?}` (`format` as the program's date check states it, e.g. `YYYYMMDD` for a call to a date
-service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min, max}`; `pattern` `{regex, example}` (the whole value must match it, S29: a test of the first characters is `^(19|20).*$`; only syntax JavaScript reads the same way, no `(?P...)`, lookbehind, atomic or possessive groups, inline flags; `example` a value the program's check accepts, no longer than the field, which the regex matches whole: validate.py refuses a regex that does not compile, uses other syntax, or misses its example, and an example longer than the field); `custom` `{description}`. Every
+service; `parts`: the form fields typed apart whose values, in this order, make the date, the rule's field first); `in` `{values[]}`; `range` `{min?, max?}` (at least one: a check stating only one bound, e.g. Bean Validation `@Min` alone, states that one); `pattern` `{regex, example}` (the whole value must match it, S29: a test of the first characters is `^(19|20).*$`; only syntax JavaScript reads the same way, no `(?P...)`, lookbehind, atomic or possessive groups, inline flags; `example` a value the program's check accepts, no longer than the field, which the regex matches whole: validate.py refuses a regex that does not compile, uses other syntax, or misses its example, and an example longer than the field); `custom` `{description}`. Every
 kind but `required` and `custom` also takes `allow_blank` (true: a blank value passes, the program checks only a
 non-blank one, e.g. a selection column left empty).
 A rule other than `custom` may have `when` (P14, written by place.py from the program's branches, below):
@@ -464,12 +464,17 @@ forms, the `left_out[]` page entries, the messages and its questions).
   writing a static field of its class), and none of its operations touches data the other forms use otherwise.
 - **Menus and left-out pages.** A page reaching no operation with no input field, and a page with no bean of its
   own that only includes others, is a `menu` when it links to a form, else a `left_out[]` page entry with a
-  `left_out_<page>` question.
+  `left_out_<page>` question. A menu has no fields and no lists: a page that shows values but reaches no operation
+  stays a form (no entries, no buttons). A page whose only operations come from its template (or the pages it
+  includes) is left out unless it has fields, lists or forms of its own (Plants by WebSphere's expired-view page).
 - **Rules** (`origin: page`, one per field, screen, kind and parameters): the page's checks (`required`, `length`
   and `maxlength`: `length`, `longRange` / `doubleRange`: `range`, `regex`: `pattern`; `size` is a display width)
   and Bean Validation on the bound property (`@NotNull` required, `@Size` length, `@Size(min = 1)` required,
-  `@Min` / `@Max` range, `@Pattern` pattern with its `message`); a pattern gets an example generated from its
-  regex, and is no rule when none can be. The field's `length` is the smallest maximum stated.
+  `@Min` / `@Max` range, both on one property one rule, `@Pattern` pattern with its `message`); a pattern gets
+  an example generated from its regex, and is no rule when none can be or when `validate.pattern_problems` refuses
+  it (syntax JavaScript reads otherwise: the check stays on the server). A message that is a resource bundle key
+  (`{x.y}`) is no client text: the rule's message is null, with a `message_<form>_<field>` question (kind `rule`,
+  proposal: the program's message comes back as returned). The field's `length` is the smallest maximum stated.
 - **Messages**: the texts an action method passes to the setter of a property a page prints (each literal as
   written, any other part `{name}`), with the operations the action method runs (else its forms), and a
   `messages_<class>` question (conditions are judged). `FacesMessage` and request attributes are not in the model's
