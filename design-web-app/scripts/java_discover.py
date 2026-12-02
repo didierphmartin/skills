@@ -22,8 +22,8 @@ What it drafts (everything from the model, nothing from an application's names):
   context) is null with a flagged `param_*` question, and a property (chain) of a web bean whose scope keeps it across
   requests that the page form running the call does not type is `state.<name>` when the model shows who sets it (an
   operation whose result the bean writes: its `state_to`; a page field bound to it: the field's `state_to`), else
-  null, flagged; anything else gets a `param_<operation>_<name>` question, its source proposed as
-  `request.<name>` for a plain value (text, number, date, boolean), else null (an object or a web-API type). `kind` is a proposal from the
+  null, flagged; anything else (a computed value, a property no form running the call types) is null with a
+  `param_<operation>_<name>` question with no proposal (flagged: secure by default). `kind` is a proposal from the
   HTTP method, the return and the name (`kind_<resource>_<operation>`); `stores[]` lists the entities the routine
   and the non-web routines it reaches (every dispatch candidate) read or write (the model's store accesses, entity
   constructors).
@@ -532,8 +532,8 @@ class JavaDiscovery:
             if src and src[0] == "request" and src[2] is not None:
                 typed = self._typed_with(site.get("page"), (site.get("via") or [None])[0])
                 if src[2] not in typed:
-                    # the request field is bound to the property only when the form running the call types it
-                    src = (src[0], src[1], None, *src[3:])
+                    # a property no form running the call types: unresolved (a question, never a silent value)
+                    src = None
                 elif typed[src[2]] != src[2]:
                     # typed through another property's setter: the request field is that input's
                     prop = self._prop_name(typed[src[2]])
@@ -890,14 +890,9 @@ class JavaDiscovery:
                     why = "is supplied by the web container (a web API type)" if web else None
                 else:
                     why = "is computed by the web class (no property of the page and no single literal)"
-                plain = ptype != "void" and ":" not in ptype and not type_ref(p.get("type"))[1]
-                if src is None and plain and ep is None:
-                    # a plain value (text, number, date, boolean): proposed as a request field, still asked
-                    rname = unique(snake(p["name"]), taken)
-                    request.append({"name": rname, "field": None})
-                    params.append({"name": p["name"], "type": ptype, "from": f"request.{rname}"})
-                    asks.append((k, p["name"], why, f"request.{rname}"))
-                elif src is None:
+                if src is None:
+                    # secure by default: a value no form running the call types, no literal, no state and no server
+                    # value is never proposed as a request field (it may be who the user is): asked, no proposal
                     params.append({"name": p["name"], "type": ptype, "from": None})
                     asks.append((k, p["name"], why, None))
                 elif src[0] == "literal":

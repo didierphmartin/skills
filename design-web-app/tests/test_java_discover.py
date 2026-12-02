@@ -140,23 +140,22 @@ def test_unresolved_bean_gives_question(tmp_path, capsys):
 
 
 def test_unresolved_param_is_a_draft_question(tmp_path):
-    """A parameter the web class computes with no single literal gets a param_<operation>_<name> question (a plain
-    value proposed as request.<name>; an object null: once approved, the cross-checks refuse the null unless the
-    operation is listed in not_available, test_page_variant_cross). One literal is `literal:<value>`."""
+    """A parameter the web class computes with no single literal, or a property no form running the call types,
+    gets a param_<operation>_<name> question with no proposal (G1 fix round 1: secure by default, it replaces the
+    Task 4 request.<name> proposal; once approved, the cross-checks refuse the null unless the operation is listed
+    in not_available, test_page_variant_cross). One literal is `literal:<value>`."""
     code = discover.main(["--model", str(SYN / "beans" / "model"), "--design", str(tmp_path / "s")])
     assert code == 0
     res = json.loads((tmp_path / "s" / "draft" / "resources.json").read_text())
     ops = {o["name"]: (j, o) for j, o in enumerate(res["resources"][0]["operations"])}
     j, place = ops["place"]
-    # ruling: an unresolved plain value (here an int) is proposed as a request field, its question kept
-    assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": "request.item", "mode": "request.mode"}
-    # G1: no field of the page binds Shop#item, so the request field is bound to no property (validate: a bound
-    # request field is a field of a form offering the operation)
-    assert place["request"] == [{"name": "item", "field": None}, {"name": "mode", "field": None}]
+    # no field of the page types Shop#item, and `Config.mode` is no value the model resolves: both null, asked
+    assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": None, "mode": None}
+    assert place["request"] == []
     assert ops["cancel"][1]["call"]["params"] == [{"name": "code", "type": "text", "from": "literal:X1"}]
     assert ops["cancel"][1]["request"] == []
     qs = {q["id"]: q for q in json.loads((tmp_path / "s" / "decisions.json").read_text())["questions"]}
-    assert qs["param_place_mode"]["proposal"] == "request.mode"
+    assert qs["param_place_mode"]["proposal"] is None and qs["param_place_item"]["proposal"] is None
     assert qs["param_place_mode"]["path"] == f"/resources/0/operations/{j}/call/params/1/from"
     # the schemas take a null source (a draft's question; once approved, the cross-checks say when it may stay)
     docs = copy.deepcopy(json.loads((JAVA_FIX / "design-min" / "resources.json").read_text()))
@@ -175,18 +174,18 @@ def test_interface_through_extended_interface(tmp_path):
     assert ops[0]["call"]["routine"] == DTP + "TradeAction#getHoldings(String)"
 
 
-def test_plain_value_param_is_a_request_proposal(tmp_path):
-    """Ruling: an unresolved parameter of a plain value type is drafted request.<name> (a proposal, its param_*
-    question kept with that proposal). An object the web class builds from the page's data (`new
-    AccountProfileDataBean(...)`) is a request object of its class, with no question (controller ruling 3); an
-    object with no such source stays null with a null proposal (test_unresolved_param_is_a_draft_question)."""
+def test_plain_value_param_is_a_null_question(tmp_path):
+    """G1 fix round 1 (replaces the Task 4 ruling): an unresolved parameter of a plain value type is null with a
+    param_* question with no proposal (flagged), never a silent request field. An object the web class builds from
+    the page's data (`new AccountProfileDataBean(...)`) is a request object of its class, with no question
+    (controller ruling 3)."""
     docs = _run(DT7, tmp_path)
     qs = _qids(docs)
     buy = next(o for _, o in _ops(docs) if o["call"]["routine"] == DTP + "TradeAction#buy(String,String,double,int)")
     froms = {p["name"]: p["from"] for p in buy["call"]["params"]}
-    assert froms["symbol"] == "request.symbol" and froms["quantity"] == "request.quantity"
-    assert {"name": "symbol", "field": None} in buy["request"]
-    assert qs["param_buy_symbol"]["proposal"] == "request.symbol"
+    assert froms["symbol"] is None and froms["quantity"] is None
+    assert not [q for q in buy["request"] if q["name"] in ("symbol", "quantity")]
+    assert qs["param_buy_symbol"]["proposal"] is None
     upd = next(o for _, o in _ops(docs) if o["call"]["routine"].endswith("#updateAccountProfile(AccountProfileDataBean)"))
     assert upd["call"]["params"][0]["from"] == "request.account_profile_data"
     assert upd["request"] == [{"name": "account_profile_data", "field": None}]
@@ -596,3 +595,17 @@ def test_kept_value_typed_through_a_converting_setter(tmp_path):
             if fl.get("state_to") == "order_info_shipping_method_name"]
     assert [fl["binding"] for fl in kept] == [PBWP + "war.OrderInfo#getShippingMethodName()"]
     assert _qids(docs)["param_create_order_shipping_method"]["proposal"] == "state.order_info_shipping_method_name"
+
+
+def test_unresolved_arguments_are_flagged_never_request(tmp_path, capsys):
+    """Secure by default: an argument that resolves to no value the form running the call types, no literal, no
+    state and no server value is never proposed request.<name>: its param_* question has no proposal (flagged).
+    A static faces-context chain to the container's user, a conversion of a kept bean's getter chain, and a servlet
+    field no form types all come out null."""
+    docs = _idn(tmp_path, capsys)
+    qs = _qids(docs)
+    for routine, q in (("mine(String)", "param_mine_user"), ("count(String)", "param_count_uid"),
+                       ("remember(String)", "param_remember_uid")):
+        o = _idn_op(docs, routine)
+        assert o["call"]["params"][0]["from"] is None and o["request"] == [], routine
+        assert qs[q]["proposal"] is None, q

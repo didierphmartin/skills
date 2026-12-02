@@ -25,10 +25,22 @@
    },
    "static": false,
    "evidence": [
-    "ev:00000000002f"
+    "ev:000000000034"
    ],
    "annotations": [
     "@Inject"
+   ]
+  },
+  {
+   "id": "cls:app.web.History#uid",
+   "name": "uid",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000035"
    ]
   }
  ],
@@ -76,7 +88,7 @@
      "expr": "accounts.audit((String) req.getSession().getAttribute(\"uid\"))",
      "line": 50,
      "evidence": [
-      "ev:000000000030"
+      "ev:000000000036"
      ]
     },
     {
@@ -90,7 +102,21 @@
      "expr": "accounts.remote(req.getRemoteUser())",
      "line": 51,
      "evidence": [
-      "ev:000000000031"
+      "ev:000000000037"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#remember(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#remember(String)"
+     ],
+     "args": [
+      "uid"
+     ],
+     "expr": "accounts.remember(uid)",
+     "line": 52,
+     "evidence": [
+      "ev:000000000038"
      ]
     }
    ],
@@ -98,7 +124,7 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:000000000032"
+    "ev:000000000039"
    ]
   },
   {
@@ -134,7 +160,7 @@
      "expr": "accounts.history((String) session.getAttribute(\"uid\"))",
      "line": 55,
      "evidence": [
-      "ev:000000000033"
+      "ev:00000000003a"
      ]
     }
    ],
@@ -142,7 +168,7 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:000000000034"
+    "ev:00000000003b"
    ]
   },
   {
@@ -178,7 +204,7 @@
      "expr": "accounts.owner(principal.getName())",
      "line": 60,
      "evidence": [
-      "ev:000000000035"
+      "ev:00000000003c"
      ]
     }
    ],
@@ -186,19 +212,19 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:000000000036"
+    "ev:00000000003d"
    ]
   }
  ],
  "evidence": [
-  "ev:000000000038"
+  "ev:00000000003f"
  ],
  "serves": [
   {
    "endpoint": "ANY /history",
    "routine": null,
    "evidence": [
-    "ev:000000000037"
+    "ev:00000000003e"
    ]
   }
  ]

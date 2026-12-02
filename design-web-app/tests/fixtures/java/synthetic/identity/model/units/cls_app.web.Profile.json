@@ -26,7 +26,7 @@
    },
    "static": false,
    "evidence": [
-    "ev:000000000018"
+    "ev:00000000001b"
    ],
    "annotations": [
     "@Inject"
@@ -44,7 +44,7 @@
    },
    "static": false,
    "evidence": [
-    "ev:000000000019"
+    "ev:00000000001c"
    ],
    "annotations": [
     "@Inject"
@@ -75,7 +75,35 @@
      "expr": "accounts.profile(login.getUser().getId())",
      "line": 30,
      "evidence": [
-      "ev:00000000001a"
+      "ev:00000000001d"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#mine(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#mine(String)"
+     ],
+     "args": [
+      "FacesContext.getCurrentInstance().getExternalContext().getRemoteUser()"
+     ],
+     "expr": "accounts.mine(FacesContext.getCurrentInstance().getExternalContext().getRemoteUser())",
+     "line": 31,
+     "evidence": [
+      "ev:00000000001e"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#count(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#count(String)"
+     ],
+     "args": [
+      "String.valueOf(login.getUser().getId())"
+     ],
+     "expr": "accounts.count(String.valueOf(login.getUser().getId()))",
+     "line": 32,
+     "evidence": [
+      "ev:00000000001f"
      ]
     }
    ],
@@ -86,12 +114,12 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:00000000001b"
+    "ev:000000000020"
    ]
   }
  ],
  "evidence": [
-  "ev:00000000001c"
+  "ev:000000000021"
  ],
  "screens": [
   {

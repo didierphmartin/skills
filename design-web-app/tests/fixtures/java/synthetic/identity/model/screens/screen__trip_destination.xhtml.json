@@ -7,14 +7,14 @@
  "path": "/trip/destination.xhtml",
  "includes": [],
  "evidence": [
-  "ev:000000000052"
+  "ev:000000000059"
  ],
  "beans": [
   {
    "name": "wizard",
    "class": "cls:app.web.Wizard",
    "evidence": [
-    "ev:000000000053"
+    "ev:00000000005a"
    ]
   }
  ],
@@ -37,13 +37,13 @@
      "label": null,
      "rendered": null,
      "evidence": [
-      "ev:00000000004f"
+      "ev:000000000056"
      ]
     }
    ],
    "commands": [],
    "evidence": [
-    "ev:000000000051"
+    "ev:000000000058"
    ]
   }
  ],
@@ -54,7 +54,7 @@
    "to": "screen:/trip/deadline.xhtml",
    "label": "Next",
    "evidence": [
-    "ev:000000000050"
+    "ev:000000000057"
    ]
   }
  ],

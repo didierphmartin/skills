@@ -249,9 +249,87 @@
    "evidence": [
     "ev:000000000008"
    ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#mine(String)",
+   "kind": "method",
+   "name": "mine",
+   "signature": {
+    "params": [
+     {
+      "name": "user",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000009"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#count(String)",
+   "kind": "method",
+   "name": "count",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000a"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#remember(String)",
+   "kind": "method",
+   "name": "remember",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000b"
+   ]
   }
  ],
  "evidence": [
-  "ev:000000000009"
+  "ev:00000000000c"
  ]
 }
