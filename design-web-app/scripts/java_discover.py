@@ -354,6 +354,7 @@ class JavaDiscovery:
         self.page_state = None  # field id typed on a page -> the state name a later operation reads it by
         self._kept_fields = {}  # the same, for the names some operation reads (the form pass's)
         self._inputs = {}
+        self._alias = {}
         self.blockers = {}
         for b in export.order.get("blockers") or []:
             self.blockers.setdefault(b["unit"], []).append(b)
@@ -522,6 +523,20 @@ class JavaDiscovery:
         fields = self._fields(cunit)
         out = []
         for a, t in zip(args, ptypes):
+            # G1b: a local variable is read as its init (the model's `locals`), one level; a local assigned again
+            # after its init has no single source (a question)
+            local = self._local(r, a, (call or {}).get("line"))
+            if local is not None:
+                # an assignment of this very call's result (`x = svc.f(x)`) comes after the argument is read
+                again = [x for x in local.get("assigned") or []
+                         if re.sub(r"\s+", "", x) != re.sub(r"\s+", "", (call or {}).get("expr") or "")]
+                if again or not isinstance(local.get("init"), str):
+                    out.append(None)
+                    continue
+                a = local["init"]
+                if self._local(r, a, (call or {}).get("line")) is not None:
+                    out.append(None)        # a chain of locals: one level only
+                    continue
             who = self._identity(a, r, cunit)
             if who:
                 out.append(("identity", who))
@@ -538,17 +553,49 @@ class JavaDiscovery:
                     # typed through another property's setter: the request field is that input's
                     prop = self._prop_name(typed[src[2]])
                     src = ("request", prop, typed[src[2]], prop)
-            out.append(src or self._built(a, t[0], r, fields))
+            src = src or self._request_parameter(a, r, cunit) or self._built(a, t[0], r, fields)
+            if local is not None and src and src[0] == "object":
+                src = ("object", local["name"])     # the request object keeps the local's name
+            out.append(src)
         return out
+
+    @staticmethod
+    def _local(r, arg, line):
+        """The routine's local variable an argument names (`locals` {name, type, init, line, assigned}, codemap's java
+        plug-in >= 0.6.2), the nearest declared before the call; None when the argument is no bare name of one."""
+        m = re.fullmatch(r"\s*([A-Za-z_]\w*)\s*", arg or "")
+        if not m:
+            return None
+        hits = [x for x in r.get("locals") or [] if x.get("name") == m.group(1)
+                and (not isinstance(line, int) or not isinstance(x.get("line"), int) or x["line"] <= line)]
+        return max(hits, key=lambda x: x.get("line") or 0) if hits else None
+
+    def _types(self, r, unit):
+        """{name: model type} of what a routine's text can name: the class's fields, its locals, its parameters."""
+        types = {n: (self.ex.fields.get(fid) or {}).get("type") for n, fid in self._fields(unit).items()}
+        types.update({x.get("name"): x.get("type") for x in r.get("locals") or []})
+        types.update({p.get("name"): p.get("type") for p in (r.get("signature") or {}).get("params") or []})
+        return types
+
+    def _request_parameter(self, arg, r, unit):
+        """('request', name, None) for a value the request carries: one `getParameter("<name>")` on a parameter,
+        field or local the model types HttpServletRequest / ServletRequest (possibly inside a conversion)."""
+        hits = re.findall(r'(?<![\w.$])([A-Za-z_]\w*)\s*\.\s*getParameter\s*\(\s*"([^"\\]+)"\s*\)', arg)
+        if len(hits) != 1:
+            return None
+        root, name = hits[0]
+        refs = list(java_model._type_refs(self._types(r, unit).get(root)))
+        if not any(x.startswith(java_model.REQUEST_TYPES) for x in refs):
+            return None
+        return ("request", name, None, name)        # the request field is named by the parameter
 
     def _identity(self, arg, r, unit):
         """Why an argument is who the user is or what the web tier keeps for them, read from the Java EE APIs: a
         value of a parameter or field typed HttpSession, Principal, SecurityContext, SessionContext / EJBContext,
         or a session or container-user read (`getSession`, `getSessionMap`, `getRemoteUser`, `getUserPrincipal`)
         on one typed HttpServletRequest / ServletRequest or a JSF FacesContext / ExternalContext (the model's types,
-        java_model). None otherwise, also for a local variable (the model states no type for a local)."""
-        types = {n: (self.ex.fields.get(fid) or {}).get("type") for n, fid in self._fields(unit).items()}
-        types.update({p.get("name"): p.get("type") for p in (r.get("signature") or {}).get("params") or []})
+        java_model). None otherwise (a local is read through its init by the caller, _sources)."""
+        types = self._types(r, unit)
         bare = _STRING.sub('""', arg)
         for m in re.finditer(r"(?<![\w.$])([A-Za-z_]\w*)\s*((?:\.\s*\w+\s*(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)", bare):
             refs = list(java_model._type_refs(types.get(m.group(1))))
@@ -672,9 +719,38 @@ class JavaDiscovery:
                     hit = self.jm._match(path, verb)
                     runs = runs or bool(hit and hit[0][2] == unit)
                 if runs:
+                    alias = self._aliases(sid)
                     for x in f.get("fields") or []:
                         if x.get("component") not in HIDDEN:
-                            out.update(self._typed_by(beans, x))
+                            out.update({k: alias.get(v, v) for k, v in self._typed_by(beans, x).items()})
+            todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
+        return out
+
+    def _aliases(self, sid):
+        """{binding: the binding the page's form field keeps}: the form pass keeps one field per name (the bound
+        property's name), so a second input of the same name (e.g. two view parameters for one URL parameter) is
+        that field."""
+        if sid in self._alias:
+            return self._alias[sid]
+        self._alias[sid] = out = {}
+        kept, todo, seen = {}, [sid], set()
+        while todo:
+            cur = todo.pop(0)
+            s = self.ex.screens.get(cur) if cur else None
+            if cur in seen or not s:
+                continue
+            seen.add(cur)
+            beans = {b["name"]: b for b in s.get("beans") or [] if b.get("name")}
+            for f in s.get("forms") or []:
+                for x in f.get("fields") or []:
+                    if x.get("component") in HIDDEN:
+                        continue
+                    bid = self._bind(beans, x.get("binding"))
+                    prop = ((x.get("binding") or {}).get("property") or "").rsplit(".", 1)[-1]
+                    name = snake(prop or x.get("id") or x.get("name") or "field")
+                    first = kept.setdefault(name, bid)
+                    if bid and first and first != bid:
+                        out[bid] = first
             todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
         return out
 
@@ -715,10 +791,11 @@ class JavaDiscovery:
                 continue
             seen.add(cur)
             beans = {b["name"]: b for b in s.get("beans") or [] if b.get("name")}
+            alias = self._aliases(sid)
             for f in s.get("forms") or []:
                 for x in f.get("fields") or []:
                     if x.get("component") not in HIDDEN:
-                        out.update(self._typed_by(beans, x))
+                        out.update({k: alias.get(v, v) for k, v in self._typed_by(beans, x).items()})
             todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
         return out
 

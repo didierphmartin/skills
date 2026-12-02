@@ -7,14 +7,14 @@
  "path": "/trip/confirm.xhtml",
  "includes": [],
  "evidence": [
-  "ev:000000000062"
+  "ev:000000000069"
  ],
  "beans": [
   {
    "name": "wizard",
    "class": "cls:app.web.Wizard",
    "evidence": [
-    "ev:000000000063"
+    "ev:00000000006a"
    ]
   }
  ],
@@ -37,12 +37,12 @@
      "immediate": false,
      "rendered": null,
      "evidence": [
-      "ev:000000000060"
+      "ev:000000000067"
      ]
     }
    ],
    "evidence": [
-    "ev:000000000061"
+    "ev:000000000068"
    ]
   }
  ],

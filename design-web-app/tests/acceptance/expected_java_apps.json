@@ -89,9 +89,14 @@
    "value": [
     "bean_marketsummary_jsp_results",
     "bean_pingservlet2jsp_jsp_ab",
-    "bean_sample_jsp_now"
+    "bean_sample_jsp_now",
+    "param_investment_return_investment",
+    "param_investment_return_net_value",
+    "param_ping_two_phase_symbol",
+    "param_update_quote_price_volume_int_change_factor",
+    "param_update_quote_price_volume_int_symbol"
    ],
-   "why": "the bean_ questions: no standing rule answers them (Z)"
+   "why": "the bean_ questions: no standing rule answers them (Z); the 5 param_ questions of the Ping servlets (G1 secure by default: no proposal, J3 does not answer): the symbol, change factor and investment values are locals the servlet computes (TradeConfig.rndSymbol(), random numbers), never client values, so pingTwoPhase, updateQuotePriceVolumeInt and investmentReturn are not_available"
   }
  },
  "pbw": {
@@ -163,8 +168,8 @@
     "why": "back_orders, customers, inventories, orders, suppliers (by entity) and reset_db_bean, shopping_cart_bean, populate (by service class)"
    },
    "param_": {
-    "value": 39,
-    "why": "AdminServlet's operations read their values from request parameters it parses (backorder id, quantity, the 8 supplier fields, inventory id and quantity): 17 parameters with a proposal; G1: 22 questions remain after judgment for values AccountBean (@SessionScoped) keeps across requests, each proposed state.<name> (J3 accepts): createAndSendMail's customer (1), createCustomer's password (1), createOrder's 19 OrderInfo values typed on orderinfo.xhtml and passed by checkout_final.xhtml's command, and createOrder's shippingMethod (1: OrderInfo#shippingMethod, written by setShippingMethodName, the setter of orderinfo.xhtml's shippingMethodName input); createCustomer's customerID (the email), and updateUser's and createOrder's customerID are settled by the AccountBean answer"
+    "value": 38,
+    "why": "AdminServlet's operations: 16 parameters with no proposal (G1 secure by default, flagged): updateSupplier's 8 values are parameters of the helper updateSupplierInfo (its caller's locals read req.getParameter: two levels, not followed); performBackOrder's backOrderID = backOrderIDs[i] (a local of a local), inventoryID and quantity read from BackOrderMgr results, and setBackOrderQuantity's quantity = new Integer(paramquantity).intValue() (a local of a local); setBackOrderQuantity's backOrderID is resolved (local init req.getParameter(\"backOrderID\"): request.back_order_id). Plus 22 questions after judgment for values AccountBean (@SessionScoped) keeps across requests, each proposed state.<name> (J3 accepts): createAndSendMail's customer (1), createCustomer's password (1), createOrder's 19 OrderInfo values typed on orderinfo.xhtml and passed by checkout_final.xhtml's command, and createOrder's shippingMethod (1: written by setShippingMethodName, the setter of orderinfo.xhtml's shippingMethodName input); createCustomer's customerID (the email), and updateUser's and createOrder's customerID are settled by the AccountBean answer"
    },
    "relation_": {
     "value": 4,
@@ -172,8 +177,25 @@
    }
   },
   "flagged": {
-   "value": [],
-   "why": "every question has a standing rule that answers it"
+   "value": [
+    "param_delete_back_order_back_order_id",
+    "param_get_back_order_inventory_id_back_order_id",
+    "param_get_back_order_quantity_back_order_id",
+    "param_set_back_order_quantity_quantity",
+    "param_set_item_quantity_inventory_id",
+    "param_set_item_quantity_quantity",
+    "param_update_stock_back_order_id",
+    "param_update_stock_quantity",
+    "param_update_supplier_city",
+    "param_update_supplier_name",
+    "param_update_supplier_phone",
+    "param_update_supplier_state",
+    "param_update_supplier_street",
+    "param_update_supplier_supplier_id",
+    "param_update_supplier_url",
+    "param_update_supplier_zip"
+   ],
+   "why": "AdminServlet's 16 unresolved parameters (see param_): the 7 operations back_orders.get_back_order_inventory_id, get_back_order_quantity, set_back_order_quantity, update_stock, delete_back_order, inventories.set_item_quantity and suppliers.update_supplier are not_available"
   }
  },
  "cafe": {

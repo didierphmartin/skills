@@ -609,3 +609,18 @@ def test_unresolved_arguments_are_flagged_never_request(tmp_path, capsys):
         o = _idn_op(docs, routine)
         assert o["call"]["params"][0]["from"] is None and o["request"] == [], routine
         assert qs[q]["proposal"] is None, q
+
+
+def test_local_resolved_through_its_init(tmp_path, capsys):
+    """G1b: an argument that is a local variable is read as its `init` (the model's routine `locals`), one level:
+    `qty = req.getParameter("stockLevel")` -> request.stock_level (named by the request parameter); a local initialised from the session stays flagged; a local
+    assigned again after its init is flagged."""
+    docs = _idn(tmp_path, capsys)
+    qs = _qids(docs)
+    restock = _idn_op(docs, "restock(String)")
+    assert restock["call"]["params"][0]["from"] == "request.stock_level"
+    assert restock["request"] == [{"name": "stock_level", "field": None}]
+    for routine, q in (("visit(String)", "param_visit_uid"), ("note(String)", "param_note_text")):
+        o = _idn_op(docs, routine)
+        assert o["call"]["params"][0]["from"] is None and o["request"] == [], routine
+        assert qs[q]["proposal"] is None, q

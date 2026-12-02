@@ -25,7 +25,7 @@
    },
    "static": false,
    "evidence": [
-    "ev:000000000034"
+    "ev:000000000037"
    ],
    "annotations": [
     "@Inject"
@@ -40,7 +40,7 @@
    },
    "static": false,
    "evidence": [
-    "ev:000000000035"
+    "ev:000000000038"
    ]
   }
  ],
@@ -88,7 +88,7 @@
      "expr": "accounts.audit((String) req.getSession().getAttribute(\"uid\"))",
      "line": 50,
      "evidence": [
-      "ev:000000000036"
+      "ev:000000000039"
      ]
     },
     {
@@ -102,7 +102,7 @@
      "expr": "accounts.remote(req.getRemoteUser())",
      "line": 51,
      "evidence": [
-      "ev:000000000037"
+      "ev:00000000003a"
      ]
     },
     {
@@ -116,7 +116,7 @@
      "expr": "accounts.remember(uid)",
      "line": 52,
      "evidence": [
-      "ev:000000000038"
+      "ev:00000000003b"
      ]
     }
    ],
@@ -124,7 +124,111 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:000000000039"
+    "ev:00000000003c"
+   ]
+  },
+  {
+   "id": "cls:app.web.History#update(HttpServletRequest)",
+   "kind": "method",
+   "name": "update",
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "type": {
+       "t": "named",
+       "ref": "library:javax.servlet.http.HttpServletRequest",
+       "by": "reference",
+       "nullable": true,
+       "source_type": "HttpServletRequest"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#restock(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#restock(String)"
+     ],
+     "args": [
+      "qty"
+     ],
+     "expr": "accounts.restock(qty)",
+     "line": 81,
+     "evidence": [
+      "ev:00000000003d"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#visit(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#visit(String)"
+     ],
+     "args": [
+      "uid"
+     ],
+     "expr": "accounts.visit(uid)",
+     "line": 82,
+     "evidence": [
+      "ev:00000000003e"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#note(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#note(String)"
+     ],
+     "args": [
+      "text"
+     ],
+     "expr": "accounts.note(text)",
+     "line": 83,
+     "evidence": [
+      "ev:00000000003f"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000040"
+   ],
+   "locals": [
+    {
+     "name": "qty",
+     "type": {
+      "t": "text",
+      "source_type": "String"
+     },
+     "init": "req.getParameter(\"stockLevel\")",
+     "line": 78
+    },
+    {
+     "name": "uid",
+     "type": {
+      "t": "text",
+      "source_type": "String"
+     },
+     "init": "(String) req.getSession().getAttribute(\"uid\")",
+     "line": 79
+    },
+    {
+     "name": "text",
+     "type": {
+      "t": "text",
+      "source_type": "String"
+     },
+     "init": "req.getParameter(\"text\")",
+     "line": 80,
+     "assigned": [
+      "text.trim()"
+     ]
+    }
    ]
   },
   {
@@ -160,7 +264,7 @@
      "expr": "accounts.history((String) session.getAttribute(\"uid\"))",
      "line": 55,
      "evidence": [
-      "ev:00000000003a"
+      "ev:000000000041"
      ]
     }
    ],
@@ -168,7 +272,7 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:00000000003b"
+    "ev:000000000042"
    ]
   },
   {
@@ -204,7 +308,7 @@
      "expr": "accounts.owner(principal.getName())",
      "line": 60,
      "evidence": [
-      "ev:00000000003c"
+      "ev:000000000043"
      ]
     }
    ],
@@ -212,19 +316,19 @@
    "writes": [],
    "stores": [],
    "evidence": [
-    "ev:00000000003d"
+    "ev:000000000044"
    ]
   }
  ],
  "evidence": [
-  "ev:00000000003f"
+  "ev:000000000046"
  ],
  "serves": [
   {
    "endpoint": "ANY /history",
    "routine": null,
    "evidence": [
-    "ev:00000000003e"
+    "ev:000000000045"
    ]
   }
  ]

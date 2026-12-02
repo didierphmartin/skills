@@ -31,6 +31,9 @@ RULES = json.loads((JAVA_FIX / "rules.json").read_text())["rules"]
 APPS = {"dt7": (DT7, "daytrader7"), "pbw": (PBW, "pbw"), "cafe": (CAFE, "cafe")}
 APP_NAME = {"dt7": "DayTrader", "pbw": "Plants by WebSphere", "cafe": "Cafe"}
 DTP = "cls:com.ibm.websphere.samples.daytrader."
+# G1 secure by default: the flagged lists (and their why) live in the acceptance expectations
+EXPECTED_FLAGGED = {k: v["flagged"]["value"] for k, v in json.loads(
+    (SKILL / "tests" / "acceptance" / "expected_java_apps.json").read_text()).items() if k != "_why"}
 
 
 def quiet(fn, *args):
@@ -135,8 +138,8 @@ def test_approve_java(key, judged, tmp_path):
     assert refs == set(ops_of(design))
     # only the questions no rule settles are flagged
     flagged = sorted(x.split(": ", 1)[1] for x in closed.splitlines() if x.startswith("FLAGGED: "))
-    expect = {"dt7": ["bean_marketsummary_jsp_results", "bean_pingservlet2jsp_jsp_ab", "bean_sample_jsp_now"],
-              "pbw": [],
+    expect = {"dt7": EXPECTED_FLAGGED["dt7"],
+              "pbw": EXPECTED_FLAGGED["pbw"],
               "cafe": ["param_create_coffee_uri_info"]}[key]
     assert flagged == expect
 
@@ -168,12 +171,17 @@ def test_dt7_twins_one_form(judged, tmp_path):
 
 def test_pbw_cart_and_checkout(judged, tmp_path):
     """Every PBW operation runs: add-to-cart takes the item the page builds (a request object of its class),
-    checkout's items come from the session's cart on the server; nothing is not_available (G1: checkout's
-    shipping method is kept from the order page's input whose setter writes it)."""
+    checkout's items come from the session's cart on the server (G1: checkout's shipping method is kept from the
+    order page's input whose setter writes it). Only AdminServlet's operations whose values the model cannot trace
+    to the request are not_available (G1 secure by default, expected_java_apps.json pbw flagged)."""
     design, _, code, out = approved(judged, "pbw", tmp_path)
     assert code == 0, out
     R = load(design, "resources.json")
-    assert R["not_available"] == []
+    gone = {x for n in R["not_available"] for x in n["operations"]}
+    assert gone == {"back_orders.get_back_order_inventory_id", "back_orders.get_back_order_quantity",
+                    "back_orders.set_back_order_quantity", "back_orders.update_stock", "back_orders.delete_back_order",
+                    "inventories.set_item_quantity", "suppliers.update_supplier"}
+    assert not any(x.startswith(("orders.", "customers.", "inventories.add_item")) for x in gone)
     api = yaml.safe_load((design / "openapi.yaml").read_text())
     by_routine = {op["x-call"]["routine"].split(".")[-1]: (path, m, op) for path, p in api["paths"].items()
                   for m, op in p.items()}

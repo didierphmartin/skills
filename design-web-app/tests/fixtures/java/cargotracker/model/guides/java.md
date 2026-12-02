@@ -122,7 +122,13 @@ class (candidates: the method and every override in the folder); `interface` whe
 interface (candidates: every implementation in the folder; none for a Spring Data repository, whose
 implementation Spring generates). Calls to a method a type inherits from a library type name that library type
 (`library:...`) with no candidates. Each call's `args` lists the full text of every argument, in order (`[]` for none),
-while `expr` is the call text cut at 160 characters. Calls on library objects are not listed; what they mean shows as `behavior`
+while `expr` is the call text cut at 160 characters.
+Each routine also states `locals` (`name`, `type` as for fields and params, `init` the initialiser text on one line or
+null, `line`; for-each variables, catch parameters and try-with-resources resources included; a `var` takes the type
+of a constructor call or cast, else `{"t": "unknown"}`; `assigned` lists the right-hand sides of later assignments,
+the first initialiser staying in `init`) and `writes_fields` (`field`, `line`, `rhs`: each `this.x = ..`, `x = ..`,
+`x += ..`, `x++` on a field of the routine's own class that no local or parameter shadows; inherited fields are not
+listed). Calls on library objects are not listed; what they mean shows as `behavior`
 (BigDecimal rounding, `Math.*Exact`), `raises`, `resources`, `transactions` or `concurrency`.
 
 `behavior.overflow`: `wrap` when the routine does `+`, `-`, `*` (or `+=`, ...) on `int`/`long` values: Java

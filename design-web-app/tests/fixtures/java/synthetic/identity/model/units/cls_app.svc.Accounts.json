@@ -327,9 +327,87 @@
    "evidence": [
     "ev:00000000000b"
    ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#restock(String)",
+   "kind": "method",
+   "name": "restock",
+   "signature": {
+    "params": [
+     {
+      "name": "qty",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000c"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#visit(String)",
+   "kind": "method",
+   "name": "visit",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000d"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#note(String)",
+   "kind": "method",
+   "name": "note",
+   "signature": {
+    "params": [
+     {
+      "name": "text",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000e"
+   ]
   }
  ],
  "evidence": [
-  "ev:00000000000c"
+  "ev:00000000000f"
  ]
 }

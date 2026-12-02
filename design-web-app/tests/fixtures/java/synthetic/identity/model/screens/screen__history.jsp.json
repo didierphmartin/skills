@@ -7,7 +7,7 @@
  "path": "/history.jsp",
  "includes": [],
  "evidence": [
-  "ev:000000000050"
+  "ev:000000000057"
  ],
  "beans": [],
  "forms": [
@@ -16,7 +16,7 @@
    "fields": [],
    "commands": [],
    "evidence": [
-    "ev:00000000004f"
+    "ev:000000000056"
    ],
    "to": "endpoint:ANY /history"
   }
