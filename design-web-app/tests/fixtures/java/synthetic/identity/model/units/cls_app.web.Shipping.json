@@ -1,0 +1,172 @@
+{
+ "id": "cls:app.web.Shipping",
+ "kind": "type",
+ "language": "java",
+ "name": "Shipping",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"shipping\")",
+   "@RequestScoped"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:app.web.Shipping#method",
+   "name": "method",
+   "type": {
+    "t": "int",
+    "bits": 32,
+    "signed": true,
+    "nullable": false,
+    "source_type": "int"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000027"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shipping#accounts",
+   "name": "accounts",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Accounts",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Accounts"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000028"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Shipping#place()",
+   "kind": "method",
+   "name": "place",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#ship(int)",
+     "candidates": [
+      "cls:app.svc.Accounts#ship(int)"
+     ],
+     "args": [
+      "method"
+     ],
+     "expr": "accounts.ship(method)",
+     "line": 70,
+     "evidence": [
+      "ev:000000000029"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Shipping#method",
+    "cls:app.web.Shipping#accounts"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002a"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shipping#getMethod()",
+   "kind": "method",
+   "name": "getMethod",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "int",
+     "bits": 32,
+     "signed": true,
+     "nullable": false,
+     "source_type": "int"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Shipping#method"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002b"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shipping#getMethodName()",
+   "kind": "method",
+   "name": "getMethodName",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Shipping#method"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002c"
+   ]
+  },
+  {
+   "id": "cls:app.web.Shipping#setMethodName(String)",
+   "kind": "method",
+   "name": "setMethodName",
+   "signature": {
+    "params": [
+     {
+      "name": "name",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [
+    "cls:app.web.Shipping#method"
+   ],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002d"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000002e"
+ ],
+ "screens": [
+  {
+   "screen": "screen:/ship.xhtml",
+   "layout": "page"
+  }
+ ]
+}

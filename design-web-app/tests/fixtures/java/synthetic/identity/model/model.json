@@ -11,10 +11,12 @@
    "cls:app.web.Login": "units/cls_app.web.Login.json",
    "cls:app.web.Profile": "units/cls_app.web.Profile.json",
    "cls:app.web.Wizard": "units/cls_app.web.Wizard.json",
+   "cls:app.web.Shipping": "units/cls_app.web.Shipping.json",
    "cls:app.web.History": "units/cls_app.web.History.json"
   },
   "screens": {
    "screen:/login.xhtml": "screens/screen__login.xhtml.json",
+   "screen:/ship.xhtml": "screens/screen__ship.xhtml.json",
    "screen:/profile.xhtml": "screens/screen__profile.xhtml.json",
    "screen:/history.jsp": "screens/screen__history.jsp.json",
    "screen:/trip/origin.xhtml": "screens/screen__trip_origin.xhtml.json",

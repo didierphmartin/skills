@@ -1,0 +1,72 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/ship.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/ship.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000042"
+ ],
+ "beans": [
+  {
+   "name": "shipping",
+   "class": "cls:app.web.Shipping",
+   "evidence": [
+    "ev:000000000043"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "method",
+     "name": "method",
+     "component": "inputText",
+     "binding": {
+      "text": "#{shipping.methodName}",
+      "bean": "shipping",
+      "property": "methodName"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000003f"
+     ]
+    }
+   ],
+   "commands": [
+    {
+     "id": "place",
+     "component": "commandButton",
+     "label": "Place",
+     "action": {
+      "text": "#{shipping.place}",
+      "bean": "shipping",
+      "method": "place",
+      "args": []
+     },
+     "outcome": null,
+     "immediate": false,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000040"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:000000000041"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [],
+ "messages": []
+}

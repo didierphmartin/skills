@@ -573,3 +573,26 @@ def test_flow_bean_values_are_state(tmp_path, capsys):
     assert kept == {(f"screen:/trip/{p}.xhtml", f"cls:app.web.Wizard#{p}", p) for p in ("origin", "destination", "deadline")}
     qs = _qids(docs)
     assert all(qs[f"param_book_{p}"]["proposal"] == f"state.{p}" for p in ("origin", "destination", "deadline"))
+
+
+def test_input_whose_setter_writes_the_field(tmp_path, capsys):
+    """A page input bound to property P (no field of its own) whose setter writes field F types what an argument
+    read through F carries in the same request: request.<P>, bound to that input (not flagged)."""
+    docs = _idn(tmp_path, capsys)
+    ship = _idn_op(docs, "ship(int)")
+    assert ship["call"]["params"][0]["from"] == "request.method_name"
+    assert ship["request"] == [{"name": "method_name", "field": "cls:app.web.Shipping#getMethodName()"}]
+    assert "param_ship_method" not in _qids(docs)
+
+
+def test_kept_value_typed_through_a_converting_setter(tmp_path):
+    """A session-scoped bean's property no page binds, written by the setter of a property an earlier page types:
+    state.<name> kept by that page's input (Plants by WebSphere checkout's shipping method), never flagged."""
+    docs = _run(PBW, tmp_path)
+    o = next(o for _, o in _ops(docs) if o["call"]["routine"].startswith(PBWP + "bean.ShoppingCartBean#createOrder("))
+    prm = next(p for p in o["call"]["params"] if p["name"] == "shippingMethod")
+    assert prm["from"] == "state.order_info_shipping_method_name"
+    kept = [fl for f in docs["screens.json"]["forms"] for fl in f["fields"]
+            if fl.get("state_to") == "order_info_shipping_method_name"]
+    assert [fl["binding"] for fl in kept] == [PBWP + "war.OrderInfo#getShippingMethodName()"]
+    assert _qids(docs)["param_create_order_shipping_method"]["proposal"] == "state.order_info_shipping_method_name"

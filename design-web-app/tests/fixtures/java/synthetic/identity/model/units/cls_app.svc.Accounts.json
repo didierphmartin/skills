@@ -220,9 +220,38 @@
    "evidence": [
     "ev:000000000007"
    ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#ship(int)",
+   "kind": "method",
+   "name": "ship",
+   "signature": {
+    "params": [
+     {
+      "name": "method",
+      "type": {
+       "t": "int",
+       "bits": 32,
+       "signed": true,
+       "nullable": false,
+       "source_type": "int"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000008"
+   ]
   }
  ],
  "evidence": [
-  "ev:000000000008"
+  "ev:000000000009"
  ]
 }

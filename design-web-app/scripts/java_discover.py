@@ -529,10 +529,15 @@ class JavaDiscovery:
             src = self._server_source(a, recv, unit, r) or arg_source(a, fields, self._nested)
             if src and src[0] == "request":
                 src = self._kept(a, src, cunit, fields, site) or src
-            if src and src[0] == "request" and src[2] is not None \
-                    and src[2] not in self._typed_with(site.get("page"), (site.get("via") or [None])[0]):
-                # the request field is bound to the property only when the form running the call types it
-                src = (src[0], src[1], None, *src[3:])
+            if src and src[0] == "request" and src[2] is not None:
+                typed = self._typed_with(site.get("page"), (site.get("via") or [None])[0])
+                if src[2] not in typed:
+                    # the request field is bound to the property only when the form running the call types it
+                    src = (src[0], src[1], None, *src[3:])
+                elif typed[src[2]] != src[2]:
+                    # typed through another property's setter: the request field is that input's
+                    prop = self._prop_name(typed[src[2]])
+                    src = ("request", prop, typed[src[2]], prop)
             out.append(src or self._built(a, t[0], r, fields))
         return out
 
@@ -597,8 +602,14 @@ class JavaDiscovery:
                                    f"{', '.join(i for i, _ in sets)}")
         typed = [sid for sid in self._pages() if sid != page and fid is not None and fid in self._page_inputs(sid)]
         if typed:
+            binds = {self._page_inputs(sid)[fid] for sid in typed}
+            if binds != {fid} and len(binds) == 1:
+                # typed through another property's setter: the state is named by that input's property
+                prop = snake(self._prop_name(next(iter(binds))))
+                name = f"{prev}_{prop}" if prev and not prop.startswith(prev) else prop
             if self.page_state is not None:
-                self.page_state[fid] = name
+                for b in binds:
+                    self.page_state[b] = name
             return ("state", name, f"is kept by {cls_name} across requests (its scope) and typed on "
                                    f"{', '.join(typed)}")
         return ("kept", f"is kept by {cls_name} across requests (its scope): never a value the client sends, and the "
@@ -635,9 +646,10 @@ class JavaDiscovery:
         return list(dict.fromkeys(out))
 
     def _typed_with(self, sid, start):
-        """The model ids the input fields of the page forms that run `start` are bound to (what one request
-        carries): a form whose command's action is that routine, or posting to an endpoint its class serves."""
-        out, todo, seen = set(), [sid], set()
+        """{typed model id: the input's binding} of the input fields of the page forms that run `start` (what one
+        request carries; _typed_by): a form whose command's action is that routine, or posting to an endpoint its
+        class serves."""
+        out, todo, seen = {}, [sid], set()
         unit = self.jm._unit_id(start) if start else None
         while todo:
             cur = todo.pop()
@@ -660,16 +672,41 @@ class JavaDiscovery:
                     hit = self.jm._match(path, verb)
                     runs = runs or bool(hit and hit[0][2] == unit)
                 if runs:
-                    out |= {bid for x in f.get("fields") or [] if x.get("component") not in HIDDEN
-                            for bid in [self._bind(beans, x.get("binding"))] if bid}
+                    for x in f.get("fields") or []:
+                        if x.get("component") not in HIDDEN:
+                            out.update(self._typed_by(beans, x))
             todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
         return out
 
+    def _typed_by(self, beans, x):
+        """{typed model id: binding} of one page input: the property it is bound to, and the fields that property's
+        setter writes (the model's `writes` of `set<P>` on the property's class: JSF calls it with what is typed, so
+        a converting setter such as setXName(name) fills field x)."""
+        bid = self._bind(beans, x.get("binding"))
+        if not bid:
+            return {}
+        out = {bid: bid}
+        cls, _, member = bid.partition("#")
+        prop = re.sub(r"^(?:get|is)", "", member.split("(", 1)[0]) if "(" in member else member
+        setter = self._routine(cls, "set" + prop[:1].upper() + prop[1:], 1)
+        for fid in (setter or {}).get("writes") or []:
+            out.setdefault(fid, bid)
+        return out
+
+    @staticmethod
+    def _prop_name(bid):
+        """The property a binding id names: `C#x` -> x, `C#getX()` -> x."""
+        member = bid.partition("#")[2]
+        if "(" in member:
+            member = re.sub(r"^(?:get|is)", "", member.split("(", 1)[0])
+        return member[:1].lower() + member[1:]
+
     def _page_inputs(self, sid):
-        """The model ids the input fields of a page (and the pages it includes) are bound to."""
+        """{typed model id: the input's binding} of the input fields of a page and the pages it includes
+        (_typed_by)."""
         if sid in self._inputs:
             return self._inputs[sid]
-        self._inputs[sid] = out = set()
+        self._inputs[sid] = out = {}
         todo, seen = [sid], set()
         while todo:
             cur = todo.pop()
@@ -681,9 +718,7 @@ class JavaDiscovery:
             for f in s.get("forms") or []:
                 for x in f.get("fields") or []:
                     if x.get("component") not in HIDDEN:
-                        bid = self._bind(beans, x.get("binding"))
-                        if bid:
-                            out.add(bid)
+                        out.update(self._typed_by(beans, x))
             todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
         return out
 
