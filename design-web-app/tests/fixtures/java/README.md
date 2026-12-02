@@ -7,10 +7,10 @@ Regenerate with `./make.sh [name ...]` (no name: all; env: `CODEMAP_DIR`, `DAYTR
 
 | Fixture | Source | Commit |
 |---|---|---|
-| `daytrader7/model` | DayTrader 7 (`~/Documents/sample.daytrader7`) | 643d04c (clean checkout) |
-| `pbw/model` | Plants by WebSphere (`~/Documents/sample.plantsbywebsphere`) | bf5f18b |
-| `cafe/model` | websphere-cafe (`~/Documents/websphere-cafe`) | 5171b4d |
-| `cargotracker/model` | Eclipse Cargo Tracker (`~/Documents/sample.cargotracker`, github.com/eclipse-ee4j/cargotracker; Jakarta EE 10, 23 pages, 112 classes) | 4d26b8f |
+| `daytrader7/model` | DayTrader 7 (`~/Documents/synergyAI/sources/sample.daytrader7`) | 643d04c (clean checkout) |
+| `pbw/model` | Plants by WebSphere (`~/Documents/synergyAI/sources/sample.plantsbywebsphere`) | bf5f18b |
+| `cafe/model` | websphere-cafe (`~/Documents/synergyAI/sources/websphere-cafe`) | 5171b4d |
+| `cargotracker/model` | Eclipse Cargo Tracker (`~/Documents/synergyAI/sources/sample.cargotracker`, github.com/eclipse-ee4j/cargotracker; Jakarta EE 10, 23 pages, 112 classes) | 4d26b8f |
 
 Exported with codemap at 1251912 (`feat/export-serves`; webpages plug-in 0.2.0: JSF component libraries such as PrimeFaces, view parameters and view actions; java plug-in 0.6.2: the unit documents carry `serves`, each call its full `args`, each routine its `locals` [{name, type, init, line, assigned}] and `writes_fields`), run from `htdocs/codemap-forms` through a temporary `CODEMAP_DIR` of symlinks (codemap-forms files plus codemap-java's `.venv`, made outside the repo).
 

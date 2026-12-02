@@ -5,10 +5,10 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CODEMAP_DIR="${CODEMAP_DIR:-/Applications/XAMPP/xamppfiles/htdocs/codemap-java}"
-DAYTRADER7_DIR="${DAYTRADER7_DIR:-$HOME/Documents/sample.daytrader7}"
-PBW7_DIR="${PBW7_DIR:-$HOME/Documents/sample.plantsbywebsphere}"
-CAFE_DIR="${CAFE_DIR:-$HOME/Documents/websphere-cafe}"
-CARGO_DIR="${CARGO_DIR:-$HOME/Documents/sample.cargotracker}"
+DAYTRADER7_DIR="${DAYTRADER7_DIR:-$HOME/Documents/synergyAI/sources/sample.daytrader7}"
+PBW7_DIR="${PBW7_DIR:-$HOME/Documents/synergyAI/sources/sample.plantsbywebsphere}"
+CAFE_DIR="${CAFE_DIR:-$HOME/Documents/synergyAI/sources/websphere-cafe}"
+CARGO_DIR="${CARGO_DIR:-$HOME/Documents/synergyAI/sources/sample.cargotracker}"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
