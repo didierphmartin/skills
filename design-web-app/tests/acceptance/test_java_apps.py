@@ -2,7 +2,7 @@
 
 DayTrader 7, Plants by WebSphere and websphere-cafe each run the whole of node 3 as wf 9 does it: discover.py →
 judgment from the reference answers (tests/fixtures/answers/<app>/) → decide.py with the Java standing rules
-(tests/fixtures/java/rules.json) → close → approve.py. Each run is checked against spec §9 and against the counts of
+(references/java-rules.json) → close → approve.py. Each run is checked against spec §9 and against the counts of
 expected_java_apps.json (every number explained there from the application's source).
 
 Eclipse Cargo Tracker (tests/fixtures/java/cargotracker, see the fixtures README) is the unseen application: it has

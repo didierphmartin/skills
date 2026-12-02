@@ -3,6 +3,10 @@
   open   --design D                 list the open questions (JSON) and an OPEN line
   answer --design D --id Q --answer JSON --rule R --why TEXT [--flag]
                                     set one answer (true = accept the proposal; any other JSON replaces it)
+  apply  --design D --rules FILE [--app-name NAME] [--skip RULE ...]
+                                    answer every open question a standing rule of FILE settles (references/java-rules.json:
+                                    the first rule whose `match` prefix fits the id and whose `when` holds); rules in
+                                    --skip, and rules that leave a question open, leave it for the model or the review
   close  --design D                 accept every proposal still open (flagged: no rule settled it), set approved
 
 Every answer is logged in <design>/decisions-log.json: {id, kind, answer, rule, why, flagged, accepted}, so the
@@ -78,6 +82,49 @@ def cmd_answer(a) -> int:
     return 0
 
 
+def _holds(when: str, proposal) -> bool:
+    if when == "any":
+        return True
+    if when == "null":
+        return proposal is None
+    if when == "field":
+        return isinstance(proposal, str) and proposal != ""
+    return proposal is not None          # "proposal"
+
+
+def cmd_apply(a) -> int:
+    f, doc = load(a.design)
+    try:
+        rules = json.loads(Path(a.rules).read_text(encoding="utf-8"))["rules"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"rules: {a.rules} cannot be read ({e})")
+        return 1
+    skip = set(a.skip or [])
+    counts, left = {}, []
+    for q in doc["questions"]:
+        if q.get("answer") is not None:
+            continue
+        qid, proposal = str(q.get("id", "")), q.get("proposal")
+        rule = next((r for r in rules
+                     if any(qid == m or qid.startswith(m) for m in r.get("match", []))
+                     and _holds(r.get("when", "any"), proposal)), None)
+        do = rule.get("do") if rule else "open"
+        if rule is None or rule["id"] in skip or do == "open" or (do == "app_name" and not a.app_name):
+            left.append(qid)
+            continue
+        value = a.app_name if do == "app_name" else True
+        q["answer"] = value
+        log(a.design, {"id": qid, "kind": q.get("kind"), "answer": value, "rule": rule["id"],
+                       "why": rule.get("text", ""), "flagged": False, "accepted": value is True})
+        counts[rule["id"]] = counts.get(rule["id"], 0) + 1
+    save(f, doc)
+    by_rule = ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "none"
+    print(f"APPLIED: {sum(counts.values())} answered by rule ({by_rule}), {len(left)} left open")
+    for i in left:
+        print(f"LEFT: {i}")
+    return 0
+
+
 def cmd_close(a) -> int:
     f, doc = load(a.design)
     flagged = 0
@@ -105,21 +152,26 @@ def cmd_close(a) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd")
-    for name in ("open", "answer", "close"):
+    for name in ("open", "answer", "apply", "close"):
         p = sub.add_parser(name)
         p.add_argument("--design")
         if name == "answer":
             p.add_argument("--id"); p.add_argument("--answer"); p.add_argument("--rule"); p.add_argument("--why")
             p.add_argument("--flag", action="store_true")
+        if name == "apply":
+            p.add_argument("--rules"); p.add_argument("--app-name"); p.add_argument("--skip", nargs="*")
     a = ap.parse_args(argv)
     if not a.cmd or not a.design:
-        print("NEED_SETTINGS: open | answer | close, with --design")
+        print("NEED_SETTINGS: open | answer | apply | close, with --design")
         return 2
     if a.cmd == "answer" and not (a.id and a.answer is not None):
         print("NEED_SETTINGS: answer needs --id and --answer")
         return 2
+    if a.cmd == "apply" and not a.rules:
+        print("NEED_SETTINGS: apply needs --rules")
+        return 2
     try:
-        return {"open": cmd_open, "answer": cmd_answer, "close": cmd_close}[a.cmd](a)
+        return {"open": cmd_open, "answer": cmd_answer, "apply": cmd_apply, "close": cmd_close}[a.cmd](a)
     except SystemExit as e:
         print(e)
         return 1

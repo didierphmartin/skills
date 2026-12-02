@@ -1,7 +1,7 @@
 """approve.py and openapi.py on the page variant (Java source): design spec §8, §9.
 
 Each application is discovered, judged from its reference answers (tests/fixtures/answers/<app>/), answered by the
-Java standing rules (tests/fixtures/java/rules.json, the rule set wf 9's node 3 follows: spec §7) through decide.py,
+Java standing rules (references/java-rules.json, the rule set wf 9's node 3 follows: spec §7) through decide.py,
 closed (the questions no rule settles keep their proposal and are flagged) and approved, as node 3 does unattended.
 """
 import copy
@@ -27,7 +27,7 @@ import place as place_script  # noqa: E402
 import validate  # noqa: E402
 
 ANSWERS = FIX / "answers"
-RULES = json.loads((JAVA_FIX / "rules.json").read_text())["rules"]
+RULES = json.loads((SKILL / "references" / "java-rules.json").read_text())["rules"]
 APPS = {"dt7": (DT7, "daytrader7"), "pbw": (PBW, "pbw"), "cafe": (CAFE, "cafe")}
 APP_NAME = {"dt7": "DayTrader", "pbw": "Plants by WebSphere", "cafe": "Cafe"}
 DTP = "cls:com.ibm.websphere.samples.daytrader."

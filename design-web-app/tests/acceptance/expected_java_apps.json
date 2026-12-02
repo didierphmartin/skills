@@ -1,5 +1,5 @@
 {
- "_why": "Counts of one approved run per application (discover.py, the reference answers of tests/fixtures/answers/<app>/, decide.py with tests/fixtures/java/rules.json, close, approve.py), as test_java_apps.py::counts takes them. Each number is explained from the application's source (sample.daytrader7 643d04c, sample.plantsbywebsphere bf5f18b, websphere-cafe 5171b4d). Reviewed 2026-12-01.",
+ "_why": "Counts of one approved run per application (discover.py, the reference answers of tests/fixtures/answers/<app>/, decide.py with references/java-rules.json, close, approve.py), as test_java_apps.py::counts takes them. Each number is explained from the application's source (sample.daytrader7 643d04c, sample.plantsbywebsphere bf5f18b, websphere-cafe 5171b4d). Reviewed 2026-12-01.",
  "dt7": {
   "forms": {
    "value": 14,
