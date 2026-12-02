@@ -136,7 +136,7 @@ def test_approve_java(key, judged, tmp_path):
     # only the questions no rule settles are flagged
     flagged = sorted(x.split(": ", 1)[1] for x in closed.splitlines() if x.startswith("FLAGGED: "))
     expect = {"dt7": ["bean_marketsummary_jsp_results", "bean_pingservlet2jsp_jsp_ab", "bean_sample_jsp_now"],
-              "pbw": [],
+              "pbw": ["param_create_order_shipping_method"],     # G1: no page types it, no operation sets it
               "cafe": ["param_create_coffee_uri_info"]}[key]
     assert flagged == expect
 
@@ -168,11 +168,13 @@ def test_dt7_twins_one_form(judged, tmp_path):
 
 def test_pbw_cart_and_checkout(judged, tmp_path):
     """Every PBW operation runs: add-to-cart takes the item the page builds (a request object of its class),
-    checkout's items come from the session's cart on the server; nothing is not_available."""
+    checkout's items come from the session's cart on the server. G1: checkout's shipping method is a value the
+    session-scoped bean keeps that no page types (the page types its name, the setter converts it) and no operation
+    sets: flagged, so checkout alone is not_available until the review gives its source."""
     design, _, code, out = approved(judged, "pbw", tmp_path)
     assert code == 0, out
     R = load(design, "resources.json")
-    assert R["not_available"] == []
+    assert [n["operations"] for n in R["not_available"]] == [["orders.create_order"]]
     api = yaml.safe_load((design / "openapi.yaml").read_text())
     by_routine = {op["x-call"]["routine"].split(".")[-1]: (path, m, op) for path, p in api["paths"].items()
                   for m, op in p.items()}

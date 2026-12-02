@@ -1,0 +1,90 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/login.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/login.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000034"
+ ],
+ "beans": [
+  {
+   "name": "login",
+   "class": "cls:app.web.Login",
+   "evidence": [
+    "ev:000000000035"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "name",
+     "name": "name",
+     "component": "inputText",
+     "binding": {
+      "text": "#{login.name}",
+      "bean": "login",
+      "property": "name"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000030"
+     ]
+    },
+    {
+     "id": "password",
+     "name": "password",
+     "component": "inputText",
+     "binding": {
+      "text": "#{login.password}",
+      "bean": "login",
+      "property": "password"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000031"
+     ]
+    }
+   ],
+   "commands": [
+    {
+     "id": "signin",
+     "component": "commandButton",
+     "label": "Signin",
+     "action": {
+      "text": "#{login.signIn}",
+      "bean": "login",
+      "method": "signIn",
+      "args": []
+     },
+     "outcome": null,
+     "immediate": false,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000032"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:000000000033"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [],
+ "messages": []
+}

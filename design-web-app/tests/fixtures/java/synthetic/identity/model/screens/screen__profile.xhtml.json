@@ -1,0 +1,53 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/profile.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/profile.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000038"
+ ],
+ "beans": [
+  {
+   "name": "profile",
+   "class": "cls:app.web.Profile",
+   "evidence": [
+    "ev:000000000039"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [],
+   "commands": [
+    {
+     "id": "show",
+     "component": "commandButton",
+     "label": "Show",
+     "action": {
+      "text": "#{profile.show}",
+      "bean": "profile",
+      "method": "show",
+      "args": []
+     },
+     "outcome": null,
+     "immediate": false,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000036"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:000000000037"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [],
+ "messages": []
+}

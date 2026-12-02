@@ -24,6 +24,23 @@ MANAGED = {"Stateless", "Stateful", "Singleton", "MessageDriven", "ApplicationSc
            "SessionScoped", "Dependent", "Named"}
 # the annotations of a class keeping per-user state through the HTTP session (their simple names: javax or jakarta)
 SESSION = {"SessionScoped", "Stateful"}
+# the scopes of a web bean that keep it across requests (CDI / JSF: session, flow, conversation, view; their simple
+# names, javax or jakarta), and the Spring `@Scope` values that do
+KEPT_SCOPES = {"SessionScoped", "FlowScoped", "ConversationScoped", "ViewScoped", "SessionScope"}
+SPRING_KEPT = {"session", "globalSession", "SCOPE_SESSION", "SCOPE_GLOBAL_SESSION"}
+# the Java EE API types whose values say who the user is or what the web tier keeps for them (both namespaces):
+# a value read from one is never a value the client sends
+SESSION_TYPES = ("library:javax.servlet.http.HttpSession", "library:jakarta.servlet.http.HttpSession")
+REQUEST_TYPES = ("library:javax.servlet.http.HttpServletRequest", "library:jakarta.servlet.http.HttpServletRequest",
+                 "library:javax.servlet.ServletRequest", "library:jakarta.servlet.ServletRequest")
+FACES_CONTEXT_TYPES = ("library:javax.faces.context.ExternalContext", "library:jakarta.faces.context.ExternalContext",
+                       "library:javax.faces.context.FacesContext", "library:jakarta.faces.context.FacesContext")
+IDENTITY_TYPES = ("library:java.security.Principal", "library:javax.ws.rs.core.SecurityContext",
+                  "library:jakarta.ws.rs.core.SecurityContext", "library:javax.security.enterprise.SecurityContext",
+                  "library:jakarta.security.enterprise.SecurityContext", "library:javax.ejb.SessionContext",
+                  "library:jakarta.ejb.SessionContext", "library:javax.ejb.EJBContext", "library:jakarta.ejb.EJBContext")
+# the methods of a request or faces context that read the session or the container's user (the servlet and JSF APIs)
+SESSION_READS = {"getSession", "getSessionMap", "getRemoteUser", "getUserPrincipal", "isUserInRole"}
 # library packages whose objects are persistence or messaging (JPA, JDBC, DataSource, JMS)
 PERSISTENCE_LIBS = ("library:javax.persistence.", "library:jakarta.persistence.", "library:java.sql.",
                     "library:javax.sql.", "library:jakarta.sql.", "library:javax.jms.", "library:jakarta.jms.")
@@ -273,6 +290,21 @@ class JavaModel:
         """Does the class keep per-user state (CDI @SessionScoped, EJB @Stateful; javax or jakarta)?"""
         u = self.export.units.get(uid) or {}
         return any(ann_name(a) in SESSION for a in (u.get("type_info") or {}).get("annotations") or [])
+
+    def keeps_across_requests(self, uid):
+        """Does the class keep its state across requests: a scope annotation of KEPT_SCOPES (session, flow,
+        conversation, view; javax or jakarta), or Spring `@Scope("session")` / `@Scope(value = "session")`?"""
+        u = self.export.units.get(uid) or {}
+        for a in (u.get("type_info") or {}).get("annotations") or []:
+            name = ann_name(a)
+            if name in KEPT_SCOPES:
+                return True
+            if name == "Scope":
+                args = ann_args(a)
+                value = args.get("value", args.get("scopeName"))
+                if isinstance(value, str) and value.rsplit(".", 1)[-1].strip('"') in SPRING_KEPT:
+                    return True
+        return False
 
     def _is_entity(self, uid):
         u = self.export.units.get(uid) or {}

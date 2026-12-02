@@ -865,6 +865,8 @@ class JavaPlacement:
 
     def declared_states(self):
         out = {s["name"] for _, o in self.d.ops() for s in o.get("state_to") or []}
+        # a page field keeping what is typed (discovery: a value a web bean keeps across pages)
+        out |= {fl["state_to"] for f in self.d.S["forms"] for fl in f["fields"] if fl.get("state_to")}
         return out | {x.get("name") for _, x in self.items("state")}
 
     def check_params(self):

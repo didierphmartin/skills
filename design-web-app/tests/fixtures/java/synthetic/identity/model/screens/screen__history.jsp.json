@@ -1,0 +1,28 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/history.jsp",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsp",
+ "path": "/history.jsp",
+ "includes": [],
+ "evidence": [
+  "ev:00000000003b"
+ ],
+ "beans": [],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [],
+   "commands": [],
+   "evidence": [
+    "ev:00000000003a"
+   ],
+   "to": "endpoint:ANY /history"
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [],
+ "messages": []
+}

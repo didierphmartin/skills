@@ -1,0 +1,65 @@
+{
+ "id": "cls:app.svc.User",
+ "kind": "type",
+ "language": "java",
+ "name": "User",
+ "run_as": null,
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": []
+ },
+ "fields": [
+  {
+   "id": "cls:app.svc.User#id",
+   "name": "id",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000009"
+   ]
+  },
+  {
+   "id": "cls:app.svc.User#name",
+   "name": "name",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000000a"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.svc.User#getId()",
+   "kind": "method",
+   "name": "getId",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.svc.User#id"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000000b"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000000c"
+ ]
+}

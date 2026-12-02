@@ -636,6 +636,9 @@ class Cross:
         tables = {e["store"]: e for e in self.d["entities.json"]["entities"]}
         known = set(tables) | {pa["store"] for e in tables.values() for pa in e.get("paths") or []}
         states = {s["name"] for _, o, _ in self.ops.values() for s in o.get("state_to") or []}
+        # a page form's input field keeps what is typed as state too (a value a web bean keeps across pages)
+        states |= {fl["state_to"] for f in self.d["screens.json"]["forms"] if f.get("layout") == "page"
+                   for fl in f["fields"] if fl.get("state_to") and fl["input"]}
         called = {}
         for ref, (op, o, r) in self.ops.items():
             where = f" in operation {ref}"
@@ -755,7 +758,7 @@ class Cross:
                                            f"service or utility routine for the value")
             elif kind == "state":
                 if name not in states:
-                    self.bad(pp + "/from", f"{src} is set by no operation's state_to")
+                    self.bad(pp + "/from", f"{src} is set by no operation's state_to nor any page field's")
             else:
                 self.source(pp + "/from", src, ref, o, request, set(), None)
                 if kind == "request":
@@ -763,6 +766,15 @@ class Cross:
         for k, q in enumerate(o["request"]):
             if q["name"] not in taken:
                 self.bad(f"{op}/request/{k}/name", f"request field {q['name']} is the source of no parameter of {ref}")
+        # a request field bound to a bean property is typed on a form offering the operation (its pages merged into
+        # it): a value typed on another page is a value the web tier keeps across pages (state), never this request's
+        offering = [f for f in self.d["screens.json"]["forms"] if f.get("layout") == "page"
+                    and any(e["operation"] == ref for e in f["entries"])]
+        bound = {fl.get("binding") for f in offering for fl in f["fields"]}
+        for k, q in enumerate(o["request"]):
+            if offering and q.get("field") is not None and q["field"] not in bound:
+                self.bad(f"{op}/request/{k}/field", f"{q['field']} is no field of a form offering {ref} "
+                                                    f"({', '.join(f['name'] for f in offering)})")
         self.type_ref(cp + "/returns/type", c["returns"]["type"])
         names = set()
         for k, st in enumerate(o.get("state_to") or []):
@@ -1011,6 +1023,8 @@ class Cross:
                                    fl["screen"])
                 if page:
                     self.anyid(lp + "/binding", fl["binding"])
+                    if fl.get("state_to") is not None and not fl["input"]:
+                        self.bad(lp + "/state_to", "only an input field keeps what is typed as state")
                 if fl["section"] is not None and fl["section"] not in sections:
                     self.bad(lp + "/section", f"no section named {fl['section']} in form {f['name']}")
             for j, lst in enumerate(f["lists"]):

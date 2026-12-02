@@ -1,0 +1,53 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/trip/confirm.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/trip/confirm.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000004d"
+ ],
+ "beans": [
+  {
+   "name": "wizard",
+   "class": "cls:app.web.Wizard",
+   "evidence": [
+    "ev:00000000004e"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [],
+   "commands": [
+    {
+     "id": "confirm",
+     "component": "commandButton",
+     "label": "Confirm",
+     "action": {
+      "text": "#{wizard.confirm}",
+      "bean": "wizard",
+      "method": "confirm",
+      "args": []
+     },
+     "outcome": null,
+     "immediate": false,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000004b"
+     ]
+    }
+   ],
+   "evidence": [
+    "ev:00000000004c"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [],
+ "messages": []
+}

@@ -579,7 +579,8 @@ class Api:
                 s = {**s, "x-request-field": name, **({"x-field": fields[name]} if fields.get(name) else {})}
             else:
                 s = {**s, "x-state": name, "description": f"the value the client keeps as {name} (state_to of "
-                                                          f"an earlier operation) and sends with each request"}
+                                                          f"an earlier operation, or typed on an earlier page) and "
+                                                          f"sends with each request"}
             out.append((name, s, kind))
         return out
 

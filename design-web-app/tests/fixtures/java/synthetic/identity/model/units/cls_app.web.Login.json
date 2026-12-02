@@ -1,0 +1,193 @@
+{
+ "id": "cls:app.web.Login",
+ "kind": "type",
+ "language": "java",
+ "name": "Login",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"login\")",
+   "@SessionScoped"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:app.web.Login#name",
+   "name": "name",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000000d"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#password",
+   "name": "password",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000000e"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#user",
+   "name": "user",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.User",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "User"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000000f"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#accounts",
+   "name": "accounts",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Accounts",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Accounts"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000010"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Login#signIn()",
+   "kind": "method",
+   "name": "signIn",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#login(String,String)",
+     "candidates": [
+      "cls:app.svc.Accounts#login(String,String)"
+     ],
+     "args": [
+      "name",
+      "password"
+     ],
+     "expr": "accounts.login(name, password)",
+     "line": 20,
+     "evidence": [
+      "ev:000000000011"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Login#name",
+    "cls:app.web.Login#password",
+    "cls:app.web.Login#accounts"
+   ],
+   "writes": [
+    "cls:app.web.Login#user"
+   ],
+   "stores": [],
+   "evidence": [
+    "ev:000000000012"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#getUser()",
+   "kind": "method",
+   "name": "getUser",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "named",
+     "ref": "cls:app.svc.User",
+     "by": "reference",
+     "nullable": true,
+     "source_type": "User"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Login#user"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000013"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#getName()",
+   "kind": "method",
+   "name": "getName",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Login#name"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000014"
+   ]
+  },
+  {
+   "id": "cls:app.web.Login#getPassword()",
+   "kind": "method",
+   "name": "getPassword",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Login#password"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000015"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000016"
+ ],
+ "screens": [
+  {
+   "screen": "screen:/login.xhtml",
+   "layout": "page"
+  }
+ ]
+}

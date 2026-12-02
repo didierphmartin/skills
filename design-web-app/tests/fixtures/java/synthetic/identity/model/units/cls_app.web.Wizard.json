@@ -1,0 +1,199 @@
+{
+ "id": "cls:app.web.Wizard",
+ "kind": "type",
+ "language": "java",
+ "name": "Wizard",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"wizard\")",
+   "@FlowScoped(\"trip\")"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:app.web.Wizard#origin",
+   "name": "origin",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000001c"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#destination",
+   "name": "destination",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000001d"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#deadline",
+   "name": "deadline",
+   "type": {
+    "t": "text",
+    "source_type": "String"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000001e"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#accounts",
+   "name": "accounts",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Accounts",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Accounts"
+   },
+   "static": false,
+   "evidence": [
+    "ev:00000000001f"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Wizard#confirm()",
+   "kind": "method",
+   "name": "confirm",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#book(String,String,String)",
+     "candidates": [
+      "cls:app.svc.Accounts#book(String,String,String)"
+     ],
+     "args": [
+      "origin",
+      "destination",
+      "deadline"
+     ],
+     "expr": "accounts.book(origin, destination, deadline)",
+     "line": 40,
+     "evidence": [
+      "ev:000000000020"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Wizard#origin",
+    "cls:app.web.Wizard#destination",
+    "cls:app.web.Wizard#deadline",
+    "cls:app.web.Wizard#accounts"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000021"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#getOrigin()",
+   "kind": "method",
+   "name": "getOrigin",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Wizard#origin"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000022"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#getDestination()",
+   "kind": "method",
+   "name": "getDestination",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Wizard#destination"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000023"
+   ]
+  },
+  {
+   "id": "cls:app.web.Wizard#getDeadline()",
+   "kind": "method",
+   "name": "getDeadline",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [],
+   "reads": [
+    "cls:app.web.Wizard#deadline"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000024"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000025"
+ ],
+ "screens": [
+  {
+   "screen": "screen:/trip/origin.xhtml",
+   "layout": "page"
+  },
+  {
+   "screen": "screen:/trip/destination.xhtml",
+   "layout": "page"
+  },
+  {
+   "screen": "screen:/trip/deadline.xhtml",
+   "layout": "page"
+  },
+  {
+   "screen": "screen:/trip/confirm.xhtml",
+   "layout": "page"
+  }
+ ]
+}

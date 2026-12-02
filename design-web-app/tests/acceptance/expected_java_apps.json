@@ -163,8 +163,8 @@
     "why": "back_orders, customers, inventories, orders, suppliers (by entity) and reset_db_bean, shopping_cart_bean, populate (by service class)"
    },
    "param_": {
-    "value": 17,
-    "why": "AdminServlet's operations read their values from request parameters it parses (backorder id, quantity, the 8 supplier fields, inventory id and quantity): 17 parameters with a proposal"
+    "value": 39,
+    "why": "AdminServlet's operations read their values from request parameters it parses (backorder id, quantity, the 8 supplier fields, inventory id and quantity): 17 parameters with a proposal; G1: 22 values AccountBean (@SessionScoped) keeps across requests, each proposed state.<name> (J3 accepts): createAndSendMail's customer (set by the operations whose Customer result performLoginComplete / performAccountUpdate store), createCustomer's email and password (typed on login.xhtml and register.xhtml), createOrder's 19 OrderInfo values typed on orderinfo.xhtml and passed by checkout_final.xhtml's command; and createOrder's shippingMethod, null (no page binds OrderInfo#shippingMethod: orderinfo.xhtml binds shippingMethodName, whose setter converts the name) — updateUser's and createOrder's customerID and createCustomer's customerID are settled by the AccountBean answer"
    },
    "relation_": {
     "value": 4,
@@ -172,8 +172,10 @@
    }
   },
   "flagged": {
-   "value": [],
-   "why": "every question has a standing rule that answers it"
+   "value": [
+    "param_create_order_shipping_method"
+   ],
+   "why": "G1: createOrder's shippingMethod is OrderInfo#shippingMethod of the session-scoped AccountBean, which no page types (orderinfo.xhtml binds shippingMethodName) and no operation sets: no proposal (J3 does not answer it), so createOrder is not_available until the review gives the source"
   }
  },
  "cafe": {

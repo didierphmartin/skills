@@ -1,0 +1,102 @@
+{
+ "id": "cls:app.web.Profile",
+ "kind": "type",
+ "language": "java",
+ "name": "Profile",
+ "run_as": "JSF backing bean (JSF)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Named(\"profile\")",
+   "@RequestScoped"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:app.web.Profile#login",
+   "name": "login",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.web.Login",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Login"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000017"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  },
+  {
+   "id": "cls:app.web.Profile#accounts",
+   "name": "accounts",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Accounts",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Accounts"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000018"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.Profile#show()",
+   "kind": "method",
+   "name": "show",
+   "signature": {
+    "params": [],
+    "returns": {
+     "t": "text",
+     "source_type": "String"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#profile(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#profile(String)"
+     ],
+     "args": [
+      "login.getUser().getId()"
+     ],
+     "expr": "accounts.profile(login.getUser().getId())",
+     "line": 30,
+     "evidence": [
+      "ev:000000000019"
+     ]
+    }
+   ],
+   "reads": [
+    "cls:app.web.Profile#login",
+    "cls:app.web.Profile#accounts"
+   ],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000001a"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000001b"
+ ],
+ "screens": [
+  {
+   "screen": "screen:/profile.xhtml",
+   "layout": "page"
+  }
+ ]
+}

@@ -125,7 +125,7 @@ def test_state_source_set_by_no_operation(tmp_path):
     def change(d):
         _op(d)["call"]["params"][0]["from"] = "state.customer"
     assert _problems(tmp_path, change) == [
-        f"{OP}/call/params/0/from: state.customer is set by no operation's state_to"]
+        f"{OP}/call/params/0/from: state.customer is set by no operation's state_to nor any page field's"]
 
 
 def test_null_source_in_a_draft_only(tmp_path):
@@ -360,7 +360,9 @@ def test_page_field_binding_unresolved(tmp_path):
     def change(d):
         d["forms"][0]["fields"][0]["binding"] = "cls:shop.OrderBean#gone"
     assert _problems(tmp_path, change, doc="screens.json") == [
-        "screens.json/forms/0/fields/0/binding: unknown model id cls:shop.OrderBean#gone"]
+        "screens.json/forms/0/fields/0/binding: unknown model id cls:shop.OrderBean#gone",
+        # the operation's request field stays bound to a property no field of the offering form binds any more
+        f"{OP}/request/0/field: cls:shop.OrderBean#status is no field of a form offering orders.list (orders)"]
 
 
 # ---- page list row actions: a command in a column of the row
@@ -451,3 +453,31 @@ def test_server_source_routine(tmp_path):
     assert _problems(tmp_path / "w", web) == [
         f"{OP}/call/params/0/from: cls:shop.OrderBean#search() is a routine of the web class cls:shop.OrderBean: "
         "the server calls a service or utility routine for the value"]
+
+
+# ---- G1: a request field bound to a field of no form offering the entry; state typed on a page
+
+def test_request_field_bound_to_no_form_field(tmp_path):
+    def change(d):
+        d["forms"][0]["fields"][0]["binding"] = "cls:shop.Order#customer"
+    assert f"{OP}/request/0/field: cls:shop.OrderBean#status is no field of a form offering orders.list " \
+           f"(orders)" in _problems(tmp_path, change, doc="screens.json")
+
+
+def test_state_set_by_a_page_field(tmp_path):
+    """A page form's input field may keep what is typed as state (`state_to`), read by a later operation."""
+    design = tmp_path / "design"
+    shutil.copytree(MIN, design)
+    res = json.loads((design / "resources.json").read_text())
+    res["resources"][0]["operations"][0]["state_to"] = []
+    (design / "resources.json").write_text(json.dumps(res))
+    assert validate.validate(design, MODEL, False) == [
+        f"{OP}/call/params/0/from: state.user is set by no operation's state_to nor any page field's"]
+    scr = json.loads((design / "screens.json").read_text())
+    scr["forms"][0]["fields"][0]["state_to"] = "user"
+    (design / "screens.json").write_text(json.dumps(scr))
+    assert validate.validate(design, MODEL, False) == []
+    scr["forms"][0]["fields"][0]["input"] = False
+    (design / "screens.json").write_text(json.dumps(scr))
+    assert "screens.json/forms/0/fields/0/state_to: only an input field keeps what is typed as state" \
+        in validate.validate(design, MODEL, False)

@@ -151,6 +151,10 @@
                   "pattern": "^[A-Za-z][A-Za-z0-9_-]*:[^\\s]+$",
                   "description": "page variant: the model id of the bean property the element is bound to, or null"
                 },
+                "state_to": {
+                  "$ref": "common.schema.json#/$defs/name",
+                  "description": "page variant, an input field only: the client keeps what is typed here as state.<name> (a value the web tier keeps across pages, read by a later operation)"
+                },
                 "label": {
                   "type": [
                     "string",
@@ -1444,6 +1448,10 @@
                         "x-message": "page variant only (a form with layout page, an operation with call)"
                       },
                       "binding": {
+                        "not": {},
+                        "x-message": "page variant only (a form with layout page, an operation with call)"
+                      },
+                      "state_to": {
                         "not": {},
                         "x-message": "page variant only (a form with layout page, an operation with call)"
                       }

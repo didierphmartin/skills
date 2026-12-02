@@ -1,0 +1,62 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/trip/origin.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/trip/origin.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:00000000003f"
+ ],
+ "beans": [
+  {
+   "name": "wizard",
+   "class": "cls:app.web.Wizard",
+   "evidence": [
+    "ev:000000000040"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "origin",
+     "name": "origin",
+     "component": "inputText",
+     "binding": {
+      "text": "#{wizard.origin}",
+      "bean": "wizard",
+      "property": "origin"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:00000000003c"
+     ]
+    }
+   ],
+   "commands": [],
+   "evidence": [
+    "ev:00000000003e"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [
+  {
+   "to": "screen:/trip/destination.xhtml",
+   "label": "Next",
+   "evidence": [
+    "ev:00000000003d"
+   ]
+  }
+ ],
+ "messages": []
+}

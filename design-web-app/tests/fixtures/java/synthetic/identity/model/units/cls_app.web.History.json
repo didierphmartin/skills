@@ -1,0 +1,205 @@
+{
+ "id": "cls:app.web.History",
+ "kind": "type",
+ "language": "java",
+ "name": "History",
+ "run_as": "servlet (Java EE)",
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@WebServlet(\"/history\")"
+  ]
+ },
+ "fields": [
+  {
+   "id": "cls:app.web.History#accounts",
+   "name": "accounts",
+   "type": {
+    "t": "named",
+    "ref": "cls:app.svc.Accounts",
+    "by": "reference",
+    "nullable": true,
+    "source_type": "Accounts"
+   },
+   "static": false,
+   "evidence": [
+    "ev:000000000026"
+   ],
+   "annotations": [
+    "@Inject"
+   ]
+  }
+ ],
+ "routines": [
+  {
+   "id": "cls:app.web.History#doGet(HttpServletRequest,HttpServletResponse)",
+   "kind": "method",
+   "name": "doGet",
+   "signature": {
+    "params": [
+     {
+      "name": "req",
+      "type": {
+       "t": "named",
+       "ref": "library:javax.servlet.http.HttpServletRequest",
+       "by": "reference",
+       "nullable": true,
+       "source_type": "HttpServletRequest"
+      }
+     },
+     {
+      "name": "resp",
+      "type": {
+       "t": "named",
+       "ref": "library:javax.servlet.http.HttpServletResponse",
+       "by": "reference",
+       "nullable": true,
+       "source_type": "HttpServletResponse"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#audit(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#audit(String)"
+     ],
+     "args": [
+      "(String) req.getSession().getAttribute(\"uid\")"
+     ],
+     "expr": "accounts.audit((String) req.getSession().getAttribute(\"uid\"))",
+     "line": 50,
+     "evidence": [
+      "ev:000000000027"
+     ]
+    },
+    {
+     "target": "cls:app.svc.Accounts#remote(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#remote(String)"
+     ],
+     "args": [
+      "req.getRemoteUser()"
+     ],
+     "expr": "accounts.remote(req.getRemoteUser())",
+     "line": 51,
+     "evidence": [
+      "ev:000000000028"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000029"
+   ]
+  },
+  {
+   "id": "cls:app.web.History#list(HttpSession)",
+   "kind": "method",
+   "name": "list",
+   "signature": {
+    "params": [
+     {
+      "name": "session",
+      "type": {
+       "t": "named",
+       "ref": "library:javax.servlet.http.HttpSession",
+       "by": "reference",
+       "nullable": true,
+       "source_type": "HttpSession"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#history(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#history(String)"
+     ],
+     "args": [
+      "(String) session.getAttribute(\"uid\")"
+     ],
+     "expr": "accounts.history((String) session.getAttribute(\"uid\"))",
+     "line": 55,
+     "evidence": [
+      "ev:00000000002a"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002b"
+   ]
+  },
+  {
+   "id": "cls:app.web.History#who(Principal)",
+   "kind": "method",
+   "name": "who",
+   "signature": {
+    "params": [
+     {
+      "name": "principal",
+      "type": {
+       "t": "named",
+       "ref": "library:java.security.Principal",
+       "by": "reference",
+       "nullable": true,
+       "source_type": "Principal"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [
+    {
+     "target": "cls:app.svc.Accounts#owner(String)",
+     "candidates": [
+      "cls:app.svc.Accounts#owner(String)"
+     ],
+     "args": [
+      "principal.getName()"
+     ],
+     "expr": "accounts.owner(principal.getName())",
+     "line": 60,
+     "evidence": [
+      "ev:00000000002c"
+     ]
+    }
+   ],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:00000000002d"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:00000000002f"
+ ],
+ "serves": [
+  {
+   "endpoint": "ANY /history",
+   "routine": null,
+   "evidence": [
+    "ev:00000000002e"
+   ]
+  }
+ ]
+}

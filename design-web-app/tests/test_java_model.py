@@ -157,3 +157,16 @@ def test_persistence_parameter_makes_a_service():
     """An unannotated class whose routine takes a JDBC Connection reaches persistence: it is a service."""
     calls = _model(SYN / "jdbc" / "model").service_calls("cls:app.web.Screen#show()")
     assert [(c["routine"], c["line"]) for c in calls] == [("cls:app.data.Dao#save(Connection,String)", 7)]
+
+
+def test_scopes_kept_across_requests():
+    """A web bean whose scope keeps it across requests (CDI/JSF session, flow, conversation, view; Spring session
+    scope), read from its annotations; javax or jakarta, simple or qualified names."""
+    m = _model(SYN / "identity" / "model")
+    assert m.keeps_across_requests("cls:app.web.Login") and m.keeps_across_requests("cls:app.web.Wizard")
+    assert not m.keeps_across_requests("cls:app.web.Profile")
+    for anns, kept in ((['@jakarta.enterprise.context.ConversationScoped'], True), (['@ViewScoped'], True),
+                       (['@Scope("session")'], True), (['@Scope(value = "session")'], True),
+                       (['@Scope("prototype")'], False), (['@ApplicationScoped'], False), (['@Stateful'], False)):
+        m.export.units["cls:app.web.Profile"]["type_info"]["annotations"] = anns
+        assert m.keeps_across_requests("cls:app.web.Profile") is kept, anns

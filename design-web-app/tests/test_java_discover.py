@@ -150,7 +150,9 @@ def test_unresolved_param_is_a_draft_question(tmp_path):
     j, place = ops["place"]
     # ruling: an unresolved plain value (here an int) is proposed as a request field, its question kept
     assert {p["name"]: p["from"] for p in place["call"]["params"]} == {"item": "request.item", "mode": "request.mode"}
-    assert place["request"] == [{"name": "item", "field": "cls:app.web.Shop#item"}, {"name": "mode", "field": None}]
+    # G1: no field of the page binds Shop#item, so the request field is bound to no property (validate: a bound
+    # request field is a field of a form offering the operation)
+    assert place["request"] == [{"name": "item", "field": None}, {"name": "mode", "field": None}]
     assert ops["cancel"][1]["call"]["params"] == [{"name": "code", "type": "text", "from": "literal:X1"}]
     assert ops["cancel"][1]["request"] == []
     qs = {q["id"]: q for q in json.loads((tmp_path / "s" / "decisions.json").read_text())["questions"]}
@@ -503,3 +505,71 @@ def test_fixtures_carry_call_args():
                 if c["target"].startswith(PBWP + "bean.ShoppingCartBean#createOrder("))
     assert len(call["args"]) == 22 and call["args"][-1].replace(" ", "").replace("\n", "").replace("\t", "") \
         == "shoppingCart.getItems()"
+
+
+# ------------------------------------------------------------------------------------- G1: identity, multi-page state
+
+IDN = SYN / "identity" / "model"
+ACC = "cls:app.svc.Accounts#"
+
+
+def _idn(tmp_path, capsys):
+    code = discover.main(["--model", str(IDN), "--design", str(tmp_path / "d")])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0, "\n".join(out[-20:])
+    return {n: json.loads((tmp_path / "d" / ("decisions.json" if n == "decisions.json" else f"draft/{n}")).read_text())
+            for n in ("screens.json", "resources.json", "decisions.json")}
+
+
+def _idn_op(docs, routine):
+    return next(o for _, o in _ops(docs) if o["call"]["routine"] == ACC + routine)
+
+
+def test_session_attribute_is_never_a_request_field(tmp_path, capsys):
+    """An argument read from the HTTP session (`session.getAttribute(..)` on a parameter typed HttpSession,
+    `req.getSession().getAttribute(..)` on one typed HttpServletRequest) is who the user is: never a value the
+    client sends. The model shows no operation the attribute is set from, so its source is null and its param_*
+    question has no proposal (flagged)."""
+    docs = _idn(tmp_path, capsys)
+    qs = _qids(docs)
+    for routine, q in (("history(String)", "param_history_uid"), ("audit(String)", "param_audit_uid")):
+        o = _idn_op(docs, routine)
+        assert o["call"]["params"][0]["from"] is None and o["request"] == [], routine
+        assert qs[q]["proposal"] is None and "session" in qs[q]["question"], q
+
+
+def test_remote_user_and_principal_are_flagged(tmp_path, capsys):
+    """`req.getRemoteUser()` and a value of a java.security.Principal are the container's user: null, flagged."""
+    docs = _idn(tmp_path, capsys)
+    qs = _qids(docs)
+    for routine, q in (("remote(String)", "param_remote_user"), ("owner(String)", "param_owner_who")):
+        o = _idn_op(docs, routine)
+        assert o["call"]["params"][0]["from"] is None and o["request"] == [], routine
+        assert qs[q]["proposal"] is None, q
+
+
+def test_session_bean_property_is_state_set_by_its_operation(tmp_path, capsys):
+    """`login.getUser().getId()` where `login` is a @SessionScoped bean whose signIn() runs the login operation and
+    writes `user` (the type login returns): state.user_id, with state_to on the login operation (the returned
+    type's field). The values typed on the page that runs login stay request fields."""
+    docs = _idn(tmp_path, capsys)
+    prof = _idn_op(docs, "profile(String)")
+    assert prof["call"]["params"][0]["from"] == "state.user_id" and prof["request"] == []
+    login = _idn_op(docs, "login(String,String)")
+    assert login["state_to"] == [{"name": "user_id", "from": "cls:app.svc.User#id"}]
+    assert [p["from"] for p in login["call"]["params"]] == ["request.name", "request.password"]
+    assert _qids(docs)["param_profile_uid"]["proposal"] == "state.user_id"
+
+
+def test_flow_bean_values_are_state(tmp_path, capsys):
+    """A @FlowScoped bean's properties typed on three earlier pages and passed by the page running the command:
+    state.<name> x 3, each set by the page step that types it (the form field's state_to); no request field."""
+    docs = _idn(tmp_path, capsys)
+    book = _idn_op(docs, "book(String,String,String)")
+    assert [p["from"] for p in book["call"]["params"]] == ["state.origin", "state.destination", "state.deadline"]
+    assert book["request"] == []
+    kept = {(f["screens"][0], fl["binding"], fl.get("state_to")) for f in docs["screens.json"]["forms"]
+            for fl in f["fields"] if fl.get("state_to")}
+    assert kept == {(f"screen:/trip/{p}.xhtml", f"cls:app.web.Wizard#{p}", p) for p in ("origin", "destination", "deadline")}
+    qs = _qids(docs)
+    assert all(qs[f"param_book_{p}"]["proposal"] == f"state.{p}" for p in ("origin", "destination", "deadline"))

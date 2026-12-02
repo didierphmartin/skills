@@ -1,0 +1,228 @@
+{
+ "id": "cls:app.svc.Accounts",
+ "kind": "type",
+ "language": "java",
+ "name": "Accounts",
+ "run_as": null,
+ "type_info": {
+  "category": "class",
+  "extends": [],
+  "implements": [],
+  "annotations": [
+   "@Stateless"
+  ]
+ },
+ "fields": [],
+ "routines": [
+  {
+   "id": "cls:app.svc.Accounts#login(String,String)",
+   "kind": "method",
+   "name": "login",
+   "signature": {
+    "params": [
+     {
+      "name": "name",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "password",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "named",
+     "ref": "cls:app.svc.User",
+     "by": "reference",
+     "nullable": true,
+     "source_type": "User"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000001"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#history(String)",
+   "kind": "method",
+   "name": "history",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000002"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#audit(String)",
+   "kind": "method",
+   "name": "audit",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000003"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#remote(String)",
+   "kind": "method",
+   "name": "remote",
+   "signature": {
+    "params": [
+     {
+      "name": "user",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000004"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#owner(String)",
+   "kind": "method",
+   "name": "owner",
+   "signature": {
+    "params": [
+     {
+      "name": "who",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000005"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#profile(String)",
+   "kind": "method",
+   "name": "profile",
+   "signature": {
+    "params": [
+     {
+      "name": "uid",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000006"
+   ]
+  },
+  {
+   "id": "cls:app.svc.Accounts#book(String,String,String)",
+   "kind": "method",
+   "name": "book",
+   "signature": {
+    "params": [
+     {
+      "name": "origin",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "destination",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     },
+     {
+      "name": "deadline",
+      "type": {
+       "t": "text",
+       "source_type": "String"
+      }
+     }
+    ],
+    "returns": {
+     "t": "void"
+    }
+   },
+   "calls": [],
+   "reads": [],
+   "writes": [],
+   "stores": [],
+   "evidence": [
+    "ev:000000000007"
+   ]
+  }
+ ],
+ "evidence": [
+  "ev:000000000008"
+ ]
+}

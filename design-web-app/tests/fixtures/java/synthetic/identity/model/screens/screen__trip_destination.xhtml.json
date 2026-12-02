@@ -1,0 +1,62 @@
+{
+ "schema_version": "0.7",
+ "id": "screen:/trip/destination.xhtml",
+ "kind": "screen",
+ "layout": "page",
+ "tech": "jsf",
+ "path": "/trip/destination.xhtml",
+ "includes": [],
+ "evidence": [
+  "ev:000000000044"
+ ],
+ "beans": [
+  {
+   "name": "wizard",
+   "class": "cls:app.web.Wizard",
+   "evidence": [
+    "ev:000000000045"
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f",
+   "fields": [
+    {
+     "id": "destination",
+     "name": "destination",
+     "component": "inputText",
+     "binding": {
+      "text": "#{wizard.destination}",
+      "bean": "wizard",
+      "property": "destination"
+     },
+     "required": false,
+     "checks": [],
+     "options": [],
+     "label": null,
+     "rendered": null,
+     "evidence": [
+      "ev:000000000041"
+     ]
+    }
+   ],
+   "commands": [],
+   "evidence": [
+    "ev:000000000043"
+   ]
+  }
+ ],
+ "outputs": [],
+ "tables": [],
+ "links": [
+  {
+   "to": "screen:/trip/deadline.xhtml",
+   "label": "Next",
+   "evidence": [
+    "ev:000000000042"
+   ]
+  }
+ ],
+ "messages": []
+}

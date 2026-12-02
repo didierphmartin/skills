@@ -17,7 +17,12 @@ What it drafts (everything from the model, nothing from an application's names):
   `literal:<value>`, a getter of the session-scoped instance the call runs on or a static value of a non-web class
   -> `server.<routine id>` (the REST layer calls it), an object of a model class built from the page's data ->
   `request.<name>` (a request object of that class); `call.session` marks a session-scoped or stateful service
-  class; anything else gets a `param_<operation>_<name>` question, its source proposed as
+  class; who the user is is never `request.`: a value read from the HTTP session or the container's user (a parameter
+  or field the model types HttpSession, Principal, SecurityContext..., or a session read on a request or faces
+  context) is null with a flagged `param_*` question, and a property (chain) of a web bean whose scope keeps it across
+  requests that the page form running the call does not type is `state.<name>` when the model shows who sets it (an
+  operation whose result the bean writes: its `state_to`; a page field bound to it: the field's `state_to`), else
+  null, flagged; anything else gets a `param_<operation>_<name>` question, its source proposed as
   `request.<name>` for a plain value (text, number, date, boolean), else null (an object or a web-API type). `kind` is a proposal from the
   HTTP method, the return and the name (`kind_<resource>_<operation>`); `stores[]` lists the entities the routine
   and the non-web routines it reaches (every dispatch candidate) read or write (the model's store accesses, entity
@@ -345,6 +350,10 @@ class JavaDiscovery:
         self.shows = {}         # page -> [operation identities] the branch forwarding to it ran (judgment: form_pass)
         self._reached = {}
         self._candidates_of = None
+        self.state_set = {}     # operation identity -> [{name, from}] its result sets (a kept bean property)
+        self.page_state = None  # field id typed on a page -> the state name a later operation reads it by
+        self._kept_fields = {}  # the same, for the names some operation reads (the form pass's)
+        self._inputs = {}
         self.blockers = {}
         for b in export.order.get("blockers") or []:
             self.blockers.setdefault(b["unit"], []).append(b)
@@ -509,9 +518,174 @@ class JavaDiscovery:
         # the instance the call runs on (the receiver written before the method name)
         m = re.match(r"\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.", (call or {}).get("expr") or "")
         recv = m.group(1) if m and self.jm.session_scoped(unit) else None
-        fields = self._fields(self.jm._unit_id(caller))
-        return [self._server_source(a, recv, unit, r) or arg_source(a, fields, self._nested)
-                or self._built(a, t[0], r, fields) for a, t in zip(args, ptypes)]
+        cunit = self.jm._unit_id(caller)
+        fields = self._fields(cunit)
+        out = []
+        for a, t in zip(args, ptypes):
+            who = self._identity(a, r, cunit)
+            if who:
+                out.append(("identity", who))
+                continue
+            src = self._server_source(a, recv, unit, r) or arg_source(a, fields, self._nested)
+            if src and src[0] == "request":
+                src = self._kept(a, src, cunit, fields, site) or src
+            if src and src[0] == "request" and src[2] is not None \
+                    and src[2] not in self._typed_with(site.get("page"), (site.get("via") or [None])[0]):
+                # the request field is bound to the property only when the form running the call types it
+                src = (src[0], src[1], None, *src[3:])
+            out.append(src or self._built(a, t[0], r, fields))
+        return out
+
+    def _identity(self, arg, r, unit):
+        """Why an argument is who the user is or what the web tier keeps for them, read from the Java EE APIs: a
+        value of a parameter or field typed HttpSession, Principal, SecurityContext, SessionContext / EJBContext,
+        or a session or container-user read (`getSession`, `getSessionMap`, `getRemoteUser`, `getUserPrincipal`)
+        on one typed HttpServletRequest / ServletRequest or a JSF FacesContext / ExternalContext (the model's types,
+        java_model). None otherwise, also for a local variable (the model states no type for a local)."""
+        types = {n: (self.ex.fields.get(fid) or {}).get("type") for n, fid in self._fields(unit).items()}
+        types.update({p.get("name"): p.get("type") for p in (r.get("signature") or {}).get("params") or []})
+        bare = _STRING.sub('""', arg)
+        for m in re.finditer(r"(?<![\w.$])([A-Za-z_]\w*)\s*((?:\.\s*\w+\s*(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)", bare):
+            refs = list(java_model._type_refs(types.get(m.group(1))))
+            methods = set(re.findall(r"\.\s*(\w+)\s*\(", m.group(2)))
+            if any(x.startswith(java_model.SESSION_TYPES) for x in refs):
+                return (f"is read from the HTTP session ({arg.strip()}): what the web tier keeps for the user is "
+                        f"never a value the client sends, and the model shows no operation it is set from")
+            if any(x.startswith(java_model.IDENTITY_TYPES) for x in refs) or (
+                    methods & java_model.SESSION_READS
+                    and any(x.startswith(java_model.REQUEST_TYPES + java_model.FACES_CONTEXT_TYPES) for x in refs)):
+                return (f"is the container's user or the HTTP session ({arg.strip()}): who the user is is never a "
+                        f"value the client sends, and the model shows no operation it is set from")
+        return None
+
+    def _kept(self, arg, src, unit, fields, site):
+        """The source of a property of a web bean whose scope keeps it across requests (java_model
+        keeps_across_requests: the calling bean's own property, or a property chain of a bean field the calling
+        class holds): None when the request running the call carries it (an input bound to it in the page form that
+        runs the call's start routine: a request value); else
+        ('state', name, why) when the model shows where the web tier stores it (a routine of that bean runs an
+        operation returning the type of the property it writes: that operation's state_to sets it) or a page types
+        it (that page field's state_to); else ('kept', why): no source, flagged."""
+        m = re.fullmatch(r"(?:this\s*\.\s*)?([A-Za-z_]\w*)((?:\s*\.\s*(?:get|is)[A-Z0-9_]\w*\s*\(\s*\))*)", arg.strip())
+        root = m.group(1) if m else src[1]
+        props = [re.sub(r"^(?:get|is)", "", g) for g in re.findall(r"\.\s*(\w+)\s*\(", m.group(2))] if m else []
+        props = [x[:1].lower() + x[1:] for x in props]
+        if root not in fields:
+            return None
+        rtype = (self.ex.fields.get(fields[root]) or {}).get("type") or {}
+        rcls = rtype.get("ref") if rtype.get("t") == "named" else None
+        if self.jm.keeps_across_requests(unit):
+            holder, path = unit, [root] + props
+        elif rcls in self.ex.units and self.jm._is_web(rcls) and self.jm.keeps_across_requests(rcls) and props:
+            holder, path = rcls, props
+        else:
+            return None
+        fid, page = src[2], site.get("page")
+        if fid is not None and fid in self._typed_with(page, (site.get("via") or [None])[0]):
+            return None
+        last = snake(path[-1])
+        prev = snake(path[-2]) if len(path) > 1 else ""
+        name = f"{prev}_{last}" if prev and not last.startswith(prev) else last
+        cls_name = (self._unit(holder).get("name") or holder).rsplit(".", 1)[-1]
+        sets = self._set_by(holder, path)
+        if sets:
+            for ident, frm in sets:
+                got = self.state_set.setdefault(ident, [])
+                if not any(x["name"] == name for x in got):
+                    got.append({"name": name, "from": frm})
+            return ("state", name, f"is kept by {cls_name} across requests (its scope) and set from the result of "
+                                   f"{', '.join(i for i, _ in sets)}")
+        typed = [sid for sid in self._pages() if sid != page and fid is not None and fid in self._page_inputs(sid)]
+        if typed:
+            if self.page_state is not None:
+                self.page_state[fid] = name
+            return ("state", name, f"is kept by {cls_name} across requests (its scope) and typed on "
+                                   f"{', '.join(typed)}")
+        return ("kept", f"is kept by {cls_name} across requests (its scope): never a value the client sends, and the "
+                        f"model shows neither an operation nor a page that sets it")
+
+    def _set_by(self, holder, path):
+        """[(operation identity, state_to from)]: a routine of the holder bean (or a superclass) that writes the
+        path's first property (the field, or its setter) and runs a service method returning that property's type
+        (not a collection): `from` is `returns` for the property itself, else the returned type's own field the
+        next step names (deeper chains: none)."""
+        fid = self._fields(holder).get(path[0])
+        t = (self.ex.fields.get(fid) or {}).get("type") or {}
+        ref = t.get("ref") if t.get("t") == "named" else None
+        if fid is None or ref is None or len(path) > 2:
+            return []
+        frm = "returns"
+        if len(path) == 2:
+            frm = next((f["id"] for f in self._unit(ref).get("fields") or [] if f.get("name") == path[1]), None)
+            if frm is None:
+                return []
+        setter = f"set{path[0][:1].upper()}{path[0][1:]}"
+        out = []
+        for u in self._supers(holder):
+            for r in self._unit(u).get("routines") or []:
+                writes = fid in (r.get("writes") or []) or any(
+                    (self.jm.routines.get(c.get("target") or "") or {}).get("name") == setter
+                    and self.jm._unit_id(c.get("target") or "") in self._supers(holder) for c in r.get("calls") or [])
+                if not writes or r.get("name") == setter:
+                    continue
+                for c in self.jm.service_calls(r["id"]):
+                    ret = ((self.jm.routines.get(c["routine"]) or {}).get("signature") or {}).get("returns")
+                    if type_ref(ret) == (ref, False):
+                        out.append((c["interface"] or c["routine"], frm))
+        return list(dict.fromkeys(out))
+
+    def _typed_with(self, sid, start):
+        """The model ids the input fields of the page forms that run `start` are bound to (what one request
+        carries): a form whose command's action is that routine, or posting to an endpoint its class serves."""
+        out, todo, seen = set(), [sid], set()
+        unit = self.jm._unit_id(start) if start else None
+        while todo:
+            cur = todo.pop()
+            s = self.ex.screens.get(cur) if cur else None
+            if cur in seen or not s:
+                continue
+            seen.add(cur)
+            beans = {b["name"]: b for b in s.get("beans") or [] if b.get("name")}
+            for f in s.get("forms") or []:
+                runs = False
+                for c in f.get("commands") or []:
+                    act = c.get("action") if isinstance(c, dict) else None
+                    b = beans.get(act.get("bean")) if isinstance(act, dict) and act.get("bean") else None
+                    if b and b.get("class") and act.get("method"):
+                        r = self._routine(b["class"], act["method"], len(act.get("args") or []))
+                        runs = runs or (r is not None and r["id"] == start)
+                to = f.get("to") or ""
+                if to.startswith("endpoint:"):
+                    verb, _, path = to[len("endpoint:"):].partition(" ")
+                    hit = self.jm._match(path, verb)
+                    runs = runs or bool(hit and hit[0][2] == unit)
+                if runs:
+                    out |= {bid for x in f.get("fields") or [] if x.get("component") not in HIDDEN
+                            for bid in [self._bind(beans, x.get("binding"))] if bid}
+            todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
+        return out
+
+    def _page_inputs(self, sid):
+        """The model ids the input fields of a page (and the pages it includes) are bound to."""
+        if sid in self._inputs:
+            return self._inputs[sid]
+        self._inputs[sid] = out = set()
+        todo, seen = [sid], set()
+        while todo:
+            cur = todo.pop()
+            s = self.ex.screens.get(cur) if cur else None
+            if cur in seen or not s:
+                continue
+            seen.add(cur)
+            beans = {b["name"]: b for b in s.get("beans") or [] if b.get("name")}
+            for f in s.get("forms") or []:
+                for x in f.get("fields") or []:
+                    if x.get("component") not in HIDDEN:
+                        bid = self._bind(beans, x.get("binding"))
+                        if bid:
+                            out.add(bid)
+            todo += [self._screen_at(inc.get("path")) for inc in s.get("includes") or [] if not inc.get("static")]
+        return out
 
     @staticmethod
     def _is_getter(g):
@@ -661,7 +835,20 @@ class JavaDiscovery:
             per_site = [self._sources(s, len(sig.get("params") or [])) for s in ordered if s.get("via")]
             for k, p in enumerate(sig.get("params") or []):
                 ptype = type_ref(p.get("type"))[0]
-                src = next((ss[k] for ss in per_site if ss[k] is not None), None)
+                # who the user is (any site) is never a client value, nor a value the web tier keeps from an earlier
+                # request at some site (a page step keeping what is typed covers the site typing it too); else the
+                # first site giving a source
+                given = [ss[k] for ss in per_site if ss[k] is not None]
+                src = next((x for x in given if x[0] in ("identity", "kept")), None) \
+                    or next((x for x in given if x[0] == "state"), None) or next(iter(given), None)
+                if src is not None and src[0] in ("identity", "kept"):
+                    params.append({"name": p["name"], "type": ptype, "from": None})
+                    asks.append((k, p["name"], src[1], None))
+                    continue
+                if src is not None and src[0] == "state":
+                    params.append({"name": p["name"], "type": ptype, "from": f"state.{src[1]}"})
+                    asks.append((k, p["name"], src[2], f"state.{src[1]}"))
+                    continue
                 if ep is not None and src is None:
                     web = any(ref.startswith(java_model.WEB_APIS) for ref in java_model._type_refs(p.get("type")))
                     src = None if web else ("request", p["name"], None)
@@ -707,6 +894,14 @@ class JavaDiscovery:
                   "evidence": _ev(evidence), "decided_by": "discovery-proposal",
                   "_routine_name": r.get("name") or routine, "_asks": asks, "_sites": sites, "_ident": ident}
             ops.append(op)
+        # the kept values an operation's result sets (state_to, after `call` in the document's key order)
+        for op in ops:
+            got = self.state_set.get(op["_ident"]) or self.state_set.get(op["call"]["routine"])
+            if got:
+                keys = list(op)
+                op["state_to"] = list(got)
+                for k in keys[keys.index("call") + 1:]:
+                    op[k] = op.pop(k)
         return ops
 
     def _candidates(self, site):
@@ -1063,6 +1258,7 @@ class JavaDiscovery:
                                "label": x.get("label") if isinstance(x.get("label"), str) and x["label"]
                                and "#{" not in x["label"] else None,
                                "type": self._field_type(self._type_of(bid)) if bid else "text", "input": True,
+                               **({"state_to": self._kept_fields[bid]} if bid in self._kept_fields else {}),
                                "section": None, "model_ids": [part] + ([bid] if bid else []), "evidence": _ev(xev)},
                               rules)
                 to = f.get("to")
@@ -1267,9 +1463,16 @@ class JavaDiscovery:
         `self.targets` {(page, n): unit} names for it (judgment); a page a front controller forwards to shows what
         that branch ran, `self.shows` {page: [operation identities]} (judgment). Run again, it replaces what it
         drafted (forms, page entries of left_out, messages, its questions) and adds no question twice."""
+        if self.page_state is None:
+            # run again on its own (judgment's replay): the values pages type for later operations, from the model
+            self.page_state, self.questions = {}, []
+            self._operations(self._page_starts())
         self.questions = docs["decisions.json"]["questions"]
         self.questions[:] = [q for q in self.questions if not self._form_pass_question(q)]
         R, S = docs["resources.json"], docs["screens.json"]
+        used = {prm["from"][len("state."):] for r in R["resources"] for o in r["operations"] if "call" in o
+                for prm in o["call"]["params"] if isinstance(prm.get("from"), str) and prm["from"].startswith("state.")}
+        self._kept_fields = {fid: name for fid, name in self.page_state.items() if name in used}
         refs = {}
         for r in R["resources"]:
             for o in r["operations"]:
@@ -1584,6 +1787,7 @@ class JavaDiscovery:
     def run(self):
         starts = self._page_starts()
         self._http_questions(starts)
+        self.page_state = {}
         resources = self._resources(self._operations(starts))
         entities, relations = self._entities()
         for i, r in enumerate(resources):
@@ -1605,7 +1809,9 @@ class JavaDiscovery:
                              f"/resources/{i}/operations/{j}/call/params/{k}/from",
                              f"The parameter {pname} of {o['call']['routine']} {why}: where does its value come "
                              f"from (request.<name>, state.<name>, server.<routine id> or literal:<value>)?"
-                             + (f" Proposed: {proposal} (a plain value the page could send)." if proposal else ""),
+                             + (f" Proposed: {proposal}" + (" (a plain value the page could send)."
+                                                            if proposal.startswith("request.") else ".")
+                                if proposal else ""),
                              proposal, o["model_ids"], o["evidence"])
         for i, j, table, column in relations:
             d = entities[i]["decisions"][j]
