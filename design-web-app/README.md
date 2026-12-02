@@ -28,8 +28,9 @@ For a Java model (`discover.py` prints `SOURCE: java`), `--project` is not given
 model alone.
 
 The approved `design/` is the input of [`build-web-backend`](../build-web-backend/README.md) and
-[`build-web-client`](../build-web-client/README.md) (both refuse a Java design, exit 2 `design: page variant (Java
-source) not supported yet`, until they read the page variant).
+[`build-web-client`](../build-web-client/README.md) (on a Java design both build nothing yet and print `SKIPPED: page
+variant (Java source) not supported yet (P4)` / `(P5)` with exit 0, so a workflow node passes its input on, until they
+read the page variant).
 
 ## Tests
 
