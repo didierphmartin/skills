@@ -1030,8 +1030,9 @@ def main(argv=None):
             print(f"NEED_SETTINGS: --{flag}")
             return 2
     if page_variant(Path(a.design)):
-        print("design: page variant (Java source) not supported yet")
-        return 2
+        # Nothing to build yet for a Java design: the node passes its input on (a passthrough), it does not fail.
+        print("SKIPPED: page variant (Java source) not supported yet (P5)")
+        return 0
     design, out = Path(a.design), Path(a.out)
     try:
         docs = read_design(design)

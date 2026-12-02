@@ -585,8 +585,9 @@ def main(argv=None):
             print(f"NEED_SETTINGS: --{flag}")
             return 2
     if page_variant(Path(a.design)):
-        print("design: page variant (Java source) not supported yet")
-        return 2
+        # Nothing to build yet for a Java design: the node passes its input on (a passthrough), it does not fail.
+        print("SKIPPED: page variant (Java source) not supported yet (P4)")
+        return 0
     if a.lang != "python":
         print(f"lang: {a.lang!r}: only python is generated (the Java backend comes later from the same documents)")
         return 2

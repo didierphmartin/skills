@@ -22,6 +22,6 @@ def test_page_variant_refused(variant, tmp_path, capsys):
     (design / name).write_text(json.dumps(doc))
     capsys.readouterr()
     code = build.main(["--design", str(design), "--project", str(tmp_path / "nowhere"), "--out", str(tmp_path / "o")])
-    assert code == 2
-    assert capsys.readouterr().out.splitlines() == ["design: page variant (Java source) not supported yet"]
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == ["SKIPPED: page variant (Java source) not supported yet (P4)"]
     assert not (tmp_path / "o").exists()
