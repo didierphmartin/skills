@@ -129,9 +129,13 @@ GENERIC_FORBIDDEN = [
     "PlantTemplate", "ShoppingBean", "websphere-cafe", "CafeRepository", "CafeResource", "inputPrice",
     "Plants by WebSphere", "Coffee", "Inventory", "ShoppingCart", "TradeConfig", "orderProcessingMode", "holdings",
     "trade_app",
+    # the unseen application of the Java round (Eclipse Cargo Tracker): never seen during development
+    "BookingServiceFacade", "BookingService", "HandlingEvent", "HandlingReport", "UnLocode", "unlocode", "Voyage",
+    "voyage", "Itinerary", "itinerary", "RouteSpecification", "EventLogger", "eventLogger", "event-logger",
+    "booking-flow", "pathfinder", "GraphTraversal", "TrackingId", "mapFrame", "listCargo", "cargoDetails",
 ]
 # matched in any case
-GENERIC_FORBIDDEN_ANY_CASE = ["coffee"]
+GENERIC_FORBIDDEN_ANY_CASE = ["coffee", "cargo"]
 
 
 def test_nothing_application_specific_outside_the_tests():

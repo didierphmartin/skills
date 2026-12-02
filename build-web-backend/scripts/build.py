@@ -80,6 +80,19 @@ def document_hash(doc):
 
 # ---------------------------------------------------------------- reading and checking the design
 
+def page_variant(folder):
+    """True when the design is design-web-app's page variant (a Java source): a form with `layout: page` or an
+    operation with `call`. A document that cannot be read is not judged here (read_design reports it)."""
+    try:
+        S = json.loads((folder / "screens.json").read_text(encoding="utf-8"))
+        R = json.loads((folder / "resources.json").read_text(encoding="utf-8"))
+        forms = S.get("forms") or []
+        ops = [o for r in R.get("resources") or [] for o in r.get("operations") or []]
+        return any(f.get("layout") == "page" for f in forms) or any("call" in o for o in ops)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
 def read_design(folder):
     """The documents, decisions and API document of `folder`; InputError when one cannot be read."""
     docs = {}
@@ -571,6 +584,9 @@ def main(argv=None):
         if not getattr(a, flag):
             print(f"NEED_SETTINGS: --{flag}")
             return 2
+    if page_variant(Path(a.design)):
+        print("design: page variant (Java source) not supported yet")
+        return 2
     if a.lang != "python":
         print(f"lang: {a.lang!r}: only python is generated (the Java backend comes later from the same documents)")
         return 2

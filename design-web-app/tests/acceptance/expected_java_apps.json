@@ -1,0 +1,239 @@
+{
+ "_why": "Counts of one approved run per application (discover.py, the reference answers of tests/fixtures/answers/<app>/, decide.py with tests/fixtures/java/rules.json, close, approve.py), as test_java_apps.py::counts takes them. Each number is explained from the application's source (sample.daytrader7 643d04c, sample.plantsbywebsphere bf5f18b, websphere-cafe 5171b4d). Reviewed 2026-12-01.",
+ "dt7": {
+  "forms": {
+   "value": 14,
+   "why": "39 pages (JSP + XHTML) less 10 left out leave 29 pages; the 7 JSP/Img.jsp/XHTML triples (account, order, portfolio, quote, register, tradehome, welcome) and config.jsp+config.xhtml are one form each (8 forms for 23 pages), the other 6 pages (configure, docs/tradeFAQ, index, marketSummary.xhtml, runStats.jsp, web_prmtv) one form each"
+  },
+  "merged_forms": {
+   "value": 8,
+   "why": "the 7 functional triples (X.jsp, XImg.jsp: the same servlet actions; X.xhtml: the same TradeAction methods through the JSF beans) and config.jsp + config.xhtml (TradeConfigServlet and TradeConfigJSF set the same configuration)"
+  },
+  "left_out_pages": {
+   "value": 10,
+   "why": "displayQuote.jsp and marketSummary.jsp are only jsp:include'd by other pages (templates); PingCDIJSF.xhtml, PingJsf.xhtml, PingJsp.jsp, PingJspEL.jsp, PingServlet2Jsp.jsp, error.jsp, quoteDataPrimitive.jsp, sample.jsp call no service method and have no input field"
+  },
+  "admin_forms": {
+   "value": 3,
+   "why": "config (TradeConfig settings), configure (resetTrade, buildDB, checkDBProductName: rebuild data / read the schema) and run_stats (runStats.jsp shows and resets the trade statistics): their operations change configuration or rebuild data"
+  },
+  "operations": {
+   "value": 22,
+   "why": "one per service method a page reaches: 13 TradeAction methods (login, register, getAccountData, logout, getAccountProfileData, updateAccountProfile, getHoldings, buy, sell, getClosedOrders, getQuote, resetTrade, getOrders) and 9 called by the configuration and web-primitive pages (TradeSLSBBean#pingTwoPhase, TradeDirect updateQuotePriceVolumeInt / checkDBProductName / getConnPublic, TradeSLSBLocal#investmentReturn, PingCDIBean hello / getBeanMangerViaCDICurrent / getBeanMangerViaJNDI, PingEJBIFace#getMsg)"
+  },
+  "endpoints_kept": {
+   "value": 0,
+   "why": "DayTrader 7 has no JAX-RS resource (no @Path class): no operation keeps an existing endpoint"
+  },
+  "entities": {
+   "value": 5,
+   "why": "five @Entity classes in daytrader-ee7-ejb entities/: AccountDataBean, AccountProfileDataBean, HoldingDataBean, OrderDataBean, QuoteDataBean"
+  },
+  "rules_by_origin": {
+   "page": {
+    "value": 58,
+    "why": "the page checks of the pages kept in forms: 26 required=\"true\", 18 f:validateLength, 14 maxlength (counted per page: twins repeat them); the 8 @NotNull of the entities are on fields no page binds"
+   },
+   "program": {
+    "value": 11,
+    "why": "the checks in the action code before the service call (the reference answers): TradeAppJSF 3 (register(): passwd required, password/confirm compare; updateProfile(): password/cpassword compare, line 133) and TradeServletAction 8 (doRegister: password required, cpassword compare; doAccountUpdate: password, fullname, address, creditcard, email required, cpassword compare): 4 on the register form, 7 on account"
+   }
+  },
+  "questions_by_prefix": {
+   "admin_": {
+    "value": 3,
+    "why": "one per form proposed admin before merging: config_2 (config.xhtml, then merged into config), configure, run_stats"
+   },
+   "application_name": {
+    "value": 1,
+    "why": "always one"
+   },
+   "bean_": {
+    "value": 3,
+    "why": "three JSPs print a request attribute whose class the model does not state (marketSummary.jsp results, PingServlet2Jsp.jsp ab, sample.jsp now): no rule settles it (Z), flagged"
+   },
+   "kind_": {
+    "value": 22,
+    "why": "one per operation"
+   },
+   "left_out_": {
+    "value": 8,
+    "why": "one per page left out for reaching nothing (the 2 templates are left out without a question)"
+   },
+   "merge_": {
+    "value": 15,
+    "why": "7 discovery merges of X.jsp with XImg.jsp (same servlet form), then 8 merges, after the servlet bundle maps its actions, of each JSP form with the XHTML page calling the same operations (the 7 triples and config)"
+   },
+   "name_form_": {
+    "value": 22,
+    "why": "one per draft form: 14 forms plus the 8 XHTML drafts merged into a JSP form"
+   },
+   "name_resource_": {
+    "value": 10,
+    "why": "one per resource: accounts, account_profiles, holdings, orders, quotes (by the entity they return or take) and trade_action, trade_direct, trade_slsb_local, ping_cdi_bean, ping_ejbi_face (by service class: no entity)"
+   },
+   "param_": {
+    "value": 5,
+    "why": "parameters the web class computes instead of the request: pingTwoPhase(symbol), updateQuotePriceVolumeInt(symbol, changeFactor), investmentReturn(investment, netValue) on the web-primitive pages"
+   },
+   "relation_": {
+    "value": 9,
+    "why": "the @ManyToOne/@OneToOne/@OneToMany of the entities: AccountDataBean 3, OrderDataBean 3, HoldingDataBean 2, AccountProfileDataBean 1"
+   },
+   "rule_": {
+    "value": 4,
+    "why": "the password-confirmation compare is judged on register and account, once from the JSF bean and once from the servlet (register, register_2, account, account_2)"
+   }
+  },
+  "flagged": {
+   "value": [
+    "bean_marketsummary_jsp_results",
+    "bean_pingservlet2jsp_jsp_ab",
+    "bean_sample_jsp_now"
+   ],
+   "why": "the bean_ questions: no standing rule answers them (Z)"
+  }
+ },
+ "pbw": {
+  "forms": {
+   "value": 12,
+   "why": "16 pages less 3 left out leave 13; account.xhtml and register.xhtml are one form, the other 11 pages one form each"
+  },
+  "merged_forms": {
+   "value": 1,
+   "why": "account.xhtml and register.xhtml call the same AccountBean actions (create / update the customer)"
+  },
+  "left_out_pages": {
+   "value": 3,
+   "why": "WEB-INF/PlantTemplate.xhtml is the ui:composition template of the other pages; error.jsp and viewExpired.xhtml call nothing and have no input field"
+  },
+  "admin_forms": {
+   "value": 1,
+   "why": "help.xhtml (HelpBean): its operations are ResetDBBean#resetDB and Populate#doPopulate, which rebuild the data"
+  },
+  "operations": {
+   "value": 24,
+   "why": "one per service method a page reaches: BackOrderMgr 6, CustomerMgr 4, MailerBean 1, ShoppingCartBean 6 (getItems, addItem, createOrder, getSubtotalCost, removeAllItems, removeZeroQuantityItems), CatalogMgr 3, SuppliersBean 2, ResetDBBean 1, Populate 1"
+  },
+  "endpoints_kept": {
+   "value": 0,
+   "why": "Plants by WebSphere has no JAX-RS resource (no @Path class)"
+  },
+  "entities": {
+   "value": 6,
+   "why": "six @Entity classes in pbw/jpa: BackOrder, Customer, Inventory, Order, OrderItem, Supplier"
+  },
+  "rules_by_origin": {
+   "page": {
+    "value": 92,
+    "why": "page attributes: 26 required=\"true\" and 22 maxlength on the XHTML pages, 8 maxlength on the JSPs (56); Bean Validation on the bound Customer / OrderInfo properties, applied on each page binding them: 23 @NotNull (required), 11 @Pattern, 2 @Size (36)"
+   }
+  },
+  "questions_by_prefix": {
+   "admin_": {
+    "value": 1,
+    "why": "help"
+   },
+   "application_name": {
+    "value": 1,
+    "why": "always one"
+   },
+   "endpoint_": {
+    "value": 5,
+    "why": "backorderadmin.jsp posts 4 forms and supplierconfig.jsp 1 to /PlantsByWebSphere/servlet/AdminServlet: served as /servlet/AdminServlet once the context root is dropped, a question each"
+   },
+   "kind_": {
+    "value": 24,
+    "why": "one per operation"
+   },
+   "left_out_": {
+    "value": 2,
+    "why": "error.jsp and viewExpired.xhtml (the template has no question)"
+   },
+   "merge_": {
+    "value": 1,
+    "why": "account.xhtml with register.xhtml"
+   },
+   "name_form_": {
+    "value": 12,
+    "why": "one per draft form: the merge is made by discovery, before the form names are asked"
+   },
+   "name_resource_": {
+    "value": 8,
+    "why": "back_orders, customers, inventories, orders, suppliers (by entity) and reset_db_bean, shopping_cart_bean, populate (by service class)"
+   },
+   "param_": {
+    "value": 17,
+    "why": "AdminServlet's operations read their values from request parameters it parses (backorder id, quantity, the 8 supplier fields, inventory id and quantity): 17 parameters with a proposal"
+   },
+   "relation_": {
+    "value": 4,
+    "why": "BackOrder 1, Order 1, OrderItem 2 (@ManyToOne / @OneToOne)"
+   }
+  },
+  "flagged": {
+   "value": [],
+   "why": "every question has a standing rule that answers it"
+  }
+ },
+ "cafe": {
+  "forms": {
+   "value": 1,
+   "why": "index.xhtml, the coffee list with add and delete"
+  },
+  "merged_forms": {
+   "value": 0,
+   "why": "one page"
+  },
+  "left_out_pages": {
+   "value": 1,
+   "why": "resources/components/inputPrice.xhtml is a composite component used by index.xhtml"
+  },
+  "admin_forms": {
+   "value": 0,
+   "why": "the page only lists, adds and deletes coffees"
+  },
+  "operations": {
+   "value": 4,
+   "why": "the four methods of CafeResource (@Path(\"coffees\")): getAllCoffees, createCoffee, getCoffeeById, deleteCoffee, each already a REST operation"
+  },
+  "endpoints_kept": {
+   "value": 4,
+   "why": "all four are JAX-RS resource methods: they keep their method and path"
+  },
+  "entities": {
+   "value": 1,
+   "why": "Coffee (@Entity)"
+  },
+  "rules_by_origin": {
+   "page": {
+    "value": 1,
+    "why": "Cafe.name is @NotNull and bound by h:inputText #{cafe.name}; price is bound through the composite component's attribute, so no page field binds it"
+   }
+  },
+  "questions_by_prefix": {
+   "application_name": {
+    "value": 1,
+    "why": "always one"
+   },
+   "kind_": {
+    "value": 4,
+    "why": "one per operation"
+   },
+   "name_resource_": {
+    "value": 1,
+    "why": "coffees"
+   },
+   "param_": {
+    "value": 1,
+    "why": "createCoffee's @Context UriInfo: a container value, no source to propose"
+   }
+  },
+  "flagged": {
+   "value": [
+    "param_create_coffee_uri_info"
+   ],
+   "why": "J3: a param_ question without a proposal is not answered"
+  }
+ }
+}

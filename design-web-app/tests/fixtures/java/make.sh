@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the three Java model fixtures (codemap export_model, without model.html).
+# Regenerates the Java model fixtures (codemap export_model, without model.html).
+# Usage: ./make.sh [daytrader7|pbw|cafe|cargotracker ...]   (no argument: all of them)
 # Each export is written to a fresh temp folder, then replaces the fixture folder.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -7,6 +8,7 @@ CODEMAP_DIR="${CODEMAP_DIR:-/Applications/XAMPP/xamppfiles/htdocs/codemap-java}"
 DAYTRADER7_DIR="${DAYTRADER7_DIR:-$HOME/Documents/sample.daytrader7}"
 PBW7_DIR="${PBW7_DIR:-$HOME/Documents/sample.plantsbywebsphere}"
 CAFE_DIR="${CAFE_DIR:-$HOME/Documents/websphere-cafe}"
+CARGO_DIR="${CARGO_DIR:-$HOME/Documents/sample.cargotracker}"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -32,7 +34,14 @@ PY
   mv "$out" "$HERE/$name/model"
 }
 
-export_one daytrader7 "$DAYTRADER7_DIR"
-export_one pbw "$PBW7_DIR"
-export_one cafe "$CAFE_DIR"
+[ $# -eq 0 ] && set -- daytrader7 pbw cafe cargotracker
+for name in "$@"; do
+  case "$name" in
+    daytrader7) export_one daytrader7 "$DAYTRADER7_DIR" ;;
+    pbw) export_one pbw "$PBW7_DIR" ;;
+    cafe) export_one cafe "$CAFE_DIR" ;;
+    cargotracker) export_one cargotracker "$CARGO_DIR" ;;
+    *) echo "unknown fixture: $name" >&2; exit 2 ;;
+  esac
+done
 echo "done"

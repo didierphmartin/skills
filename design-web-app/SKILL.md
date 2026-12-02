@@ -37,7 +37,7 @@ context-references: references/documents.md, references/answer.md
 | setting | flag | when missing |
 |---|---|---|
 | the model: a codemap export folder | `--model <dir>` | `NEED_SETTINGS`: ask once (chat) / stop and say so (workflow) |
-| the converted project's package folder (convert-to-python output: `src/<package>/`, holding `handlers.py` and `screen_layouts.py`) | `--project <dir>` | `NEED_SETTINGS` |
+| the converted project's package folder (convert-to-python output: `src/<package>/`, holding `handlers.py` and `screen_layouts.py`); not read for a Java model (the design comes from the model) | `--project <dir>` | `NEED_SETTINGS` (COBOL only) |
 | the converted batch project's package folder (convert-to-python's batch output: `src/<package>/`, holding `batch.py` and its `PROGRAMS`), when a program submits jobs | `--batch-project <dir>` (discover.py) | every program step of a submitted job is drafted refused, with a question |
 | the design folder (the output project's `design/`) | `--design <dir>` | `NEED_SETTINGS` |
 | the folder holds discovery's drafts (`design/draft/`, before judgment and approval) | `--draft` | final documents |
@@ -52,6 +52,10 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
    (add `"--batch-project", "<dir>"` when the application has a converted batch project)
    - Writes `<design>/draft/{resources,entities,screens,auth}.json` and `<design>/decisions.json` (every question
      with its proposal, `approved: false`), then checks the drafts as `validate.py --draft` does.
+   - The first line is `SOURCE: cobol` or `SOURCE: java`: the source is read from the model (COBOL programs or
+     Java classes; a model holding both exits 2 `model: mixed sources (cobol and java) are not supported`). For a
+     Java model the bundles are web classes, the forms carry `layout: page` and the operations a `call` of the
+     service method (`references/documents.md`, `references/answer.md`, the Java sections).
    - Exit 0: `DISCOVERED: <n> resources, <n> operations, <n> forms, login <program or none>, <n> questions` and
      `VALID: 5 documents (draft)`. Say what was found, then judge (step 2).
    - Exit 1: `decisions.json: already holds answers ...` or `judgment: ... answers are placed` (move them away,
@@ -95,6 +99,10 @@ Every call: `run_skill_script` with `dir_name: "design-web-app"`, the script, an
      questions are open; they answer them in `decisions.json` (`answer`: `true` accepts the proposal, otherwise a
      value shaped like it, see `references/documents.md`, "Approval") and set `approved: true`. Never answer for
      them (rule 6). Exit 2 `model: ...` / `project: ...` / `design: ...`: say which input and stop.
+   - In a workflow that runs unattended (wf 9's node 3), the node's prompt answers the questions instead of the
+     person, one `scripts/decide.py answer` per question its standing rules settle, then `scripts/decide.py close`
+     (the others keep their proposal and are flagged). The rule set follows the `SOURCE:` line: the COBOL set, or
+     the Java set (`tests/fixtures/java/rules.json`, which the workflow's policy copies).
 5. **Approve** (only after the person set `approved: true`).
    `{"script": "scripts/approve.py", "argv": ["--model", "<dir>", "--design", "<dir>", "--project", "<dir>"]}`
      (`--project` is read only when an answer chooses another program as the login form)

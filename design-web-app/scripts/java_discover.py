@@ -77,7 +77,7 @@ _COMPOSITE_PATH = re.compile(r"(^|/)resources/[^/]+/[^/]+$")
 
 
 def snake(text):
-    """A name from a Java identifier: `getOrdersByStatus` -> get_orders_by_status, `userID` -> user_id."""
+    """A name from a Java identifier: `getOrdersByStatus` -> get_orders_by_status, `widgetID` -> widget_id."""
     return name_of(re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", text))
 
 
@@ -310,7 +310,7 @@ def split_concat(expr):
 
 def message_text(arg):
     """The text a message argument writes: its string literals as written, every other part a `{name}` (the last
-    name the part reads, `{account_id}` for `data.getAccountID()`); None when no literal holds a letter."""
+    name the part reads, `{widget_count}` for `data.getWidgetCount()`); None when no literal holds a letter."""
     out, literal = "", False
     for part in split_concat(arg):
         if _STRING.fullmatch(part):
