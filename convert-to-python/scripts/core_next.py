@@ -8,6 +8,7 @@ items listed), ALREADY_DONE, BUDGET_REACHED. Reported items count as resolved. I
 first. Exit 0 · 1 refused · 2 unreadable.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -19,7 +20,9 @@ from core_place import needs_equivalence
 def emit(mode, data, summary=None):
     if mode == "chat" and summary:
         print(summary)
-    print(json.dumps(data, ensure_ascii=False, indent=1))
+    # a workflow node's model reads it as a tool result: no indentation (it is input tokens); chat shows it indented
+    print(json.dumps(data, ensure_ascii=False, separators=(",", ":")) if mode == "workflow"
+          else json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def answer_template(T, model, st, item, tgt, obls):
@@ -80,6 +83,28 @@ def generated_for(T, model, item, gen, tgt, ctx):
         if c.get("id") in blockers:
             want.add(ctx.blocker_fqn(c["id"]))
     return {fq: g for fq, g in gen.items() if fq in want}
+
+
+_DESC = re.compile(r" (\([^()]*\))( \[[^\]]*\])?$")
+
+
+def compact_generated(gen, T, repeat=10):
+    """The bundle's generated classes as the model reads them: each api compacted by the target (T.compact_api, when
+    it has one), and a description repeated in `repeat` lines or more across them written once: its lines carry a mark
+    (†1, †2, ...) and the notes ({mark: text}) give it. The generated records themselves are not changed."""
+    fold = getattr(T, "compact_api", None)
+    out = {fq: dict(g, api=fold(g.get("api") or []) if fold else list(g.get("api") or [])) for fq, g in gen.items()}
+    seen = {}
+    for g in out.values():
+        for a in g["api"]:
+            if m := _DESC.search(a):
+                seen[m[1]] = seen.get(m[1], 0) + 1
+    ranked = sorted(seen.items(), key=lambda kv: -kv[1])
+    marks = {d: f"†{i}" for i, (d, n) in enumerate(ranked, 1) if n >= repeat}
+    for g in out.values():
+        g["api"] = [_DESC.sub(lambda m: f" {marks[m[1]]}{m[2] or ''}", a) if (m := _DESC.search(a)) and m[1] in marks
+                    else a for a in g["api"]]
+    return out, {mark: d[1:-1] for d, mark in marks.items()}
 
 
 def test_units(model, item):
@@ -155,13 +180,19 @@ def make_bundle(T, model, st, repo, item, steps=None) -> dict:
     obls = obligations(model, item, common.bindings(repo, model, T, before), st.get("start"), T)
     kinds = item.get("context", {}).get("plugin_kinds", [])
     guides = {lk: model.guide_for(lk) for lk in kinds}
-    bundle = {"status": "ITEM", "step": steps[item["id"]], "steps": len(model.order["steps"]),
+    generated, notes = compact_generated(generated_for(T, model, item, gen, tgt, ctx), T)
+    bundle = {"status": "ITEM",
+              "then": "answer this item, place it, then call next.py again: only ALL_DONE, WAITING or BUDGET_REACHED "
+                      "from next.py end the loop; there is no other budget, time or size limit to stop for",
+              "step": steps[item["id"]], "steps": len(model.order["steps"]),
               "item": item, "target": tgt, "guides": guides, "guide_general": model.guides_general(kinds),
               "signatures": signatures(model, item, done, gen, tgt, ctx),
-              "generated": generated_for(T, model, item, gen, tgt, ctx),
+              "generated": generated,
               "support": T.support_api(st["package"]), "tests": test_units(model, item),
               "obligations": obls, "contract": T.CONTRACT,
               "answer_template": answer_template(T, model, st, item, tgt, obls), **item_notes(model, item)}
+    if notes or getattr(T, "API_LEGEND", None):
+        bundle["generated_notes"] = {**({"how to read": T.API_LEGEND} if getattr(T, "API_LEGEND", None) else {}), **notes}
     runtime = T.runtime_info(st["package"], model)
     if runtime:
         bundle["runtime"] = runtime
@@ -247,6 +278,8 @@ def main(T, argv=None):
     for iid in chosen:
         item = model.items[iid]
         bundle = make_bundle(T, model, st, repo, item, steps)
+        if a.item:  # the caller drives the loop: no "call next.py again" (the hash still covers it, as plan.py compares)
+            bundle.pop("then", None)
         cost = common.tokens(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")))
         used = common.used_tokens(repo)
         if budget and used + cost > budget:

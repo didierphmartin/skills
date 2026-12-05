@@ -365,6 +365,19 @@ def node_output(T, repo: Path, summary_line: str, report):
     (out / "_summary.txt").write_text(summary_line + "\n", encoding="utf-8")
 
 
+def handed_out(log, repo):
+    """The item of this run's last next.py ITEM, when it is neither placed nor reported (None otherwise)."""
+    last = None
+    if log.jsonl.exists():
+        for line in log.jsonl.read_text(encoding="utf-8").splitlines():
+            rec = json.loads(line) if line.strip() else {}
+            if rec.get("kind") == "next":
+                last = rec
+    item = last and last.get("status") == "ITEM" and last.get("item")
+    resolved = set(common.done_items(repo)) | set(common.reported_items(repo))
+    return item if item and item not in resolved else None
+
+
 def main(T, argv=None):
     ap = common.base_args("Equivalence tests, Git branches and build")
     ap.add_argument("--repo", required=True)
@@ -380,6 +393,13 @@ def main(T, argv=None):
         fail(EXIT_CHECKS, f"REFUSED: {e}")
     repo = Path(a.repo)
     log = common.Log(repo, st["run_id"], a.mode)
+    if a.mode == "workflow":
+        open_item = handed_out(log, repo)
+        if open_item:
+            fail(EXIT_CHECKS, f"NOT_FINISHED: next.py handed out {open_item}, which is neither placed nor reported: "
+                              "answer it and place it, then call next.py again (or give it up with "
+                              f"place.py --report {open_item} --why <text>); call finish.py only after next.py "
+                              "says ALL_DONE, WAITING or BUDGET_REACHED")
     done = common.done_items(repo)
     pending = [i for i in model.ordered_items() if i not in done]
     eq = equivalence(T, model, st, repo, done)

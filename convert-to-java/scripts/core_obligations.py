@@ -295,15 +295,15 @@ def obligations(model, item, bindings, start=None, T=None):
             text = (c.get("signature") or {}).get("text") or c.get("expr")
             as_written = f" (the whole call: `{text}`; take its arguments from there)" if text else ""
             if c.get("platform"):
-                names = [x.split(":", 1)[1] for x in c.get("candidates") or [] if x.startswith("platform:")]
-                what = "; ".join(f"{n}: {platform[n]}" for n in names if platform.get(n))
-                done = bool(names) and all(n in runtime["routines"] for n in names)
-                tail = (f". The runtime implements it: call the runtime's {' or '.join(names)}, never a stub, and "
+                pnames = [x.split(":", 1)[1] for x in c.get("candidates") or [] if x.startswith("platform:")]
+                what = "; ".join(f"{n}: {platform[n]}" for n in pnames if platform.get(n))
+                done = bool(pnames) and all(n in runtime["routines"] for n in pnames)
+                tail = (f". The runtime implements it: call the runtime's {' or '.join(pnames)}, never a stub, and "
                         f"never write its behavior again" if done else
                         f". The converted runtime does not provide it yet: put this obligation in `reported`, leave "
                         f"a call that fails loudly, and never write its behavior")
                 _ob(out, "platform-call", rid, line,
-                    f"{r['name']} line {line}: calls the platform routine {' or '.join(names) or tgt}{as_written}, "
+                    f"{r['name']} line {line}: calls the platform routine {' or '.join(pnames) or tgt}{as_written}, "
                     f"a run-time routine of the source platform, not a blocker"
                     f"{' (' + what + ')' if what else ''}{tail}", c.get("evidence", ev), test_required=False)
                 continue

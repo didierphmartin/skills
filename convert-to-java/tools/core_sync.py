@@ -1,6 +1,6 @@
-"""core_sync.py — copy this skill's core_*.py files to every sibling convert-to-*/scripts/ (a developer tool).
+"""tools/core_sync.py — copy this skill's core_*.py files to every sibling convert-to-*/scripts/ (a developer tool).
 
-  core_sync.py [--check]   (run it with the interpreter that runs the tests)
+  python tools/core_sync.py [--check]   (run it with the interpreter that runs the tests)
 
 The core is identical in every converter skill (test_core_in_sync.py fails otherwise): edit it in one skill, run
 this script from that skill, and run every skill's tests. The runtime test vectors (runtimes/<language>/vectors/)
@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent / "scripts"  # the skill's scripts (this tool is in tools/)
 
 
 def siblings():

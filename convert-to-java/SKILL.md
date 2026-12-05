@@ -119,6 +119,7 @@ Every call: `run_skill_script` with `dir_name: "convert-to-java"`, the script, a
 | `BUDGET_REACHED` | the next bundle would pass `--budget` | `finish.py`, say how far it got |
 | `INVALID` (1) | the answer broke the contract | fix every listed line, rerun (max 2) |
 | `ALREADY_DONE` (1) | that item was placed | `next.py` |
+| `NOT_FINISHED` (1, finish, workflow) | the last item from `next.py` is not placed | place it (or `place.py --report`), then `next.py` |
 | exit 2 | a file or argv unreadable | resend the exact call once, then report |
 
 ## Common mistakes

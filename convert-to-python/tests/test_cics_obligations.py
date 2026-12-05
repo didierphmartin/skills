@@ -401,3 +401,13 @@ def test_overlay_of_a_record_type_shares_the_bytes(tmp_path):
     pkg = common.load_state(repo)[0]["package"]
     src = (repo / "src" / pkg / "app" / "coact00c_storage.py").read_text()
     assert "return Actao(self._actai.area().slice(0, Actao.LENGTH))" in src
+
+
+def test_a_platform_call_before_a_routine_with_commands_keeps_the_command_obligations():
+    """A routine calling a platform routine (e.g. CEEDAYS) before another routine with commands: the platform call's
+    names must not replace the unit's command names (next.py crashed: list indices must be integers)."""
+    m = model()
+    first = m.units[UNIT]["routines"][0]
+    first["calls"].append({"target": "platform:CEEDAYS", "platform": True, "candidates": ["platform:CEEDAYS"],
+                           "dispatch": "static", "how": "parsed", "line": 19, "evidence": []})
+    assert f"cics:{UNIT}#9999-ABEND:74" in obls(m)

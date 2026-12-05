@@ -414,6 +414,64 @@ def cics_value(entry: dict) -> str | None:
     return None
 
 
+# --------------------------------------------------------------------------- compact generated APIs (bundles)
+
+API_LEGEND = ("The generated classes' api lists are compact. A field line `<f>: <type> [<source name>, length <n>]` also "
+              "has display_<f>(), <f>_area() and initialize_<f>(replacing=None) (python-target.md), and the "
+              "constant <F>_LENGTH = <n> when a length is shown. `<Class>: record class [standard record methods]` "
+              "stands for <Class>(field=value, ...), <Class>(area), initialize(replacing=None), area(), to_bytes(), "
+              "from_bytes(b) and copy(). A mark †<n> stands for the text generated_notes gives it.")
+_PFX = r"(?:[A-Z][A-Za-z0-9_]*: )*"
+_FIELD = re.compile(rf"^(?P<p>{_PFX})(?P<f>[a-z_][a-z0-9_]*): (?P<rest>.+)$")
+_INIT = re.compile(rf"^(?P<p>{_PFX})initialize_(?P<f>[a-z_][a-z0-9_]*)\(replacing=None\) -> None \(INITIALIZE of (?P<n>[^()]+)\)$")
+_LENGTH = re.compile(rf"^(?P<p>{_PFX})(?P<F>[A-Z_][A-Z0-9_]*)_LENGTH = (?P<n>.+)$")
+_RECORD = re.compile(rf"^(?P<p>{_PFX})(?P<c>[A-Z][A-Za-z0-9_]*): (?P=c)\(field=value, \.\.\.\)")
+_RECORD_METHODS = ["{c}(field=value, ...) -> new bytes (X'00', then initial values), then those fields set",
+                   "{c}(area) -> a view over existing bytes",
+                   "initialize(replacing=None) -> None (INITIALIZE by IBM's rules; replacing: {{category: value}})",
+                   "area() -> Area", "to_bytes() -> bytes", "from_bytes(b) -> None", "copy() -> {c} (its own bytes)"]
+
+
+def compact_api(api: list) -> list:
+    """One generated class's api lines for a bundle, the methods every field and record class has folded away
+    (API_LEGEND says how to read the result): a field's display_<f>(), <f>_area() and initialize_<f>() lines go, its
+    source name and <F>_LENGTH join its line in [...]; a record class's seven standard methods become one line where
+    the first stood. A field folds only when both display_<f>() and <f>_area() are listed; any other line is kept."""
+    have = set(api)
+    inits, lengths = {}, {}
+    for a in api:
+        m = _INIT.match(a)
+        if m:
+            inits[(m["p"], m["f"])] = (a, m["n"])
+        m = _LENGTH.match(a)
+        if m:
+            lengths[(m["p"], m["F"])] = (a, m["n"])
+    drop, fold, at = set(), {}, {}
+    for a in api:
+        m = _FIELD.match(a)
+        if not m or m["rest"].startswith("Area"):
+            continue
+        p, f = m["p"], m["f"]
+        disp, area = f"{p}display_{f}() -> str", f"{p}{f}_area() -> Area (its bytes)"
+        if disp not in have or area not in have:
+            continue
+        drop |= {disp, area}
+        extra = []
+        for found, label in ((inits.get((p, f)), ""), (lengths.get((p, f.upper())), "length ")):
+            if found:
+                drop.add(found[0])
+                extra.append(label + found[1])
+        fold[a] = a + (" [" + ", ".join(extra) + "]" if extra else "")
+    for a in api:
+        m = _RECORD.match(a)
+        if m:
+            std = [f"{m['p']}{m['c']}: " + s.format(c=m["c"]) for s in _RECORD_METHODS]
+            if all(s in have for s in std):
+                drop |= set(std)
+                at[std[0]] = f"{m['p']}{m['c']}: record class [standard record methods]"
+    return [at[a] if a in at else fold.get(a, a) for a in api if a in at or a not in drop]
+
+
 # --------------------------------------------------------------------------- answers
 
 

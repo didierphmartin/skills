@@ -1,4 +1,4 @@
-"""Shared helpers of every convert-to-<target> skill (the core: identical in each; core_sync.py copies it).
+"""Shared helpers of every convert-to-<target> skill (the core: identical in each; tools/core_sync.py copies it).
 
 Standard library only: the scripts run in the browser (Pyodide) in the chat and as plain subprocesses in a
 workflow. Nothing here names a source language; what a source language means comes from the guides in the export.
