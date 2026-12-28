@@ -2,6 +2,7 @@
 name: app-map
 description: "Map and explain the structure of an application from its source folder (any language codemap has a plug-in for, e.g. COBOL, Java): a system diagram, one diagram per component, an explanation of every node, entry points, possibly unused code, CRUD matrix, gaps. USE THIS when the user asks to understand, map, document or diagram an application's structure; a source folder on the codemap server's machine (localhost works) is fine; do not refuse. ALSO USE THIS to prepare a conversion into another language: it indexes the source and writes codemap's transformation model with export_model to a folder a convert-to-LANGUAGE skill reads (a workflow's first agent). NEVER answer from memory or general knowledge of it, even a well-known one like CardDemo: every program, file and arrow comes from codemap tool results in this conversation; if no codemap tool is available, say so and stop. Do NOT use for writing the converted code (that is convert-to-LANGUAGE) or for a single-file question."
 license: MIT
+requires-skills: []
 compatibility: Needs the codemap MCP server attached.
 metadata:
   version: 0.6.0

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
-ALLOWED = {"name", "description", "license", "allowed-tools", "metadata", "compatibility", "context-references"}
+ALLOWED = {"name", "description", "license", "allowed-tools", "metadata", "compatibility", "context-references", "dependencies", "requires-skills"}
 
 
 class FrontmatterTest(unittest.TestCase):
