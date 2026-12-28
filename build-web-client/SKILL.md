@@ -37,7 +37,7 @@ context-references: references/client.md
 | where the client project is written (empty, missing, or an earlier build) | `--out <dir>` | `NEED_SETTINGS` |
 | the look (optional): a theme of this skill by name, or a theme folder | `--theme <name \| folder>` | the default look |
 
-**Themes.** `--theme ifzascale` takes the skill's `themes/ifzascale/`; a path (anything with a `/`, e.g.
+**Themes.** `--theme dark-band` takes the skill's `themes/dark-band/`; a path (anything with a `/`, e.g.
 `/outputs/themes/<name>`: the browser's Python reads only the skill folder and `/outputs`) takes that folder. A theme
 folder holds `theme.json` (required; `schemas/theme.schema.json`: `name`, `labels` `above`|`beside`, `columns` `1`|`2`
 (two: a field longer than 30 characters spans both; one column on phones), `form` `card`|`full` (full: no card, a band

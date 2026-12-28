@@ -217,3 +217,31 @@ def test_form_and_button_rules():
     assert "import './styles/theme.css';" in (TEMPLATE / "src" / "main.tsx").read_text()
     assert (TEMPLATE / "src" / "styles" / "theme.css").read_text() == ""
     assert "dataset.logo" in (TEMPLATE / "src" / "components" / "Layout.tsx").read_text()
+
+
+# --------------------------------------------------------------------------- the dark-band theme
+
+
+def test_the_dark_band_theme(tmp_path, capsys):
+    """Dark band, Figtree, underline fields, two columns, a teal outline pill button (the Spec's values)."""
+    theme = SKILL / "themes" / "dark-band"
+    out = tmp_path / "client"
+    code, lines = run(["--design", str(DESIGNS["carddemo"]), "--out", str(out), "--theme", "dark-band"], capsys)
+    assert code == 0, lines
+    t = json.loads((theme / "theme.json").read_text())
+    assert t == {"name": "dark-band", "labels": "above", "columns": 2, "form": "full", "button": "pill",
+                 "fonts": ["https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"]}
+    html = (out / "index.html").read_text()
+    tag = re.search(r"<html[^>]*>", html).group(0)
+    for attr in ('data-labels="above"', 'data-columns="2"', 'data-form="full"', 'data-button="pill"'):
+        assert attr in tag
+    assert "family=Figtree" in html
+    css = (out / "src" / "styles" / "theme.css").read_text()
+    assert css == (theme / "theme.css").read_text()
+    for decl in ("--bg: #242524;", "--band: #000000;", "--text: #ffffff;", "--muted: rgba(207, 207, 207, 0.75);",
+                 "--accent: #27cbb9;", "--font: 'Figtree', sans-serif;", "--radius: 0;", "--field-border: 0;",
+                 "--field-border-bottom: 1px solid var(--text);", "--field-bg: transparent;",
+                 "--field-padding: 0 0 10px;", "--form-max: 490px;", "--button-radius: 40px;",
+                 "--button-height: 60px;", "--button-padding: 0 44px;", "font-size: 19px;", "font-weight: 600;"):
+        assert decl in css, decl
+    assert "color-scheme: dark;" in css       # one dark look, whatever the browser's scheme

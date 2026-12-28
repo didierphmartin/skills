@@ -1,0 +1,33 @@
+/* dark-band: a dark page, the form on a full-width black band, Figtree, underlined fields with small labels above,
+   two columns, a teal outlined pill button. Every colour is set here, so the look is the same in the browser's light
+   and dark schemes. */
+:root {
+  color-scheme: dark;
+  --bg: #242524;
+  --band: #000000;
+  --surface: #242524;
+  --text: #ffffff;
+  --muted: rgba(207, 207, 207, 0.75);
+  --line: rgba(255, 255, 255, 0.25);
+  --accent: #27cbb9;
+  --accent-text: #000000;
+  --ok-bg: #102a27;
+  --ok-line: #27cbb9;
+  --bad: #ff8a80;
+  --bad-bg: #3a1f1f;
+  --font: 'Figtree', sans-serif;
+  --font-heading: 'Figtree', sans-serif;
+  --radius: 0;
+  --field-border: 0;
+  --field-border-bottom: 1px solid var(--text);
+  --field-bg: transparent;
+  --field-padding: 0 0 10px;
+  --form-max: 490px;
+  --field-gap: 1.6rem 1.5rem;
+  --button-radius: 40px;
+  --button-height: 60px;
+  --button-padding: 0 44px;
+}
+html { font-size: 19px; }
+h1, h2, h3, legend { font-weight: 600; }
+::placeholder { color: var(--muted); }

@@ -1,0 +1,8 @@
+{
+  "name": "dark-band",
+  "labels": "above",
+  "columns": 2,
+  "form": "full",
+  "button": "pill",
+  "fonts": ["https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"]
+}
