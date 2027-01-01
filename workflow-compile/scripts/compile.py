@@ -41,7 +41,7 @@ ALLOWED_FORMATS = set(FORMAT_SKILL)
 PLAYBOOK_EXITS = ("done", "failed")
 KINDS = ("agent", "dispatcher", "playbook", "component", "workflow", "output")
 # A null agent_template_id means "no template", so it is tolerated.
-WORKFLOW_KEYS = ("id", "kind", "workflow", "name")
+WORKFLOW_KEYS = ("id", "kind", "workflow", "name", "max_loop_runs")
 
 
 def _split_endpoint(ep):
@@ -106,6 +106,10 @@ _MCP_FUNC_RE = re.compile(r"`(mcp_[A-Za-z0-9_]+)`")
 COMPONENTS_CATALOG_PATH = Path(__file__).resolve().parent.parent / "references" / "components-catalog.md"
 _CAT_ITEM_RE = re.compile(r'^- `([^`]+)`(?: \(shown as "([^"]*)"\))?(.*)$')
 _CAT_EXITS_RE = re.compile(r"exits: ((?:`[^`]+`(?:, )?)+)")
+
+# The engine's words (WorkflowGraphAnalyzer::LOOP_NEEDS).
+LOOP_NEEDS = "a loop needs a code node with an exit out of it"
+ONE_LINK_BACK = "only one link may come back into the loop's component; join the branches in one node first"
 
 DEFAULT_MAX_TOKENS = 4096
 DEFAULT_TEMPERATURE = 0.7
@@ -362,6 +366,10 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                 f"agents[{i}] {aid!r}: kind {kind!r} is not one of: " + ", ".join(KINDS)
             )
             continue
+        if "max_loop_runs" in a:   # how many passes a loop this node heads may make (engine default 200)
+            runs = a["max_loop_runs"]
+            if type(runs) is not int or runs < 1:
+                errors.append(f'agents[{i}] {aid!r}: "max_loop_runs" must be a whole number of 1 or more, got {runs!r}')
         if kind == "output":
             for bad in ("tools", "provider", "instructions", "playbook", "component"):
                 if a.get(bad):
@@ -448,7 +456,7 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                     f"flow[{i}]: {f_full!r}: only playbook and component nodes, "
                     f"and a Start with an option, have named exits"
                 )
-        if f == t:
+        if f == t and kinds.get(f) != "component":   # a component may loop on itself
             errors.append(f"flow[{i}]: self-loop {f!r} -> {t!r} not allowed")
         if f not in valid_targets:
             known = ", ".join(sorted(valid_targets))
@@ -510,7 +518,98 @@ def validate_dispatchers(agents: list, flow: list) -> list[str]:
     return errors
 
 
-def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[str] | None = None) -> list[str]:
+def _reach(children: dict, first) -> set:
+    """Every node reachable from the nodes in `first`, those included."""
+    seen: set = set()
+    todo = list(first)
+    while todo:
+        n = todo.pop()
+        if n not in seen:
+            seen.add(n)
+            todo.extend(children.get(n, ()))
+    return seen
+
+
+def _without(children: dict, cut: set) -> dict:
+    return {f: [t for t in ts if (f, t) not in cut] for f, ts in children.items()}
+
+
+def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str]):
+    """The engine's loop rule, ported from WorkflowGraphAnalyzer::loops(); node and link order matter.
+
+    A depth-first walk from "start" meets a node still open: that link closes a loop, whose members are every
+    node both ways connected to it. The loop can run when a component among them has a link leaving it; the
+    link the engine then opens is the first member's link back into that component.
+    Returns (loops as [(members, can_run)], links the engine opens, links the walk found closing).
+    """
+    children: dict[str, list[str]] = {n: [] for n in node_ids}
+    for f, t in links:
+        children[f].append(t)
+
+    state: dict[str, str] = {}
+    back: list[tuple[str, str]] = []
+
+    def visit(n: str) -> None:
+        state[n] = "open"
+        for m in children[n]:
+            if state.get(m) == "open":
+                back.append((n, m))
+            elif m not in state:
+                visit(m)
+        state[n] = "done"
+
+    visit("start")
+
+    loops: list[tuple[list[str], bool]] = []
+    opened: set[tuple[str, str]] = set()
+    for source, head in back:
+        # Same order as the engine's walk: it decides which component and which link are taken.
+        order, todo = {head: None}, [head]
+        while todo:
+            for m in children[todo.pop()]:
+                if m not in order:
+                    order[m] = None
+                    todo.append(m)
+        members = [n for n in order if source in _reach(children, [n])]
+        gate = next((n for n in members if n in component_ids and any(t not in members for t in children[n])), None)
+        loops.append((members, gate is not None))
+        if gate is not None:
+            opened.add(next(((n, gate) for n in members if gate in children[n]), (source, head)))
+    return loops, opened, set(back)
+
+
+def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str]) -> list[str]:
+    """One error per loop the engine would refuse."""
+    loops, opened, _ = find_loops(node_ids, links, component_ids)
+    children: dict[str, list[str]] = defaultdict(list)
+    for f, t in links:
+        children[f].append(t)
+    left = _without(children, opened)
+    errors: dict[str, None] = {}   # ordered, no repeats: several links can close the same loop
+    for members, can_run in loops:
+        names = ", ".join(sorted(members))
+        if not can_run:
+            errors[f"graph: cycle through {names} \u2014 {LOOP_NEEDS}"] = None
+        elif any(n in _reach(left, left.get(n, ())) for n in members):
+            errors[f"graph: cycle through {names} \u2014 {ONE_LINK_BACK}"] = None
+    return list(errors)
+
+
+def layout_links(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str]) -> list:
+    """The links that set the columns: all but the closing ones, so a loop's body sits right of its component.
+    A loop entered elsewhere than its component would be cut off from "start" that way; the walk's own
+    closing links are left out then."""
+    _, opened, back = find_loops(node_ids, links, component_ids)
+    children: dict[str, list[str]] = defaultdict(list)
+    for f, t in links:
+        children[f].append(t)
+    reached = _reach(children, ["start"])
+    cut = opened if _reach(_without(children, opened), ["start"]) == reached else back
+    return [[f, t] for f, t in links if (f, t) not in cut]
+
+
+def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[str] | None = None,
+                   component_ids: set[str] | None = None) -> list[str]:
     """Structural graph checks. Returns aggregated errors; never raises.
 
     output_ids: the declared output nodes (kind "output"); they and the implicit "output" are the termini.
@@ -538,26 +637,9 @@ def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[
     if not any(t in terminals for _, t in clean_flow):
         errors.append('graph: no edge ends at "output" (or an output node) — workflow must have a terminus')
 
-    # Cycle detection via Kahn topological sort
-    nodes = set(agent_ids) | {"start", "output"}
-    in_deg = {n: len(in_edges[n]) for n in nodes}
-    queue = deque(n for n in nodes if in_deg[n] == 0)
-    visited = 0
-    topo: list[str] = []
-    while queue:
-        n = queue.popleft()
-        topo.append(n)
-        visited += 1
-        for m in out_edges[n]:
-            in_deg[m] -= 1
-            if in_deg[m] == 0:
-                queue.append(m)
-    if visited != len(nodes):
-        cycle_nodes = [n for n in nodes if in_deg[n] > 0]
-        errors.append(
-            'graph: cycle detected involving nodes: ' + ', '.join(sorted(cycle_nodes))
-            + ' — workflow must be a DAG (no loops)'
-        )
+    # Loops, walked in the saved graph's node order. Unreachable ones are reported as unreachable below.
+    node_order = list(dict.fromkeys(["start", *agent_ids, "output"]))
+    errors += validate_loops(node_order, clean_flow, set(component_ids or ()))
 
     # Reachability from start
     reachable_from_start: set[str] = set()
@@ -850,7 +932,9 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
             agent_ids.append(aid)
 
     output_ids = {a["id"] for a in agents if isinstance(a, dict) and _kind(a) == "output" and a.get("id") in seen}
-    graph_errors = validate_graph(agent_ids, flow, output_ids)
+    component_ids = {a["id"] for a in agents
+                     if isinstance(a, dict) and _kind(a) == "component" and a.get("id") in seen}
+    graph_errors = validate_graph(agent_ids, flow, output_ids, component_ids)
 
     # Strict MCP function-name validation. Catalog missing → hard fail
     # (the app refreshes it at startup; if it's gone, something upstream
@@ -875,7 +959,7 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
     declaration_order = ["start", *agent_ids] + (["output"] if uses_output else [])
     node_ids = list(declaration_order)
     base_flow = [[_split_endpoint(f)[0], t] for f, t in flow]
-    levels = compute_levels(node_ids, base_flow)
+    levels = compute_levels(node_ids, layout_links(node_ids, [tuple(e) for e in base_flow], component_ids))
     positions = compute_positions(node_ids, levels, declaration_order)
 
     # Numeric DSL ids in declaration order: 1=start, 2..N+1=agents, N+2=output.
@@ -903,7 +987,10 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
                    "workflow": build_workflow_node,
                    "dispatcher": lambda nid, ag, pos: build_dispatcher_node(nid, ag, pos, by_id),
                    "output": lambda nid, _a, pos: build_output_node(nid, pos)}.get(_kind(a), build_agent_node)
-        nodes.append(builder(dsl_id[a["id"]], a, positions[a["id"]]))
+        node = builder(dsl_id[a["id"]], a, positions[a["id"]])
+        if "max_loop_runs" in a:
+            node["config"]["max_loop_runs"] = a["max_loop_runs"]
+        nodes.append(node)
     if uses_output:
         nodes.append(build_output_node(dsl_id["output"], positions["output"]))
     kind_of = {a["id"]: _kind(a) for a in agents if isinstance(a, dict)}

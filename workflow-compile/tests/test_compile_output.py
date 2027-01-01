@@ -395,4 +395,125 @@ errs = errors_of(w)
 assert any(x.startswith("dispatcher 'd': choices 'bill' and 's' have the same name") for x in errs), errs
 print("ok dispatcher chooses a workflow step")
 
+# --- loops ---
+LOOP_NEEDS = "a loop needs a code node with an exit out of it"
+
+
+def agent(i, **extra):
+    return {"id": i, "name": i.upper(), "provider": "openai", "instructions": "x", **extra}
+
+
+def comp(i="enum", **extra):
+    return {"id": i, "kind": "component", "component": "Enumerator", **extra}
+
+
+def graph(agents, flow):
+    return {"name": "L", "start": {"prompt": "go"}, "agents": agents, "flow": flow}
+
+
+def pos(dsl):
+    """Column of every node, by canvas name ("start"/"output" included)."""
+    return {n["agent_name"] or n["node_type"]: n["position"]["x"] for n in dsl["definition"]["nodes"]}
+
+
+def enumerate_wf(**extra):
+    return graph([comp(**extra), agent("work"), agent("next")],
+                 [["start", "enum"], ["enum.item", "work"], ["work", "enum"],
+                  ["enum.end", "next"], ["next", "output"]])
+
+
+d = c.compile_workflow(enumerate_wf())
+x = pos(d)
+assert x["start"] < x["Enumerator"] < x["WORK"] and x["Enumerator"] < x["NEXT"] < x["output"], x
+assert {"from": "3", "to": "2", "from_port": "output_1"} in d["definition"]["edges"]
+assert all("max_loop_runs" not in n["config"] for n in d["definition"]["nodes"])
+print("ok loop through a component exit")
+
+# The body declared and linked first: the columns do not depend on declaration order.
+w = enumerate_wf()
+w["agents"].reverse(); w["flow"].reverse()
+x = pos(c.compile_workflow(w))
+assert x["start"] < x["Enumerator"] < x["WORK"], x
+print("ok loop columns, reversed declaration")
+
+# The exit out of the loop goes straight to output.
+d = c.compile_workflow(graph([comp(), agent("work")],
+                             [["start", "enum"], ["enum.item", "work"], ["work", "enum"], ["enum.end", "output"]]))
+x = pos(d)
+assert x["start"] < x["Enumerator"] < min(x["WORK"], x["output"]), x
+print("ok loop exit straight to output")
+
+# A component that loops on itself, and a loop entered at an agent.
+d = c.compile_workflow(graph([comp("pager")], [["start", "pager"], ["pager.item", "pager"], ["pager.end", "output"]]))
+x = pos(d)
+assert x["start"] < x["Enumerator"] < x["output"], x
+d = c.compile_workflow(graph([comp(), agent("work")],
+                             [["start", "work"], ["work", "enum"], ["enum.item", "work"], ["enum.end", "output"]]))
+x = pos(d)
+assert x["start"] < x["WORK"] < x["Enumerator"] < x["output"], x
+print("ok self-loop and entry at an agent")
+
+assert errors_of(graph([agent("a"), agent("b")],
+                       [["start", "a"], ["a", "b"], ["b", "a"], ["b", "output"]])) == [
+    "graph: cycle through a, b \u2014 " + LOOP_NEEDS]
+assert any("self-loop" in x for x in errors_of(graph([agent("a")], [["start", "a"], ["a", "a"], ["a", "output"]])))
+# A component whose exits all stay inside the loop does not open it.
+assert errors_of(graph([comp(), agent("work"), agent("next")],
+                       [["start", "enum"], ["enum.item", "work"], ["work", "enum"], ["work", "next"],
+                        ["next", "output"]])) == ["graph: cycle through enum, work \u2014 " + LOOP_NEEDS]
+# Two loops, both reported; one message per loop however many links close it.
+assert errors_of(graph([agent("a"), agent("b"), agent("d"), agent("e"), agent("f")],
+                       [["start", "a"], ["a", "b"], ["b", "a"], ["b", "d"], ["d", "e"], ["e", "f"], ["f", "d"],
+                        ["f", "e"], ["f", "output"]])) == [
+    "graph: cycle through a, b \u2014 " + LOOP_NEEDS, "graph: cycle through d, e, f \u2014 " + LOOP_NEEDS]
+print("ok agent cycles refused")
+
+# The engine opens one link back into a loop's component: a second one is refused, as it refuses it.
+assert errors_of(graph([comp(), agent("a"), agent("b")],
+                       [["start", "enum"], ["enum.item", "a"], ["enum.item", "b"], ["a", "enum"], ["b", "enum"],
+                        ["enum.end", "output"]])) == [
+    "graph: cycle through a, b, enum \u2014 only one link may come back into the loop's component; "
+    "join the branches in one node first"]
+c.compile_workflow(graph([comp(), agent("a"), agent("b"), agent("j")],
+                         [["start", "enum"], ["enum.item", "a"], ["enum.item", "b"], ["a", "j"], ["b", "j"],
+                          ["j", "enum"], ["enum.end", "output"]]))
+print("ok one link back")
+
+# A dispatcher inside a loop, `unclear` on the child that closes it.
+d = c.compile_workflow(graph(
+    [comp(), {**agent("d"), "kind": "dispatcher", "unclear": "back"}, agent("back"), agent("side")],
+    [["start", "enum"], ["enum.item", "d"], ["d", "back"], ["d", "side"], ["back", "enum"], ["side", "back"],
+     ["enum.end", "output"]]))
+settings = next(n for n in d["definition"]["nodes"] if n["agent_name"] == "D")["config"]["settings"]
+assert settings["unclear_branch"] == "BACK", settings
+x = pos(d)
+assert x["start"] < x["Enumerator"] < x["D"] < x["SIDE"] < x["BACK"], x
+print("ok dispatcher inside a loop")
+
+d = c.compile_workflow(enumerate_wf(max_loop_runs=5))
+cfg = {n["agent_name"]: n["config"] for n in d["definition"]["nodes"]}
+assert cfg["Enumerator"]["max_loop_runs"] == 5 and "max_loop_runs" not in cfg["WORK"]
+for extra in ({"id": "n", "kind": "workflow", "workflow": "W"}, agent("n"), {**agent("n"), "kind": "dispatcher"},
+              {"id": "n", "kind": "playbook", "playbook": "k"}, comp("n"), {"id": "n", "kind": "output"}):
+    flow = [["start", "n"]]
+    if extra.get("kind") == "dispatcher":
+        flow += [["n", "t"], ["t", "output"]]
+    elif extra.get("kind") != "output":
+        flow += [["n", "output"]]
+    agents = [{**extra, "max_loop_runs": 5}] + ([agent("t")] if extra.get("kind") == "dispatcher" else [])
+    assert c.compile_workflow(graph(agents, flow))["definition"]["nodes"][1]["config"]["max_loop_runs"] == 5, extra
+for bad in (0, -1, "5", 2.5, True, None):
+    assert errors_of(enumerate_wf(max_loop_runs=bad)) == [
+        f"agents[0] 'enum': \"max_loop_runs\" must be a whole number of 1 or more, got {bad!r}"], bad
+print("ok max_loop_runs")
+
+# Reachability and path to output are still checked in a looped graph.
+errs = errors_of(graph([comp(), agent("work"), agent("lost"), agent("dead")],
+                       [["start", "enum"], ["enum.item", "work"], ["work", "enum"], ["enum.end", "output"],
+                        ["enum.end", "dead"], ["lost", "output"]]))
+assert any("'lost' is not reachable" in x for x in errs), errs
+assert any("'dead' has no path" in x for x in errs), errs
+assert not any("cycle" in x for x in errs), errs
+print("ok looped graph keeps the other checks")
+
 print("ALL PASS")
