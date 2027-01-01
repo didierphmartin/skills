@@ -1,6 +1,6 @@
 ---
 name: workflow-compile
-description: "Compile a multi-agent workflow FROM INTENT into the Workflow DSL the engine runs. USE scripts/compile.py whenever a request decomposes into multiple steps or independent sources — EVEN IF the user never says 'workflow' or 'agents'. Triggers: 'research X and Y [in parallel] then combine/synthesize', 'gather from several sources and produce a report/PDF', 'do A then B then C', 'fan out to researchers and merge', any research→write→publish pipeline. RECOGNIZE PARALLELISM: when things are looked up independently then merged, emit MULTIPLE edges from 'start' (fan-out) into a synthesizer (fan-in) — don't chain them. You author compact JSON (start prompt + inline agents + flow edges); compile.py validates (DAG, reachability, providers, MCP allowlist) and writes the DSL to /outputs/. Reserved ids 'start'/'output'. Do NOT use for: editing one agent's prompt, running a workflow (emits the spec only), or non-workflow JSON."
+description: "Compile a multi-agent workflow FROM INTENT into the Workflow DSL the engine runs. USE scripts/compile.py whenever a request decomposes into multiple steps or independent sources — EVEN IF the user never says 'workflow' or 'agents'. Triggers: 'research X and Y [in parallel] then combine/synthesize', 'do A then B then C', 'fan out to researchers and merge', any research→write→publish pipeline, 'route each request to the right agent' (dispatcher), 'run my saved workflow X as a step', 'for each item…' (loop). RECOGNIZE PARALLELISM: for independent lookups then a merge, emit MULTIPLE edges from 'start' (fan-out) into a synthesizer (fan-in) — don't chain them. You author compact JSON (start prompt + nodes: agents, playbooks, components, dispatchers, saved workflows; flow edges, loops allowed); compile.py validates (reachability, loops, providers, MCP allowlist) and writes the DSL to /outputs/. Reserved ids 'start'/'output'. Do NOT use for: editing one agent's prompt, running a workflow, or non-workflow JSON."
 license: MIT
 requires-skills: []
 metadata:
@@ -85,14 +85,14 @@ The user then imports the DSL into the workflow editor (or, later, the skill wil
 - `"start"` is the implicit entry node (carries the user prompt + documents). It can only be a **source** in `flow`.
 - `"output"` is the implicit terminus node. It can only be a **target** in `flow`.
 - Exactly one start. One output by default; when paths must end separately, declare more (see below).
-- Every workflow must be a **DAG** (no cycles).
+- A cycle is allowed only as a [loop](#loops) through a code component that has an exit out of it.
 - Every agent must be **reachable from `"start"`** AND have a **path to `"output"`** — no orphans, no dead branches.
 - At least one edge must end at `"output"` or at a declared output node.
 
 ### Playbook and component nodes, Start option, named exits, several outputs
 
 **Names come from `references/components-catalog.md`** (Start options, components with their exits, saved playbook
-keys). Copy them verbatim: the app looks them up by exact name and refuses the whole workflow if one is unknown.
+keys, saved workflows). Copy them verbatim: the app looks them up by exact name and refuses the whole workflow if one is unknown.
 The compiler checks them and suggests the closest real name.
 
 - `{"id","kind":"playbook","playbook":"<key>","name"?}` runs a saved playbook; it needs no provider, instructions or tools (`tools` is an error). Its exits are `done` and `failed`.
@@ -113,6 +113,66 @@ Example — a Start option, the playbook named in the job, separate ends:
   "flow": [["start.job", "pb"], ["start.error", "end_error"], ["pb.done", "close"], ["pb.failed", "back"],
            ["close.closed", "end_done"], ["back.handed_back", "end_back"]] }
 ```
+
+### Dispatchers, workflows as a step, loops
+
+**Dispatcher** — an agent that reads its input and picks **ONE** of the nodes it has an edge to (not fan-out: the
+others do not run).
+
+- `{"id","kind":"dispatcher","name","provider","instructions","routing"?,"unclear"?,"model"?,"max_tokens"?,"temperature"?}`
+- Its outgoing edges are its menu. The choice is made **by name**, so give each choice a distinct `name` (case is
+  ignored) without surrounding spaces. A choice is an agent, a component, a saved workflow or another dispatcher; a
+  playbook is never one.
+- `"unclear"`: the **id** of the choice to take when none clearly fits. `"routing"`: `"llm"` or a decision-provider
+  key; leave it out for the app's default.
+- No `tools`, `skill`, `skill_binding` or `agent_template_id` (a dispatcher does not use them), and no named exits.
+
+```jsonc
+"agents": [
+  {"id": "triage", "kind": "dispatcher", "name": "Triage", "provider": "deepseek",
+   "instructions": "Send billing questions to Billing, technical ones to Tech support.", "unclear": "tech"},
+  {"id": "bill", "name": "Billing", "provider": "deepseek", "instructions": "Answer the billing question."},
+  {"id": "tech", "name": "Tech support", "provider": "deepseek", "instructions": "Answer the technical question."}],
+"flow": [["start", "triage"], ["triage", "bill"], ["triage", "tech"], ["bill", "output"], ["tech", "output"]]
+```
+
+**A saved workflow as a step** — `{"id","kind":"workflow","workflow":"<saved name>","name"?}` runs a workflow the
+user has already saved; it can be a dispatcher's choice. It takes no other field except `max_loop_runs` (no
+provider, instructions, tools or args).
+
+- Copy the name **exactly** (case and spaces included) from `## Workflows` in `references/components-catalog.md`;
+  the app writes the user's saved workflows there at start-up. A workflow cannot be written inline.
+- When saving, the app refuses an unknown name (`workflow '<name>'` under `unknown references:`) and a workflow that
+  uses itself (`workflow '<name>' cannot use itself`).
+
+```jsonc
+"agents": [{"id": "check", "kind": "workflow", "workflow": "Sub-workflow test B"}],
+"flow": [["start", "check"], ["check", "output"]]
+```
+
+#### Loops
+
+Draw the edge back. The engine's rule: **a loop needs a code node with an exit out of it** — a `component` in the
+cycle with at least one exit whose edge leaves the cycle (to `output` is fine). That exit ends the loop.
+
+- Only **one** link may come back into that component: when the body branches, join the branches in one node first.
+- A loop cannot be nested inside another.
+- `"max_loop_runs": <whole number ≥ 1>` (on any node; set it on the loop's component) limits the passes; the
+  engine's default is 200.
+
+```jsonc
+"agents": [
+  {"id": "each", "kind": "component", "component": "Enumerator", "max_loop_runs": 20},
+  {"id": "work", "name": "Process item", "provider": "deepseek", "instructions": "Process the item."},
+  {"id": "report", "name": "Report", "provider": "deepseek", "instructions": "Report on all the items."}],
+"flow": [["start", "each"], ["each.item", "work"], ["work", "each"], ["each.end", "report"], ["report", "output"]]
+```
+
+`Enumerator` (exits `item`, `end`) is an example: use a component of the user's catalog that has an exit to carry on
+and an exit to stop. If none exists, say so instead of inventing one.
+
+[`references/example-dispatch-loop.simple.json`](references/example-dispatch-loop.simple.json) puts all three
+together.
 
 ### Fan-out and fan-in
 
@@ -162,7 +222,23 @@ If `compile.py` exits non-zero, stderr contains a numbered list of all problems 
 |---|---|---|
 | `agents[i] 'x': provider 'foo' is not in allowed set (...)` | Unknown provider | Use one from the list shown |
 | `flow[i]: unknown source id 'foo' — known ids: ...` | Typo in an edge endpoint | Use an id from the known list |
-| `graph: cycle detected involving nodes: a, b` | Loop in the graph | Remove the back-edge — workflows are DAGs |
+| `graph: cycle through a, b — a loop needs a code node with an exit out of it` | No component in the cycle has an exit leaving it | Close the loop through a component and connect one of its exits outside the loop, or remove the back-edge |
+| `graph: cycle through a, b, enum — only one link may come back into the loop's component; join the branches in one node first` | Several links return to the loop's component | Join the branches in one node, and link only that node back |
+| `graph: cycle through i, w — a loop cannot be nested inside another (the engine runs one loop per component gate)` | A loop inside a loop | Flatten it, or put the inner loop in its own saved workflow used as a step |
+| `agents[i] 'x': "max_loop_runs" must be a whole number of 1 or more, got 0` | Bad loop limit | Use an integer ≥ 1, or remove it |
+| `dispatcher 'd': a playbook is never one of a dispatcher's choices (edge to 'pb'); put an agent, a component or another dispatcher there` | Playbook on the menu | Route to an agent, a component, a saved workflow or a dispatcher; put the playbook after it |
+| `dispatcher 'd': has no choices; add an edge to an agent, a component or another dispatcher` | Nothing to pick from | Add edges from `d` to its choices |
+| `dispatcher 'd': "unclear" 'x' is not one of its choices; use one of: bill, tech` | `unclear` is not a child | Use the id of a node `d` has an edge to |
+| `dispatcher 'd': choices 'bill' and 'tech' have the same name 'Same'; give each a distinct "name"` | The choice is made by name | Rename one |
+| `dispatcher 'd': choice 'tech' is named 'A '; remove the spaces around the name` | Space-padded name | Trim it |
+| `agents[i] 'd': dispatcher node cannot have "tools"` (also `skill`, `skill_binding`, `agent_template_id`) | A dispatcher does not use them | Remove the field |
+| `agents[i] 'd': "unclear" must be a non-empty string` (also `"routing"`) | Empty or non-string value | Give a value or remove the field |
+| `flow[i]: 'd.x': only playbook and component nodes, and a Start with an option, have named exits` | Named exit on a dispatcher, agent or workflow step | Use the plain id |
+| `agents[i] 's': workflow node needs "workflow" (a saved workflow's name)` | Name missing | Add `"workflow"` |
+| `agents[i] 's': workflow node cannot have "provider"` (any field but `id`, `kind`, `workflow`, `name`, `max_loop_runs`) | The saved workflow defines its own | Remove the field |
+| `agents[i] 's': workflow 'x' is not in references/components-catalog.md. Did you mean: 'X'?` | Unknown name (match is exact) | Copy the name verbatim from `## Workflows` |
+| `agents[i] 's': catalog has no saved workflows — reload the app to refresh it` | The catalog lists none (or predates this section) | Ask the user to save the workflow and reload the app |
+| `agents[i] 'x': kind 'foo' is not one of: agent, dispatcher, playbook, component, workflow, output` | Unknown kind | Use one of those |
 | `graph: agent 'x' has no path to "output"` | Dead branch | Add an edge from `x` (directly or via others) to `"output"` |
 | `graph: agent 'x' is not reachable from "start"` | Orphan | Add an edge from `"start"` (directly or via others) to `x` |
 | `graph: no edge ends at "output"` | Forgot the terminus | Add `["last_agent", "output"]` |
@@ -184,13 +260,14 @@ Read these directly when authoring a workflow:
 | `references/schema.json` | Machine-readable JSON Schema for the simplified language |
 | `references/example-newspaper.simple.json` | Branching example (fan-out + fan-in): start → [crypto ∥ pubmed] → publisher → output |
 | `references/example-newspaper.dsl.json` | The full DSL output for the above (study to learn what the compiler produces) |
+| `references/example-dispatch-loop.simple.json` / `.dsl.json` | A component loop, a dispatcher inside it and a saved workflow as a step |
 | `references/example-sequential.simple.json` | Minimal linear example: start → researcher → writer → output |
 | `references/example-medium-format.simple.json` | Single agent with a skill_binding + start document object |
 | `references/example-medium-format.dsl.json` | The full DSL output for the above |
 | `references/providers-and-defaults.md` | Allowed providers, default settings, hard-coded DSL fields |
 | `references/mcp-catalog.md` | **MCP functions — strict allowlist for `tools: ["mcp_*"]`.** Auto-refreshed at app startup. Every name must be copied verbatim. |
 | `references/skills-catalog.md` | Installed skills (dir_name + description) — for `skill_binding` choices. Auto-refreshed at app startup. |
-| `references/components-catalog.md` | Start options, code components (with exits) and saved playbook keys — for `start.option`, `component`, `playbook`. Auto-refreshed at app startup. |
+| `references/components-catalog.md` | Start options, code components (with exits), saved playbook keys and saved workflows — for `start.option`, `component`, `playbook`, `workflow`. Auto-refreshed at app startup. |
 
 ## scripts/compile.py — the compiler
 
@@ -200,9 +277,9 @@ python scripts/compile.py -i /scratch/<name>.simple.json -o /outputs/<name>.json
 
 What it does:
 1. **Schema validation** — required fields, types, provider enum, duplicate-id detection.
-2. **Graph validation** — DAG check, reachability from start, path to output, terminus existence.
+2. **Graph validation** — loop rule, dispatcher menus, reachability from start, path to output, terminus existence.
 3. **MCP catalog validation** — every `mcp_*` entry in any agent's `tools` array is checked against `references/mcp-catalog.md`. Unknown names are rejected with closest-match suggestions.
-4. **Layout** — topological columns, left-to-right (start at x=61, columns 330px apart, siblings stacked 175px apart around y=250).
+4. **Layout** — topological columns (a loop's closing link is ignored), left-to-right (start at x=61, columns 330px apart, siblings stacked 175px apart around y=250).
 5. **Emit** — full DSL with numeric ids, `output_1` ports, `merge_strategy: "labeled"`, runtime-mode batch, defaults.
 6. **Write** to the output path. Errors aggregated on stderr if any.
 

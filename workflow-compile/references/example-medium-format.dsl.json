@@ -44,9 +44,7 @@
           "agent_type": "worker",
           "type": "agent",
           "model": "",
-          "tools": [
-            "get_sec_filings"
-          ],
+          "tools": [],
           "agent_id": null,
           "settings": {
             "max_tokens": 4096,

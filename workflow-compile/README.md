@@ -47,8 +47,15 @@ A single JSON object. Full schema: [`references/schema.json`](references/schema.
 ```
 
 **Reserved ids:** `start` (entry; source‑only) and `output` (terminus; target‑only) — exactly one
-each, always emitted. The graph must be a **DAG**; every agent must be reachable from `start` and have
-a path to `output`.
+each, always emitted. Every agent must be reachable from `start` and have a path to `output`.
+
+**Node kinds:** `agents[i]` is an agent by default; `"kind"` may also be `dispatcher` (picks ONE of the nodes it has
+an edge to), `playbook`, `component`, `workflow` (a saved workflow, by exact name) or `output` (an extra end).
+
+**Loops:** an edge back is accepted when a component in the cycle has an exit that leaves it (`a loop needs a code
+node with an exit out of it`); `max_loop_runs` limits the passes. Details and error messages:
+[`SKILL.md`](SKILL.md). Example:
+[`references/example-dispatch-loop.simple.json`](references/example-dispatch-loop.simple.json).
 
 **Parallelism is implicit in the edges — there is no node to declare:**
 - **Fan‑out** = several edges from one source → those targets run in parallel.
@@ -80,7 +87,7 @@ The compiled output — and what the visual editor produces/imports. Shape (per 
 
 ```jsonc
 // node
-{ "id": "2", "node_type": "agent",  // start | output | agent | parallel
+{ "id": "2", "node_type": "agent",  // start | output | agent | playbook | code | workflow | parallel
   "agent_id": 17, "agent_name": "...", "config": { ... },
   "pos_x": 380, "pos_y": 120 }
 // edge
@@ -100,10 +107,10 @@ the compiler supplies the geometry.
 `scripts/compile.py -i <name>.simple.json -o <name>.json` performs:
 
 1. **Schema validation** — required fields, types, `provider` enum, duplicate‑id detection.
-2. **Graph validation** — DAG (no cycles), reachable‑from‑`start`, path‑to‑`output`, ≥1 edge into `output`.
+2. **Graph validation** — loop rule (a cycle needs a component exit that leaves it), dispatcher menus, reachable‑from‑`start`, path‑to‑`output`, ≥1 edge into `output`.
 3. **MCP‑tool validation** — every `mcp_*` in any `tools` is checked verbatim against
    `references/mcp-catalog.md` (strict allowlist; unknown names rejected with closest‑match hints).
-4. **Layout** — topological columns, left‑to‑right: `start` at `x=61`, columns **330px** apart,
+4. **Layout** — topological columns (a loop's closing link is ignored), left‑to‑right: `start` at `x=61`, columns **330px** apart,
    siblings stacked **175px** apart around `y=250`.
 5. **Emit** the graphical DSL; **write** to the output path. Errors are aggregated on stderr for
    one‑shot self‑correction (exit `0` ok, `1` validation fail, `2` bad/missing input).
@@ -113,7 +120,8 @@ the compiler supplies the geometry.
 | Simple | Graphical DSL |
 |---|---|
 | `start.prompt` (+ `documents`) | one `start` node (`agent_id:null`, prompt in config) |
-| each `agents[i]` | one `agent` node (inline config → provider, instructions, `skill_content`, tools, model, max_tokens, temperature; `agent_id` = `agent_template_id` or null) |
+| each `agents[i]` (agent or dispatcher; a dispatcher has `agent_type:"dispatcher"`) | one `agent` node (inline config → provider, instructions, `skill_content`, tools, model, max_tokens, temperature; `agent_id` = `agent_template_id` or null) |
+| `kind` `playbook` / `component` / `workflow` | a `playbook` / `code` / `workflow` node (names resolved by the app on save) |
 | implicit terminus | one `output` node |
 | node ids | numeric: `start`→`"1"`, agents→`"2".."n+1"`, `output`→`"n+2"` |
 | `flow` `[from,to]` | `{ "from": id[from], "to": id[to], "from_port": "output_1" }` |

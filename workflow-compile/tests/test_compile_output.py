@@ -528,4 +528,26 @@ assert any("'dead' has no path" in x for x in errs), errs
 assert not any("cycle" in x for x in errs), errs
 print("ok looped graph keeps the other checks")
 
+# --- the examples in references/ compile, and their .dsl.json is what compile.py produces now ---
+REFS = Path(__file__).resolve().parent.parent / "references"
+examples = sorted(REFS.glob("*.simple.json"))
+assert REFS / "example-dispatch-loop.simple.json" in examples, examples
+assert (REFS / "example-dispatch-loop.dsl.json").exists()
+with tempfile.TemporaryDirectory() as t:
+    # The app's catalogs differ per install: names are unchecked here, so the MCP catalog lists the mcp_ names used.
+    used = sorted({x for p in examples for a in json.loads(p.read_text())["agents"]
+                   for x in a.get("tools", []) if x.startswith("mcp_")})
+    mp = Path(t) / "mcp-catalog.md"; mp.write_text("".join(f"- `{x}`\n" for x in used))
+    real_mcp, c.MCP_CATALOG_PATH = c.MCP_CATALOG_PATH, mp
+    for p in examples:
+        try:
+            d = c.compile_workflow(json.loads(p.read_text()))
+        except c.ValidationError as e:
+            assert False, f"{p.name}: {e.errors}"
+        dsl = p.with_name(p.name.replace(".simple.json", ".dsl.json"))
+        if dsl.exists():
+            assert d == json.loads(dsl.read_text()), f"{dsl.name} is stale: regenerate it with compile.py"
+    c.MCP_CATALOG_PATH = real_mcp
+print("ok examples compile")
+
 print("ALL PASS")

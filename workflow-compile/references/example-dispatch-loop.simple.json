@@ -1,0 +1,57 @@
+{
+  "name": "Review a list item by item",
+  "description": "An Enumerator component hands out one item per pass; a dispatcher sends it to a summary or to a saved workflow; a report closes the run. Needs a code component named \"Enumerator\" (exits item, end) and a saved workflow named \"Sub-workflow test B\".",
+  "start": {
+    "prompt": "Review each of these items:\n- the onboarding checklist\n- the refund policy\n- the release notes"
+  },
+  "agents": [
+    {
+      "id": "each",
+      "kind": "component",
+      "component": "Enumerator",
+      "max_loop_runs": 20
+    },
+    {
+      "id": "triage",
+      "kind": "dispatcher",
+      "name": "Triage",
+      "provider": "deepseek",
+      "instructions": "Look at the item. Choose \"Sub-workflow test B\" when it needs the full check, otherwise choose \"Summarize item\".",
+      "unclear": "summary"
+    },
+    {
+      "id": "summary",
+      "name": "Summarize item",
+      "provider": "deepseek",
+      "instructions": "Summarize the item in three sentences."
+    },
+    {
+      "id": "check",
+      "kind": "workflow",
+      "workflow": "Sub-workflow test B"
+    },
+    {
+      "id": "record",
+      "name": "Record result",
+      "provider": "deepseek",
+      "instructions": "Write the result for this item as one short entry."
+    },
+    {
+      "id": "report",
+      "name": "Report",
+      "provider": "deepseek",
+      "instructions": "Write a report from the results of all the items."
+    }
+  ],
+  "flow": [
+    ["start", "each"],
+    ["each.item", "triage"],
+    ["triage", "summary"],
+    ["triage", "check"],
+    ["summary", "record"],
+    ["check", "record"],
+    ["record", "each"],
+    ["each.end", "report"],
+    ["report", "output"]
+  ]
+}

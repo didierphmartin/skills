@@ -1,0 +1,274 @@
+{
+  "name": "Review a list item by item",
+  "description": "An Enumerator component hands out one item per pass; a dispatcher sends it to a summary or to a saved workflow; a report closes the run. Needs a code component named \"Enumerator\" (exits item, end) and a saved workflow named \"Sub-workflow test B\".",
+  "definition": {
+    "runtime_mode": "batch",
+    "nodes": [
+      {
+        "id": "1",
+        "node_type": "start",
+        "type": "start",
+        "agent_id": null,
+        "agent_name": null,
+        "config": {
+          "agent_type": null,
+          "type": "start",
+          "prompt": "Review each of these items:\n- the onboarding checklist\n- the refund policy\n- the release notes",
+          "documents": []
+        },
+        "position": {
+          "x": 61,
+          "y": 250
+        },
+        "pos_x": 61,
+        "pos_y": 250
+      },
+      {
+        "id": "2",
+        "node_type": "code",
+        "type": "code",
+        "agent_id": null,
+        "agent_name": "Enumerator",
+        "config": {
+          "type": "code",
+          "name": "Enumerator",
+          "code_component_ref": "Enumerator",
+          "args": {},
+          "max_loop_runs": 20
+        },
+        "position": {
+          "x": 391,
+          "y": 250
+        },
+        "pos_x": 391,
+        "pos_y": 250
+      },
+      {
+        "id": "3",
+        "node_type": "agent",
+        "type": "agent",
+        "agent_id": null,
+        "agent_name": "Triage",
+        "config": {
+          "agent_type": "dispatcher",
+          "type": "agent",
+          "model": "",
+          "tools": [],
+          "agent_id": null,
+          "settings": {
+            "max_tokens": 4096,
+            "temperature": 0.7,
+            "unclear_branch": "Summarize item"
+          },
+          "agent_name": "Triage",
+          "isTemplate": false,
+          "bound_skill": null,
+          "description": "",
+          "instructions": "Look at the item. Choose \"Sub-workflow test B\" when it needs the full check, otherwise choose \"Summarize item\".",
+          "output_schema": null,
+          "skill_content": "",
+          "agent_provider": "deepseek",
+          "merge_strategy": "labeled",
+          "output_schema_id": null
+        },
+        "position": {
+          "x": 721,
+          "y": 162
+        },
+        "pos_x": 721,
+        "pos_y": 162
+      },
+      {
+        "id": "4",
+        "node_type": "agent",
+        "type": "agent",
+        "agent_id": null,
+        "agent_name": "Summarize item",
+        "config": {
+          "agent_type": "worker",
+          "type": "agent",
+          "model": "",
+          "tools": [],
+          "agent_id": null,
+          "settings": {
+            "max_tokens": 4096,
+            "temperature": 0.7
+          },
+          "agent_name": "Summarize item",
+          "isTemplate": false,
+          "bound_skill": null,
+          "description": "",
+          "instructions": "Summarize the item in three sentences.",
+          "output_schema": null,
+          "skill_content": "",
+          "agent_provider": "deepseek",
+          "merge_strategy": "labeled",
+          "output_schema_id": null
+        },
+        "position": {
+          "x": 1051,
+          "y": 75
+        },
+        "pos_x": 1051,
+        "pos_y": 75
+      },
+      {
+        "id": "5",
+        "node_type": "workflow",
+        "type": "workflow",
+        "agent_id": null,
+        "agent_name": "Sub-workflow test B",
+        "config": {
+          "type": "workflow",
+          "name": "Sub-workflow test B",
+          "workflow_ref": "Sub-workflow test B"
+        },
+        "position": {
+          "x": 1051,
+          "y": 250
+        },
+        "pos_x": 1051,
+        "pos_y": 250
+      },
+      {
+        "id": "6",
+        "node_type": "agent",
+        "type": "agent",
+        "agent_id": null,
+        "agent_name": "Record result",
+        "config": {
+          "agent_type": "worker",
+          "type": "agent",
+          "model": "",
+          "tools": [],
+          "agent_id": null,
+          "settings": {
+            "max_tokens": 4096,
+            "temperature": 0.7
+          },
+          "agent_name": "Record result",
+          "isTemplate": false,
+          "bound_skill": null,
+          "description": "",
+          "instructions": "Write the result for this item as one short entry.",
+          "output_schema": null,
+          "skill_content": "",
+          "agent_provider": "deepseek",
+          "merge_strategy": "labeled",
+          "output_schema_id": null
+        },
+        "position": {
+          "x": 1381,
+          "y": 250
+        },
+        "pos_x": 1381,
+        "pos_y": 250
+      },
+      {
+        "id": "7",
+        "node_type": "agent",
+        "type": "agent",
+        "agent_id": null,
+        "agent_name": "Report",
+        "config": {
+          "agent_type": "worker",
+          "type": "agent",
+          "model": "",
+          "tools": [],
+          "agent_id": null,
+          "settings": {
+            "max_tokens": 4096,
+            "temperature": 0.7
+          },
+          "agent_name": "Report",
+          "isTemplate": false,
+          "bound_skill": null,
+          "description": "",
+          "instructions": "Write a report from the results of all the items.",
+          "output_schema": null,
+          "skill_content": "",
+          "agent_provider": "deepseek",
+          "merge_strategy": "labeled",
+          "output_schema_id": null
+        },
+        "position": {
+          "x": 721,
+          "y": 338
+        },
+        "pos_x": 721,
+        "pos_y": 338
+      },
+      {
+        "id": "8",
+        "node_type": "output",
+        "type": "output",
+        "agent_id": null,
+        "agent_name": null,
+        "config": {
+          "agent_type": null,
+          "type": "output"
+        },
+        "position": {
+          "x": 1051,
+          "y": 425
+        },
+        "pos_x": 1051,
+        "pos_y": 425
+      }
+    ],
+    "edges": [
+      {
+        "from": "1",
+        "to": "2",
+        "from_port": "output_1"
+      },
+      {
+        "from": "2",
+        "to": "3",
+        "from_port_name": "item"
+      },
+      {
+        "from": "3",
+        "to": "4",
+        "from_port": "output_1"
+      },
+      {
+        "from": "3",
+        "to": "5",
+        "from_port": "output_1"
+      },
+      {
+        "from": "4",
+        "to": "6",
+        "from_port": "output_1"
+      },
+      {
+        "from": "5",
+        "to": "6",
+        "from_port": "output_1"
+      },
+      {
+        "from": "6",
+        "to": "2",
+        "from_port": "output_1"
+      },
+      {
+        "from": "2",
+        "to": "7",
+        "from_port_name": "end"
+      },
+      {
+        "from": "7",
+        "to": "8",
+        "from_port": "output_1"
+      }
+    ]
+  },
+  "triggers": {
+    "schedule": {
+      "enabled": false
+    }
+  },
+  "output_storage_enabled": 0,
+  "output_folder": null
+}
