@@ -160,8 +160,7 @@
                 }
               ]
             },
-            "kind": { "const": "agent" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "kind": { "const": "agent" }
           }
         },
         {
@@ -172,18 +171,18 @@
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "dispatcher" },
+            "tools": { "type": ["array", "null"], "maxItems": 0, "description": "A dispatcher takes no tools: leave it out (empty or null is tolerated)." },
             "name": { "type": "string", "minLength": 1 },
             "description": { "type": "string" },
             "provider": { "type": "string", "enum": ["openai", "anthropic", "kimi", "grok", "deepseek", "gemini"] },
             "instructions": { "type": "string", "minLength": 1 },
             "routing": { "type": "string", "minLength": 1, "description": "\"llm\" or a decision-provider key. Emitted as settings.routing_mode; omitted = the app's default." },
-            "unclear": { "type": "string", "minLength": 1, "description": "Id of the choice taken when none clearly fits. Emitted as settings.unclear_branch (that node's name)." },
+            "unclear": { "type": "string", "minLength": 1, "description": "Id of the choice taken when none clearly fits; not with \"routing\": \"llm\". Emitted as settings.unclear_branch (that node's name)." },
             "model": { "type": "string" },
             "max_tokens": { "type": "integer", "minimum": 1, "default": 4096 },
             "temperature": { "type": "number", "minimum": 0, "maximum": 2, "default": 0.7 },
             "output_schema_id": { "type": ["integer", "null"] },
-            "agent_template_id": { "type": "null" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "agent_template_id": { "type": "null" }
           }
         },
         {
@@ -193,10 +192,9 @@
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "workflow" },
-            "workflow": { "type": "string", "minLength": 1, "description": "A saved workflow's exact name, from ## Workflows in references/components-catalog.md." },
-            "name": { "type": "string" },
-            "agent_template_id": { "type": "null" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "workflow": { "type": "string", "minLength": 1, "description": "A saved workflow's exact name, from ## Workflows in references/components-catalog.md; not this workflow's own name." },
+            "name": { "type": "string", "minLength": 1, "pattern": "\\S" },
+            "agent_template_id": { "type": "null" }
           }
         },
         {
@@ -214,8 +212,7 @@
                   "properties": { "from_input": { "type": "string", "minLength": 1 } } }
               ]
             },
-            "name": { "type": "string" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "name": { "type": "string" }
           }
         },
         {
@@ -228,7 +225,7 @@
             "component": { "type": "string", "minLength": 1, "description": "Code component name, verbatim from references/components-catalog.md." },
             "args": { "type": "object" },
             "name": { "type": "string" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "Only on the loop's component (the code node the loop is entered at): how many passes the loop may make (engine default 200). Emitted as config.max_loop_runs." }
           }
         },
         {
@@ -238,8 +235,7 @@
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "output", "description": "An extra output node (a flow target only)." },
-            "name": { "type": "string" },
-            "max_loop_runs": { "type": "integer", "minimum": 1, "description": "For a node that heads a loop: how many passes it may make (engine default 200). Emitted as config.max_loop_runs." }
+            "name": { "type": "string" }
           }
         }
       ]

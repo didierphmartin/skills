@@ -94,6 +94,12 @@ w["flow"] += [["d", "k"], ["k", "output"]]
 assert c.compile_workflow(w)["definition"]["nodes"][1]["config"]["settings"]["unclear_branch"] == "ServiceNow: hand back"
 print("ok dispatcher routing + unclear")
 
+assert errors_of(triage(routing="llm", unclear="tech")) == [
+    "dispatcher 'd': unclear applies only with a decision provider \u2014 drop it or drop \"routing\": \"llm\""]
+s = c.compile_workflow(triage(routing="typesafe", unclear="tech"))["definition"]["nodes"][1]["config"]["settings"]
+assert s["routing_mode"] == "typesafe" and s["unclear_branch"] == "Tech support", s
+print("ok unclear needs a decision provider")
+
 w = triage(); w["output"] = {"format": "pdf"}
 w["flow"].append(["d", "output"])
 assert c.compile_workflow(w)["definition"]["nodes"][1]["config"]["bound_skill"] is None
@@ -125,7 +131,8 @@ errs = errors_of(w)
 assert any(x.startswith("dispatcher 'd': has no choices") for x in errs), errs
 print("ok dispatcher playbook children + no choices")
 
-for key, value in (("tools", []), ("skill", "s"), ("skill_binding", "html"), ("agent_template_id", 3)):
+for key, value in (("tools", ["mcp_x"]), ("tools", "x"), ("tools", {}), ("skill", "s"), ("skill_binding", "html"),
+                   ("agent_template_id", 3)):
     errs = errors_of(triage(**{key: value}))
     assert any(x.startswith("agents[0] 'd': dispatcher node cannot have") and f'"{key}"' in x for x in errs), errs
 w = triage(); w["flow"][1] = ["d.x", "bill"]
@@ -161,7 +168,12 @@ for bad_name in ("A ", " A"):
                for x in errs), errs
 print("ok dispatcher choice name without surrounding spaces")
 
-for key in ("tools", "skill", "skill_binding"):
+for tools in ([], None):
+    cfg = c.compile_workflow(triage(tools=tools))["definition"]["nodes"][1]["config"]
+    assert cfg["tools"] == [] and cfg["agent_type"] == "dispatcher", cfg
+print("ok dispatcher empty tools tolerated")
+
+for key in ("skill", "skill_binding"):
     errs = errors_of(triage(**{key: None}))
     assert any("dispatcher node cannot have" in x and f'"{key}"' in x for x in errs), errs
 c.compile_workflow(triage(agent_template_id=None))
@@ -384,6 +396,20 @@ w = step(); w["flow"][1] = ["s.done", "output"]
 assert any("named exits" in x for x in errors_of(w))
 print("ok workflow step refused fields")
 
+for bad in (5, ["x"], "  ", "", None):
+    assert errors_of(step(name=bad)) == ["agents[0] 's': \"name\" must be a non-empty string"], bad
+print("ok workflow step name")
+
+SELF = "workflow 'S' cannot use itself"
+assert errors_of(step("S")) == [SELF]
+with tempfile.TemporaryDirectory() as t:
+    cp = Path(t) / "components-catalog.md"; cp.write_text(WORKFLOWS)
+    c.COMPONENTS_CATALOG_PATH = cp
+    assert errors_of(step("S")) == [SELF]   # not saved yet: not also an unknown name
+    c.COMPONENTS_CATALOG_PATH = Path("/nonexistent/components-catalog.md")
+c.compile_workflow(step("s"))   # the match is exact, as in the app
+print("ok workflow cannot use itself")
+
 w = triage(unclear="s")
 w["agents"][2] = {"id": "s", "kind": "workflow", "workflow": "Other"}
 w["flow"] = [["start", "d"], ["d", "bill"], ["d", "s"], ["bill", "output"], ["s", "output"]]
@@ -443,15 +469,24 @@ x = pos(d)
 assert x["start"] < x["Enumerator"] < min(x["WORK"], x["output"]), x
 print("ok loop exit straight to output")
 
-# A component that loops on itself, and a loop entered at an agent.
+# A component that loops on itself.
 d = c.compile_workflow(graph([comp("pager")], [["start", "pager"], ["pager.item", "pager"], ["pager.end", "output"]]))
 x = pos(d)
 assert x["start"] < x["Enumerator"] < x["output"], x
-d = c.compile_workflow(graph([comp(), agent("work")],
-                             [["start", "work"], ["work", "enum"], ["enum.item", "work"], ["enum.end", "output"]]))
-x = pos(d)
-assert x["start"] < x["WORK"] < x["Enumerator"] < x["output"], x
-print("ok self-loop and entry at an agent")
+print("ok self-loop")
+
+# The engine runs a loop from its component: one entered elsewhere would start the component with no input.
+ENTRY = ("a loop starts at its component: link into 'enum' from outside the loop, "
+         "and come back to it from the loop's last node")
+assert errors_of(graph([agent("work"), comp()],
+                       [["start", "work"], ["work", "enum"], ["enum.item", "work"], ["enum.end", "output"]])) == [
+    "graph: loop through enum, work \u2014 " + ENTRY]
+# The same loop entered at its component.
+x = pos(c.compile_workflow(graph([agent("work"), comp()],
+                                 [["start", "enum"], ["enum.item", "work"], ["work", "enum"],
+                                  ["enum.end", "output"]])))
+assert x["start"] < x["Enumerator"] < min(x["WORK"], x["output"]), x
+print("ok loop entered at its component")
 
 assert errors_of(graph([agent("a"), agent("b")],
                        [["start", "a"], ["a", "b"], ["b", "a"], ["b", "output"]])) == [
@@ -505,6 +540,7 @@ print("ok dispatcher inside a loop")
 d = c.compile_workflow(enumerate_wf(max_loop_runs=5))
 cfg = {n["agent_name"]: n["config"] for n in d["definition"]["nodes"]}
 assert cfg["Enumerator"]["max_loop_runs"] == 5 and "max_loop_runs" not in cfg["WORK"]
+GATE = "max_loop_runs goes on the loop's component (the code node the loop is entered at)"
 for extra in ({"id": "n", "kind": "workflow", "workflow": "W"}, agent("n"), {**agent("n"), "kind": "dispatcher"},
               {"id": "n", "kind": "playbook", "playbook": "k"}, comp("n"), {"id": "n", "kind": "output"}):
     flow = [["start", "n"]]
@@ -513,7 +549,14 @@ for extra in ({"id": "n", "kind": "workflow", "workflow": "W"}, agent("n"), {**a
     elif extra.get("kind") != "output":
         flow += [["n", "output"]]
     agents = [{**extra, "max_loop_runs": 5}] + ([agent("t")] if extra.get("kind") == "dispatcher" else [])
-    assert c.compile_workflow(graph(agents, flow))["definition"]["nodes"][1]["config"]["max_loop_runs"] == 5, extra
+    assert errors_of(graph(agents, flow)) == ["'n': " + GATE], extra   # no loop: nothing reads it
+# In a loop, but not its component: an agent, and a second component that gates nothing.
+for body in (agent("work", max_loop_runs=5), comp("work", max_loop_runs=5)):
+    assert errors_of(graph([comp(), body],
+                           [["start", "enum"], ["enum.item", "work"], ["work", "enum"],
+                            ["enum.end", "output"]])) == ["'work': " + GATE], body
+c.compile_workflow(graph([comp("pager", max_loop_runs=5)],
+                         [["start", "pager"], ["pager.item", "pager"], ["pager.end", "output"]]))
 for bad in (0, -1, "5", 2.5, True, None):
     assert errors_of(enumerate_wf(max_loop_runs=bad)) == [
         f"agents[0] 'enum': \"max_loop_runs\" must be a whole number of 1 or more, got {bad!r}"], bad

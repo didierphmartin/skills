@@ -250,7 +250,8 @@ def validate_refs(simple: dict, agents: list[dict], flow: list, cat: dict | None
                 if warnings is not None:
                     warnings.append(f"agents[{i}] {aid!r}: playbook {a['playbook']!r} is not saved yet; the app "
                                     f"refuses the workflow until it is." + _suggest(a["playbook"], cat["playbooks"]))
-            case "workflow" if _is_nonempty_str(a.get("workflow")) and a["workflow"] not in cat["workflows"]:
+            case "workflow" if (_is_nonempty_str(a.get("workflow")) and a["workflow"] not in cat["workflows"]
+                                and a["workflow"] != simple.get("name")):   # itself: already reported
                 errors.append(f"agents[{i}] {aid!r}: " + _unknown_workflow(a["workflow"], cat["workflows"]))
     for i, edge in enumerate(flow):
         if not (isinstance(edge, list) and len(edge) == 2 and isinstance(edge[0], str)):
@@ -367,7 +368,7 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                 f"agents[{i}] {aid!r}: kind {kind!r} is not one of: " + ", ".join(KINDS)
             )
             continue
-        if "max_loop_runs" in a:   # how many passes a loop this node heads may make (engine default 200)
+        if "max_loop_runs" in a:   # how many passes the loop this component gates may make (engine default 200)
             runs = a["max_loop_runs"]
             if type(runs) is not int or runs < 1:
                 errors.append(f'agents[{i}] {aid!r}: "max_loop_runs" must be a whole number of 1 or more, got {runs!r}')
@@ -396,6 +397,10 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
         if kind == "workflow":
             if not _is_nonempty_str(a.get("workflow")):
                 errors.append(f'agents[{i}] {aid!r}: workflow node needs "workflow" (a saved workflow\'s name)')
+            elif a["workflow"] == simple.get("name"):
+                errors.append(f"workflow {a['workflow']!r} cannot use itself")   # the app's words
+            if "name" in a and not _is_nonempty_str(a["name"]):
+                errors.append(f'agents[{i}] {aid!r}: "name" must be a non-empty string')
             for bad in a:
                 if bad not in WORKFLOW_KEYS and not (bad == "agent_template_id" and a[bad] is None):
                     errors.append(f'agents[{i}] {aid!r}: workflow node cannot have "{bad}"')
@@ -415,12 +420,20 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
         if kind == "dispatcher":
             # Its tools and skills are not used, and a template would bring its own agent type.
             for bad in ("tools", "skill", "skill_binding", "agent_template_id"):
-                # Presence is refused, null included; a null template id means "no template".
-                if bad in a and (bad != "agent_template_id" or a[bad] is not None):
-                    errors.append(f'agents[{i}] {aid!r}: dispatcher node cannot have "{bad}"')
+                if bad not in a:
+                    continue
+                match bad:   # no tools and no template are fine; a skill field is refused even when null
+                    case "tools" if a[bad] in (None, []):
+                        continue
+                    case "agent_template_id" if a[bad] is None:
+                        continue
+                errors.append(f'agents[{i}] {aid!r}: dispatcher node cannot have "{bad}"')
             for key in ("routing", "unclear"):
                 if key in a and not _is_nonempty_str(a[key]):
                     errors.append(f'agents[{i}] {aid!r}: "{key}" must be a non-empty string')
+            if a.get("routing") == "llm" and _is_nonempty_str(a.get("unclear")):   # the engine never reads it
+                errors.append(f'dispatcher {aid!r}: unclear applies only with a decision provider '
+                              f'\u2014 drop it or drop "routing": "llm"')
             continue
         tools = a.get("tools", [])
         if not isinstance(tools, list) or any(not isinstance(t, str) for t in tools):
@@ -539,7 +552,7 @@ def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids:
     A depth-first walk from "start" meets a node still open: that link closes a loop, whose members are every
     node both ways connected to it. The loop can run when a component among them has a link leaving it; the
     link the engine then opens is the first member's link back into that component.
-    Returns (loops as [(members, component the loop is opened at, or None when it cannot run)], links the engine opens, links the walk found closing).
+    Returns (loops as [(members, component the loop is opened at, or None when it cannot run)], links the engine opens).
     """
     children: dict[str, list[str]] = {n: [] for n in node_ids}
     for f, t in links:
@@ -574,16 +587,22 @@ def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids:
         loops.append((members, gate))
         if gate is not None:
             opened.add(next(((n, gate) for n in members if gate in children[n]), (source, head)))
-    return loops, opened, set(back)
+    return loops, opened
 
 
-def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str]) -> list[str]:
-    """One error per loop the engine would refuse."""
-    loops, opened, _ = find_loops(node_ids, links, component_ids)
+def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str],
+                   limited_ids: list[str] = ()) -> list[str]:
+    """One error per loop the engine would refuse or misrun.
+
+    limited_ids: the nodes carrying max_loop_runs, which the runners read only from a loop's gating component.
+    """
+    loops, opened = find_loops(node_ids, links, component_ids)
     children: dict[str, list[str]] = defaultdict(list)
     for f, t in links:
         children[f].append(t)
     left = _without(children, opened)
+    # What "start" no longer reaches once the loops are opened: a loop entered elsewhere than its component.
+    cut_off = _reach(children, ["start"]) - _reach(left, ["start"])
     gates: dict[str, set] = defaultdict(set)   # loop (its members) -> the components it is opened at
     for members, gate in loops:
         gates[", ".join(sorted(members))].add(gate)
@@ -592,8 +611,13 @@ def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_
         if None in at:
             errors[f"graph: cycle through {names} \u2014 {LOOP_NEEDS}"] = None
             continue
+        members = names.split(", ")
+        if cut_off.intersection(members):
+            errors[f"graph: loop through {names} \u2014 a loop starts at its component: link into '{min(at)}' "
+                   f"from outside the loop, and come back to it from the loop's last node"] = None
+            continue
         # What still goes round once the engine has opened the loop.
-        round_again = {n: _reach(left, left.get(n, ())) for n in names.split(", ")}
+        round_again = {n: _reach(left, left.get(n, ())) for n in members}
         for n, reached in round_again.items():
             if n not in reached:
                 continue
@@ -602,24 +626,22 @@ def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_
                 errors[f"graph: cycle through {names} \u2014 {ONE_LINK_BACK}"] = None
             else:                 # a loop of its own inside this one
                 errors[f"graph: cycle through {', '.join(sorted(cycle))} \u2014 {NO_NESTING}"] = None
+    gating = {gate for _, gate in loops}
+    for n in limited_ids:
+        if n not in gating:
+            errors[f"'{n}': max_loop_runs goes on the loop's component "
+                   f"(the code node the loop is entered at)"] = None
     return list(errors)
 
 
 def layout_links(node_ids: list[str], links: list[tuple[str, str]], component_ids: set[str]) -> list:
-    """The links that set the columns: all but the closing ones, so a loop's body sits right of its component.
-    A loop entered elsewhere than its component would be cut off from "start" that way; the walk's own
-    closing links are left out then."""
-    _, opened, back = find_loops(node_ids, links, component_ids)
-    children: dict[str, list[str]] = defaultdict(list)
-    for f, t in links:
-        children[f].append(t)
-    reached = _reach(children, ["start"])
-    cut = opened if _reach(_without(children, opened), ["start"]) == reached else back
-    return [[f, t] for f, t in links if (f, t) not in cut]
+    """The links that set the columns: all but the closing ones, so a loop's body sits right of its component."""
+    _, opened = find_loops(node_ids, links, component_ids)
+    return [[f, t] for f, t in links if (f, t) not in opened]
 
 
 def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[str] | None = None,
-                   component_ids: set[str] | None = None) -> list[str]:
+                   component_ids: set[str] | None = None, limited_ids: list[str] = ()) -> list[str]:
     """Structural graph checks. Returns aggregated errors; never raises.
 
     output_ids: the declared output nodes (kind "output"); they and the implicit "output" are the termini.
@@ -649,7 +671,7 @@ def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[
 
     # Loops, walked in the saved graph's node order. Unreachable ones are reported as unreachable below.
     node_order = list(dict.fromkeys(["start", *agent_ids, "output"]))
-    errors += validate_loops(node_order, clean_flow, set(component_ids or ()))
+    errors += validate_loops(node_order, clean_flow, set(component_ids or ()), limited_ids)
 
     # Reachability from start
     reachable_from_start: set[str] = set()
@@ -837,6 +859,7 @@ def build_dispatcher_node(node_id: str, agent: dict, position: dict, by_id: dict
     node = build_agent_node(node_id, agent, position)
     config = node["config"]
     config["agent_type"] = "dispatcher"
+    config["tools"] = []
     if "routing" in agent:
         config["settings"]["routing_mode"] = agent["routing"]
     if "unclear" in agent:
@@ -944,7 +967,9 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
     output_ids = {a["id"] for a in agents if isinstance(a, dict) and _kind(a) == "output" and a.get("id") in seen}
     component_ids = {a["id"] for a in agents
                      if isinstance(a, dict) and _kind(a) == "component" and a.get("id") in seen}
-    graph_errors = validate_graph(agent_ids, flow, output_ids, component_ids)
+    limited_ids = list(dict.fromkeys(
+        a["id"] for a in agents if isinstance(a, dict) and "max_loop_runs" in a and a.get("id") in seen))
+    graph_errors = validate_graph(agent_ids, flow, output_ids, component_ids, limited_ids)
 
     # Strict MCP function-name validation. Catalog missing → hard fail
     # (the app refreshes it at startup; if it's gone, something upstream

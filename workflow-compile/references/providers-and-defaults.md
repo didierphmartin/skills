@@ -34,11 +34,11 @@ If a new provider is ever added platform-side, it must be registered in both `AL
 
 ## Hard-coded DSL fields
 
-The compiler always emits these on agent nodes — they are not exposed in the simplified language:
+The compiler always emits these on agent and dispatcher nodes — they are not exposed in the simplified language:
 
 | DSL field | Value | Why |
 |---|---|---|
-| `config.agent_type` | `"worker"` | Workflow engine expects worker-typed agents in the middle of the graph. |
+| `config.agent_type` | `"worker"` (`"dispatcher"` on a dispatcher node) | The engine routes from a dispatcher-typed agent; any other agent is a worker. |
 | `config.merge_strategy` | `"labeled"` | Fan-in nodes (multiple incoming edges) need a merge strategy; labeled is the safe default. |
 | `config.isTemplate` | `false` | Templates are bound by setting `agent_template_id`, not by flipping this flag. |
 | `config.bound_skill` | `null` | Reserved for future per-node skill binding. |

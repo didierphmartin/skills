@@ -37,7 +37,7 @@ The user then imports the DSL into the workflow editor (or, later, the skill wil
 ## Step-by-step
 
 1. **Write the simplified JSON** to `/scratch/<name>.simple.json` based on the user's request. Use the shape in [References](#references) below.
-2. **Assign MCP tools per agent.** For each agent, consult `references/mcp-catalog.md` and populate its `tools` array with every function whose description matches the agent's task (see [Tools](#tools--match-each-agent-to-the-mcp-functions-it-needs)). This is where a workflow gets its live-data capability — don't skip it.
+2. **Assign MCP tools per agent.** For each agent (dispatchers take no tools), consult `references/mcp-catalog.md` and populate its `tools` array with every function whose description matches the agent's task (see [Tools](#tools--match-each-agent-to-the-mcp-functions-it-needs)). This is where a workflow gets its live-data capability — don't skip it.
 3. **Call `run_skill_script`** with:
    - `script_path`: `scripts/compile.py`
    - `argv`: `["-i", "/scratch/<name>.simple.json", "-o", "/outputs/<name>.json"]`
@@ -126,6 +126,7 @@ others do not run).
 - `"unclear"`: the **id** of the choice to take when none clearly fits. `"routing"`: `"llm"` or a decision-provider
   key; leave it out for the app's default.
 - No `tools`, `skill`, `skill_binding` or `agent_template_id` (a dispatcher does not use them), and no named exits.
+- `"unclear"` applies only with a decision provider: do not give it with `"routing": "llm"`.
 
 ```jsonc
 "agents": [
@@ -137,11 +138,12 @@ others do not run).
 ```
 
 **A saved workflow as a step** — `{"id","kind":"workflow","workflow":"<saved name>","name"?}` runs a workflow the
-user has already saved; it can be a dispatcher's choice. It takes no other field except `max_loop_runs` (no
-provider, instructions, tools or args).
+user has already saved; it can be a dispatcher's choice. It takes no other field (no
+provider, instructions, tools or args), and `name`, when given, is a non-empty string.
 
 - Copy the name **exactly** (case and spaces included) from `## Workflows` in `references/components-catalog.md`;
   the app writes the user's saved workflows there at start-up. A workflow cannot be written inline.
+- A workflow cannot use itself: `workflow` must differ from the top-level `name`.
 - When saving, the app refuses an unknown name (`workflow '<name>'` under `unknown references:`) and a workflow that
   uses itself (`workflow '<name>' cannot use itself`).
 
@@ -155,9 +157,11 @@ provider, instructions, tools or args).
 Draw the edge back. The engine's rule: **a loop needs a code node with an exit out of it** — a `component` in the
 cycle with at least one exit whose edge leaves the cycle (to `output` is fine). That exit ends the loop.
 
+- A loop is **entered at its component**: the link from outside the loop goes into the component, and the loop's
+  last node links back to it. A loop entered at another node is refused (the component would run with no input).
 - Only **one** link may come back into that component: when the body branches, join the branches in one node first.
 - A loop cannot be nested inside another.
-- `"max_loop_runs": <whole number ≥ 1>` (on any node; set it on the loop's component) limits the passes; the
+- `"max_loop_runs": <whole number ≥ 1>` (only on the loop's component) limits the passes; the
   engine's default is 200.
 
 ```jsonc
@@ -183,7 +187,7 @@ You don't need to declare these — just write the edges; the compiler infers pa
 
 ### Tools — match each agent to the MCP functions it needs
 
-**This is a first-class authoring step, not an afterthought.** An agent without the right tools can only guess from training data; an agent with them pulls live data. For **every** agent, do this before compiling:
+**This is a first-class authoring step, not an afterthought.** An agent without the right tools can only guess from training data; an agent with them pulls live data. For **every** agent, do this before compiling (dispatchers take no tools):
 
 1. **Read `references/mcp-catalog.md`.** It groups every function this user can call under its server, each with a description and the exact `mcp_`-prefixed identifier (e.g. `mcp_battery_news_get_all`, `mcp_pubmed_search`, `mcp_get_crypto_news`).
 2. **Match the agent's job to the tool descriptions and attach what fits.** A battery agent gets the battery functions; a biomedical/PubMed agent gets the pubmed functions; a metals agent gets the metals functions. Attach *every* function whose description fits the agent's task — copy the identifier **verbatim**, `mcp_` prefix included.
@@ -225,17 +229,22 @@ If `compile.py` exits non-zero, stderr contains a numbered list of all problems 
 | `graph: cycle through a, b — a loop needs a code node with an exit out of it` | No component in the cycle has an exit leaving it | Close the loop through a component and connect one of its exits outside the loop, or remove the back-edge |
 | `graph: cycle through a, b, enum — only one link may come back into the loop's component; join the branches in one node first` | Several links return to the loop's component | Join the branches in one node, and link only that node back |
 | `graph: cycle through i, w — a loop cannot be nested inside another (the engine runs one loop per component gate)` | A loop inside a loop | Flatten it, or put the inner loop in its own saved workflow used as a step |
+| `graph: loop through enum, work — a loop starts at its component: link into 'enum' from outside the loop, and come back to it from the loop's last node` | The loop is entered at another node than its component | Point the incoming link at the component, and link the loop's last node back to it |
+| `'x': max_loop_runs goes on the loop's component (the code node the loop is entered at)` | The limit is on a node that gates no loop | Move it to the loop's component, or remove it |
 | `agents[i] 'x': "max_loop_runs" must be a whole number of 1 or more, got 0` | Bad loop limit | Use an integer ≥ 1, or remove it |
 | `dispatcher 'd': a playbook is never one of a dispatcher's choices (edge to 'pb'); put an agent, a component or another dispatcher there` | Playbook on the menu | Route to an agent, a component, a saved workflow or a dispatcher; put the playbook after it |
 | `dispatcher 'd': has no choices; add an edge to an agent, a component or another dispatcher` | Nothing to pick from | Add edges from `d` to its choices |
 | `dispatcher 'd': "unclear" 'x' is not one of its choices; use one of: bill, tech` | `unclear` is not a child | Use the id of a node `d` has an edge to |
 | `dispatcher 'd': choices 'bill' and 'tech' have the same name 'Same'; give each a distinct "name"` | The choice is made by name | Rename one |
 | `dispatcher 'd': choice 'tech' is named 'A '; remove the spaces around the name` | Space-padded name | Trim it |
-| `agents[i] 'd': dispatcher node cannot have "tools"` (also `skill`, `skill_binding`, `agent_template_id`) | A dispatcher does not use them | Remove the field |
+| `agents[i] 'd': dispatcher node cannot have "tools"` (non-empty `tools`; also `skill`, `skill_binding`, `agent_template_id`) | A dispatcher does not use them | Remove the field |
+| `dispatcher 'd': unclear applies only with a decision provider — drop it or drop "routing": "llm"` | `unclear` with LLM routing is never used | Remove one of the two |
 | `agents[i] 'd': "unclear" must be a non-empty string` (also `"routing"`) | Empty or non-string value | Give a value or remove the field |
 | `flow[i]: 'd.x': only playbook and component nodes, and a Start with an option, have named exits` | Named exit on a dispatcher, agent or workflow step | Use the plain id |
 | `agents[i] 's': workflow node needs "workflow" (a saved workflow's name)` | Name missing | Add `"workflow"` |
-| `agents[i] 's': workflow node cannot have "provider"` (any field but `id`, `kind`, `workflow`, `name`, `max_loop_runs`) | The saved workflow defines its own | Remove the field |
+| `agents[i] 's': workflow node cannot have "provider"` (any field but `id`, `kind`, `workflow`, `name`) | The saved workflow defines its own | Remove the field |
+| `workflow 'x' cannot use itself` | The step names the workflow being compiled | Use another saved workflow, or rename this one |
+| `agents[i] 's': "name" must be a non-empty string` | Empty or non-string step name | Give a name or remove the field |
 | `agents[i] 's': workflow 'x' is not in references/components-catalog.md. Did you mean: 'X'?` | Unknown name (match is exact) | Copy the name verbatim from `## Workflows` |
 | `agents[i] 's': catalog has no saved workflows — reload the app to refresh it` | The catalog lists none (or predates this section) | Ask the user to save the workflow and reload the app |
 | `agents[i] 'x': kind 'foo' is not one of: agent, dispatcher, playbook, component, workflow, output` | Unknown kind | Use one of those |
