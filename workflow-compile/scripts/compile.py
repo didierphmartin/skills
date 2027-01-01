@@ -110,6 +110,7 @@ _CAT_EXITS_RE = re.compile(r"exits: ((?:`[^`]+`(?:, )?)+)")
 # The engine's words (WorkflowGraphAnalyzer::LOOP_NEEDS).
 LOOP_NEEDS = "a loop needs a code node with an exit out of it"
 ONE_LINK_BACK = "only one link may come back into the loop's component; join the branches in one node first"
+NO_NESTING = "a loop cannot be nested inside another (the engine runs one loop per component gate)"
 
 DEFAULT_MAX_TOKENS = 4096
 DEFAULT_TEMPERATURE = 0.7
@@ -456,8 +457,6 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                     f"flow[{i}]: {f_full!r}: only playbook and component nodes, "
                     f"and a Start with an option, have named exits"
                 )
-        if f == t and kinds.get(f) != "component":   # a component may loop on itself
-            errors.append(f"flow[{i}]: self-loop {f!r} -> {t!r} not allowed")
         if f not in valid_targets:
             known = ", ".join(sorted(valid_targets))
             errors.append(f"flow[{i}]: unknown source id {f!r} — known ids: {known}")
@@ -540,7 +539,7 @@ def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids:
     A depth-first walk from "start" meets a node still open: that link closes a loop, whose members are every
     node both ways connected to it. The loop can run when a component among them has a link leaving it; the
     link the engine then opens is the first member's link back into that component.
-    Returns (loops as [(members, can_run)], links the engine opens, links the walk found closing).
+    Returns (loops as [(members, component the loop is opened at, or None when it cannot run)], links the engine opens, links the walk found closing).
     """
     children: dict[str, list[str]] = {n: [] for n in node_ids}
     for f, t in links:
@@ -560,7 +559,7 @@ def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids:
 
     visit("start")
 
-    loops: list[tuple[list[str], bool]] = []
+    loops: list[tuple[list[str], str | None]] = []
     opened: set[tuple[str, str]] = set()
     for source, head in back:
         # Same order as the engine's walk: it decides which component and which link are taken.
@@ -572,7 +571,7 @@ def find_loops(node_ids: list[str], links: list[tuple[str, str]], component_ids:
                     todo.append(m)
         members = [n for n in order if source in _reach(children, [n])]
         gate = next((n for n in members if n in component_ids and any(t not in members for t in children[n])), None)
-        loops.append((members, gate is not None))
+        loops.append((members, gate))
         if gate is not None:
             opened.add(next(((n, gate) for n in members if gate in children[n]), (source, head)))
     return loops, opened, set(back)
@@ -585,13 +584,24 @@ def validate_loops(node_ids: list[str], links: list[tuple[str, str]], component_
     for f, t in links:
         children[f].append(t)
     left = _without(children, opened)
-    errors: dict[str, None] = {}   # ordered, no repeats: several links can close the same loop
-    for members, can_run in loops:
-        names = ", ".join(sorted(members))
-        if not can_run:
+    gates: dict[str, set] = defaultdict(set)   # loop (its members) -> the components it is opened at
+    for members, gate in loops:
+        gates[", ".join(sorted(members))].add(gate)
+    errors: dict[str, None] = {}   # ordered, no repeats
+    for names, at in gates.items():
+        if None in at:
             errors[f"graph: cycle through {names} \u2014 {LOOP_NEEDS}"] = None
-        elif any(n in _reach(left, left.get(n, ())) for n in members):
-            errors[f"graph: cycle through {names} \u2014 {ONE_LINK_BACK}"] = None
+            continue
+        # What still goes round once the engine has opened the loop.
+        round_again = {n: _reach(left, left.get(n, ())) for n in names.split(", ")}
+        for n, reached in round_again.items():
+            if n not in reached:
+                continue
+            cycle = [m for m in reached if n in _reach(left, left.get(m, ()))]
+            if at & set(cycle):   # a second link back into the component
+                errors[f"graph: cycle through {names} \u2014 {ONE_LINK_BACK}"] = None
+            else:                 # a loop of its own inside this one
+                errors[f"graph: cycle through {', '.join(sorted(cycle))} \u2014 {NO_NESTING}"] = None
     return list(errors)
 
 

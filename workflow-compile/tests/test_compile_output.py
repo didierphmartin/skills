@@ -456,7 +456,8 @@ print("ok self-loop and entry at an agent")
 assert errors_of(graph([agent("a"), agent("b")],
                        [["start", "a"], ["a", "b"], ["b", "a"], ["b", "output"]])) == [
     "graph: cycle through a, b \u2014 " + LOOP_NEEDS]
-assert any("self-loop" in x for x in errors_of(graph([agent("a")], [["start", "a"], ["a", "a"], ["a", "output"]])))
+assert errors_of(graph([agent("a")], [["start", "a"], ["a", "a"], ["a", "output"]])) == [
+    "graph: cycle through a \u2014 " + LOOP_NEEDS]
 # A component whose exits all stay inside the loop does not open it.
 assert errors_of(graph([comp(), agent("work"), agent("next")],
                        [["start", "enum"], ["enum.item", "work"], ["work", "enum"], ["work", "next"],
@@ -478,6 +479,17 @@ c.compile_workflow(graph([comp(), agent("a"), agent("b"), agent("j")],
                          [["start", "enum"], ["enum.item", "a"], ["enum.item", "b"], ["a", "j"], ["b", "j"],
                           ["j", "enum"], ["enum.end", "output"]]))
 print("ok one link back")
+
+# A loop inside a loop: the engine gates both on the outer component, so the inner one stays closed.
+NESTED = "a loop cannot be nested inside another (the engine runs one loop per component gate)"
+assert errors_of(graph([comp("o"), comp("i"), agent("w")],
+                       [["start", "o"], ["o.item", "i"], ["i.item", "w"], ["w", "i"], ["i.end", "o"],
+                        ["o.end", "output"]])) == ["graph: cycle through i, w \u2014 " + NESTED]
+# The inner loop is an agent's link to itself.
+assert errors_of(graph([comp(), agent("a")],
+                       [["start", "enum"], ["enum.item", "a"], ["a", "a"], ["a", "enum"],
+                        ["enum.end", "output"]])) == ["graph: cycle through a \u2014 " + NESTED]
+print("ok nested loop refused")
 
 # A dispatcher inside a loop, `unclear` on the child that closes it.
 d = c.compile_workflow(graph(
