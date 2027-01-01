@@ -310,4 +310,89 @@ with tempfile.TemporaryDirectory() as t:
     print("ok output-not-source + start exits need an option")
     c.COMPONENTS_CATALOG_PATH = Path("/nonexistent/components-catalog.md")
 
+# --- a saved workflow as a step ---
+def step(saved="Sub-workflow test B", **extra):
+    return {
+        "name": "S", "start": {"prompt": "go"},
+        "agents": [{"id": "s", "kind": "workflow", "workflow": saved, **extra}],
+        "flow": [["start", "s"], ["s", "output"]],
+    }
+
+
+WORKFLOWS = """# Code Components and Playbooks
+
+## Components
+- `ServiceNow: hand back` — exits: `handed_back`, `error`. Hands it back.
+
+## Playbooks
+- `okta-reset` — Okta MFA reset
+
+## Workflows
+
+> For `{"kind": "workflow", "workflow": "<name>"}`.
+
+- `Sub-workflow test B` — what it does
+- `Other`
+"""
+NO_SECTION = WORKFLOWS.split("## Workflows")[0]
+RELOAD = "catalog has no saved workflows — reload the app to refresh it"
+
+d = c.compile_workflow(step())   # no catalog file: the name is not checked
+node = d["definition"]["nodes"][1]
+assert node == {
+    "id": "2", "node_type": "workflow", "type": "workflow", "agent_id": None, "agent_name": "Sub-workflow test B",
+    "config": {"type": "workflow", "name": "Sub-workflow test B", "workflow_ref": "Sub-workflow test B"},
+    "position": node["position"], "pos_x": node["position"]["x"], "pos_y": node["position"]["y"],
+}, node
+named = c.compile_workflow(step(name="Check", agent_template_id=None))["definition"]["nodes"][1]
+assert named["agent_name"] == named["config"]["name"] == "Check"
+assert named["config"]["workflow_ref"] == "Sub-workflow test B"
+print("ok workflow step shape")
+
+with tempfile.TemporaryDirectory() as t:
+    cp = Path(t) / "components-catalog.md"; cp.write_text(WORKFLOWS)
+    c.COMPONENTS_CATALOG_PATH = cp
+    cat = c.load_components_catalog()
+    assert cat["workflows"] == {"Sub-workflow test B", "Other"}, cat["workflows"]
+    assert cat["playbooks"] == {"okta-reset"} and list(cat["components"]) == ["ServiceNow: hand back"]
+    for saved in ("Sub-workflow test B", "Other"):
+        c.compile_workflow(step(saved))
+    errs = errors_of(step("Sub-workflow tset B"))
+    assert errs == ["agents[0] 's': workflow 'Sub-workflow tset B' is not in references/components-catalog.md."
+                    " Did you mean: 'Sub-workflow test B'?"], errs
+    for variant in ("SUB-WORKFLOW TEST B", "Sub-workflow test B ", " sub-workflow  test b"):
+        errs = errors_of(step(variant))
+        assert len(errs) == 1 and errs[0].endswith("Did you mean: 'Sub-workflow test B'?"), errs
+    print("ok workflow names checked exactly")
+
+    for text in (NO_SECTION, NO_SECTION + "\n## Workflows\n\n_No saved workflows._\n"):
+        cp.write_text(text)
+        errs = errors_of(step())
+        assert errs == [f"agents[0] 's': {RELOAD}"], errs
+        c.compile_workflow(wf())   # no workflow step: such a catalog is fine
+    print("ok catalog without saved workflows")
+    c.COMPONENTS_CATALOG_PATH = Path("/nonexistent/components-catalog.md")
+
+for key, value in (("provider", "openai"), ("instructions", "x"), ("tools", []), ("skill", "s"),
+                   ("skill_binding", "html"), ("agent_template_id", 3), ("args", {})):
+    errs = errors_of(step(**{key: value}))
+    assert any(x.startswith("agents[0] 's': workflow node cannot have") and f'"{key}"' in x for x in errs), errs
+for saved in ("", None, 3):
+    errs = errors_of(step(saved))
+    assert any(x.startswith("agents[0] 's': workflow node needs \"workflow\"") for x in errs), errs
+w = step(); w["flow"][1] = ["s.done", "output"]
+assert any("named exits" in x for x in errors_of(w))
+print("ok workflow step refused fields")
+
+w = triage(unclear="s")
+w["agents"][2] = {"id": "s", "kind": "workflow", "workflow": "Other"}
+w["flow"] = [["start", "d"], ["d", "bill"], ["d", "s"], ["bill", "output"], ["s", "output"]]
+d = c.compile_workflow(w)
+assert d["definition"]["nodes"][1]["config"]["settings"]["unclear_branch"] == "Other"
+assert d["definition"]["edges"][2] == {"from": "2", "to": "4", "from_port": "output_1"}
+w["agents"][1]["name"] = "other"
+errs = errors_of(w)
+assert any(x.startswith("dispatcher 'd': choices 'bill' and 's' have the same name") for x in errs), errs
+print("ok dispatcher chooses a workflow step")
+
 print("ALL PASS")

@@ -39,7 +39,9 @@ FORMAT_SKILL = {"pdf": "report-pdf", "html": "html", "docx": "docx", "md": None}
 ALLOWED_FORMATS = set(FORMAT_SKILL)
 
 PLAYBOOK_EXITS = ("done", "failed")
-KINDS = ("agent", "dispatcher", "playbook", "component", "output")
+KINDS = ("agent", "dispatcher", "playbook", "component", "workflow", "output")
+# A null agent_template_id means "no template", so it is tolerated.
+WORKFLOW_KEYS = ("id", "kind", "workflow", "name")
 
 
 def _split_endpoint(ep):
@@ -98,8 +100,9 @@ MCP_CATALOG_PATH = Path(__file__).resolve().parent.parent / "references" / "mcp-
 _MCP_FUNC_RE = re.compile(r"`(mcp_[A-Za-z0-9_]+)`")
 
 # Path to the components catalog the app refreshes at startup: the user's code components (with their exits),
-# the Start options among them, and the saved playbook keys. Names in a workflow are checked against it, because
-# the app resolves them by exact name and refuses the whole workflow when one is unknown. Missing file = no check.
+# the Start options among them, the saved playbook keys and the saved workflows. Names in a workflow are checked
+# against it, because the app resolves them by exact name and refuses the whole workflow when one is unknown.
+# Missing file = no check.
 COMPONENTS_CATALOG_PATH = Path(__file__).resolve().parent.parent / "references" / "components-catalog.md"
 _CAT_ITEM_RE = re.compile(r'^- `([^`]+)`(?: \(shown as "([^"]*)"\))?(.*)$')
 _CAT_EXITS_RE = re.compile(r"exits: ((?:`[^`]+`(?:, )?)+)")
@@ -148,24 +151,26 @@ def load_mcp_catalog() -> set[str]:
 def load_components_catalog(path: Path | None = None) -> dict | None:
     """Parse references/components-catalog.md. None when the file is missing (names are then not checked).
 
-    Returns {"components": {name: [exits]}, "start_options": {name: {"label", "exits"}}, "playbooks": set}.
+    Returns {"components": {name: [exits]}, "start_options": {name: {"label", "exits"}}, "playbooks": set,
+             "workflows": set}.
     """
     path = path or COMPONENTS_CATALOG_PATH
     if not path.exists():
         return None
-    cat = {"components": {}, "start_options": {}, "playbooks": set()}
+    cat = {"components": {}, "start_options": {}, "playbooks": set(), "workflows": set()}
     section = None
     for line in path.read_text().splitlines():
         if line.startswith("## "):
             section = {"## Start options": "start_options", "## Components": "components",
-                       "## Playbooks": "playbooks"}.get(line.strip())
+                       "## Playbooks": "playbooks",
+                       "## Workflows": "workflows"}.get(line.strip())
             continue
         m = _CAT_ITEM_RE.match(line)
         if not m or section is None:
             continue
         name, label, rest = m.group(1), m.group(2), m.group(3)
-        if section == "playbooks":
-            cat["playbooks"].add(name)
+        if section in ("playbooks", "workflows"):
+            cat[section].add(name)
             continue
         em = _CAT_EXITS_RE.search(rest)
         exits = re.findall(r"`([^`]+)`", em.group(1)) if em else []
@@ -194,10 +199,23 @@ def resolve_start_option(simple: dict, cat: dict | None) -> str | None:
     return opt
 
 
+def _folded(name: str) -> str:
+    return " ".join(name.split()).casefold()
+
+
+def _unknown_workflow(name: str, saved: set) -> str:
+    """The app matches a workflow name exactly, so a case or spacing variant gets the real name back."""
+    if not saved:
+        return "catalog has no saved workflows — reload the app to refresh it"
+    same = sorted(n for n in saved if _folded(n) == _folded(name))
+    hint = f" Did you mean: {', '.join(map(repr, same))}?" if same else _suggest(name, saved)
+    return f"workflow {name!r} is not in references/components-catalog.md.{hint}"
+
+
 def validate_refs(simple: dict, agents: list[dict], flow: list, cat: dict | None,
                   warnings: list[str] | None = None) -> list[str]:
-    """Component / Start option names and their exits against the catalog; unknown playbook keys only warn
-    (a skill may save the playbook right after compiling)."""
+    """Component, Start option (with exits) and workflow names against the catalog; unknown playbook keys only
+    warn (a skill may save the playbook right after compiling)."""
     if cat is None:
         return []
     errors: list[str] = []
@@ -215,17 +233,20 @@ def validate_refs(simple: dict, agents: list[dict], flow: list, cat: dict | None
         if not isinstance(a, dict):
             continue
         aid = a.get("id")
-        if _kind(a) == "component" and _is_nonempty_str(a.get("component")):
-            name = a["component"]
-            if name in cat["components"]:
-                exits_of[aid] = cat["components"][name]
-            else:
-                errors.append(f"agents[{i}] {aid!r}: component {name!r} is not in references/components-catalog.md."
-                              + _suggest(name, cat["components"]))
-        if _kind(a) == "playbook" and _is_nonempty_str(a.get("playbook")) and a["playbook"] not in cat["playbooks"]:
-            if warnings is not None:
-                warnings.append(f"agents[{i}] {aid!r}: playbook {a['playbook']!r} is not saved yet; the app refuses "
-                                f"the workflow until it is." + _suggest(a["playbook"], cat["playbooks"]))
+        match _kind(a):
+            case "component" if _is_nonempty_str(a.get("component")):
+                name = a["component"]
+                if name in cat["components"]:
+                    exits_of[aid] = cat["components"][name]
+                else:
+                    errors.append(f"agents[{i}] {aid!r}: component {name!r} is not in references/components-catalog.md."
+                                  + _suggest(name, cat["components"]))
+            case "playbook" if _is_nonempty_str(a.get("playbook")) and a["playbook"] not in cat["playbooks"]:
+                if warnings is not None:
+                    warnings.append(f"agents[{i}] {aid!r}: playbook {a['playbook']!r} is not saved yet; the app "
+                                    f"refuses the workflow until it is." + _suggest(a["playbook"], cat["playbooks"]))
+            case "workflow" if _is_nonempty_str(a.get("workflow")) and a["workflow"] not in cat["workflows"]:
+                errors.append(f"agents[{i}] {aid!r}: " + _unknown_workflow(a["workflow"], cat["workflows"]))
     for i, edge in enumerate(flow):
         if not (isinstance(edge, list) and len(edge) == 2 and isinstance(edge[0], str)):
             continue
@@ -362,6 +383,13 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
                 errors.append(f'agents[{i}] {aid!r}: component node needs "component" (non-empty string)')
             if a.get("args") is not None and not isinstance(a.get("args"), dict):
                 errors.append(f'agents[{i}] {aid!r}: "args" must be an object')
+            continue
+        if kind == "workflow":
+            if not _is_nonempty_str(a.get("workflow")):
+                errors.append(f'agents[{i}] {aid!r}: workflow node needs "workflow" (a saved workflow\'s name)')
+            for bad in a:
+                if bad not in WORKFLOW_KEYS and not (bad == "agent_template_id" and a[bad] is None):
+                    errors.append(f'agents[{i}] {aid!r}: workflow node cannot have "{bad}"')
             continue
         if not _is_nonempty_str(a.get("name")):
             errors.append(f'agents[{i}] {aid!r}: missing required field "name"')
@@ -756,6 +784,8 @@ def _display_name(a: dict) -> str:
     match _kind(a):
         case "component":
             return a.get("name") or a.get("component", "")
+        case "workflow":
+            return a.get("name") or a.get("workflow", "")
         case _:
             return a.get("name", "")
 
@@ -773,6 +803,26 @@ def build_component_node(node_id: str, agent: dict, position: dict) -> dict:
             "name": name,
             "code_component_ref": agent["component"],
             "args": agent.get("args") or {},
+        },
+        "position": position,
+        "pos_x": position["x"],
+        "pos_y": position["y"],
+    }
+
+
+def build_workflow_node(node_id: str, agent: dict, position: dict) -> dict:
+    """A saved workflow run as one step. The app turns workflow_ref into workflow_id when it saves."""
+    name = _display_name(agent)
+    return {
+        "id": node_id,
+        "node_type": "workflow",
+        "type": "workflow",
+        "agent_id": None,
+        "agent_name": name,
+        "config": {
+            "type": "workflow",
+            "name": name,
+            "workflow_ref": agent["workflow"],
         },
         "position": position,
         "pos_x": position["x"],
@@ -850,6 +900,7 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
     by_id = {a["id"]: a for a in agents}
     for a in agents:
         builder = {"playbook": build_playbook_node, "component": build_component_node,
+                   "workflow": build_workflow_node,
                    "dispatcher": lambda nid, ag, pos: build_dispatcher_node(nid, ag, pos, by_id),
                    "output": lambda nid, _a, pos: build_output_node(nid, pos)}.get(_kind(a), build_agent_node)
         nodes.append(builder(dsl_id[a["id"]], a, positions[a["id"]]))
