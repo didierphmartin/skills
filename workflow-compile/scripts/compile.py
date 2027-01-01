@@ -378,7 +378,8 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
         if kind == "dispatcher":
             # Its tools and skills are not used, and a template would bring its own agent type.
             for bad in ("tools", "skill", "skill_binding", "agent_template_id"):
-                if a.get(bad) is not None:
+                # Presence is refused, null included; a null template id means "no template".
+                if bad in a and (bad != "agent_template_id" or a[bad] is not None):
                     errors.append(f'agents[{i}] {aid!r}: dispatcher node cannot have "{bad}"')
             for key in ("routing", "unclear"):
                 if key in a and not _is_nonempty_str(a[key]):
@@ -461,6 +462,19 @@ def validate_dispatchers(agents: list, flow: list) -> list[str]:
         if not choices:
             errors.append(f"dispatcher {did!r}: has no choices; add an edge to an agent, a component "
                           f"or another dispatcher")
+        # The engine picks from the menu by name (first match, ignoring case) and trims the saved unclear name.
+        first_with: dict[str, str] = {}
+        for child in choices:
+            name = _display_name(by_id[child])
+            if not isinstance(name, str) or not name.strip():
+                continue   # a missing name is already reported
+            if name != name.strip():
+                errors.append(f"dispatcher {did!r}: choice {child!r} is named {name!r}; "
+                              f"remove the spaces around the name")
+            other = first_with.setdefault(name.strip().lower(), child)
+            if other != child:
+                errors.append(f"dispatcher {did!r}: choices {other!r} and {child!r} have the same name "
+                              f'{name.strip()!r}; give each a distinct "name"')
         unclear = a.get("unclear")
         if _is_nonempty_str(unclear) and unclear not in choices:
             errors.append(f'dispatcher {did!r}: "unclear" {unclear!r} is not one of its choices; use one of: '
@@ -741,7 +755,7 @@ def _display_name(a: dict) -> str:
     """The name a node carries on the canvas and on a dispatcher's menu."""
     match _kind(a):
         case "component":
-            return a.get("name") or a["component"]
+            return a.get("name") or a.get("component", "")
         case _:
             return a.get("name", "")
 

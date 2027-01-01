@@ -137,6 +137,36 @@ for key in ("name", "provider", "instructions"):
     assert any(x.startswith("agents[0] 'd'") and f'"{key}"' in x for x in errs), errs
 print("ok dispatcher refused fields, exits, required fields")
 
+def two(first, second):   # triage() with the two choices renamed (None = unnamed component)
+    w = triage(unclear="tech")
+    for i, name in ((1, first), (2, second)):
+        if name is None:
+            w["agents"][i] = {"id": w["agents"][i]["id"], "kind": "component", "component": "ServiceNow: hand back"}
+        else:
+            w["agents"][i]["name"] = name
+    return w
+
+
+for first, second in ((None, None), ("Same", "Same"), ("Same", "SAME")):
+    errs = errors_of(two(first, second))
+    assert any(x.startswith("dispatcher 'd': choices 'bill' and 'tech' have the same name")
+               and 'distinct "name"' in x for x in errs), errs
+w = two("Same", "Same"); del w["agents"][0]["unclear"]
+assert any("same name" in x for x in errors_of(w))
+print("ok dispatcher choices have distinct names")
+
+for bad_name in ("A ", " A"):
+    errs = errors_of(two("Billing", bad_name))
+    assert any(x.startswith("dispatcher 'd': choice 'tech'") and repr(bad_name) in x and "spaces" in x
+               for x in errs), errs
+print("ok dispatcher choice name without surrounding spaces")
+
+for key in ("tools", "skill", "skill_binding"):
+    errs = errors_of(triage(**{key: None}))
+    assert any("dispatcher node cannot have" in x and f'"{key}"' in x for x in errs), errs
+c.compile_workflow(triage(agent_template_id=None))
+print("ok dispatcher refused fields are refused when null")
+
 def wf62():
     return {
         "name": "Job", "start": {"option": "ServiceNow: get new job",
