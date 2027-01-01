@@ -39,7 +39,7 @@ FORMAT_SKILL = {"pdf": "report-pdf", "html": "html", "docx": "docx", "md": None}
 ALLOWED_FORMATS = set(FORMAT_SKILL)
 
 PLAYBOOK_EXITS = ("done", "failed")
-KINDS = ("agent", "playbook", "component", "output")
+KINDS = ("agent", "dispatcher", "playbook", "component", "output")
 
 
 def _split_endpoint(ep):
@@ -375,6 +375,15 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
             )
         if not _is_nonempty_str(a.get("instructions")):
             errors.append(f'agents[{i}] {aid!r}: missing required field "instructions"')
+        if kind == "dispatcher":
+            # Its tools and skills are not used, and a template would bring its own agent type.
+            for bad in ("tools", "skill", "skill_binding", "agent_template_id"):
+                if a.get(bad) is not None:
+                    errors.append(f'agents[{i}] {aid!r}: dispatcher node cannot have "{bad}"')
+            for key in ("routing", "unclear"):
+                if key in a and not _is_nonempty_str(a[key]):
+                    errors.append(f'agents[{i}] {aid!r}: "{key}" must be a non-empty string')
+            continue
         tools = a.get("tools", [])
         if not isinstance(tools, list) or any(not isinstance(t, str) for t in tools):
             errors.append(f"agents[{i}] {aid!r}: \"tools\" must be a list of strings")
@@ -424,6 +433,39 @@ def validate_schema(simple: dict) -> tuple[list[str], list[dict], list[list[str]
             errors.append(f"flow[{i}]: 'start' cannot be a target")
 
     return errors, agents, flow
+
+
+def validate_dispatchers(agents: list, flow: list) -> list[str]:
+    """A dispatcher's outgoing edges are the menu it picks ONE child from. Playbooks and outputs are never
+    on the menu, so a playbook child, a menu left empty and an `unclear` off the menu are refused."""
+    by_id = {a["id"]: a for a in agents if isinstance(a, dict) and _is_nonempty_str(a.get("id"))}
+    errors: list[str] = []
+    for did, a in by_id.items():
+        if _kind(a) != "dispatcher":
+            continue
+        children = dict.fromkeys(   # ordered, no repeats
+            e[1] for e in flow
+            if isinstance(e, list) and len(e) == 2 and isinstance(e[1], str) and _split_endpoint(e[0])[0] == did)
+        choices = []
+        for child in children:
+            if child not in by_id or child == did:
+                continue   # the implicit "output", or an edge already reported
+            match _kind(by_id[child]):
+                case "playbook":
+                    errors.append(f"dispatcher {did!r}: a playbook is never one of a dispatcher's choices "
+                                  f"(edge to {child!r}); put an agent, a component or another dispatcher there")
+                case "output":
+                    pass
+                case _:
+                    choices.append(child)
+        if not choices:
+            errors.append(f"dispatcher {did!r}: has no choices; add an edge to an agent, a component "
+                          f"or another dispatcher")
+        unclear = a.get("unclear")
+        if _is_nonempty_str(unclear) and unclear not in choices:
+            errors.append(f'dispatcher {did!r}: "unclear" {unclear!r} is not one of its choices; use one of: '
+                          + (", ".join(choices) or "(none)"))
+    return errors
 
 
 def validate_graph(agent_ids: list[str], flow: list[list[str]], output_ids: set[str] | None = None) -> list[str]:
@@ -656,6 +698,18 @@ def build_agent_node(node_id: str, agent: dict, position: dict) -> dict:
     }
 
 
+def build_dispatcher_node(node_id: str, agent: dict, position: dict, by_id: dict) -> dict:
+    """An agent node the engine routes from. `unclear` is saved as the child's NAME (node ids change on save)."""
+    node = build_agent_node(node_id, agent, position)
+    config = node["config"]
+    config["agent_type"] = "dispatcher"
+    if "routing" in agent:
+        config["settings"]["routing_mode"] = agent["routing"]
+    if "unclear" in agent:
+        config["settings"]["unclear_branch"] = _display_name(by_id[agent["unclear"]])
+    return node
+
+
 def build_playbook_node(node_id: str, agent: dict, position: dict) -> dict:
     field = _playbook_input_field(agent)
     name = agent.get("name") or (f"Playbook from {field}" if field else agent["playbook"])
@@ -683,8 +737,17 @@ def build_playbook_node(node_id: str, agent: dict, position: dict) -> dict:
     }
 
 
+def _display_name(a: dict) -> str:
+    """The name a node carries on the canvas and on a dispatcher's menu."""
+    match _kind(a):
+        case "component":
+            return a.get("name") or a["component"]
+        case _:
+            return a.get("name", "")
+
+
 def build_component_node(node_id: str, agent: dict, position: dict) -> dict:
-    name = agent.get("name") or agent["component"]
+    name = _display_name(agent)
     return {
         "id": node_id,
         "node_type": "code",
@@ -738,7 +801,8 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
     output_errors = validate_output(simple)
     components_catalog = load_components_catalog()
     ref_errors = validate_refs(simple, agents, flow, components_catalog, warnings)
-    all_errors = schema_errors + graph_errors + mcp_errors + output_errors + ref_errors
+    dispatcher_errors = validate_dispatchers(agents, flow)
+    all_errors = schema_errors + graph_errors + dispatcher_errors + mcp_errors + output_errors + ref_errors
     if all_errors:
         raise ValidationError(all_errors)
 
@@ -769,8 +833,10 @@ def compile_workflow(simple: dict, warnings: list[str] | None = None) -> dict:
     start_option = resolve_start_option(simple, components_catalog)
     nodes = [build_start_node(dsl_id["start"], {**simple, "start": {**simple["start"], **(
         {"option": start_option} if start_option else {})}}, positions["start"])]
+    by_id = {a["id"]: a for a in agents}
     for a in agents:
         builder = {"playbook": build_playbook_node, "component": build_component_node,
+                   "dispatcher": lambda nid, ag, pos: build_dispatcher_node(nid, ag, pos, by_id),
                    "output": lambda nid, _a, pos: build_output_node(nid, pos)}.get(_kind(a), build_agent_node)
         nodes.append(builder(dsl_id[a["id"]], a, positions[a["id"]]))
     if uses_output:

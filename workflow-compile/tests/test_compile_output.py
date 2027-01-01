@@ -50,6 +50,93 @@ except c.ValidationError as e:
     assert any("folder" in x for x in e.errors), e.errors
 print("ok unsafe-folder")
 
+# --- dispatcher ---
+def triage(**extra):
+    return {
+        "name": "D", "start": {"prompt": "go"},
+        "agents": [
+            {"id": "d", "kind": "dispatcher", "name": "Triage", "provider": "openai", "instructions": "route", **extra},
+            {"id": "bill", "name": "Billing", "provider": "openai", "instructions": "x"},
+            {"id": "tech", "name": "Tech support", "provider": "openai", "instructions": "x"},
+        ],
+        "flow": [["start", "d"], ["d", "bill"], ["d", "tech"], ["bill", "output"], ["tech", "output"]],
+    }
+
+
+def errors_of(w):
+    try:
+        c.compile_workflow(w)
+    except c.ValidationError as e:
+        return e.errors
+    assert False, "expected ValidationError"
+
+
+d = c.compile_workflow(triage(model="m1", max_tokens=100, temperature=0.1))
+node = d["definition"]["nodes"][1]
+cfg = node["config"]
+assert node["node_type"] == node["type"] == cfg["type"] == "agent" and node["agent_id"] is None
+assert node["agent_name"] == cfg["agent_name"] == "Triage"
+assert cfg["agent_type"] == "dispatcher" and cfg["agent_provider"] == "openai" and cfg["instructions"] == "route"
+assert cfg["tools"] == [] and cfg["bound_skill"] is None and cfg["skill_content"] == "" and cfg["model"] == "m1"
+assert cfg["settings"] == {"max_tokens": 100, "temperature": 0.1}, cfg["settings"]   # no routing_mode, no unclear_branch
+assert d["definition"]["edges"][1] == {"from": "2", "to": "3", "from_port": "output_1"}
+assert d["definition"]["nodes"][2]["config"]["agent_type"] == "worker"
+print("ok dispatcher shape")
+
+for routing in ("llm", "typesafe"):
+    s = c.compile_workflow(triage(routing=routing))["definition"]["nodes"][1]["config"]["settings"]
+    assert s["routing_mode"] == routing and "unclear_branch" not in s, s
+s = c.compile_workflow(triage(unclear="tech"))["definition"]["nodes"][1]["config"]["settings"]
+assert s["unclear_branch"] == "Tech support" and "routing_mode" not in s, s
+w = triage(unclear="k")
+w["agents"].append({"id": "k", "kind": "component", "component": "ServiceNow: hand back"})
+w["flow"] += [["d", "k"], ["k", "output"]]
+assert c.compile_workflow(w)["definition"]["nodes"][1]["config"]["settings"]["unclear_branch"] == "ServiceNow: hand back"
+print("ok dispatcher routing + unclear")
+
+w = triage(); w["output"] = {"format": "pdf"}
+w["flow"].append(["d", "output"])
+assert c.compile_workflow(w)["definition"]["nodes"][1]["config"]["bound_skill"] is None
+print("ok dispatcher gets no formatter skill")
+
+for bad in ("nope", "d", "output"):
+    errs = errors_of(triage(unclear=bad))
+    assert any(x.startswith("dispatcher 'd': \"unclear\"") and repr(bad) in x and "bill, tech" in x for x in errs), errs
+for key in ("unclear", "routing"):
+    errs = errors_of(triage(**{key: ""}))
+    assert any(f'"{key}" must be a non-empty string' in x for x in errs), errs
+print("ok dispatcher bad unclear/routing")
+
+PB = "dispatcher 'd': a playbook is never one of a dispatcher's choices"
+w = triage(unclear="pb")
+w["agents"].append({"id": "pb", "kind": "playbook", "playbook": "k"})
+w["flow"] += [["d", "pb"], ["pb.done", "output"]]
+errs = errors_of(w)
+assert any(x.startswith(PB) and "'pb'" in x for x in errs), errs
+assert any('"unclear"' in x for x in errs), errs
+w = triage()
+w["agents"] = [w["agents"][0], {"id": "p1", "kind": "playbook", "playbook": "k"},
+               {"id": "p2", "kind": "playbook", "playbook": "k2"}]
+w["flow"] = [["start", "d"], ["d", "p1"], ["d", "p2"], ["p1.done", "output"], ["p2.done", "output"]]
+errs = errors_of(w)
+assert sum(x.startswith(PB) for x in errs) == 2, errs
+w = triage(); w["agents"] = w["agents"][:1]; w["flow"] = [["start", "d"], ["d", "output"]]
+errs = errors_of(w)
+assert any(x.startswith("dispatcher 'd': has no choices") for x in errs), errs
+print("ok dispatcher playbook children + no choices")
+
+for key, value in (("tools", []), ("skill", "s"), ("skill_binding", "html"), ("agent_template_id", 3)):
+    errs = errors_of(triage(**{key: value}))
+    assert any(x.startswith("agents[0] 'd': dispatcher node cannot have") and f'"{key}"' in x for x in errs), errs
+w = triage(); w["flow"][1] = ["d.x", "bill"]
+errs = errors_of(w)
+assert any("'d.x'" in x and "named exits" in x for x in errs), errs
+for key in ("name", "provider", "instructions"):
+    w = triage(); del w["agents"][0][key]
+    errs = errors_of(w)
+    assert any(x.startswith("agents[0] 'd'") and f'"{key}"' in x for x in errs), errs
+print("ok dispatcher refused fields, exits, required fields")
+
 def wf62():
     return {
         "name": "Job", "start": {"option": "ServiceNow: get new job",
